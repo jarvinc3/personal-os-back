@@ -14,9 +14,9 @@ Notas operativas:
 
 ## Variables de entorno y secretos
 
-Infisical es la fuente de verdad: proyecto `personal-os`, entornos `dev` y `prod`, carpetas `/back` y `/web`. Local usa el entorno `dev` (las mismas credenciales que Railway development). Railway (back) y Vercel (web) se llenan con sus Secret Syncs, así que no edites variables directo en esas plataformas y no instales la CLI ahí. Los syncs tienen activado el borrado: cualquier variable de Railway o Vercel que no exista en Infisical se elimina en el siguiente sync, y los cambios manuales se sobrescriben. Las variables nuevas se agregan solo en Infisical.
+Infisical es la fuente de verdad: proyecto `personal-os`, entornos `local`, `dev` y `prod`, carpetas `/back` y `/web`. Local usa el entorno `local`, una copia de `dev` con las URLs de localhost (`AI_GMAIL_REDIRECT_URI`, `CORS_ORIGIN` y `PUBLIC_WEB_URL`). Railway development sigue usando `dev`. Railway (back) y Vercel (web) se llenan con sus Secret Syncs, así que no edites variables directo en esas plataformas y no instales la CLI ahí. Los syncs tienen activado el borrado: cualquier variable de Railway o Vercel que no exista en Infisical se elimina en el siguiente sync, y los cambios manuales se sobrescriben. Las variables nuevas se agregan solo en Infisical. Si agregas un secreto nuevo en `dev`, agrégalo también en `local`.
 
-El repo ya trae `.infisical.json` con el `workspaceId` y `defaultEnvironment: dev`. No hace falta volver a correr `infisical init`.
+El repo ya trae `.infisical.json` con el `workspaceId` y `defaultEnvironment: local`. No hace falta volver a correr `infisical init`. Ese valor solo aplica al CLI en esta máquina; el CI, Railway y Vercel no leen este archivo.
 
 ### Instalar la CLI e iniciar sesión
 
@@ -44,7 +44,7 @@ pnpm db:generate
 pnpm start:dev
 ```
 
-`pnpm start:dev`, `pnpm start:debug`, `pnpm db:migrate`, `pnpm db:migrate:status`, `pnpm db:migrate:reset`, `pnpm db:push`, `pnpm db:pull`, `pnpm db:seed`, `pnpm db:studio` y los backfills locales envuelven el comando con `infisical run --env=dev --path=/back`. Los secretos entran en el proceso; no se escribe un `.env`.
+`pnpm start:dev`, `pnpm start:debug`, `pnpm db:migrate`, `pnpm db:migrate:status`, `pnpm db:migrate:reset`, `pnpm db:push`, `pnpm db:pull`, `pnpm db:seed`, `pnpm db:studio` y los backfills locales envuelven el comando con `infisical run --env=local --path=/back`. Los secretos entran en el proceso; no se escribe un `.env`.
 
 El CI y Railway no usan la CLI: `pnpm build`, `pnpm start:prod`, `pnpm db:generate`, `pnpm db:validate`, `pnpm db:migrate:deploy`, `pnpm test`, `pnpm test:e2e` y `pnpm test:integration` siguen leyendo las variables del entorno que ya les pone el pipeline o el servicio. Las pruebas E2E e integración no se envuelven a propósito: usan una base local o simulada, nunca la base compartida de development.
 

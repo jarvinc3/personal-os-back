@@ -4,7 +4,7 @@ Fuente: `package.json`.
 
 | Comando                                 | Descripción                                                                          |
 | --------------------------------------- | ------------------------------------------------------------------------------------ |
-| `pnpm start:dev`                        | Hot reload; inyecta secretos de Infisical (`dev`, `/back`)                           |
+| `pnpm start:dev`                        | Hot reload; inyecta secretos de Infisical (`local`, `/back`)                         |
 | `pnpm build` / `pnpm start:prod`        | Compilar / producción (sin CLI de Infisical; Railway y CI usan su propio entorno)    |
 | `pnpm lint`                             | ESLint (incluye `no-restricted-imports` de barrels)                                  |
 | `pnpm test`                             | Unit (Jest, `src/**/*.spec.ts`)                                                      |

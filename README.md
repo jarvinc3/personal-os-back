@@ -78,7 +78,7 @@ Detalle en [docs/architecture/monorepo.md](./docs/architecture/monorepo.md) e [d
 
 ## Arranque rápido
 
-Requisitos: Node 20+, pnpm, la CLI de Infisical con sesión iniciada (`infisical login`), PostgreSQL (Supabase) con Auth, Redis opcional en local y obligatorio en producción, y al menos una API key de `GROQ_API_KEY` o `OPENROUTER_API_KEY` (ya viven en Infisical, entorno `dev`, carpeta `/back`).
+Requisitos: Node 20+, pnpm, la CLI de Infisical con sesión iniciada (`infisical login`), PostgreSQL (Supabase) con Auth, Redis opcional en local y obligatorio en producción, y al menos una API key de `GROQ_API_KEY` o `OPENROUTER_API_KEY` (ya viven en Infisical, entorno `local`, carpeta `/back`).
 
 ```bash
 pnpm install
@@ -96,7 +96,7 @@ Detalle de variables y pasos en [docs/operations/quick-start.md](./docs/operatio
 
 | Script                  | Qué hace                                                                |
 | ----------------------- | ----------------------------------------------------------------------- |
-| `pnpm start:dev`        | Compila los paquetes e inyecta secretos de Infisical (`dev`, `/back`)   |
+| `pnpm start:dev`        | Compila los paquetes e inyecta secretos de Infisical (`local`, `/back`) |
 | `pnpm build`            | Genera Prisma, compila paquetes y Nest, y sube sourcemaps a Sentry      |
 | `pnpm test`             | Pruebas de unidad con Jest                                              |
 | `pnpm test:e2e`         | Pruebas E2E con Prisma simulado                                         |

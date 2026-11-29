@@ -7,7 +7,7 @@
 - CLI de Infisical con sesión iniciada (`infisical login`). El repo ya incluye `.infisical.json`.
 - PostgreSQL (Supabase) + Auth
 - Redis opcional en local; obligatorio en production
-- Al menos una API key: `GROQ_API_KEY` o `OPENROUTER_API_KEY` (viven en Infisical, entorno `dev`, carpeta `/back`)
+- Al menos una API key: `GROQ_API_KEY` o `OPENROUTER_API_KEY` (viven en Infisical, entorno `local`, carpeta `/back`)
 
 ```bash
 cd personal-os-back
