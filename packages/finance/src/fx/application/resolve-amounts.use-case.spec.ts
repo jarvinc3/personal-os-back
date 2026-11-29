@@ -319,4 +319,84 @@ describe('ResolveAmountsUseCase', () => {
     expect(getLedgerRate).toHaveBeenCalledTimes(1);
     expect(getHistoricalRate).not.toHaveBeenCalled();
   });
+
+  it('does not call the ledger rate when the exact-date provider already failed', async () => {
+    const {
+      useCase,
+      getHistoricalRate,
+      getLedgerRate,
+      getLatestRateOnOrBefore,
+    } = build();
+    getHistoricalRate.mockResolvedValue({
+      ok: false,
+      code: 'PROVIDER_UNAVAILABLE',
+      message: 'FX provider unavailable (HTTP 429) for USD->DOP on 2026-10-08',
+      retryable: true,
+      providerStatus: 429,
+    });
+    getLatestRateOnOrBefore.mockResolvedValue({
+      ok: true,
+      rate: 60.2,
+      source: 'cache',
+      rateDate: '2026-10-07',
+    });
+    const cache: FxRateRequestCache = new Map();
+
+    const converted = await useCase.toBaseCurrencyOrNull({
+      amount: '10',
+      currency: 'USD',
+      baseCurrency: 'DOP',
+      asOf,
+      cache,
+    });
+    await expect(
+      useCase.toBaseCurrency({
+        amount: '20',
+        currency: 'USD',
+        baseCurrency: 'DOP',
+        asOf,
+        cache,
+      }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+    expect(converted?.toFixed(2)).toBe('602.00');
+    expect(getHistoricalRate).toHaveBeenCalledTimes(1);
+    expect(getLatestRateOnOrBefore).toHaveBeenCalledTimes(1);
+    expect(getLedgerRate).not.toHaveBeenCalled();
+  });
+
+  it('still uses the ledger lookback when the exact date has no publication', async () => {
+    const { useCase, getHistoricalRate, getLedgerRate } = build();
+    getHistoricalRate.mockResolvedValue({
+      ok: false,
+      code: 'NO_EXACT_RATE',
+      message: 'No rate for USD->DOP on 2026-10-08',
+      retryable: false,
+    });
+    getLedgerRate.mockResolvedValue({
+      ok: true,
+      rate: 60.4617,
+      source: 'cache_last_published',
+      rateDate: '2026-10-06',
+    });
+    const cache: FxRateRequestCache = new Map();
+
+    await useCase.toBaseCurrencyOrNull({
+      amount: '10',
+      currency: 'USD',
+      baseCurrency: 'DOP',
+      asOf,
+      cache,
+    });
+    const converted = await useCase.toBaseCurrency({
+      amount: '20',
+      currency: 'USD',
+      baseCurrency: 'DOP',
+      asOf,
+      cache,
+    });
+
+    expect(converted.toFixed(2)).toBe('1209.23');
+    expect(getLedgerRate).toHaveBeenCalledTimes(1);
+  });
 });

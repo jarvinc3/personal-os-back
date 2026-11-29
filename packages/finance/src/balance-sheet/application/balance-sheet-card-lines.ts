@@ -73,7 +73,7 @@ export async function buildCardLines(
     }
 
     const debtNative = creditCardDebt(row.balance, row.creditLimit);
-    const amount = await input.rates.toBase({
+    const converted = await input.rates.toBaseOrNull({
       amount: debtNative,
       currency,
       baseCurrency: input.baseCurrency,
@@ -82,7 +82,8 @@ export async function buildCardLines(
     lines.push({
       ...baseLine,
       balance: decimalToString(debtNative),
-      balanceBase: decimalToString(amount),
+      balanceBase:
+        converted === null ? null : decimalToNullableString(converted),
     });
   }
   return lines;

@@ -30,6 +30,11 @@ const LAST_PUBLISHED_LOOKBACK_DAYS = 14;
 export class ExchangeRateHostAdapter implements ExchangeRatePort {
   private readonly logger = new Logger(ExchangeRateHostAdapter.name);
   private readonly client: ExchangeRateHostClient;
+  /** In-flight exact-date lookups, shared by every request in this process. */
+  private readonly inFlightHistorical = new Map<
+    string,
+    Promise<ExchangeRateResult>
+  >();
 
   constructor(
     private readonly config: ConfigService<Env, true>,
@@ -71,13 +76,37 @@ export class ExchangeRateHostAdapter implements ExchangeRatePort {
     if (from === to) {
       return { ok: true, rate: 1, source: 'identity', rateDate: params.date };
     }
+    return this.sharedHistoricalRate(from, to, params.date);
+  }
 
+  private sharedHistoricalRate(
+    from: string,
+    to: string,
+    date: string,
+  ): Promise<ExchangeRateResult> {
+    const key = `${from}:${to}:${date}`;
+    const existing = this.inFlightHistorical.get(key);
+    if (existing) {
+      return existing;
+    }
+    const pending = this.loadHistoricalRate(from, to, date).finally(() => {
+      this.inFlightHistorical.delete(key);
+    });
+    this.inFlightHistorical.set(key, pending);
+    return pending;
+  }
+
+  private async loadHistoricalRate(
+    from: string,
+    to: string,
+    date: string,
+  ): Promise<ExchangeRateResult> {
     const cached = await this.prisma.finExchangeRate.findUnique({
       where: {
         fromCurrency_toCurrency_rateDate: {
           fromCurrency: from,
           toCurrency: to,
-          rateDate: new Date(params.date),
+          rateDate: new Date(date),
         },
       },
     });
@@ -86,7 +115,7 @@ export class ExchangeRateHostAdapter implements ExchangeRatePort {
         ok: true,
         rate: Number(cached.rate),
         source: 'cache',
-        rateDate: params.date,
+        rateDate: date,
       };
     }
 
@@ -107,7 +136,7 @@ export class ExchangeRateHostAdapter implements ExchangeRatePort {
       const rate = await this.client.fetchRate({
         from,
         to,
-        date: params.date,
+        date,
         accessKey: apiKey,
       });
       await this.prisma.finExchangeRate.upsert({
@@ -115,23 +144,23 @@ export class ExchangeRateHostAdapter implements ExchangeRatePort {
           fromCurrency_toCurrency_rateDate: {
             fromCurrency: from,
             toCurrency: to,
-            rateDate: new Date(params.date),
+            rateDate: new Date(date),
           },
         },
         create: {
           fromCurrency: from,
           toCurrency: to,
-          rateDate: new Date(params.date),
+          rateDate: new Date(date),
           rate,
         },
         update: { rate },
       });
-      return { ok: true, rate, source: 'api', rateDate: params.date };
+      return { ok: true, rate, source: 'api', rateDate: date };
     } catch (error) {
       return this.providerFailure({
         from,
         to,
-        date: params.date,
+        date,
         error,
       });
     }

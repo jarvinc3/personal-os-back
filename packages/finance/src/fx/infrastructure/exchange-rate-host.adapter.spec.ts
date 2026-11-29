@@ -294,4 +294,93 @@ describe('ExchangeRateHostAdapter', () => {
       adapter.getHistoricalRate({ from: 'USD', to: 'DOP', date: DATE }),
     ).resolves.toMatchObject({ ok: false, code: 'API_KEY_MISSING' });
   });
+
+  it('shares one provider call for concurrent exact-date lookups', async () => {
+    const { adapter, prisma } = setup();
+    let release: (value?: unknown) => void = () => undefined;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch = jest.fn().mockImplementation(async () => {
+      await gate;
+      return jsonResponse({ success: true, quotes: { USDDOP: 60.5 } });
+    });
+
+    const first = adapter.getHistoricalRate({
+      from: 'USD',
+      to: 'DOP',
+      date: DATE,
+    });
+    const second = adapter.getHistoricalRate({
+      from: 'USD',
+      to: 'DOP',
+      date: DATE,
+    });
+    release();
+
+    await expect(first).resolves.toMatchObject({
+      ok: true,
+      rate: 60.5,
+      source: 'api',
+    });
+    await expect(second).resolves.toMatchObject({
+      ok: true,
+      rate: 60.5,
+      source: 'api',
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(prisma.finExchangeRate.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares one provider call for concurrent ledger lookups of the same pair', async () => {
+    const { adapter } = setup();
+    let release: (value?: unknown) => void = () => undefined;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    global.fetch = jest.fn().mockImplementation(async () => {
+      await gate;
+      return jsonResponse({ success: true, quotes: { USDDOP: 60.5 } });
+    });
+
+    const first = adapter.getLedgerRate({
+      from: 'USD',
+      to: 'DOP',
+      date: DATE,
+    });
+    const second = adapter.getLedgerRate({
+      from: 'USD',
+      to: 'DOP',
+      date: DATE,
+    });
+    release();
+
+    await expect(first).resolves.toMatchObject({ ok: true, rate: 60.5 });
+    await expect(second).resolves.toMatchObject({ ok: true, rate: 60.5 });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not share provider calls across different dates', async () => {
+    const { adapter } = setup();
+    global.fetch = jest.fn().mockImplementation((url: string) => {
+      const date = new URL(url).searchParams.get('date');
+      const rate = date === DATE ? 60.5 : 60.4;
+      return Promise.resolve(
+        jsonResponse({ success: true, quotes: { USDDOP: rate } }),
+      );
+    });
+
+    const [first, second] = await Promise.all([
+      adapter.getHistoricalRate({ from: 'USD', to: 'DOP', date: DATE }),
+      adapter.getHistoricalRate({
+        from: 'USD',
+        to: 'DOP',
+        date: '2026-11-07',
+      }),
+    ]);
+
+    expect(first).toMatchObject({ ok: true, rate: 60.5 });
+    expect(second).toMatchObject({ ok: true, rate: 60.4 });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
 });

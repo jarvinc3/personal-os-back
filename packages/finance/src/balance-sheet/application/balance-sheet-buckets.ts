@@ -155,6 +155,13 @@ export class BalanceSheetTotals {
       );
       return;
     }
+    if (line.balanceBase === null) {
+      this.addIssue(
+        { code: 'MISSING_RATE', currency: line.currency },
+        line.institutionId,
+      );
+      return;
+    }
     const amount = this.baseAmount(line);
     this.globalTotals.creditCards = this.globalTotals.creditCards.plus(amount);
     const bucket = this.institutionBucket(line.institutionId);
@@ -164,6 +171,13 @@ export class BalanceSheetTotals {
   }
 
   private addLoan(line: BalanceSheetLineDraft): void {
+    if (line.balanceBase === null) {
+      this.addIssue(
+        { code: 'MISSING_RATE', currency: line.currency },
+        line.institutionId,
+      );
+      return;
+    }
     const amount = this.baseAmount(line);
     this.globalTotals.loans = this.globalTotals.loans.plus(amount);
     const bucket = this.institutionBucket(line.institutionId);

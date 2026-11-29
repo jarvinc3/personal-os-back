@@ -1,4 +1,7 @@
-import { decimalToString } from '../../shared/domain/mappers';
+import {
+  decimalToNullableString,
+  decimalToString,
+} from '../../shared/domain/mappers';
 import {
   normalizeCurrencyCode,
   roundDecimal,
@@ -21,7 +24,7 @@ export async function buildLoanLines(
     const currency = normalizeCurrencyCode(loan.currency);
     const current = toMoney(loan.currentBalance);
     const owed = current.isNegative() ? roundDecimal(0) : current;
-    const amount = await input.rates.toBase({
+    const converted = await input.rates.toBaseOrNull({
       amount: owed,
       currency,
       baseCurrency: input.baseCurrency,
@@ -35,7 +38,8 @@ export async function buildLoanLines(
       institutionId: loan.institutionId,
       currency,
       balance: decimalToString(owed),
-      balanceBase: decimalToString(amount),
+      balanceBase:
+        converted === null ? null : decimalToNullableString(converted),
       hasDrift: false,
       driftDifference: null,
       reconciliation: BALANCE_SHEET_RECONCILIATION.NOT_APPLICABLE,

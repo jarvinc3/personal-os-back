@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@personal-os/database';
 import type { FinanceEntityLookupService } from '../../entities/application/finance-entity-lookup.service';
 import { ResolveAmountsUseCase } from '../../fx/application/resolve-amounts.use-case';
@@ -376,7 +375,7 @@ describe('BalanceSheetService', () => {
     ]);
   });
 
-  it('still fails the balanceSheet when a card currency has no rate', async () => {
+  it('marks a card with no rate incomplete instead of failing the balanceSheet', async () => {
     loadPositions.mockResolvedValue({
       institutions: [{ id: 'inst-1' }],
       accounts: [],
@@ -390,15 +389,43 @@ describe('BalanceSheetService', () => {
       ],
       loans: [],
     });
-    toBaseCurrency.mockRejectedValue(
-      new BadRequestException(
-        'Exchange rate unavailable for EUR->DOP on 2026-09-11: missing',
-      ),
-    );
+    toBaseCurrencyOrNull.mockResolvedValue(null);
 
-    await expect(
-      createService().getBalanceSheet('user-1'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    const balanceSheet = await createService().getBalanceSheet('user-1');
+
+    expect(balanceSheet.global.status).toBe('INCOMPLETE');
+    expect(balanceSheet.global.liabilities.creditCards).toBeNull();
+    expect(balanceSheet.global.netWorth).toBeNull();
+    expect(balanceSheet.global.issues).toEqual([
+      { code: 'MISSING_RATE', currency: 'EUR' },
+    ]);
+  });
+
+  it('marks a loan with no rate incomplete instead of failing the balanceSheet', async () => {
+    loadPositions.mockResolvedValue({
+      institutions: [{ id: 'inst-1' }],
+      accounts: [],
+      cardBalances: [],
+      loans: [
+        {
+          id: 'loan-1',
+          institutionId: 'inst-1',
+          currency: 'EUR',
+          currentBalance: 100,
+          lenderName: 'Banco',
+        },
+      ],
+    });
+    toBaseCurrencyOrNull.mockResolvedValue(null);
+
+    const balanceSheet = await createService().getBalanceSheet('user-1');
+
+    expect(balanceSheet.global.status).toBe('INCOMPLETE');
+    expect(balanceSheet.global.liabilities.loans).toBe('0');
+    expect(balanceSheet.global.netWorth).toBeNull();
+    expect(balanceSheet.global.issues).toEqual([
+      { code: 'MISSING_RATE', currency: 'EUR' },
+    ]);
   });
 
   it('converts cash to the base currency and breaks it down by currency', async () => {

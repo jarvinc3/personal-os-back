@@ -278,6 +278,17 @@ export class ResolveAmountsUseCase {
       if (exact.ok) {
         return { rate: exact.rate, rateDate: exact.rateDate ?? date };
       }
+      // A provider or config failure for this day is already known; do not
+      // call the API again via getLedgerRate. Only a confirmed missing
+      // publication still needs the ledger lookback.
+      if (exact.code !== 'NO_EXACT_RATE') {
+        throw exchangeRateFailureException({
+          from,
+          to,
+          date,
+          failure: exact,
+        });
+      }
     }
     const rateResult = await cachedRate(
       cache,

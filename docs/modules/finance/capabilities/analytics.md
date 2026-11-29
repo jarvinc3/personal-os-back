@@ -8,6 +8,6 @@
 | `GET /api/finance/analytics/spending-over-time`   | Query `granularity` `day`\|`week`\|`month`. Facade/tool param `groupBy` (mismo significado).                                                                                                                                                                                                                                              |
 | `GET /api/finance/bank-charges`                   | Cargos bancarios registrados por conciliación. Query `from`/`to` (ISO) y `groupBy` `month`\|`institution`\|`kind`; devuelve `{ from, to, total, count, byMonth[], byInstitution[], byKind[] }` con totales con signo.                                                                                                                     |
 
-FX fail-closed con fecha UTC de hoy para position fields.
+Los campos de posición (`accountBalance`, `cardDebt`, `netWorth`) siguen la misma regla que el balance general: la fecha pedida es el día UTC de hoy; si el proveedor falla se usa la última tasa en caché, y si no hay ninguna el snapshot queda `INCOMPLETE` con esos totales en `null`, no un 503.
 
 Evidencia: `analytics/`.
