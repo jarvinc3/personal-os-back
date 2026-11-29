@@ -78,10 +78,9 @@ Detalle en [docs/architecture/monorepo.md](./docs/architecture/monorepo.md) e [d
 
 ## Arranque rápido
 
-Requisitos: Node 20+, pnpm, PostgreSQL (Supabase) con Auth, Redis opcional en local y obligatorio en producción, y al menos una API key de `GROQ_API_KEY` o `OPENROUTER_API_KEY`.
+Requisitos: Node 20+, pnpm, la CLI de Infisical con sesión iniciada (`infisical login`), PostgreSQL (Supabase) con Auth, Redis opcional en local y obligatorio en producción, y al menos una API key de `GROQ_API_KEY` o `OPENROUTER_API_KEY` (ya viven en Infisical, entorno `dev`, carpeta `/back`).
 
 ```bash
-cp .env.example .env
 pnpm install
 pnpm db:generate
 pnpm start:dev
@@ -97,7 +96,7 @@ Detalle de variables y pasos en [docs/operations/quick-start.md](./docs/operatio
 
 | Script                  | Qué hace                                                                |
 | ----------------------- | ----------------------------------------------------------------------- |
-| `pnpm start:dev`        | Compila los paquetes y levanta Nest en watch                            |
+| `pnpm start:dev`        | Compila los paquetes e inyecta secretos de Infisical (`dev`, `/back`)   |
 | `pnpm build`            | Genera Prisma, compila paquetes y Nest, y sube sourcemaps a Sentry      |
 | `pnpm test`             | Pruebas de unidad con Jest                                              |
 | `pnpm test:e2e`         | Pruebas E2E con Prisma simulado                                         |
@@ -105,8 +104,8 @@ Detalle de variables y pasos en [docs/operations/quick-start.md](./docs/operatio
 | `pnpm lint`             | ESLint type-aware; requiere los paquetes compilados                     |
 | `pnpm format:check`     | Prettier sobre TypeScript y Markdown                                    |
 | `pnpm db:generate`      | Genera el cliente Prisma                                                |
-| `pnpm db:migrate`       | Aplica migraciones en desarrollo                                        |
-| `pnpm db:studio`        | Abre Prisma Studio                                                      |
+| `pnpm db:migrate`       | Aplica migraciones en desarrollo (con `DATABASE_URL` de Infisical)      |
+| `pnpm db:studio`        | Abre Prisma Studio (con `DATABASE_URL` de Infisical)                    |
 
 ## Documentación
 

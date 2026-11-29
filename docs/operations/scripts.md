@@ -4,19 +4,19 @@ Fuente: `package.json`.
 
 | Comando                                 | Descripción                                                                          |
 | --------------------------------------- | ------------------------------------------------------------------------------------ |
-| `pnpm start:dev`                        | Hot reload                                                                           |
-| `pnpm build` / `pnpm start:prod`        | Compilar / producción                                                                |
+| `pnpm start:dev`                        | Hot reload; inyecta secretos de Infisical (`dev`, `/back`)                           |
+| `pnpm build` / `pnpm start:prod`        | Compilar / producción (sin CLI de Infisical; Railway y CI usan su propio entorno)    |
 | `pnpm lint`                             | ESLint (incluye `no-restricted-imports` de barrels)                                  |
 | `pnpm test`                             | Unit (Jest, `src/**/*.spec.ts`)                                                      |
 | `pnpm test:e2e`                         | E2E: health, auth, users, notifications, finance, intelligence                       |
-| `pnpm db:migrate`                       | Migraciones Prisma (dev)                                                             |
-| `pnpm db:migrate:status`                | Estado                                                                               |
-| `pnpm db:migrate:deploy`                | Aplicar pendientes                                                                   |
+| `pnpm db:migrate`                       | Migraciones Prisma (dev), con `DATABASE_URL` de Infisical                            |
+| `pnpm db:migrate:status`                | Estado, con `DATABASE_URL` de Infisical                                              |
+| `pnpm db:migrate:deploy`                | Aplicar pendientes (CI y Railway; no usa la CLI)                                     |
 | `pnpm db:migrate:diff`                  | Drift schema vs datasource                                                           |
 | `pnpm db:migrate:resolve:applied`       | Marcar migración aplicada                                                            |
 | `pnpm db:validate` / `pnpm db:generate` | Validar / generar client                                                             |
-| `pnpm db:studio`                        | Prisma Studio                                                                        |
-| `pnpm db:seed`                          | Seed                                                                                 |
+| `pnpm db:studio`                        | Prisma Studio, con `DATABASE_URL` de Infisical                                       |
+| `pnpm db:seed`                          | Seed, con secretos de Infisical                                                      |
 | `pnpm smoke:finance`                    | Smoke HTTP de endpoints clave contra `SMOKE_BASE_URL`                                |
 | `pnpm sentry:sourcemaps`                | Sube los source maps de `dist` si existe `SENTRY_AUTH_TOKEN`; sin token no hace nada |
 

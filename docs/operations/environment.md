@@ -1,6 +1,6 @@
 # Variables de entorno
 
-Tabla canónica: [../infrastructure/config.md](../infrastructure/config.md). Para desarrollo local, trae las variables con `pnpm env:pull` (ver abajo); `.env.example` documenta las claves sin valores reales.
+Tabla canónica: [../infrastructure/config.md](../infrastructure/config.md). En local, `pnpm start:dev` y los comandos Prisma de desarrollo inyectan las variables desde Infisical (ver abajo). `.env.example` documenta las claves sin valores reales.
 
 Notas operativas:
 
@@ -14,14 +14,44 @@ Notas operativas:
 
 ## Variables de entorno y secretos
 
-Infisical es la fuente de verdad: proyecto `personal-os`, entornos `dev` y `prod`, carpetas `/back` y `/web`. Railway (back) y Vercel (web) se llenan con sus Secret Syncs, así que no edites variables directo en esas plataformas. Los syncs tienen activado el borrado: cualquier variable de Railway o Vercel que no exista en Infisical se elimina en el siguiente sync, y los cambios manuales se sobrescriben. Las variables nuevas se agregan solo en Infisical.
+Infisical es la fuente de verdad: proyecto `personal-os`, entornos `dev` y `prod`, carpetas `/back` y `/web`. Local usa el entorno `dev` (las mismas credenciales que Railway development). Railway (back) y Vercel (web) se llenan con sus Secret Syncs, así que no edites variables directo en esas plataformas y no instales la CLI ahí. Los syncs tienen activado el borrado: cualquier variable de Railway o Vercel que no exista en Infisical se elimina en el siguiente sync, y los cambios manuales se sobrescriben. Las variables nuevas se agregan solo en Infisical.
 
-El repo trae `.infisical.json` con el `workspaceId`. Con la CLI de Infisical instalada y la sesión iniciada:
+El repo ya trae `.infisical.json` con el `workspaceId` y `defaultEnvironment: dev`. No hace falta volver a correr `infisical init`.
 
-```bash
-infisical export --env=dev --path=/back > .env
-# o el atajo
-pnpm env:pull
+### Instalar la CLI e iniciar sesión
+
+En Windows (PowerShell), el camino más simple es el mismo paquete npm que ya se usa en la PC de casa:
+
+```powershell
+npm install -g @infisical/cli
+infisical login
 ```
 
-`env:pull` reemplaza el `.env` local. No commitees ese archivo ni pongas valores reales en `.env.example`, documentación o tests.
+También puedes instalarla con `winget install infisical` o, si usas Scoop, `scoop install infisical`. En WSL:
+
+```bash
+npm install -g @infisical/cli
+infisical login
+```
+
+La sesión es personal. Si `infisical profile list` muestra `SESSION expired`, vuelve a correr `infisical login`. No inicies sesión en nombre de otra persona ni guardes tokens en el repo.
+
+### Cómo correr en local
+
+```bash
+pnpm install
+pnpm db:generate
+pnpm start:dev
+```
+
+`pnpm start:dev`, `pnpm start:debug`, `pnpm db:migrate`, `pnpm db:migrate:status`, `pnpm db:migrate:reset`, `pnpm db:push`, `pnpm db:pull`, `pnpm db:seed`, `pnpm db:studio` y los backfills locales envuelven el comando con `infisical run --env=dev --path=/back`. Los secretos entran en el proceso; no se escribe un `.env`.
+
+El CI y Railway no usan la CLI: `pnpm build`, `pnpm start:prod`, `pnpm db:generate`, `pnpm db:validate`, `pnpm db:migrate:deploy`, `pnpm test`, `pnpm test:e2e` y `pnpm test:integration` siguen leyendo las variables del entorno que ya les pone el pipeline o el servicio. Las pruebas E2E e integración no se envuelven a propósito: usan una base local o simulada, nunca la base compartida de development.
+
+Cuando el arranque con Infisical te funcione, puedes borrar el `.env` local. Mientras exista, Nest y Prisma pueden leerlo, pero no pisan una variable que Infisical ya inyectó. No lo commitees ni pongas valores reales en `.env.example`, documentación o tests.
+
+`pnpm env:pull` sigue disponible si una herramienta necesita un archivo `.env`; no forma parte del arranque diario.
+
+### Nota para agentes (pi)
+
+Los agentes que corran `pnpm start:dev` u otros scripts envueltos necesitan la sesión de Infisical de esa PC. Si la sesión está vencida o no hay login, el comando falla: pídele a Jarvin que corra `infisical login` en esa máquina. No crees machine identities ni exportes tokens.

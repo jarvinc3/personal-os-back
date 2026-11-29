@@ -4,13 +4,13 @@
 
 - Node.js 20+
 - pnpm
+- CLI de Infisical con sesión iniciada (`infisical login`). El repo ya incluye `.infisical.json`.
 - PostgreSQL (Supabase) + Auth
 - Redis opcional en local; obligatorio en production
-- Al menos una API key: `GROQ_API_KEY` o `OPENROUTER_API_KEY`
+- Al menos una API key: `GROQ_API_KEY` o `OPENROUTER_API_KEY` (viven en Infisical, entorno `dev`, carpeta `/back`)
 
 ```bash
 cd personal-os-back
-cp .env.example .env
 pnpm install
 pnpm db:generate
 pnpm start:dev
@@ -20,4 +20,4 @@ pnpm start:dev
 - Swagger: `http://localhost:$PORT/docs` (off en production)
 - Bull Board: `http://localhost:$PORT/admin/queues` (solo development + Redis)
 
-Detalle de env: [environment.md](./environment.md).
+Detalle de env, instalación de la CLI y nota para agentes: [environment.md](./environment.md).
