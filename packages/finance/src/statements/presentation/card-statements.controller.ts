@@ -3,6 +3,7 @@ import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser, RequiresEnabledModule } from '@personal-os/core';
@@ -57,6 +58,8 @@ export class CardStatementsController {
   }
 
   @Patch('cards/:id/statements/:statementId')
+  @ApiParam({ name: 'statementId', type: String })
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     summary:
       'Edita el mínimo, el saldo de cierre o el vencimiento del estado de cuenta',

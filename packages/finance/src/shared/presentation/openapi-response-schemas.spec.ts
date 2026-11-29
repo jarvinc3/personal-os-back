@@ -15,7 +15,18 @@ import { StatementImportsService } from '../../statements/application/statement-
 import { CardStatementsController } from '../../statements/presentation/card-statements.controller';
 import { StatementImportsController } from '../../statements/presentation/statement-imports.controller';
 
+type ParameterObject = {
+  name?: string;
+  required?: boolean;
+  in?: string;
+  schema?: { type?: string };
+};
+
 type OperationObject = {
+  parameters?: ParameterObject[];
+  requestBody?: {
+    content?: Record<string, { schema?: { $ref?: string } }>;
+  };
   responses?: Record<
     string,
     {
@@ -149,6 +160,65 @@ describe('OpenAPI response schemas of the finance products', () => {
     );
 
     expect(missing).toEqual([]);
+  });
+
+  it('declares path parameters and the multipart body of statement imports', () => {
+    const pathParam = (name: string): ParameterObject => ({
+      name,
+      required: true,
+      in: 'path',
+      schema: { type: 'string' },
+    });
+    const cases: Array<{
+      path: string;
+      method: string;
+      parameters: ParameterObject[];
+      bodyRef?: string;
+      bodyContent?: string;
+    }> = [
+      {
+        path: '/api/finance/cards/{id}/statements/import',
+        method: 'post',
+        parameters: [pathParam('id')],
+        bodyRef: '#/components/schemas/StatementImportUploadDto',
+        bodyContent: 'multipart/form-data',
+      },
+      {
+        path: '/api/finance/accounts/{id}/statements/import',
+        method: 'post',
+        parameters: [pathParam('id')],
+        bodyRef: '#/components/schemas/StatementImportUploadDto',
+        bodyContent: 'multipart/form-data',
+      },
+      {
+        path: '/api/finance/cards/{id}/statements/{statementId}',
+        method: 'patch',
+        parameters: [pathParam('id'), pathParam('statementId')],
+        bodyRef: '#/components/schemas/UpdateCardStatementDto',
+        bodyContent: 'application/json',
+      },
+      {
+        path: '/api/finance/statement-imports/{id}/lines/{lineId}',
+        method: 'patch',
+        parameters: [pathParam('id'), pathParam('lineId')],
+        bodyRef: '#/components/schemas/UpdateStatementLineDto',
+        bodyContent: 'application/json',
+      },
+    ];
+
+    for (const expected of cases) {
+      const operation = document.paths[expected.path]?.[expected.method];
+      expect(operation?.parameters).toEqual(expected.parameters);
+      if (expected.bodyRef && expected.bodyContent) {
+        expect(
+          operation?.requestBody?.content?.[expected.bodyContent]?.schema,
+        ).toEqual({ $ref: expected.bodyRef });
+      }
+    }
+
+    expect(document.components?.schemas).toHaveProperty(
+      'StatementImportUploadDto',
+    );
   });
 
   it('declares the money of an account as decimal text', () => {

@@ -5912,7 +5912,24 @@
       },
       "patch": {
         "operationId": "CardStatementsController_update",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5949,7 +5966,26 @@
     "/api/finance/cards/{id}/statements/import": {
       "post": {
         "operationId": "StatementImportsController_importCardStatement",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/StatementImportUploadDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -5976,7 +6012,26 @@
     "/api/finance/accounts/{id}/statements/import": {
       "post": {
         "operationId": "StatementImportsController_importAccountStatement",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/StatementImportUploadDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -6073,7 +6128,24 @@
     "/api/finance/statement-imports/{id}/lines/{lineId}": {
       "patch": {
         "operationId": "StatementImportsController_updateLine",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -17263,6 +17335,15 @@
           },
           "dueDate": {
             "type": "string"
+          }
+        }
+      },
+      "StatementImportUploadDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "PDF password; never stored or logged"
           }
         }
       },

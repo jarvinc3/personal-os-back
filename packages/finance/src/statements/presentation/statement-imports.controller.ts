@@ -11,16 +11,19 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiConsumes,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser, RequiresEnabledModule } from '@personal-os/core';
 import { StatementImportsService } from '../application/statement-imports.service';
 import { STATEMENT_UPLOAD_MAX_BYTES } from '../application/statement-import.constants';
 import { ApplyStatementImportDto } from './dto/apply-statement-import.dto';
+import { StatementImportUploadDto } from './dto/statement-import-upload.dto';
 import {
   StatementImportCreatedResponseDto,
   StatementImportResponseDto,
@@ -41,6 +44,8 @@ export class StatementImportsController {
 
   @Post('cards/:id/statements/import')
   @ApiConsumes('multipart/form-data')
+  @ApiParam({ name: 'id', type: String })
+  @ApiBody({ type: StatementImportUploadDto })
   @ApiOperation({
     summary: 'Sube y analiza el PDF del estado de cuenta de una tarjeta',
   })
@@ -66,6 +71,8 @@ export class StatementImportsController {
 
   @Post('accounts/:id/statements/import')
   @ApiConsumes('multipart/form-data')
+  @ApiParam({ name: 'id', type: String })
+  @ApiBody({ type: StatementImportUploadDto })
   @ApiOperation({
     summary: 'Sube y analiza el PDF del estado de cuenta de una cuenta',
   })
@@ -99,6 +106,8 @@ export class StatementImportsController {
   }
 
   @Patch('statement-imports/:id/lines/:lineId')
+  @ApiParam({ name: 'lineId', type: String })
+  @ApiParam({ name: 'id', type: String })
   @ApiOperation({
     summary: 'Cambia la decisión de una línea o su movimiento asociado',
   })
