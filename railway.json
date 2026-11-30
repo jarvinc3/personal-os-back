@@ -1,6 +1,7 @@
 {
   "$schema": "https://railway.com/railway.schema.json",
   "deploy": {
-    "preDeployCommand": "pnpm db:migrate:deploy"
+    "preDeployCommand": "pnpm db:migrate:deploy",
+    "startCommand": "pnpm start:prod"
   }
 }

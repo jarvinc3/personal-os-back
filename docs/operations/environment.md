@@ -46,7 +46,7 @@ pnpm start:dev
 
 `pnpm start:dev`, `pnpm start:debug`, `pnpm db:migrate`, `pnpm db:migrate:status`, `pnpm db:migrate:reset`, `pnpm db:push`, `pnpm db:pull`, `pnpm db:seed`, `pnpm db:studio` y los backfills locales envuelven el comando con `infisical run --env=local --path=/back`. Los secretos entran en el proceso; no se escribe un `.env`.
 
-El CI y Railway no usan la CLI: `pnpm build`, `pnpm start:prod`, `pnpm db:generate`, `pnpm db:validate`, `pnpm db:migrate:deploy`, `pnpm test`, `pnpm test:e2e` y `pnpm test:integration` siguen leyendo las variables del entorno que ya les pone el pipeline o el servicio. Las pruebas E2E e integración no se envuelven a propósito: usan una base local o simulada, nunca la base compartida de development.
+El CI y Railway no usan la CLI: `pnpm build`, `pnpm start`, `pnpm start:prod`, `pnpm db:generate`, `pnpm db:validate`, `pnpm db:migrate:deploy`, `pnpm test`, `pnpm test:e2e` y `pnpm test:integration` siguen leyendo las variables del entorno que ya les pone el pipeline o el servicio. Railway arranca con `pnpm start:prod` (`startCommand` en `railway.json`), no con `pnpm start`. Las pruebas E2E e integración no se envuelven a propósito: usan una base local o simulada, nunca la base compartida de development.
 
 Cuando el arranque con Infisical te funcione, puedes borrar el `.env` local. Mientras exista, Nest y Prisma pueden leerlo, pero no pisan una variable que Infisical ya inyectó. No lo commitees ni pongas valores reales en `.env.example`, documentación o tests.
 

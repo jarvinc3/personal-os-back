@@ -11,7 +11,7 @@
     "build": "pnpm db:generate && pnpm build:packages && nest build && pnpm sentry:sourcemaps",
     "format": "prettier --write \"apps/**/*.ts\" \"packages/*/src/**/*.ts\" \"test/**/*.ts\" \"prisma.config.ts\" \"eslint.config.mjs\" \"**/*.md\"",
     "format:check": "prettier --check \"apps/**/*.ts\" \"packages/*/src/**/*.ts\" \"test/**/*.ts\" \"prisma.config.ts\" \"eslint.config.mjs\" \"**/*.md\"",
-    "start": "pnpm build:packages && infisical run --env=local --path=/back -- nest start",
+    "start": "pnpm build:packages && nest start",
     "start:dev": "pnpm build:packages && infisical run --env=local --path=/back -- nest start --watch",
     "start:debug": "pnpm build:packages && infisical run --env=local --path=/back -- nest start --debug --watch",
     "start:prod": "node dist/main",

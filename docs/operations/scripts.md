@@ -5,7 +5,8 @@ Fuente: `package.json`.
 | Comando                                 | Descripción                                                                          |
 | --------------------------------------- | ------------------------------------------------------------------------------------ |
 | `pnpm start:dev`                        | Hot reload; inyecta secretos de Infisical (`local`, `/back`)                         |
-| `pnpm build` / `pnpm start:prod`        | Compilar / producción (sin CLI de Infisical; Railway y CI usan su propio entorno)    |
+| `pnpm start`                            | Compila los paquetes y arranca Nest, sin CLI de Infisical                            |
+| `pnpm build` / `pnpm start:prod`        | Compilar / `node dist/main` (Railway usa `startCommand`: `pnpm start:prod`)          |
 | `pnpm lint`                             | ESLint (incluye `no-restricted-imports` de barrels)                                  |
 | `pnpm test`                             | Unit (Jest, `src/**/*.spec.ts`)                                                      |
 | `pnpm test:e2e`                         | E2E: health, auth, users, notifications, finance, intelligence                       |
