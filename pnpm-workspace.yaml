@@ -23,10 +23,17 @@ minimumReleaseAgeExclude:
   - '@sentry/server-utils@11.8.0'
 overrides:
   axios: 1.20.0
-  js-yaml@5: 5.2.2
-  fast-uri: 3.1.8
+  js-yaml@5: 5.4.1
+  fast-uri: 3.1.9
+  fast-xml-parser: 5.12.1
   deepmerge-ts: ">=8.0.0"
   effect: 3.22.5
   follow-redirects: 1.16.3
   mysql2: ">=3.22.0"
   multer: 2.5.0
+  # Audit de dependencias de producción: parches sin cambio de major.
+  cross-spawn: 7.1.0
+  engine.io: 6.6.12
+  terser: 5.51.3
+  websocket-driver: 0.8.2
+  ws: 8.23.0
