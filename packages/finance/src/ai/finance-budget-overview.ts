@@ -72,8 +72,11 @@ export function currentMonth(timeZone: string, now: Date): string {
   }).format(now);
 }
 
-/** Presupuestos cuyo periodo se cruza con el mes pedido, de mayor a menor uso. */
-export function filterBudgetsForMonth({
+/**
+ * Filas del mes pedido, ya recortadas a lo que pinta la web y ordenadas por uso
+ * de mayor a menor. Un presupuesto entra si su periodo se cruza con el mes.
+ */
+export function budgetRowsForMonth({
   budgets,
   month,
   baseCurrency,
@@ -193,7 +196,7 @@ export async function executeBudgetOverview({
   return {
     month: resolvedMonth,
     baseCurrency,
-    budgets: filterBudgetsForMonth({
+    budgets: budgetRowsForMonth({
       budgets,
       month: resolvedMonth,
       baseCurrency,

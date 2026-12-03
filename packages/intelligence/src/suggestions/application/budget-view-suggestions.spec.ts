@@ -1,7 +1,7 @@
 import {
   formatPercentLabel,
+  parseBudgetUsage,
   planBudgetSuggestions,
-  readBudgetUsage,
   type BudgetUsageSnapshot,
 } from './budget-view-suggestions';
 
@@ -20,10 +20,10 @@ function budget(
   };
 }
 
-describe('readBudgetUsage', () => {
+describe('parseBudgetUsage', () => {
   it('lee los presupuestos del resultado de la capacidad', () => {
     expect(
-      readBudgetUsage({
+      parseBudgetUsage({
         month: '2026-12',
         baseCurrency: 'DOP',
         budgets: [
@@ -55,15 +55,21 @@ describe('readBudgetUsage', () => {
     ]);
   });
 
-  it('descarta filas incompletas y devuelve null sin lista', () => {
-    expect(readBudgetUsage({ budgets: [{ budgetId: 'x' }] })).toEqual([]);
-    expect(readBudgetUsage({})).toBeNull();
-    expect(readBudgetUsage(null)).toBeNull();
+  it('rechaza una fila incompleta en vez de mostrar la vista vacía', () => {
+    expect(() => parseBudgetUsage({ budgets: [{ budgetId: 'x' }] })).toThrow(
+      'finance_budget_overview devolvió una forma inesperada',
+    );
   });
 
-  it('usa el umbral por defecto cuando el dato no viene', () => {
-    const [snapshot] =
-      readBudgetUsage({
+  it('rechaza un resultado sin la lista o sin el umbral de alerta', () => {
+    expect(() => parseBudgetUsage({})).toThrow(
+      'finance_budget_overview devolvió una forma inesperada',
+    );
+    expect(() => parseBudgetUsage(null)).toThrow(
+      'finance_budget_overview devolvió una forma inesperada',
+    );
+    expect(() =>
+      parseBudgetUsage({
         budgets: [
           {
             budgetId: 'budget-1',
@@ -74,9 +80,27 @@ describe('readBudgetUsage', () => {
             isOverLimit: false,
           },
         ],
-      }) ?? [];
+      }),
+    ).toThrow('finance_budget_overview devolvió una forma inesperada');
+  });
 
-    expect(snapshot?.alertThresholdPct).toBe(80);
+  it('ignora los campos que la capacidad agregue en el futuro', () => {
+    expect(
+      parseBudgetUsage({
+        budgets: [
+          {
+            budgetId: 'budget-1',
+            categoryName: 'Transporte',
+            currency: 'DOP',
+            percentUsed: 53,
+            effectiveLimit: '4000.00',
+            alertThresholdPct: 80,
+            isOverLimit: false,
+            campoNuevo: 'x',
+          },
+        ],
+      }),
+    ).toHaveLength(1);
   });
 });
 

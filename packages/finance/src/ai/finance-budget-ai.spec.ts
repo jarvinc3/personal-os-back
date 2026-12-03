@@ -3,7 +3,7 @@ import { AiCapabilityError } from '@personal-os/contracts';
 import {
   budgetOverviewDefinition,
   executeBudgetOverview,
-  filterBudgetsForMonth,
+  budgetRowsForMonth,
 } from './finance-budget-overview';
 import {
   budgetUpdateLimitDefinition,
@@ -94,7 +94,7 @@ describe('finance_budget_overview', () => {
   });
 
   it('deja fuera los presupuestos de otro periodo', () => {
-    const rows = filterBudgetsForMonth({
+    const rows = budgetRowsForMonth({
       budgets: [
         budgetRow(),
         budgetRow({
@@ -111,7 +111,7 @@ describe('finance_budget_overview', () => {
   });
 
   it('ordena de mayor a menor uso y calcula con el tope efectivo', () => {
-    const rows = filterBudgetsForMonth({
+    const rows = budgetRowsForMonth({
       budgets: [
         budgetRow({
           id: 'transporte',

@@ -2,21 +2,30 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   AI_CAPABILITY_REGISTRY,
   AiCapabilityError,
+  type AiCapabilityErrorCode,
   type AiCapabilityRegistryPort,
+  type JsonValue,
 } from '@personal-os/contracts';
 import { randomUUID } from 'node:crypto';
 import {
+  parseBudgetUsage,
   planBudgetSuggestions,
-  readBudgetUsage,
   type PlannedBudgetSuggestion,
 } from './budget-view-suggestions';
 
 const BUDGET_OVERVIEW_CAPABILITY = 'finance_budget_overview';
 
+/** Finance apagado o sin la capacidad: la vista queda sin badges, sin error. */
+const EXPECTED_ABSENCE_CODES: ReadonlySet<AiCapabilityErrorCode> = new Set([
+  'CAPABILITY_UNAVAILABLE',
+  'CAPABILITY_NOT_FOUND',
+]);
+
 /**
  * Sugerencias de Planificación con datos reales: lee los presupuestos por la
  * capacidad pública del agente, sin importar el módulo de Finanzas y sin gastar
- * modelo. Un fallo de la capacidad deja la vista sin sugerencias, nunca en error.
+ * modelo. Solo la ausencia del módulo deja la lista vacía; un fallo de verdad se
+ * propaga para no esconderlo detrás de una vista sin sugerencias.
  */
 @Injectable()
 export class BudgetViewSuggestionPlanner {
@@ -28,9 +37,16 @@ export class BudgetViewSuggestionPlanner {
   ) {}
 
   async plan(userId: string): Promise<PlannedBudgetSuggestion[]> {
-    let overview: unknown;
+    const overview = await this.readOverview(userId);
+    if (!overview) {
+      return [];
+    }
+    return planBudgetSuggestions(parseBudgetUsage(overview));
+  }
+
+  private async readOverview(userId: string): Promise<JsonValue | null> {
     try {
-      overview = await this.capabilities.execute(
+      return await this.capabilities.execute(
         {
           userId,
           invocationId: randomUUID(),
@@ -40,16 +56,17 @@ export class BudgetViewSuggestionPlanner {
         {},
       );
     } catch (error) {
-      this.logBudgetFailure(error);
-      return [];
+      if (!isExpectedAbsence(error)) {
+        throw error;
+      }
+      this.logger.warn(`Sin sugerencias de presupuesto: ${error.code}`);
+      return null;
     }
-    const usage = readBudgetUsage(overview);
-    return usage ? planBudgetSuggestions(usage) : [];
   }
+}
 
-  private logBudgetFailure(error: unknown): void {
-    const code =
-      error instanceof AiCapabilityError ? error.code : 'UNKNOWN_ERROR';
-    this.logger.warn(`Sin sugerencias de presupuesto: ${code}`);
-  }
+function isExpectedAbsence(error: unknown): error is AiCapabilityError {
+  return (
+    error instanceof AiCapabilityError && EXPECTED_ABSENCE_CODES.has(error.code)
+  );
 }

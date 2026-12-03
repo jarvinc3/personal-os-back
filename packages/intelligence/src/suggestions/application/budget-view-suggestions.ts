@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { MAX_VIEW_SUGGESTIONS } from './view-suggestion-limits';
 
 export const VIEW_SUGGESTION_BADGE_KIND = {
@@ -35,51 +36,35 @@ export type PlannedBudgetSuggestion = {
   badge: ViewSuggestionBadge;
 };
 
-const DEFAULT_ALERT_THRESHOLD_PCT = 80;
 const PERCENT_LABEL_DECIMALS = 1;
 
+const BUDGET_USAGE_SCHEMA = z.object({
+  budgetId: z.string().min(1),
+  categoryName: z.string().min(1),
+  currency: z.string().min(1),
+  percentUsed: z.number(),
+  effectiveLimit: z.string().min(1),
+  alertThresholdPct: z.number(),
+  isOverLimit: z.boolean(),
+});
+
+const BUDGET_OVERVIEW_SCHEMA = z.object({
+  budgets: z.array(BUDGET_USAGE_SCHEMA),
+});
+
 /**
- * Lee el resultado de la capacidad de presupuestos sin confiar en su forma: el
- * registry devuelve JSON y acá se recorta a los campos que usa la sugerencia.
+ * Tipa el resultado de la capacidad de presupuestos. La capacidad ya validó su
+ * salida; una forma distinta es un contrato roto y se avisa en vez de mostrar la
+ * vista sin sugerencias como si no hubiera presupuestos.
  */
-export function readBudgetUsage(value: unknown): BudgetUsageSnapshot[] | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return null;
+export function parseBudgetUsage(value: unknown): BudgetUsageSnapshot[] {
+  const parsed = BUDGET_OVERVIEW_SCHEMA.safeParse(value);
+  if (!parsed.success) {
+    throw new Error(
+      `finance_budget_overview devolvió una forma inesperada: ${parsed.error.message}`,
+    );
   }
-  const budgets = (value as { budgets?: unknown }).budgets;
-  if (!Array.isArray(budgets)) {
-    return null;
-  }
-  return budgets.flatMap((budget) => {
-    if (!budget || typeof budget !== 'object' || Array.isArray(budget)) {
-      return [];
-    }
-    const row = budget as Record<string, unknown>;
-    if (
-      typeof row.budgetId !== 'string' ||
-      typeof row.categoryName !== 'string' ||
-      typeof row.currency !== 'string' ||
-      typeof row.percentUsed !== 'number' ||
-      typeof row.effectiveLimit !== 'string' ||
-      typeof row.isOverLimit !== 'boolean'
-    ) {
-      return [];
-    }
-    return [
-      {
-        budgetId: row.budgetId,
-        categoryName: row.categoryName,
-        currency: row.currency,
-        percentUsed: row.percentUsed,
-        effectiveLimit: row.effectiveLimit,
-        alertThresholdPct:
-          typeof row.alertThresholdPct === 'number'
-            ? row.alertThresholdPct
-            : DEFAULT_ALERT_THRESHOLD_PCT,
-        isOverLimit: row.isOverLimit,
-      },
-    ];
-  });
+  return parsed.data.budgets;
 }
 
 /**

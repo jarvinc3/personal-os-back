@@ -157,37 +157,94 @@ export async function executeBudgetUpdateLimit({
     userId,
     budgetId: input.budgetId,
   });
-  const [baseCurrency, limit] = await Promise.all([
-    facade.getBaseCurrency(userId),
-    Promise.resolve(toMoney(current.amountLimit)),
-  ]);
-  if (baseCurrency !== input.currency) {
-    throw new AiCapabilityError(
-      'BUDGET_CURRENCY_MISMATCH',
-      `The budget uses ${baseCurrency} and the action proposed ${input.currency}`,
-      { budgetId: input.budgetId },
-    );
-  }
-  if (!limit.equals(toMoney(input.currentLimit))) {
-    throw new AiCapabilityError(
-      'BUDGET_LIMIT_CHANGED',
-      `The budget limit is ${limit.toFixed(2)}, not ${input.currentLimit}`,
-      { budgetId: input.budgetId },
-    );
-  }
+  const baseCurrency = await facade.getBaseCurrency(userId);
+  assertBudgetCurrency({
+    baseCurrency,
+    proposedCurrency: input.currency,
+    budgetId: input.budgetId,
+  });
+  assertLimitUnchanged({
+    storedLimit: current.amountLimit,
+    proposedCurrentLimit: input.currentLimit,
+    budgetId: input.budgetId,
+  });
 
   const updated = await facade.updateBudget(userId, input.budgetId, {
     // El DTO de presupuestos del API público recibe el tope como número; el
     // valor ya viene validado con dos decimales y no pasa por aritmética.
     amountLimit: toMoney(input.proposedLimit).toNumber(),
   });
+  return updateLimitOutput({
+    updated,
+    baseCurrency,
+    previousLimit: current.amountLimit,
+    fallbackCategoryName: input.categoryName,
+  });
+}
+
+/** El presupuesto guarda montos en la moneda base del usuario. */
+function assertBudgetCurrency({
+  baseCurrency,
+  proposedCurrency,
+  budgetId,
+}: {
+  baseCurrency: string;
+  proposedCurrency: string;
+  budgetId: string;
+}): void {
+  if (baseCurrency === proposedCurrency) {
+    return;
+  }
+  throw new AiCapabilityError(
+    'BUDGET_CURRENCY_MISMATCH',
+    `The budget uses ${baseCurrency} and the action proposed ${proposedCurrency}`,
+    { budgetId },
+  );
+}
+
+/**
+ * El usuario confirmó una tarjeta con un tope concreto. Si el presupuesto ya
+ * cambió, el cambio confirmado dejaría de corresponder con lo que vio.
+ */
+function assertLimitUnchanged({
+  storedLimit,
+  proposedCurrentLimit,
+  budgetId,
+}: {
+  storedLimit: string;
+  proposedCurrentLimit: string;
+  budgetId: string;
+}): void {
+  const limit = toMoney(storedLimit);
+  if (limit.equals(toMoney(proposedCurrentLimit))) {
+    return;
+  }
+  throw new AiCapabilityError(
+    'BUDGET_LIMIT_CHANGED',
+    `The budget limit is ${limit.toFixed(2)}, not ${proposedCurrentLimit}`,
+    { budgetId },
+  );
+}
+
+function updateLimitOutput({
+  updated,
+  baseCurrency,
+  previousLimit,
+  fallbackCategoryName,
+}: {
+  updated: Awaited<ReturnType<FinanceFacade['updateBudget']>>;
+  baseCurrency: string;
+  previousLimit: string;
+  fallbackCategoryName: string;
+}): JsonObject {
   const spent = toMoney(updated.amountSpent);
   const newLimit = toMoney(updated.amountLimit);
   return {
     budgetId: updated.id,
-    categoryName: updated.category?.name ?? updated.name ?? input.categoryName,
+    categoryName:
+      updated.category?.name ?? updated.name ?? fallbackCategoryName,
     currency: baseCurrency,
-    previousLimit: limit.toFixed(2),
+    previousLimit: toMoney(previousLimit).toFixed(2),
     limitAmount: newLimit.toFixed(2),
     spentAmount: spent.toFixed(2),
     percentUsed: newLimit.isZero()
