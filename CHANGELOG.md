@@ -2,7 +2,7 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
-## Unreleased — 0.100.0
+## [0.100.1] - 2026-12-03
 
 ### Agregado
 
@@ -13,6 +13,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [Se
 ### Corregido
 
 - El stream del chat ya no se corta sin evento. El tope de 30 s del PR #490 mataba el `POST /intelligence/conversations/:id/messages` con `stream: true` a mitad de respuesta: el interceptor lanzaba `RequestTimeoutException`, el filtro destruía el socket porque las cabeceras SSE ya viajaban y el cliente mostraba «No se pudo completar la respuesta». Ahora el plazo del turno lo administra el controlador (45 s), el tope de la ruta sube a 60 s y al vencer llega `error` con `code: TURN_TIMEOUT` antes de cerrar; el turno sigue en segundo plano y el reintento devuelve lo guardado. Un fallo del proveedor (429, 402, enfriamiento, timeout) llega como `PROVIDER_UNAVAILABLE`, no como socket cortado, y un comentario `: keep-alive` cada 15 s mantiene viva la conexión.
+- Un fallo del proveedor de IA ya no se informa como error interno. Un timeout del proveedor o un rechazo no reintentable (402, 401) salía del adaptador del agente como error crudo y el stream lo anunciaba como `INTERNAL`; ahora el adaptador lo traduce a servicio no disponible, así que llega como `error` con `code: PROVIDER_UNAVAILABLE` y el mensaje en español, igual que un 429 o un enfriamiento. La cancelación del cliente se propaga sin cambios.
+- El cierre con evento es una garantía del controlador: si el turno termina y ninguna capa escribió `done`, el controlador lo escribe con la respuesta guardada antes de cerrar el socket, así que el cliente nunca recibe una conexión cerrada sin evento final.
 
 ### Cambiado
 
@@ -268,6 +270,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [Se
 - La documentación de AI-4 refleja el umbral GLOBAL aprobado (2/3 y mínimo configurable sin atajo por rol), el esquema implementado y el estado real de los tickets y PRs (#207).
 - En dev, el CORS de la API y del gateway de notificaciones acepta los previews de rama de Vercel mediante `CORS_ORIGIN_PATTERNS`, una lista de patrones anclados que en production no se acepta. `CORS_ORIGIN` y su primer valor para armar enlaces no cambian, y un origen no permitido responde sin cabeceras CORS en vez de 500 (#222).
 - #309: el exportador valida la fecha real del nombre de ronda, exige todos los IDs actuales y neutraliza fórmulas en CSV; no acepta celdas con fórmulas.
+
+### Seguridad
+
+- El audit de dependencias de producción vuelve a pasar el gate del CI. `pnpm audit --prod --audit-level=high` fallaba por `websocket-driver` (crítico y alto), `cross-spawn` (crítico), y `ws` y `engine.io` (altos), todos transitivos. Se fijan con overrides a `websocket-driver` 0.8.2, `cross-spawn` 7.1.0, `ws` 8.23.0 y `engine.io` 6.6.12, y se suben `fast-uri` 3.1.9, `fast-xml-parser` 5.12.1, `js-yaml` 5.4.1 y `terser` 5.51.3: parches sin cambio de major y sin tocar el código de la aplicación. Quedan cuatro avisos moderados de `glob` y `minimatch` que exigen un cambio de major y se resolverán cuando sus consumidores lo admitan.
 
 ## [0.55.3] - 2026-10-24
 
