@@ -13,4 +13,22 @@
 
 No acepta `userId` en argumentos. Finance deriva el usuario de `AiExecutionContext` autenticado. No se escriben movimientos ni otros datos de dominio.
 
-**Código y pruebas:** `packages/finance/src/ai/finance-ai-capabilities.ts` y `finance-ai-capabilities.spec.ts`.
+## `finance_budget_overview`
+
+- Efecto: `READ`.
+- Entrada: `month` opcional en formato `AAAA-MM`; sin él usa el mes actual de `users.timezone`.
+- Resultado: `month`, `baseCurrency` y `budgets[]` con `budgetId`, `categoryName`, `currency`, `spentAmount`, `limitAmount`, `effectiveLimit`, `percentUsed`, `isOverLimit`, `alertThresholdPct`, `periodStart` y `periodEnd`, ordenados de mayor a menor uso.
+- Fuente: `FinanceFacade.listBudgets` (gasto calculado de los movimientos del periodo) y la moneda base del usuario. `effectiveLimit` incluye el arrastre.
+- Montos como cadenas con dos decimales; `percentUsed` es un número (razón, no dinero).
+- Sin presupuestos devuelve `budgets: []`.
+
+## `finance_budget_update_limit`
+
+- Efecto: `WRITE` con `actionPolicy: CONFIRM_REQUIRED`. Nunca se ejecuta dentro del turno: lo propone el agente y lo confirma el usuario.
+- Entrada validada: `budgetId`, `categoryName`, `currency`, `spentAmount`, `currentLimit`, `proposedLimit`, `periodStart`, `periodEnd` y `reason`. `proposedLimit` debe ser mayor que cero y distinto de `currentLimit`.
+- Al confirmar, vuelve a leer el presupuesto por `FinanceFacade.getBudget` y rechaza con `BUDGET_NOT_FOUND`, `BUDGET_CURRENCY_MISMATCH` (la moneda propuesta no es la base) o `BUDGET_LIMIT_CHANGED` (el tope vigente ya no es el que mostró la tarjeta). Solo entonces llama a `FinanceFacade.updateBudget` con `{ amountLimit }`.
+- Resultado: `budgetId`, `categoryName`, `currency`, `previousLimit`, `limitAmount`, `spentAmount`, `percentUsed`, `periodStart` y `periodEnd`.
+
+El detalle de la propuesta y de la tarjeta que pinta el cliente está en [budget-chat.md](../../intelligence/capabilities/budget-chat.md).
+
+**Código y pruebas:** `packages/finance/src/ai/finance-ai-capabilities.ts`, `finance-budget-overview.ts`, `finance-budget-update-limit.ts` y `finance-budget-ai.spec.ts`.

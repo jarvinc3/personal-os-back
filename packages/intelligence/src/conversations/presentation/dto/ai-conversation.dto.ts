@@ -103,6 +103,13 @@ export class AiConversationMessageDto {
 
   @ApiProperty()
   createdAt!: Date;
+
+  @ApiPropertyOptional({
+    type: () => [AiConversationActionDto],
+    description:
+      'Propuestas del agente creadas durante ese turno, con su estado vigente',
+  })
+  actions?: AiConversationActionDto[];
 }
 
 export class AiConversationSummaryDto {

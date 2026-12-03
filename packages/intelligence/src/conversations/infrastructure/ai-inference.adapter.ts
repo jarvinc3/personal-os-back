@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type {
   AiConversationCompletion,
   AiConversationInferencePort,
@@ -57,6 +57,21 @@ function toAgentCompletion(
   };
 }
 
+/**
+ * Un fallo del proveedor no es un error interno del servidor: el turno se puede
+ * reintentar más tarde y la web lo anuncia como `PROVIDER_UNAVAILABLE`. La
+ * cancelación del cliente se propaga tal cual para no reportar un fallo ajeno
+ * a la inferencia.
+ */
+function providerFailure(error: unknown, signal?: AbortSignal): Error {
+  if (signal?.aborted && error instanceof Error) {
+    return error;
+  }
+  return new ServiceUnavailableException('El proveedor de IA no respondió', {
+    cause: error,
+  });
+}
+
 @Injectable()
 export class AiInferenceAdapter implements AiConversationInferencePort {
   constructor(private readonly inference: AiService) {}
@@ -65,12 +80,16 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
     messages: readonly AiConversationMessage[],
     tools?: readonly AiToolSpec[],
   ): Promise<AiConversationCompletion> {
-    const completion = await this.inference.chatComplete(
-      messages as ChatMessage[],
-      undefined,
-      toProviderTools(tools),
-    );
-    return toAgentCompletion(completion);
+    try {
+      const completion = await this.inference.chatComplete(
+        messages as ChatMessage[],
+        undefined,
+        toProviderTools(tools),
+      );
+      return toAgentCompletion(completion);
+    } catch (error) {
+      throw providerFailure(error);
+    }
   }
 
   async stream({
@@ -80,14 +99,18 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
     onContent,
     onReset,
   }: AiConversationStreamRequest): Promise<AiConversationCompletion> {
-    const completion = await this.inference.chatStream({
-      messages: messages as ChatMessage[],
-      tools: toProviderTools(tools),
-      signal,
-      onContent,
-      onReset,
-    });
-    return toAgentCompletion(completion);
+    try {
+      const completion = await this.inference.chatStream({
+        messages: messages as ChatMessage[],
+        tools: toProviderTools(tools),
+        signal,
+        onContent,
+        onReset,
+      });
+      return toAgentCompletion(completion);
+    } catch (error) {
+      throw providerFailure(error, signal);
+    }
   }
 
   async summarize(messages: readonly AiConversationMessage[]): Promise<string> {

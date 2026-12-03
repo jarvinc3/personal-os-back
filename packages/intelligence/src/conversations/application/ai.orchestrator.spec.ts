@@ -68,6 +68,7 @@ function setup() {
   };
   const actions = {
     propose: jest.fn(),
+    listForConversation: jest.fn().mockResolvedValue([]),
   };
   const service = new AiOrchestrator(
     store as unknown as AiConversationStore,
@@ -154,6 +155,92 @@ describe('AiOrchestrator', () => {
     ).rejects.toThrow('no existe o no pertenece');
     expect(store.setInvocationContext).not.toHaveBeenCalled();
     expect(store.append).not.toHaveBeenCalled();
+  });
+
+  it('no re-clasifica una conversación que ya tiene contexto', async () => {
+    const { service, store, assembler, inference, conversation } = setup();
+    conversation.invocationContext = {
+      route: '/finance/planning',
+      view: 'planning',
+    } as never;
+    inference.complete.mockResolvedValue({
+      content: 'Listo',
+      toolCalls: [],
+      provider: 'Groq',
+      model: 'model-1',
+    });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'sigo aquí',
+      context: { route: '/finance/transactions', view: 'transactions' },
+    });
+
+    expect(store.setInvocationContext).not.toHaveBeenCalled();
+    expect(assembler.assemble).toHaveBeenCalledWith(
+      expect.objectContaining({
+        invocationContext: { route: '/finance/planning', view: 'planning' },
+      }),
+    );
+  });
+
+  it('inyecta al agente la entidad ya resuelta', async () => {
+    const { service, assembler, inference } = setup();
+    inference.complete.mockResolvedValue({
+      content: 'Listo',
+      toolCalls: [],
+      provider: 'Groq',
+      model: 'model-1',
+    });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: '¿cómo va esto?',
+      context: {
+        route: '/finance/planning',
+        entityRef: {
+          type: 'budget',
+          id: '00000000-0000-4000-8000-000000000003',
+        },
+      },
+    });
+
+    expect(assembler.assemble).toHaveBeenCalledWith(
+      expect.objectContaining({ entity: { id: 'entity-1' } }),
+    );
+  });
+
+  it('sigue el turno cuando la entidad guardada ya no existe', async () => {
+    const { service, store, assembler, capabilities, inference, conversation } =
+      setup();
+    conversation.invocationContext = {
+      route: '/finance/planning',
+      entityRef: {
+        type: 'budget',
+        id: '00000000-0000-4000-8000-000000000004',
+      },
+    } as never;
+    capabilities.resolveEntity!.mockResolvedValue(null);
+    inference.complete.mockResolvedValue({
+      content: 'Listo',
+      toolCalls: [],
+      provider: 'Groq',
+      model: 'model-1',
+    });
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: '¿cómo va esto?',
+      }),
+    ).resolves.toMatchObject({ answer: 'Listo' });
+    expect(assembler.assemble).toHaveBeenCalledWith(
+      expect.objectContaining({ entity: null }),
+    );
+    expect(store.setInvocationContext).not.toHaveBeenCalled();
   });
 
   it('descubre capacidades READ, ejecuta una herramienta y devuelve datos reales', async () => {
@@ -403,6 +490,63 @@ describe('AiOrchestrator', () => {
       'chunk',
       'done',
     ]);
+  });
+
+  it('devuelve las propuestas del turno al reintentar, para no perder la card', async () => {
+    const { service, store, actions, conversation } = setup();
+    const createdAt = new Date('2026-12-02T21:57:20Z');
+    conversation.messages = [
+      {
+        role: 'user',
+        content: '¿Cómo voy?',
+        createdAt: new Date('2026-12-02T21:57:10Z'),
+      },
+      { role: 'assistant', content: 'Vas al 117 %.', createdAt },
+    ] as never;
+    store.findTurn.mockResolvedValue({
+      user: {
+        id: 'message-user',
+        role: 'user',
+        content: '¿Cómo voy?',
+        clientMessageId: 'turn-1',
+        provider: null,
+        model: null,
+        createdAt,
+      },
+      assistant: {
+        id: 'message-assistant',
+        role: 'assistant',
+        content: 'Vas al 117 %.',
+        clientMessageId: 'turn-1',
+        provider: 'Groq',
+        model: 'model-1',
+        createdAt,
+      },
+    });
+    actions.listForConversation.mockResolvedValue([
+      {
+        id: 'action-1',
+        actionType: 'finance_budget_update_limit',
+        targetModule: 'finance',
+        policy: 'CONFIRM_REQUIRED',
+        status: 'PENDING',
+        outcome: 'PENDING_CONFIRMATION',
+        payload: { budgetId: 'budget-1' },
+        result: null,
+        createdAt: new Date('2026-12-02T21:57:12Z'),
+      },
+    ]);
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: '¿Cómo voy?',
+        clientMessageId: 'turn-1',
+      }),
+    ).resolves.toMatchObject({
+      actions: [{ id: 'action-1', status: 'PENDING' }],
+    });
   });
 
   it('retries a failed turn without appending the user message twice', async () => {

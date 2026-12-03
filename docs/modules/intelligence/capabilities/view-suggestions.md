@@ -19,11 +19,25 @@ Recurso propio de sugerencias cortas para la vista actual del usuario. No reutil
 
 La caché no revive un descarte: la clave de la sugerencia es el SHA-256 de la etiqueta normalizada (sin mayúsculas ni espacios repetidos), el descarte cambia la fila a `DISMISSED` y la conserva, y una regeneración con la misma etiqueta no crea una fila nueva. Para no dejar la respuesta en error, la inserción usa `createMany` con `skipDuplicates` sobre la clave única de usuario, ruta, vista y sugerencia, y después se releen las activas guardadas: dos peticiones simultáneas con la caché vencida comparten el mismo resultado y la lista nunca supera tres. La consulta de claves descartadas se acota a 1000 por vista y usa el índice único, así que el costo no crece con el historial. Una sugerencia vencida que seguía activa se borra al regenerar la vista.
 
+## Sugerencias con datos reales (Planificación)
+
+En `/finance/planning` la sugerencia no la escribe el modelo: sale de los presupuestos reales del usuario, leídos con la capacidad `finance_budget_overview`. No consume cupo, ritmo ni costo.
+
+1. Por cada presupuesto con `percentUsed` mayor o igual a su `alertThresholdPct` (80 % por defecto) o sobre el tope, se crea una sugerencia `budget_usage` con `label` («Alimentación 117%») y `badge` estructurado (`kind`, `categoryName`, `percentUsed`, `limit`, `currency`). Se ordenan de mayor a menor porcentaje.
+2. La primera suma además una sugerencia `budget_limit` con el tope vigente («Tope RD$ 6,500» al pintarlo).
+3. El máximo sigue siendo tres sugerencias.
+4. La clave de descarte es `budget_usage:<budgetId>` o `budget_limit:<budgetId>`, estable por categoría y tipo: el descarte sobrevive a que cambien el porcentaje, el tope o la etiqueta.
+5. Las filas nuevas se guardan para que cada sugerencia tenga su id y se pueda descartar. La etiqueta y el badge se derivan del presupuesto vigente en cada lectura, así que no envejecen; la fila dura 24 h y las que ya no corresponden a un presupuesto en alerta se borran.
+6. Sin presupuestos en alerta o sin Finance disponible, la respuesta es `{ "suggestions": [] }` sin error y con un aviso en el log. No se llama al modelo.
+7. `action` va `null`: el cambio de tope se propone desde el chat, no desde el chip. Tocar el chip solo precarga el prompt.
+
+La forma exacta del `badge` para la web está en [budget-chat.md](budget-chat.md#sugerencias-por-vista-con-dato-real).
+
 ## Acciones propuestas (AI-10)
 
 Cada sugerencia puede traer `action` con el `actionType` y los argumentos de una capacidad `WRITE` con política `CONFIRM_REQUIRED`. Al guardar la sugerencia se crea la propuesta `AiAction` con `originType: AGENT_SUGGESTION`; la web la confirma con el endpoint de acciones existente y nunca se aplica sola. Descartar la sugerencia o vencer su caché cancela la propuesta pendiente.
 
-El gateway solo ofrece al modelo las capacidades `WRITE` con confirmación. Una acción con argumentos inválidos, con una capacidad de lectura o con política distinta se descarta y la sugerencia queda sin acción. Hoy el producto no registra capacidades `WRITE`, así que `action` será `null` hasta que exista una.
+El gateway solo ofrece al modelo las capacidades `WRITE` con confirmación. Una acción con argumentos inválidos, con una capacidad de lectura o con política distinta se descarta y la sugerencia queda sin acción. Con `finance_budget_update_limit` ya existe una capacidad confirmable; en Planificación igual se omite porque su chip no propone cambios.
 
 ## Límites y costo
 

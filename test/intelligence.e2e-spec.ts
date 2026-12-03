@@ -290,6 +290,7 @@ describe('Intelligence API (e2e)', () => {
   };
   const actions = {
     listForUser: jest.fn().mockResolvedValue([actionRecord]),
+    listForConversation: jest.fn().mockResolvedValue([]),
     confirm: jest
       .fn()
       .mockImplementation((userId: string, id: string) =>

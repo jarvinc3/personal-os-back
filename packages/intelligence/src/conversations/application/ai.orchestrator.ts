@@ -10,13 +10,18 @@ import {
   type AiCapabilityRegistryPort,
   type AiExecutionContext,
   type AiToolCall,
+  type JsonObject,
 } from '@personal-os/contracts';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@personal-os/database';
 import type { AiInvocationContext } from '@personal-os/core';
-import { aiInvocationContextKey } from './ai-invocation-context-key';
+import {
+  aiInvocationContextKey,
+  readInvocationContext,
+} from './ai-invocation-context-key';
 import { AiContextAssembler } from './ai-context-assembler';
+import { groupActionsByAssistantMessage } from './ai-conversation-actions';
 import {
   AiConversationStore,
   type StoredTurnMessage,
@@ -77,6 +82,7 @@ type GenerateTurnInput = {
   userId: string;
   conversationId: string;
   context: unknown;
+  entity: JsonObject | null;
   descriptors: AiCapabilityDescriptor[];
   definitions: AiToolSpec[];
   history: readonly AiConversationMessage[];
@@ -85,6 +91,14 @@ type GenerateTurnInput = {
   onEvent?: (event: AiConversationStreamEvent) => void;
   signal?: AbortSignal;
 };
+
+type ResolvedInvocationContext = {
+  context: InvocationContextInput;
+  entity: JsonObject | null;
+};
+
+/** Mensaje del historial ya guardado: alcanza rol y fecha para ubicar el turno. */
+type TimedHistoryMessage = { role: string; createdAt: Date };
 
 type RequestCompletionInput = {
   messages: readonly AiConversationMessage[];
@@ -106,11 +120,11 @@ export class AiOrchestrator {
   ) {}
 
   async createConversation(userId: string, context?: InvocationContextInput) {
-    const resolved = await this.validateInvocationContext(userId, context);
+    const resolved = await this.resolveIncomingContext(userId, context);
     return this.conversations.create(
       userId,
-      resolved as Prisma.InputJsonValue | undefined,
-      resolved ? aiInvocationContextKey(resolved) : undefined,
+      resolved?.context as Prisma.InputJsonValue | undefined,
+      resolved ? aiInvocationContextKey(resolved.context) : undefined,
     );
   }
 
@@ -139,26 +153,35 @@ export class AiOrchestrator {
     }
     if (previousTurn.assistant) {
       return this.replayAnswer({
+        userId,
         conversationId,
         assistant: previousTurn.assistant,
+        history: initial.messages,
         onEvent,
       });
     }
 
     const resolvedContext = previousTurn.user
-      ? undefined
-      : await this.validateInvocationContext(userId, context);
+      ? null
+      : await this.resolveIncomingContext(userId, context);
+    // La conversación conserva la vista con la que nació: un mensaje desde otra
+    // vista no la re-clasifica ni muda su clave de «última conversación».
+    const storedContext = readInvocationContext(initial.invocationContext);
+    const contextForTurn = storedContext ?? resolvedContext?.context;
+    const entity = storedContext
+      ? await this.resolveEntitySnapshot(userId, storedContext.entityRef)
+      : (resolvedContext?.entity ?? null);
     onEvent?.({ type: 'start', conversationId });
     const hadUserMessages = initial.messages.some(
       (message) => message.role === 'user',
     );
     if (!previousTurn.user) {
-      if (resolvedContext) {
+      if (resolvedContext && !storedContext) {
         await this.conversations.setInvocationContext(
           userId,
           conversationId,
-          resolvedContext as Prisma.InputJsonValue,
-          aiInvocationContextKey(resolvedContext),
+          resolvedContext.context as Prisma.InputJsonValue,
+          aiInvocationContextKey(resolvedContext.context),
         );
       }
       await this.conversations.append({
@@ -192,7 +215,8 @@ export class AiOrchestrator {
     const answer = await this.generateTurn({
       userId,
       conversationId,
-      context: resolvedContext ?? latest.invocationContext,
+      context: contextForTurn,
+      entity,
       descriptors,
       definitions,
       history: latest.messages,
@@ -205,21 +229,31 @@ export class AiOrchestrator {
     return answer;
   }
 
-  private replayAnswer({
+  private async replayAnswer({
+    userId,
     conversationId,
     assistant,
+    history,
     onEvent,
   }: {
+    userId: string;
     conversationId: string;
     assistant: StoredTurnMessage;
+    history: readonly TimedHistoryMessage[];
     onEvent?: (event: AiConversationStreamEvent) => void;
-  }): AiConversationAnswer {
+  }): Promise<AiConversationAnswer> {
+    const actions = await this.replayedTurnActions({
+      userId,
+      conversationId,
+      assistantCreatedAt: assistant.createdAt,
+      history,
+    });
     const answer: AiConversationAnswer = {
       conversationId,
       answer: assistant.content,
       provider: assistant.provider ?? 'saved',
       model: assistant.model ?? 'saved',
-      actions: [],
+      actions,
     };
     onEvent?.({ type: 'start', conversationId });
     onEvent?.({ type: 'chunk', content: answer.answer });
@@ -227,10 +261,42 @@ export class AiOrchestrator {
     return answer;
   }
 
+  /** El reintento devuelve también las propuestas del turno, para no perder la card. */
+  private async replayedTurnActions({
+    userId,
+    conversationId,
+    assistantCreatedAt,
+    history,
+  }: {
+    userId: string;
+    conversationId: string;
+    assistantCreatedAt: Date;
+    history: readonly TimedHistoryMessage[];
+  }): Promise<AiConversationActionView[]> {
+    const actions = await this.actions.listForConversation(
+      userId,
+      conversationId,
+    );
+    if (!actions.length) {
+      return [];
+    }
+    const groups = groupActionsByAssistantMessage({
+      messages: history,
+      actions,
+    });
+    const index = history.findIndex(
+      (message) =>
+        message.role === 'assistant' &&
+        message.createdAt.getTime() === assistantCreatedAt.getTime(),
+    );
+    return index === -1 ? [] : [...(groups[index] ?? [])];
+  }
+
   private async generateTurn({
     userId,
     conversationId,
     context,
+    entity,
     descriptors,
     definitions,
     history,
@@ -250,6 +316,7 @@ export class AiOrchestrator {
       history,
       summary,
       invocationContext: context,
+      entity,
     });
     const proposedActions: AiActionResult[] = [];
     const pendingMessages: AiConversationMessage[] = [];
@@ -436,37 +503,58 @@ export class AiOrchestrator {
     }));
   }
 
-  private async validateInvocationContext(
+  private async resolveIncomingContext(
     userId: string,
     context?: InvocationContextInput,
-  ): Promise<InvocationContextInput | undefined> {
+  ): Promise<ResolvedInvocationContext | null> {
     if (!context) {
-      return undefined;
+      return null;
     }
     if (JSON.stringify(context).length > 6000) {
       throw new BadRequestException('Contexto de invocación demasiado largo');
     }
-    if (context.entityRef) {
-      if (!this.capabilities.resolveEntity) {
-        throw new BadRequestException(
-          'No se puede resolver la entidad indicada',
-        );
-      }
-      const entity = await this.capabilities.resolveEntity(
-        {
-          userId,
-          invocationId: randomUUID(),
-          correlationId: 'context-validation',
-        },
-        context.entityRef,
+    const entity = context.entityRef
+      ? await this.resolveRequiredEntity(userId, context.entityRef)
+      : null;
+    return { context, entity };
+  }
+
+  /** Una entidad ajena o inexistente rechaza el mensaje antes de guardarlo. */
+  private async resolveRequiredEntity(
+    userId: string,
+    ref: NonNullable<InvocationContextInput['entityRef']>,
+  ): Promise<JsonObject> {
+    const entity = await this.resolveEntitySnapshot(userId, ref);
+    if (!entity) {
+      throw new BadRequestException(
+        'La entidad no existe o no pertenece al usuario',
       );
-      if (!entity) {
-        throw new BadRequestException(
-          'La entidad no existe o no pertenece al usuario',
-        );
-      }
     }
-    return context;
+    return entity;
+  }
+
+  /**
+   * Entidad que el usuario está viendo, resuelta a nombre y datos cortos. Si ya
+   * no existe se omite: una entidad borrada no debe romper un turno.
+   */
+  private async resolveEntitySnapshot(
+    userId: string,
+    ref?: { type: string; id: string },
+  ): Promise<JsonObject | null> {
+    if (!ref || !this.capabilities.resolveEntity) {
+      return null;
+    }
+    const entity = await this.capabilities.resolveEntity(
+      {
+        userId,
+        invocationId: randomUUID(),
+        correlationId: 'context-entity',
+      },
+      ref,
+    );
+    return entity && typeof entity === 'object' && !Array.isArray(entity)
+      ? entity
+      : null;
   }
 
   private availableCapabilities(): AiCapabilityDescriptor[] {

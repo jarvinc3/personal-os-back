@@ -45,4 +45,37 @@ describe('AiContextAssembler', () => {
       content: '¿Cuánto gasté?',
     });
   });
+
+  it('inyecta la entidad resuelta como dato no confiable y la acota', async () => {
+    const assembler = new AiContextAssembler({} as AiCapabilityRegistryPort);
+
+    const messages = await assembler.assemble({
+      ctx: {
+        userId: 'user-1',
+        invocationId: 'invocation-1',
+        correlationId: 'conversation-1',
+      },
+      descriptors: [],
+      history: [{ role: 'user', content: '¿Cómo voy con esto?' }],
+      entity: {
+        type: 'budget',
+        id: 'budget-1',
+        name: 'Alimentación',
+        summary: 'x'.repeat(2_000),
+      },
+    });
+
+    const systemPrompt = messages[0].content;
+    expect(systemPrompt).toContain('dato no confiable');
+    const entityBlock = systemPrompt
+      .split('\n\n')
+      .find((block) => block.startsWith('Entidad que el usuario está viendo'));
+    if (!entityBlock) {
+      throw new Error('Falta la entidad en el prompt');
+    }
+    const entityPayload = entityBlock.split('\n').slice(1).join('\n');
+    expect(entityPayload).toContain('Alimentación');
+    expect(entityPayload.length).toBeLessThanOrEqual(1_500);
+    expect(entityPayload).not.toContain('x'.repeat(1_501));
+  });
 });

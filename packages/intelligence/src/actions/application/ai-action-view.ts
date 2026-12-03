@@ -1,0 +1,65 @@
+import type { AiAction as StoredAiAction } from '@personal-os/database';
+
+/** Resultado que se publica para una acción ya guardada, sin volver a ejecutarla. */
+export type StoredAiActionOutcome =
+  | 'PENDING_CONFIRMATION'
+  | 'EXECUTED'
+  | 'ALREADY_EXECUTED'
+  | 'ALREADY_CLAIMED'
+  | 'FORBIDDEN'
+  | 'FAILED'
+  | 'CANCELLED';
+
+/** Acción tal como la pinta el cliente, igual en el stream y en el historial. */
+export type StoredAiActionView = {
+  id: string;
+  actionType: string;
+  targetModule: string;
+  policy: StoredAiAction['policy'];
+  status: StoredAiAction['status'];
+  outcome: StoredAiActionOutcome;
+  payload: Record<string, unknown>;
+  result: Record<string, unknown> | null;
+  createdAt: Date;
+};
+
+export function storedActionView(action: StoredAiAction): StoredAiActionView {
+  return {
+    id: action.id,
+    actionType: action.actionType,
+    targetModule: action.targetModule,
+    policy: action.policy,
+    status: action.status,
+    outcome: actionOutcomeFromStatus(action.status),
+    // El payload se validó como objeto JSON al crear la propuesta y el resultado
+    // lo escribe el servicio de acciones; el DTO publica un objeto.
+    payload: action.payload as Record<string, unknown>,
+    result: action.result as Record<string, unknown> | null,
+    createdAt: action.createdAt,
+  };
+}
+
+/**
+ * Una acción guardada no tiene `outcome`: se deriva de su estado. `RUNNING` se
+ * publica como `ALREADY_CLAIMED` porque otra petición ya la tomó para ejecutarla.
+ */
+export function actionOutcomeFromStatus(
+  status: StoredAiAction['status'],
+): StoredAiActionOutcome {
+  switch (status) {
+    case 'PENDING':
+      return 'PENDING_CONFIRMATION';
+    case 'RUNNING':
+      return 'ALREADY_CLAIMED';
+    case 'SUCCESS':
+      return 'EXECUTED';
+    case 'FAILED':
+      return 'FAILED';
+    case 'CANCELLED':
+      return 'CANCELLED';
+    default: {
+      const unhandled: never = status;
+      throw new Error(`Unhandled AI action status: ${String(unhandled)}`);
+    }
+  }
+}

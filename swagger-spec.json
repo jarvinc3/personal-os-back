@@ -9377,7 +9377,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.100.0",
+    "version": "0.100.1",
     "contact": {}
   },
   "tags": [
@@ -12949,6 +12949,74 @@
           "hasMore"
         ]
       },
+      "AiConversationActionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "actionType": {
+            "type": "string"
+          },
+          "targetModule": {
+            "type": "string"
+          },
+          "policy": {
+            "type": "string",
+            "enum": [
+              "AUTO_ALLOWED",
+              "CONFIRM_REQUIRED",
+              "FORBIDDEN"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "RUNNING",
+              "SUCCESS",
+              "FAILED",
+              "CANCELLED"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "PENDING_CONFIRMATION",
+              "EXECUTED",
+              "ALREADY_EXECUTED",
+              "ALREADY_CLAIMED",
+              "FORBIDDEN",
+              "FAILED",
+              "CANCELLED"
+            ]
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "result": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "actionType",
+          "targetModule",
+          "policy",
+          "status",
+          "outcome",
+          "payload",
+          "result",
+          "createdAt"
+        ]
+      },
       "AiConversationMessageDto": {
         "type": "object",
         "properties": {
@@ -12965,6 +13033,13 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "actions": {
+            "description": "Propuestas del agente creadas durante ese turno, con su estado vigente",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiConversationActionDto"
+            }
           }
         },
         "required": [
@@ -13052,74 +13127,6 @@
         },
         "required": [
           "content"
-        ]
-      },
-      "AiConversationActionDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "actionType": {
-            "type": "string"
-          },
-          "targetModule": {
-            "type": "string"
-          },
-          "policy": {
-            "type": "string",
-            "enum": [
-              "AUTO_ALLOWED",
-              "CONFIRM_REQUIRED",
-              "FORBIDDEN"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "PENDING",
-              "RUNNING",
-              "SUCCESS",
-              "FAILED",
-              "CANCELLED"
-            ]
-          },
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "PENDING_CONFIRMATION",
-              "EXECUTED",
-              "ALREADY_EXECUTED",
-              "ALREADY_CLAIMED",
-              "FORBIDDEN",
-              "FAILED",
-              "CANCELLED"
-            ]
-          },
-          "payload": {
-            "type": "object",
-            "additionalProperties": true
-          },
-          "result": {
-            "type": "object",
-            "additionalProperties": true,
-            "nullable": true
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "actionType",
-          "targetModule",
-          "policy",
-          "status",
-          "outcome",
-          "payload",
-          "result",
-          "createdAt"
         ]
       },
       "AiConversationAnswerDto": {
@@ -13235,6 +13242,42 @@
           "action"
         ]
       },
+      "ViewSuggestionBadgeDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "budget_usage",
+              "budget_limit"
+            ],
+            "description": "Dato del badge: uso de la categoría o su tope vigente"
+          },
+          "categoryName": {
+            "type": "string",
+            "example": "Alimentación"
+          },
+          "percentUsed": {
+            "type": "number",
+            "example": 117
+          },
+          "limit": {
+            "type": "string",
+            "example": "6500.00"
+          },
+          "currency": {
+            "type": "string",
+            "example": "DOP"
+          }
+        },
+        "required": [
+          "kind",
+          "categoryName",
+          "percentUsed",
+          "limit",
+          "currency"
+        ]
+      },
       "ViewSuggestionActionDto": {
         "type": "object",
         "properties": {
@@ -13289,6 +13332,16 @@
           },
           "prompt": {
             "type": "string"
+          },
+          "badge": {
+            "nullable": true,
+            "description": "Dato real del badge; ausente en las sugerencias generadas por el modelo",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ViewSuggestionBadgeDto"
+              }
+            ]
           },
           "action": {
             "nullable": true,

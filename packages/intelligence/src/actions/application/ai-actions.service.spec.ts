@@ -251,4 +251,52 @@ describe('AiActionsService', () => {
       service.confirm('user-2', pending.action.id),
     ).rejects.toMatchObject({ status: 404 });
   });
+
+  it('falla cerrado si el payload guardado ya no coincide con su digest', async () => {
+    const { service, capabilities, ctx, descriptor, rows } = setup();
+    const pending = await service.propose(
+      ctx,
+      descriptor,
+      { budgetId: 'budget-1' },
+      'conversation-1:call-1',
+    );
+    const stored = rows.get(pending.action.id);
+    if (!stored) {
+      throw new Error('La propuesta no quedó guardada');
+    }
+    stored.payload = { budgetId: 'budget-2' };
+
+    const confirmation = await service.confirm('user-1', pending.action.id);
+
+    expect(confirmation).toMatchObject({
+      outcome: 'FAILED',
+      action: {
+        status: 'FAILED',
+        result: { ok: false, error: 'ACTION_PAYLOAD_INTEGRITY_FAILED' },
+      },
+    });
+    expect(capabilities.execute.mock.calls).toHaveLength(0);
+  });
+
+  it('falla cerrado si la política de la capacidad cambió desde la propuesta', async () => {
+    const { service, capabilities, ctx, descriptor, repository } = setup();
+    const pending = await service.propose(
+      ctx,
+      descriptor,
+      { budgetId: 'budget-1' },
+      'conversation-1:call-1',
+    );
+    capabilities.discover.mockReturnValue([
+      { ...descriptor, actionPolicy: 'AUTO_ALLOWED' },
+    ]);
+
+    const confirmation = await service.confirm('user-1', pending.action.id);
+
+    expect(confirmation).toMatchObject({
+      outcome: 'FAILED',
+      action: { result: { ok: false, error: 'ACTION_POLICY_CHANGED' } },
+    });
+    expect(capabilities.execute.mock.calls).toHaveLength(0);
+    expect(repository.updateStatus).toHaveBeenCalledTimes(1);
+  });
 });

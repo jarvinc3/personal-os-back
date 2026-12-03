@@ -24,22 +24,29 @@ describe('FinanceAiCapabilities', () => {
       },
       user: { findUnique: jest.fn().mockResolvedValue({ timezone }) },
     };
+    const facade = {
+      getBaseCurrency: jest.fn().mockResolvedValue('DOP'),
+      listBudgets: jest.fn().mockResolvedValue([]),
+      getBudget: jest.fn(),
+      updateBudget: jest.fn(),
+    };
     return {
       service: new FinanceAiCapabilities(
         analytics as never,
         prisma as never,
         entities as never,
+        facade as never,
       ),
       analytics,
       prisma,
       entities,
+      facade,
     };
   }
 
   it('exposes a read-only validated monthly spending capability', async () => {
     const { service, analytics, prisma } = setup();
     const [definition] = service.describe();
-
     expect(definition).toMatchObject({
       id: 'finance_monthly_summary',
       moduleSlug: 'finance',
@@ -73,10 +80,44 @@ describe('FinanceAiCapabilities', () => {
     const { service, entities } = setup();
     await expect(
       service.resolveEntity(ctx, { type: 'savings_goal', id: 'goal-1' }),
-    ).resolves.toEqual({ id: 'goal-1' });
+    ).resolves.toEqual({
+      type: 'savings_goal',
+      id: 'goal-1',
+      name: 'savings_goal',
+      summary: '',
+    });
     expect(entities.lookup).toHaveBeenCalledWith('user-1', [
       { type: 'savingsGoal', id: 'goal-1' },
     ]);
+  });
+
+  it('entrega al agente el nombre y los datos cortos de la entidad, no el DTO completo', async () => {
+    const { service, entities } = setup();
+    entities.lookup.mockResolvedValue([
+      {
+        id: 'budget-1',
+        categoryId: 'category-1',
+        category: { id: 'category-1', name: 'Alimentación' },
+        amountSpent: '7605.00',
+        amountLimit: '6500.00',
+        periodStart: '2026-12-01',
+        periodEnd: '2026-12-31',
+        userId: 'user-1',
+      },
+    ]);
+
+    const resolved = await service.resolveEntity(ctx, {
+      type: 'budget',
+      id: 'budget-1',
+    });
+
+    expect(resolved).toEqual({
+      type: 'budget',
+      id: 'budget-1',
+      name: 'Alimentación',
+      summary:
+        'amountSpent: 7605.00; amountLimit: 6500.00; periodStart: 2026-12-01; periodEnd: 2026-12-31',
+    });
   });
 
   it('rechaza los tipos fuera del contrato resoluble en vez de tratarlos como entidad ausente', async () => {

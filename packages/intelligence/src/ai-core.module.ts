@@ -64,6 +64,7 @@ import { ViewSuggestionsService } from './suggestions/application/view-suggestio
 import { ViewSuggestionDataService } from './suggestions/application/view-suggestion-data.service';
 import { ViewSuggestionGenerator } from './suggestions/application/view-suggestion.generator';
 import { ViewSuggestionBudgetService } from './suggestions/application/view-suggestion-budget.service';
+import { BudgetViewSuggestionPlanner } from './suggestions/application/budget-view-suggestion.planner';
 import { ViewSuggestionStore } from './suggestions/infrastructure/view-suggestion.store';
 import { AiProactiveService } from './proactive/ai-proactive.service';
 import { ProactiveSuggestionStore } from './proactive/proactive.store';
@@ -139,6 +140,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     ProactiveSuggestionGenerator,
     AiProactiveService,
     ViewSuggestionGenerator,
+    BudgetViewSuggestionPlanner,
     ViewSuggestionsService,
     ViewSuggestionDataService,
     GmailSyncService,
