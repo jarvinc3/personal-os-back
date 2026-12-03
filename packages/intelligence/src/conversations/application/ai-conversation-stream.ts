@@ -38,8 +38,8 @@ const STREAM_ERROR_MESSAGE = {
   INTERNAL: 'No se pudo completar la respuesta. Inténtalo de nuevo.',
 } satisfies Record<ConversationStreamErrorCode, string>;
 
-export type ConversationTurnOutcome =
-  | { kind: 'completed' }
+export type ConversationTurnOutcome<T> =
+  | { kind: 'completed'; answer: T }
   | { kind: 'timedOut' }
   | { kind: 'failed'; error: unknown };
 
@@ -48,17 +48,20 @@ export type ConversationTurnOutcome =
  * se guarda igual y el reintento con el mismo `clientMessageId` la devuelve.
  * Nunca rechaza, para que el stream siempre pueda cerrar con `done` o `error`.
  */
-export async function settleConversationTurnWithDeadline(
-  turn: Promise<unknown>,
+export async function settleConversationTurnWithDeadline<T>(
+  turn: Promise<T>,
   deadlineMs: number,
-): Promise<ConversationTurnOutcome> {
+): Promise<ConversationTurnOutcome<T>> {
   let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<ConversationTurnOutcome>((resolve) => {
+  const deadline = new Promise<ConversationTurnOutcome<T>>((resolve) => {
     deadlineTimer = setTimeout(() => resolve({ kind: 'timedOut' }), deadlineMs);
   });
   const settled = turn.then(
-    (): ConversationTurnOutcome => ({ kind: 'completed' }),
-    (error: unknown): ConversationTurnOutcome => ({ kind: 'failed', error }),
+    (answer): ConversationTurnOutcome<T> => ({ kind: 'completed', answer }),
+    (error: unknown): ConversationTurnOutcome<T> => ({
+      kind: 'failed',
+      error,
+    }),
   );
   try {
     return await Promise.race([settled, deadline]);

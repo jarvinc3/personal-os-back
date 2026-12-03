@@ -64,4 +64,36 @@ describe('AiInferenceAdapter', () => {
       },
     ]);
   });
+
+  it('traduce un fallo del proveedor a servicio no disponible', async () => {
+    const providerTimeout = new Error('Request timed out');
+    const inference = {
+      chatStream: jest.fn().mockRejectedValue(providerTimeout),
+    };
+    const adapter = new AiInferenceAdapter(inference as never);
+
+    await expect(
+      adapter.stream({
+        messages: [{ role: 'user', content: '¿Cuánto gasté?' }],
+        onContent: jest.fn(),
+      }),
+    ).rejects.toMatchObject({ status: 503, cause: providerTimeout });
+  });
+
+  it('deja pasar la cancelación del cliente sin convertirla en fallo del proveedor', async () => {
+    const aborted = new Error('The operation was aborted');
+    const signal = AbortSignal.abort();
+    const inference = {
+      chatStream: jest.fn().mockRejectedValue(aborted),
+    };
+    const adapter = new AiInferenceAdapter(inference as never);
+
+    await expect(
+      adapter.stream({
+        messages: [{ role: 'user', content: '¿Cuánto gasté?' }],
+        signal,
+        onContent: jest.fn(),
+      }),
+    ).rejects.toBe(aborted);
+  });
 });

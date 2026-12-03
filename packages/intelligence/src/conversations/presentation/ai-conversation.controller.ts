@@ -33,7 +33,10 @@ import {
   Timeout,
   toCursorPage,
 } from '@personal-os/core';
-import { AiOrchestrator } from '../application/ai.orchestrator';
+import {
+  AiOrchestrator,
+  type AiConversationAnswer,
+} from '../application/ai.orchestrator';
 import { groupActionsByAssistantMessage } from '../application/ai-conversation-actions';
 import type { StoredAiActionView } from '../../actions/application/ai-action-view';
 import { AiActionsService } from '../../actions/application/ai-actions.service';
@@ -329,6 +332,7 @@ export class AiConversationController {
           'El agente no respondió antes del plazo',
         );
       }
+      this.closeCompletedTurn({ stream, outcome });
       this.reportStreamFailure({
         stream,
         outcome,
@@ -340,6 +344,23 @@ export class AiConversationController {
     }
   }
 
+  /**
+   * El turno terminó: si el orquestador no escribió `done`, se escribe aquí para
+   * que el cliente nunca reciba un socket cerrado sin evento final.
+   */
+  private closeCompletedTurn({
+    stream,
+    outcome,
+  }: {
+    stream: ConversationEventStream;
+    outcome: ConversationTurnOutcome<AiConversationAnswer>;
+  }): void {
+    if (outcome.kind !== 'completed' || stream.hasTerminalEvent()) {
+      return;
+    }
+    stream.write({ type: 'done', ...outcome.answer });
+  }
+
   /** Cierra siempre el stream: con `done` del turno o con un `error` tipado. */
   private reportStreamFailure({
     stream,
@@ -348,7 +369,7 @@ export class AiConversationController {
     wasAborted,
   }: {
     stream: ConversationEventStream;
-    outcome: ConversationTurnOutcome;
+    outcome: ConversationTurnOutcome<AiConversationAnswer>;
     conversationId: string;
     wasAborted: boolean;
   }): void {
@@ -375,7 +396,10 @@ export class AiConversationController {
   }
 
   private streamFailureFor(
-    outcome: Exclude<ConversationTurnOutcome, { kind: 'completed' }>,
+    outcome: Exclude<
+      ConversationTurnOutcome<AiConversationAnswer>,
+      { kind: 'completed' }
+    >,
   ): ConversationStreamError {
     return outcome.kind === 'timedOut'
       ? conversationTurnTimeoutError()

@@ -25,7 +25,7 @@ describe('settleConversationTurnWithDeadline', () => {
   it('marca el turno como completado cuando responde antes del plazo', async () => {
     await expect(
       settleConversationTurnWithDeadline(Promise.resolve('ok'), 1_000),
-    ).resolves.toEqual({ kind: 'completed' });
+    ).resolves.toEqual({ kind: 'completed', answer: 'ok' });
   });
 
   it('devuelve el fallo del turno en vez de rechazar', async () => {
@@ -52,7 +52,7 @@ describe('settleConversationTurnWithDeadline', () => {
       Promise.resolve('ok'),
       45_000,
     );
-    await expect(pending).resolves.toEqual({ kind: 'completed' });
+    await expect(pending).resolves.toEqual({ kind: 'completed', answer: 'ok' });
 
     expect(jest.getTimerCount()).toBe(0);
   });

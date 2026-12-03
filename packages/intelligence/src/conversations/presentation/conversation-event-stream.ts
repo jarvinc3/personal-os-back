@@ -21,6 +21,7 @@ const EVENT_STREAM_HEADERS = {
 export class ConversationEventStream {
   private started = false;
   private closed = false;
+  private terminal = false;
   private keepAlive: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly response: Response) {}
@@ -29,9 +30,17 @@ export class ConversationEventStream {
     return this.started;
   }
 
+  /** `done` o `error` ya escritos: el cliente sabe cómo terminó el turno. */
+  hasTerminalEvent(): boolean {
+    return this.terminal;
+  }
+
   write(event: AiConversationStreamEvent): void {
     if (this.closed) {
       return;
+    }
+    if (event.type === 'done' || event.type === 'error') {
+      this.terminal = true;
     }
     if (!this.started) {
       this.open();
