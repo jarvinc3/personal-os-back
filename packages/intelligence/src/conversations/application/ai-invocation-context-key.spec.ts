@@ -70,6 +70,26 @@ describe('aiInvocationContextKey', () => {
     );
   });
 
+  it('fija la clave que documenta budget-chat.md para la web', () => {
+    // La web calcula el mismo SHA-256 para pedir /conversations/latest.
+    expect(
+      aiInvocationContextKey({
+        route: '/finance/planning',
+        view: 'planning',
+      }),
+    ).toBe('9d832c85c2825db725c3fdc4e57acae1f8566cfec554b69adffbc30d230f4d71');
+    expect(
+      aiInvocationContextKey({
+        route: '/finance/planning',
+        view: 'planning',
+        entityRef: {
+          type: 'budget',
+          id: '0f5a1b0c-3c9c-4c58-b0e6-9c4b1e2a7d10',
+        },
+      }),
+    ).toBe('139106c6490bc4badd3e0d106ea12f1ead754e35a4cc2d3f73a9647de708b8ed');
+  });
+
   it('ordena claves sin depender del locale del runtime', () => {
     const localeCompare = jest
       .spyOn(String.prototype, 'localeCompare')

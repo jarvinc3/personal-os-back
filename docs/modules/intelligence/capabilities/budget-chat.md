@@ -307,11 +307,22 @@ Fórmula exacta (la misma en back y web):
 Ejemplo de cadena canónica y su hash:
 
 ```text
-{"route":"/finance/planning","view":"planning"}  →  <64 hex>
+{"route":"/finance/planning","view":"planning"}  →  9d832c85c2825db725c3fdc4e57acae1f8566cfec554b69adffbc30d230f4d71
 ```
 
 (Sin espacios después de `:` ni de `,`. El orden alfabético de claves es
 `entityRef` < `route` < `sheet` < `view`.)
+
+El mismo ejemplo con entidad de la vista:
+
+```text
+{"entityRef":{"id":"0f5a1b0c-3c9c-4c58-b0e6-9c4b1e2a7d10","type":"budget"},"route":"/finance/planning","view":"planning"}
+→  139106c6490bc4badd3e0d106ea12f1ead754e35a4cc2d3f73a9647de708b8ed
+```
+
+Los dos valores están fijados en una prueba del back
+(`ai-invocation-context-key.spec.ts`), así que si la web calcula lo mismo la
+conversación se retoma.
 
 ### Comportamiento al enviar desde otra vista
 
@@ -346,8 +357,10 @@ calcularla con esta fórmula antes de pedir la última conversación.
 | `error`  | `{ type, code, message }`                                     | El turno no se pudo completar. `message` va en español.    |
 
 El stream **siempre** cierra con `done` o con `error`: el back ya no corta el
-socket sin evento. Los comentarios SSE `: keep-alive` que llegan entre eventos no
-llevan `data:` y se pueden ignorar (el parser de la web ya los ignora).
+socket sin evento. Si el turno termina y el orquestador no escribió `done`, el
+controlador lo escribe con la respuesta guardada. Los comentarios SSE
+`: keep-alive` que llegan entre eventos no llevan `data:` y se pueden ignorar (el
+parser de la web ya los ignora).
 
 Códigos de `error`:
 
@@ -359,9 +372,12 @@ Códigos de `error`:
 | `INVALID_REQUEST`        | El `clientMessageId` ya se usó con otro contenido, o el mensaje no es válido.     | No; corregir el envío.                                  |
 | `INTERNAL`               | Fallo inesperado. El detalle queda en el log.                                     | Sí.                                                     |
 
-Antes del primer evento (por ejemplo, una conversación ajena o un cuerpo
-inválido) la respuesta sigue siendo un error HTTP con el sobre habitual, porque
-el stream todavía no empezó.
+Un cuerpo o un `clientMessageId` inválidos se rechazan con el sobre HTTP
+habitual (400) antes de abrir el stream. Cuando el stream ya abrió, todo fallo
+del turno —incluida una conversación ajena o inexistente— llega como evento
+`error`. La única excepción es un turno que agota los 45 s sin haber escrito ni
+un evento: responde 408 con el sobre habitual, porque el socket nunca llegó a
+abrirse.
 
 El tope de la ruta sube por encima del plazo del turno para que el interceptor
 general no corte un stream en curso: el plazo real lo administra el controlador
