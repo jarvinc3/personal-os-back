@@ -103,16 +103,27 @@ function fixture() {
     discover: jest.fn().mockReturnValue([]),
     validateInput: jest.fn(),
   };
+  const budgetPlanner = { plan: jest.fn().mockResolvedValue([]) };
   const config = { get: jest.fn().mockReturnValue(30) };
   const service = new ViewSuggestionsService(
     store as never,
     budget as never,
     generator as never,
+    budgetPlanner as never,
     actions as never,
     capabilities as never,
     config as never,
   );
-  return { service, store, budget, generator, actions, capabilities, config };
+  return {
+    service,
+    store,
+    budget,
+    generator,
+    budgetPlanner,
+    actions,
+    capabilities,
+    config,
+  };
 }
 
 describe('ViewSuggestionsService', () => {
@@ -139,6 +150,7 @@ describe('ViewSuggestionsService', () => {
         id: 'suggestion-1',
         label: 'Revisá el presupuesto',
         prompt: '¿Cómo va el presupuesto?',
+        badge: null,
         action: {
           id: 'action-1',
           actionType: 'finance.update_budget',
@@ -170,6 +182,7 @@ describe('ViewSuggestionsService', () => {
         {
           label: 'Ajustá el presupuesto',
           prompt: 'Ajustá el presupuesto del mes',
+          badge: null,
           action: {
             actionType: 'finance.update_budget',
             arguments: { budgetId: 'budget-1' },
@@ -343,6 +356,7 @@ describe('ViewSuggestionsService', () => {
         {
           label: 'Ajustá el presupuesto',
           prompt: 'Ajustá el presupuesto',
+          badge: null,
           action: { actionType: 'finance.update_budget', arguments: {} },
         },
       ],
@@ -369,6 +383,7 @@ describe('ViewSuggestionsService', () => {
         {
           label: 'Mirá el resumen',
           prompt: '¿Cuál es el resumen del mes?',
+          badge: null,
           action: {
             actionType: 'finance.update_budget',
             arguments: { budgetId: 'budget-1' },
@@ -438,5 +453,136 @@ describe('ViewSuggestionsService', () => {
 
     expect(store.dismiss).not.toHaveBeenCalled();
     expect(actions.cancel).not.toHaveBeenCalled();
+  });
+
+  describe('Planificación', () => {
+    const planned = [
+      {
+        suggestionKey: 'budget_usage:budget-1',
+        label: 'Alimentación 117%',
+        prompt: '¿Cómo voy con el presupuesto de Alimentación este mes?',
+        badge: {
+          kind: 'budget_usage' as const,
+          categoryName: 'Alimentación',
+          percentUsed: 117,
+          limit: '6500.00',
+          currency: 'DOP',
+        },
+      },
+      {
+        suggestionKey: 'budget_limit:budget-1',
+        label: 'Tope de Alimentación',
+        prompt: '¿Qué puedo ajustar para no pasarme del tope de Alimentación?',
+        badge: {
+          kind: 'budget_limit' as const,
+          categoryName: 'Alimentación',
+          percentUsed: 117,
+          limit: '6500.00',
+          currency: 'DOP',
+        },
+      },
+    ];
+
+    function stored(row: { id: string; suggestionKey: string }) {
+      return {
+        id: row.id,
+        suggestionKey: row.suggestionKey,
+        label: 'etiqueta guardada',
+        prompt: 'prompt guardado',
+        actionId: null,
+      };
+    }
+
+    it('devuelve los badges del presupuesto sin llamar al modelo', async () => {
+      const { service, store, budget, generator, budgetPlanner } = fixture();
+      budgetPlanner.plan.mockResolvedValue(planned);
+      store.findActive.mockResolvedValue([
+        stored({ id: 'suggestion-1', suggestionKey: 'budget_usage:budget-1' }),
+        stored({ id: 'suggestion-2', suggestionKey: 'budget_limit:budget-1' }),
+      ]);
+
+      await expect(
+        service.resolveForView({
+          userId: 'user-A',
+          route: '/finance/planning',
+        }),
+      ).resolves.toEqual([
+        {
+          id: 'suggestion-1',
+          label: 'Alimentación 117%',
+          prompt: '¿Cómo voy con el presupuesto de Alimentación este mes?',
+          badge: planned[0].badge,
+          action: null,
+        },
+        {
+          id: 'suggestion-2',
+          label: 'Tope de Alimentación',
+          prompt:
+            '¿Qué puedo ajustar para no pasarme del tope de Alimentación?',
+          badge: planned[1].badge,
+          action: null,
+        },
+      ]);
+      expect(generator.generate).not.toHaveBeenCalled();
+      expect(budget.reserve).not.toHaveBeenCalled();
+      expect(store.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-A',
+          route: '/finance/planning',
+          suggestions: [
+            expect.objectContaining({
+              suggestionKey: 'budget_usage:budget-1',
+              label: 'Alimentación 117%',
+            }),
+            expect.objectContaining({ suggestionKey: 'budget_limit:budget-1' }),
+          ],
+        }),
+      );
+    });
+
+    it('responde una lista vacía cuando no hay presupuestos en alerta', async () => {
+      const { service, store, budgetPlanner, generator } = fixture();
+      budgetPlanner.plan.mockResolvedValue([]);
+
+      await expect(
+        service.resolveForView({
+          userId: 'user-A',
+          route: '/finance/planning',
+        }),
+      ).resolves.toEqual([]);
+      expect(store.createMany).not.toHaveBeenCalled();
+      expect(generator.generate).not.toHaveBeenCalled();
+    });
+
+    it('no resucita un badge descartado', async () => {
+      const { service, store, budgetPlanner } = fixture();
+      budgetPlanner.plan.mockResolvedValue(planned);
+      store.findActive.mockResolvedValue([]);
+
+      await expect(
+        service.resolveForView({
+          userId: 'user-A',
+          route: '/finance/planning',
+        }),
+      ).resolves.toEqual([]);
+    });
+
+    it('borra las filas activas que ya no corresponden a un presupuesto', async () => {
+      const { service, store, budgetPlanner } = fixture();
+      budgetPlanner.plan.mockResolvedValue([planned[0]]);
+      store.findActive.mockResolvedValue([
+        stored({ id: 'vieja', suggestionKey: 'budget_usage:budget-9' }),
+      ]);
+
+      await service.resolveForView({
+        userId: 'user-A',
+        route: '/finance/planning',
+      });
+
+      expect(store.deleteByIds).toHaveBeenCalledWith({
+        userId: 'user-A',
+        suggestionIds: ['vieja'],
+      });
+    });
   });
 });

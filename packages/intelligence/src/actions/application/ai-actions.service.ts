@@ -19,6 +19,7 @@ import type { AiAction as StoredAiAction } from '@personal-os/database';
 import { AiActionsRepository } from '../infrastructure/ai-actions.repository';
 import { aiActionArgumentDigest } from './ai-action-argument-digest';
 import { AiActionPolicyService } from './ai-action-policy.service';
+import { storedActionView, type StoredAiActionView } from './ai-action-view';
 
 export type AiActionResult = {
   outcome:
@@ -150,6 +151,18 @@ export class AiActionsService {
 
   async listForUser(userId: string) {
     return this.actions.listForUser(userId);
+  }
+
+  /** Acciones propuestas dentro de una conversación, listas para pintar. */
+  async listForConversation(
+    userId: string,
+    conversationId: string,
+  ): Promise<StoredAiActionView[]> {
+    const actions = await this.actions.listByConversation(
+      userId,
+      conversationId,
+    );
+    return actions.map(storedActionView);
   }
 
   async confirm(userId: string, actionId: string): Promise<AiActionResult> {

@@ -185,6 +185,9 @@ export class FinanceFacade {
   getBudgetStatus(userId: string) {
     return this.analytics.getBudgetStatus(userId);
   }
+  getBudget(userId: string, id: string) {
+    return this.planning.getBudget(userId, id);
+  }
   payNextLoanInstallment(
     userId: string,
     loanId: string,

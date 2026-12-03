@@ -10,7 +10,19 @@ import { z } from 'zod';
 import { AnalyticsService } from '../analytics/application/analytics.service';
 import type { FinanceAiCapabilitiesPort } from '../contracts';
 import { FinanceEntityLookupService } from '../entities/application/finance-entity-lookup.service';
+import { toFinanceEntityContext } from '../entities/application/finance-entity-context';
 import type { FinanceEntityType } from '../entities/domain/entity-reference';
+// Import de valor, no `import type`: Nest resuelve la dependencia con los
+// metadatos de diseño y un tipo borrado deja `Function` en el constructor.
+import { FinanceFacade } from '../finance.facade';
+import {
+  budgetOverviewDefinition,
+  executeBudgetOverview,
+} from './finance-budget-overview';
+import {
+  budgetUpdateLimitDefinition,
+  executeBudgetUpdateLimit,
+} from './finance-budget-update-limit';
 
 const monthlySummaryInput = z
   .object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) })
@@ -83,63 +95,70 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
     private readonly analytics: AnalyticsService,
     private readonly prisma: PrismaService,
     private readonly entities: FinanceEntityLookupService,
+    private readonly facade: FinanceFacade,
   ) {}
 
   describe(): readonly AiCapabilityDefinition[] {
     return [
-      {
-        id: 'finance_monthly_summary',
-        moduleSlug: this.moduleSlug,
-        version: 1,
-        description:
-          'Devuelve ingresos, gastos y flujo neto confirmados del mes solicitado en la moneda base del usuario.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            month: {
-              type: 'string',
-              pattern: '^\\d{4}-(0[1-9]|1[0-2])$',
-              description: 'Mes local en formato AAAA-MM.',
-            },
-          },
-          required: ['month'],
-          additionalProperties: false,
-        },
-        outputSchema: {
-          type: 'object',
-          properties: {
-            month: { type: 'string' },
-            baseCurrency: { type: 'string' },
-            income: { type: 'string' },
-            expenses: { type: 'string' },
-            cashFlow: { type: 'string' },
-          },
-          required: ['month', 'baseCurrency', 'income', 'expenses', 'cashFlow'],
-          additionalProperties: false,
-        },
-        effect: 'READ',
-        validateInput(value) {
-          return monthlySummaryInput.parse(value);
-        },
-        validateOutput(value) {
-          const output =
-            value && typeof value === 'object' && !Array.isArray(value)
-              ? (value as Record<string, unknown>)
-              : null;
-          if (
-            !output ||
-            typeof output.month !== 'string' ||
-            typeof output.baseCurrency !== 'string' ||
-            typeof output.income !== 'string' ||
-            typeof output.expenses !== 'string' ||
-            typeof output.cashFlow !== 'string'
-          ) {
-            throw new Error('Finance monthly summary output is invalid');
-          }
-          return output as JsonObject;
-        },
-      },
+      this.monthlySummaryDefinition(),
+      budgetOverviewDefinition(),
+      budgetUpdateLimitDefinition(),
     ];
+  }
+
+  private monthlySummaryDefinition(): AiCapabilityDefinition {
+    return {
+      id: 'finance_monthly_summary',
+      moduleSlug: this.moduleSlug,
+      version: 1,
+      description:
+        'Devuelve ingresos, gastos y flujo neto confirmados del mes solicitado en la moneda base del usuario.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          month: {
+            type: 'string',
+            pattern: '^\\d{4}-(0[1-9]|1[0-2])$',
+            description: 'Mes local en formato AAAA-MM.',
+          },
+        },
+        required: ['month'],
+        additionalProperties: false,
+      },
+      outputSchema: {
+        type: 'object',
+        properties: {
+          month: { type: 'string' },
+          baseCurrency: { type: 'string' },
+          income: { type: 'string' },
+          expenses: { type: 'string' },
+          cashFlow: { type: 'string' },
+        },
+        required: ['month', 'baseCurrency', 'income', 'expenses', 'cashFlow'],
+        additionalProperties: false,
+      },
+      effect: 'READ',
+      validateInput(value) {
+        return monthlySummaryInput.parse(value);
+      },
+      validateOutput(value) {
+        const output =
+          value && typeof value === 'object' && !Array.isArray(value)
+            ? (value as Record<string, unknown>)
+            : null;
+        if (
+          !output ||
+          typeof output.month !== 'string' ||
+          typeof output.baseCurrency !== 'string' ||
+          typeof output.income !== 'string' ||
+          typeof output.expenses !== 'string' ||
+          typeof output.cashFlow !== 'string'
+        ) {
+          throw new Error('Finance monthly summary output is invalid');
+        }
+        return output as JsonObject;
+      },
+    };
   }
 
   async isAvailable(ctx: AiExecutionContext): Promise<boolean> {
@@ -159,17 +178,21 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
     if (!available) {
       return { available: false };
     }
-    const user = await this.prisma.user.findUnique({
-      where: { id: ctx.userId },
-      select: { timezone: true },
-    });
-    const timeZone = user?.timezone ?? 'America/Santo_Domingo';
+    const timeZone = await this.userTimeZone(ctx.userId);
     const currentMonth = new Intl.DateTimeFormat('en-CA', {
       timeZone,
       year: 'numeric',
       month: '2-digit',
     }).format(new Date());
     return { available: true, timeZone, currentMonth };
+  }
+
+  private async userTimeZone(userId: string): Promise<string> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { timezone: true },
+    });
+    return user?.timezone ?? 'America/Santo_Domingo';
   }
 
   async resolveEntity(
@@ -186,9 +209,10 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
     const [entity] = await this.entities.lookup(ctx.userId, [
       { type, id: ref.id },
     ]);
-    return entity && typeof entity === 'object' && !Array.isArray(entity)
-      ? (entity as JsonObject)
-      : null;
+    if (entity === null || entity === undefined) {
+      return null;
+    }
+    return toFinanceEntityContext({ type: ref.type, id: ref.id, entity });
   }
 
   async execute(
@@ -196,15 +220,27 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
     capabilityId: string,
     args: unknown,
   ): Promise<JsonObject> {
+    if (capabilityId === 'finance_budget_overview') {
+      return executeBudgetOverview({
+        facade: this.facade,
+        userId: ctx.userId,
+        timeZone: await this.userTimeZone(ctx.userId),
+        now: new Date(),
+        args,
+      });
+    }
+    if (capabilityId === 'finance_budget_update_limit') {
+      return executeBudgetUpdateLimit({
+        facade: this.facade,
+        userId: ctx.userId,
+        args,
+      });
+    }
     if (capabilityId !== 'finance_monthly_summary') {
       throw new Error('Unknown finance capability');
     }
     const { month } = monthlySummaryInput.parse(args);
-    const user = await this.prisma.user.findUnique({
-      where: { id: ctx.userId },
-      select: { timezone: true },
-    });
-    const timeZone = user?.timezone ?? 'America/Santo_Domingo';
+    const timeZone = await this.userTimeZone(ctx.userId);
     const [year, monthNumber] = month.split('-').map(Number);
     const from = localDateToUtc(year, monthNumber - 1, 1, timeZone);
     const nextMonth = localDateToUtc(year, monthNumber, 1, timeZone);

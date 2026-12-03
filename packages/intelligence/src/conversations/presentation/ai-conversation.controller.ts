@@ -3,12 +3,13 @@ import {
   Controller,
   Delete,
   Get,
-  HttpException,
   HttpStatus,
+  Logger,
   Param,
   Post,
   Query,
   Req,
+  RequestTimeoutException,
   Res,
 } from '@nestjs/common';
 import {
@@ -32,10 +33,18 @@ import {
   Timeout,
   toCursorPage,
 } from '@personal-os/core';
+import { AiOrchestrator } from '../application/ai.orchestrator';
+import { groupActionsByAssistantMessage } from '../application/ai-conversation-actions';
+import type { StoredAiActionView } from '../../actions/application/ai-action-view';
+import { AiActionsService } from '../../actions/application/ai-actions.service';
 import {
-  AiOrchestrator,
-  type AiConversationStreamEvent,
-} from '../application/ai.orchestrator';
+  conversationStreamError,
+  conversationTurnTimeoutError,
+  settleConversationTurnWithDeadline,
+  type ConversationStreamError,
+  type ConversationTurnOutcome,
+} from '../application/ai-conversation-stream';
+import { ConversationEventStream } from './conversation-event-stream';
 import {
   AiConversationStore,
   type ConversationCursorPoint,
@@ -61,8 +70,25 @@ import {
  */
 const AGENT_TIMEOUT_MS = 30_000;
 
+/**
+ * Plazo del turno dentro del stream. Al vencer se emite `error` con
+ * `TURN_TIMEOUT` y el socket cierra limpio; el turno sigue en segundo plano.
+ */
+const STREAM_TURN_DEADLINE_MS = 45_000;
+
+/**
+ * Tope de la ruta, por encima del plazo del turno: el interceptor general no
+ * debe cortar un stream en curso (lo hacía a los 30 s y el socket moría sin
+ * `done`). El plazo real lo administra el controlador.
+ */
+const AGENT_REQUEST_TIMEOUT_MS = 60_000;
+
 function isVisibleMessage(role: string): role is 'user' | 'assistant' {
   return role === 'user' || role === 'assistant';
+}
+
+function errorDetail(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function decodeConversationCursor(
@@ -82,9 +108,31 @@ function toConversationSummary(
   return { ...summary, messageCount: _count.messages };
 }
 
-function toConversationDetail(
-  conversation: Awaited<ReturnType<AiConversationStore['findOwned']>>,
-): AiConversationDetailDto {
+function toConversationDetail({
+  conversation,
+  actions,
+}: {
+  conversation: Awaited<ReturnType<AiConversationStore['findOwned']>>;
+  actions: readonly StoredAiActionView[];
+}): AiConversationDetailDto {
+  const groups = groupActionsByAssistantMessage({
+    messages: conversation.messages,
+    actions,
+  });
+  const messages = conversation.messages.flatMap((message, index) => {
+    if (!isVisibleMessage(message.role) || message.content.length === 0) {
+      return [];
+    }
+    const turnActions = groups[index] ?? [];
+    return [
+      {
+        role: message.role,
+        content: message.content,
+        createdAt: message.createdAt,
+        ...(turnActions.length ? { actions: [...turnActions] } : {}),
+      },
+    ];
+  });
   return {
     id: conversation.id,
     title: conversation.title,
@@ -92,18 +140,7 @@ function toConversationDetail(
     updatedAt: conversation.updatedAt,
     context:
       conversation.invocationContext as AiConversationDetailDto['context'],
-    messages: conversation.messages.flatMap((message) => {
-      if (!isVisibleMessage(message.role) || message.content.length === 0) {
-        return [];
-      }
-      return [
-        {
-          role: message.role,
-          content: message.content,
-          createdAt: message.createdAt,
-        },
-      ];
-    }),
+    messages,
   };
 }
 
@@ -111,9 +148,12 @@ function toConversationDetail(
 @ApiBearerAuth('access-token')
 @Controller('intelligence/conversations')
 export class AiConversationController {
+  private readonly logger = new Logger(AiConversationController.name);
+
   constructor(
     private readonly conversations: AiConversationStore,
     private readonly orchestrator: AiOrchestrator,
+    private readonly actions: AiActionsService,
   ) {}
 
   @Post()
@@ -184,8 +224,17 @@ export class AiConversationController {
       userId,
       query.context.toLowerCase(),
     );
+    if (!conversation) {
+      return { conversation: null };
+    }
     return {
-      conversation: conversation ? toConversationDetail(conversation) : null,
+      conversation: toConversationDetail({
+        conversation,
+        actions: await this.actions.listForConversation(
+          userId,
+          conversation.id,
+        ),
+      }),
     };
   }
 
@@ -201,11 +250,14 @@ export class AiConversationController {
       userId,
       conversationId,
     );
-    return toConversationDetail(conversation);
+    return toConversationDetail({
+      conversation,
+      actions: await this.actions.listForConversation(userId, conversationId),
+    });
   }
 
   @Post(':conversationId/messages')
-  @Timeout(AGENT_TIMEOUT_MS)
+  @Timeout(AGENT_REQUEST_TIMEOUT_MS)
   @ApiOperation({
     summary:
       'Enviar un mensaje, ejecutar capacidades y responder JSON o text/event-stream',
@@ -255,62 +307,79 @@ export class AiConversationController {
     response: Response;
   }): Promise<void> {
     const abortController = new AbortController();
-    let started = false;
-    const write = (event: AiConversationStreamEvent) => {
-      if (!started) {
-        started = true;
-        this.startEventStream(response);
-      }
-      if (response.writableEnded) {
-        return;
-      }
-      response.write(
-        `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
-      );
-    };
+    const stream = new ConversationEventStream(response);
     response.on('close', () => {
+      stream.markClientClosed();
       if (!response.writableEnded) {
         abortController.abort();
       }
     });
 
     try {
-      await this.orchestrator.sendMessage({
-        ...input,
-        onEvent: write,
-        signal: abortController.signal,
+      const outcome = await settleConversationTurnWithDeadline(
+        this.orchestrator.sendMessage({
+          ...input,
+          onEvent: (event) => stream.write(event),
+          signal: abortController.signal,
+        }),
+        STREAM_TURN_DEADLINE_MS,
+      );
+      if (outcome.kind === 'timedOut' && !stream.hasStarted()) {
+        throw new RequestTimeoutException(
+          'El agente no respondió antes del plazo',
+        );
+      }
+      this.reportStreamFailure({
+        stream,
+        outcome,
+        conversationId: input.conversationId,
+        wasAborted: abortController.signal.aborted,
       });
-    } catch (error) {
-      if (!started) {
-        throw error;
-      }
-      if (!abortController.signal.aborted) {
-        write({
-          type: 'error',
-          message: this.safeStreamErrorMessage(error),
-        });
-      }
     } finally {
-      if (started && !response.writableEnded) {
-        response.end();
-      }
+      stream.close();
     }
   }
 
-  private startEventStream(response: Response): void {
-    response.status(HttpStatus.OK);
-    response.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-    response.setHeader('Cache-Control', 'no-cache, no-transform');
-    response.setHeader('Connection', 'keep-alive');
-    response.setHeader('X-Accel-Buffering', 'no');
-    response.flushHeaders();
+  /** Cierra siempre el stream: con `done` del turno o con un `error` tipado. */
+  private reportStreamFailure({
+    stream,
+    outcome,
+    conversationId,
+    wasAborted,
+  }: {
+    stream: ConversationEventStream;
+    outcome: ConversationTurnOutcome;
+    conversationId: string;
+    wasAborted: boolean;
+  }): void {
+    if (outcome.kind === 'completed' || wasAborted) {
+      return;
+    }
+    const failure = this.streamFailureFor(outcome);
+    this.logger.warn(
+      {
+        conversationId,
+        code: failure.code,
+        detail:
+          outcome.kind === 'failed'
+            ? errorDetail(outcome.error)
+            : 'turn deadline reached',
+      },
+      'El turno del agente no terminó',
+    );
+    stream.write({
+      type: 'error',
+      code: failure.code,
+      message: failure.message,
+    });
   }
 
-  private safeStreamErrorMessage(error: unknown): string {
-    if (error instanceof HttpException) {
-      return error.message;
-    }
-    return 'No se pudo completar la respuesta';
+  private streamFailureFor(
+    outcome: Exclude<ConversationTurnOutcome, { kind: 'completed' }>,
+  ): ConversationStreamError {
+    return outcome.kind === 'timedOut'
+      ? conversationTurnTimeoutError()
+      : conversationStreamError(outcome.error);
   }
 
   @Delete(':conversationId')

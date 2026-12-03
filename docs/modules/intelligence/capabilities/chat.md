@@ -1,14 +1,37 @@
 # Conversaciones del agente (AI-9)
 
-El backend conserva conversaciones privadas por usuario y ejecuta solo capacidades registradas con efecto `READ`. El runtime no importa módulos de dominio. El primer proveedor de Finance expone únicamente el resumen de ingresos, gastos y flujo confirmado de un mes, respetando la zona horaria y moneda base del usuario.
+El backend conserva conversaciones privadas por usuario y ejecuta solo capacidades registradas. El runtime no importa módulos de dominio. El primer proveedor de Finance expone el resumen de ingresos, gastos y flujo confirmado de un mes, los presupuestos del mes por categoría y la propuesta de cambiar el tope de un presupuesto (`CONFIRM_REQUIRED`).
 
-El bucle admite hasta cuatro rondas de llamadas a herramientas. Un módulo apagado o una capacidad fallida se devuelve al modelo con un código tipado sanitizado; la conversación puede continuar. No se ejecutan capacidades `WRITE` en AI-9.
+El bucle admite hasta cuatro rondas de llamadas a herramientas. Un módulo apagado o una capacidad fallida se devuelve al modelo con un código tipado sanitizado; la conversación puede continuar. Una capacidad `WRITE` nunca se ejecuta dentro del turno: el turno la propone y el usuario la confirma por `POST /api/intelligence/actions/:actionId/confirm`.
 
 La respuesta se puede pedir completa o por partes. Con `stream: true`, el mismo `POST /api/intelligence/conversations/:conversationId/messages` responde `text/event-stream` con `start`, `status`, `chunk`, `reset`, `done` y `error`; sin `stream` conserva el JSON. Si una ronda de herramientas invalida el texto que ya se mostró, llega `reset` antes de continuar. Los trozos parciales no se guardan: solo se persiste el turno cuando termina.
 
+## Cierre del stream
+
+El stream siempre cierra con `done` o con un `error` tipado; nunca se corta el socket en silencio.
+
+- El plazo del turno es de 45 s y lo administra el controlador. Al vencer emite `error` con `code: TURN_TIMEOUT` y cierra la respuesta; el turno sigue en segundo plano y, si termina, su respuesta queda guardada.
+- El tope de la ruta sube a 60 s, por encima del plazo del turno, porque el interceptor general (`TimeoutInterceptor`, 5 s por defecto, 30 s en las rutas del agente del PR #490) cortaba a los 30 s y el filtro de excepciones destruía el socket con las cabeceras SSE ya enviadas. Ese era el fallo de «No se pudo completar la respuesta».
+- Mientras el turno corre, el servidor manda comentarios SSE `: keep-alive` cada 15 s. No llevan `data:` y ningún cliente los interpreta como evento.
+- Un fallo del proveedor (`429`, `402`, enfriamiento, timeout) llega como `error` con `code: PROVIDER_UNAVAILABLE`, no como socket cortado. Los demás códigos son `CONVERSATION_NOT_FOUND`, `INVALID_REQUEST` e `INTERNAL`. El detalle técnico queda en el log; el mensaje al usuario va en español.
+- Si el cliente corta la conexión, el turno se aborta y no se escribe nada más.
+- Reintentar con el mismo `clientMessageId` devuelve la respuesta guardada **con sus `actions`**, para que la card del agente siga en su sitio.
+
+La forma exacta de cada evento y de los códigos para la web está en [budget-chat.md](budget-chat.md#eventos-y-códigos-de-error-del-stream).
+
 Cada envío puede llevar un `clientMessageId` (UUID). El mensaje del usuario y la respuesta final comparten esa clave por turno. Repetir el mismo id con el mismo contenido reutiliza el mensaje guardado y retoma la generación si el turno quedó a medias; si ya hay respuesta, la devuelve sin volver a llamar al modelo. Repetirlo con otro contenido responde 409. Los mensajes internos de herramientas se guardan en una sola transacción al cerrar el turno, así que un fallo no deja llamadas ni resultados sueltos.
 
-Las conversaciones y sus mensajes se guardan en `ai_conversations` y `ai_conversation_messages`. El resumen privado vive en la conversación y solo se usa para reconstruir su contexto; no crea observaciones ni conocimiento global. La API acepta contexto de invocación opcional (`route`, `view` o `sheet`, `entityRef` y `filters`) al crear la conversación o enviar un mensaje. `entityRef.type` se limita a los tipos que Finance puede resolver (`transaction`, `account`, `card`, `loan`, `budget`, `savings_goal`, `receivable`, `subscription`, `merchant`, `category`). Las referencias se resuelven con consultas acotadas al usuario autenticado; una referencia no disponible se rechaza antes de persistir el contexto o el mensaje. La clave de equivalencia para #357 es SHA-256 de la serialización JSON canónica del contexto: las claves de objetos se ordenan recursivamente por unidades de código, sin depender del locale, y se conservan valores y distinción entre vista y sheet. El contexto se agrega al prompt como dato no confiable. AI-9 no programa purga automática: los mensajes completos permanecen hasta que el usuario borra la conversación, elimina sus datos AI o elimina su cuenta. El endpoint de exportación AI incluye conversaciones y mensajes.
+Las conversaciones y sus mensajes se guardan en `ai_conversations` y `ai_conversation_messages`. El resumen privado vive en la conversación y solo se usa para reconstruir su contexto; no crea observaciones ni conocimiento global. La API acepta contexto de invocación opcional (`route`, `view` o `sheet`, `entityRef` y `filters`) al crear la conversación o enviar un mensaje. `entityRef.type` se limita a los tipos que Finance puede resolver (`transaction`, `account`, `card`, `loan`, `budget`, `savings_goal`, `receivable`, `subscription`, `merchant`, `category`, `institution`). Las referencias se resuelven con consultas acotadas al usuario autenticado; una referencia no disponible se rechaza antes de persistir el contexto o el mensaje.
+
+### Entidad resuelta al agente
+
+La entidad del contexto no se descarta: se resuelve una vez y se inyecta al prompt como `{ type, id, name, summary }`, con el nombre legible y los datos cortos de la vista (gastado, tope, periodo…). El agente la usa cuando el usuario dice «esto» o «esta». Sigue siendo dato no confiable y va recortada a 1500 caracteres. Si la entidad guardada ya no existe, el turno continúa sin ella en vez de fallar.
+
+### Clave de «última conversación»
+
+La vista de una conversación es **ruta + vista o hoja + entidad**, sin filtros (decisión del owner, 2 dic 2026): cambiar el mes, una búsqueda o un orden ya no fragmenta el historial. La clave es el SHA-256 del JSON canónico de `{ route, view | sheet, entityRef: { type, id } }`, con las claves ordenadas y sin espacios. La receta exacta para la web está en [budget-chat.md](budget-chat.md#clave-de-contexto-de-última-conversación), porque la calcula el cliente.
+
+Una conversación conserva la vista con la que nació: al crearla se guarda su contexto y su clave; si no tenía contexto, el primer mensaje lo fija; si ya tenía, un mensaje enviado desde otra vista **no la re-clasifica** ni muda su clave. Las conversaciones guardadas con la fórmula anterior (que incluía filtros) conservan su clave y pueden no retomarse; no hay migración destructiva.
 
 Cada conversación contextual guarda esa clave en `ai_conversations.context_key`, indexada por usuario y fecha de actualización. `GET /api/intelligence/conversations/latest?context=<sha256>` devuelve `{ "conversation": null }` cuando no hay coincidencia, o la conversación propia más reciente con contexto y mensajes visibles. La búsqueda siempre filtra por el dueño autenticado y nunca cae a una clave distinta. Para las conversaciones contextuales creadas antes de `context_key`, la consulta completa la clave en lotes acotados de 50 filas, conserva la fecha de actualización de cada fila y deja el resto para consultas posteriores; así el orden de recencia no cambia.
 

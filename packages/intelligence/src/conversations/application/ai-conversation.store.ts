@@ -2,7 +2,10 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AiConversationMessage } from '@personal-os/contracts';
 import type { AiInvocationContext } from '@personal-os/core';
 import { Prisma, PrismaService } from '@personal-os/database';
-import { aiInvocationContextKey } from './ai-invocation-context-key';
+import {
+  aiInvocationContextKey,
+  readInvocationContext,
+} from './ai-invocation-context-key';
 
 const LEGACY_CONTEXT_BATCH_SIZE = 50;
 
@@ -94,12 +97,7 @@ function toStoredTurnMessage(
 }
 
 function isInvocationContext(value: unknown): value is AiInvocationContext {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    typeof (value as { route?: unknown }).route === 'string'
-  );
+  return readInvocationContext(value) !== null;
 }
 
 @Injectable()

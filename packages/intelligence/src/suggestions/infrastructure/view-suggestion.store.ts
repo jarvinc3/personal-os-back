@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 
 export type StoredViewSuggestion = {
   id: string;
+  suggestionKey: string;
   label: string;
   prompt: string;
   actionId: string | null;
@@ -25,6 +26,7 @@ type ViewScopeFilter = {
 
 const SUGGESTION_FIELDS = {
   id: true,
+  suggestionKey: true,
   label: true,
   prompt: true,
   actionId: true,

@@ -54,6 +54,13 @@ export type AiCapabilityDescriptor = Omit<
   'validateInput' | 'validateOutput'
 >;
 
+/**
+ * Códigos de rechazo propios de una capacidad de dominio. Llegan al resultado
+ * de la acción (`result.error`) para que el cliente sepa qué pasó sin leer logs.
+ */
+export type AiDomainErrorCode =
+  'BUDGET_NOT_FOUND' | 'BUDGET_CURRENCY_MISMATCH' | 'BUDGET_LIMIT_CHANGED';
+
 export type AiCapabilityErrorCode =
   | 'CAPABILITY_CONFLICT'
   | 'CAPABILITY_NOT_FOUND'
@@ -63,7 +70,8 @@ export type AiCapabilityErrorCode =
   | 'CAPABILITY_EXECUTION_FAILED'
   | 'CAPABILITY_CONTEXT_UNAVAILABLE'
   | 'CAPABILITY_INVALID_DEFINITION'
-  | 'CAPABILITY_MUTATION_POLICY_REQUIRED';
+  | 'CAPABILITY_MUTATION_POLICY_REQUIRED'
+  | AiDomainErrorCode;
 
 export class AiCapabilityError extends Error {
   constructor(

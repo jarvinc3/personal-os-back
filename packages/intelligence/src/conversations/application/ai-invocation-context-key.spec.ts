@@ -1,21 +1,73 @@
-import { aiInvocationContextKey } from './ai-invocation-context-key';
+import {
+  aiInvocationContextKey,
+  aiInvocationContextView,
+  readInvocationContext,
+} from './ai-invocation-context-key';
 
 describe('aiInvocationContextKey', () => {
-  it('ignora el orden de claves de objetos, pero mantiene las diferencias de contexto', () => {
+  it('ignora el orden de claves de objetos, pero mantiene las diferencias de vista', () => {
     const first = aiInvocationContextKey({
       route: '/finance',
-      filters: { month: '2026-11', status: 'open' },
+      view: 'planning',
     });
     const reordered = aiInvocationContextKey({
-      filters: { status: 'open', month: '2026-11' },
+      view: 'planning',
       route: '/finance',
     });
     const otherRoute = aiInvocationContextKey({
       route: '/finance/accounts',
-      filters: { month: '2026-11', status: 'open' },
+      view: 'planning',
     });
     expect(first).toBe(reordered);
     expect(first).not.toBe(otherRoute);
+  });
+
+  it('no cambia la clave cuando cambian los filtros', () => {
+    const withoutFilters = aiInvocationContextKey({
+      route: '/finance/planning',
+    });
+    const november = aiInvocationContextKey({
+      route: '/finance/planning',
+      filters: { month: '2026-11' },
+    });
+    const searched = aiInvocationContextKey({
+      route: '/finance/planning',
+      filters: { q: 'café', order: 'DESC' },
+    });
+
+    expect(november).toBe(withoutFilters);
+    expect(searched).toBe(withoutFilters);
+  });
+
+  it('separa vista, hoja y entidad', () => {
+    const view = aiInvocationContextKey({
+      route: '/finance/planning',
+      view: 'budgets',
+    });
+    const sheet = aiInvocationContextKey({
+      route: '/finance/planning',
+      sheet: 'budget-sheet',
+    });
+    const entity = aiInvocationContextKey({
+      route: '/finance/planning',
+      entityRef: { type: 'budget', id: 'b-1' },
+    });
+
+    expect(new Set([view, sheet, entity]).size).toBe(3);
+  });
+
+  it('trata la entidad en minúsculas como la misma vista', () => {
+    expect(
+      aiInvocationContextKey({
+        route: '/finance/planning',
+        entityRef: { type: 'budget', id: 'ABCDEF' },
+      }),
+    ).toBe(
+      aiInvocationContextKey({
+        route: '/finance/planning',
+        entityRef: { type: 'budget', id: 'abcdef' },
+      }),
+    );
   });
 
   it('ordena claves sin depender del locale del runtime', () => {
@@ -28,11 +80,11 @@ describe('aiInvocationContextKey', () => {
       expect(
         aiInvocationContextKey({
           route: '/finance',
-          filters: { ä: 'uno', z: 'dos' },
+          entityRef: { type: 'category', id: 'ä' },
         }),
       ).toBe(
         aiInvocationContextKey({
-          filters: { z: 'dos', ä: 'uno' },
+          entityRef: { type: 'category', id: 'ä' },
           route: '/finance',
         }),
       );
@@ -40,5 +92,41 @@ describe('aiInvocationContextKey', () => {
     } finally {
       localeCompare.mockRestore();
     }
+  });
+});
+
+describe('aiInvocationContextView', () => {
+  it('deja solo ruta, vista o hoja y entidad', () => {
+    expect(
+      aiInvocationContextView({
+        route: '/finance/planning',
+        view: 'budgets',
+        filters: { month: '2026-11' },
+        entityRef: { type: 'budget', id: 'B-1' },
+      }),
+    ).toEqual({
+      route: '/finance/planning',
+      view: 'budgets',
+      entityRef: { type: 'budget', id: 'b-1' },
+    });
+  });
+});
+
+describe('readInvocationContext', () => {
+  it('lee un contexto guardado y descarta las claves desconocidas', () => {
+    expect(
+      readInvocationContext({
+        route: '/finance/planning',
+        sheet: 'budget-sheet',
+        filters: { month: '2026-11' },
+        extra: true,
+      }),
+    ).toEqual({ route: '/finance/planning', sheet: 'budget-sheet' });
+  });
+
+  it('devuelve null cuando no hay ruta', () => {
+    expect(readInvocationContext({ view: 'planning' })).toBeNull();
+    expect(readInvocationContext(null)).toBeNull();
+    expect(readInvocationContext('texto')).toBeNull();
   });
 });

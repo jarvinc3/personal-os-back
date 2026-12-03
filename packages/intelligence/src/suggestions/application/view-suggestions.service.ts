@@ -10,6 +10,11 @@ import {
 import { randomUUID } from 'node:crypto';
 import { AiActionsService } from '../../actions/application/ai-actions.service';
 import { ViewSuggestionBudgetService } from './view-suggestion-budget.service';
+import { BudgetViewSuggestionPlanner } from './budget-view-suggestion.planner';
+import {
+  type PlannedBudgetSuggestion,
+  type ViewSuggestionBadge,
+} from './budget-view-suggestions';
 import {
   ViewSuggestionGenerator,
   type GeneratedSuggestion,
@@ -44,6 +49,7 @@ export type ViewSuggestionView = {
   id: string;
   label: string;
   prompt: string;
+  badge: ViewSuggestionBadge | null;
   action: ViewSuggestionActionView | null;
 };
 
@@ -65,6 +71,7 @@ export class ViewSuggestionsService {
     private readonly suggestions: ViewSuggestionStore,
     private readonly budget: ViewSuggestionBudgetService,
     private readonly generator: ViewSuggestionGenerator,
+    private readonly budgetPlanner: BudgetViewSuggestionPlanner,
     private readonly actions: AiActionsService,
     @Inject(AI_CAPABILITY_REGISTRY)
     private readonly capabilities: AiCapabilityRegistryPort,
@@ -87,6 +94,9 @@ export class ViewSuggestionsService {
     sheet?: string;
   }): Promise<ViewSuggestionView[]> {
     const scope = resolveViewSuggestionScope({ route, view, sheet });
+    if (isBudgetView(scope)) {
+      return this.resolveBudgetSuggestions({ userId, scope });
+    }
     const now = new Date();
     const cached = await this.suggestions.findActive({
       userId,
@@ -403,6 +413,7 @@ export class ViewSuggestionsService {
         id: suggestion.id,
         label: suggestion.label,
         prompt: suggestion.prompt,
+        badge: null,
         action: action
           ? {
               id: action.id,
@@ -416,4 +427,110 @@ export class ViewSuggestionsService {
       };
     });
   }
+
+  /**
+   * Planificación no usa el modelo: las sugerencias salen de los presupuestos
+   * reales. Igual se guardan las filas nuevas para que cada una tenga su id y se
+   * pueda descartar; el texto y el badge se derivan del dato vigente al leer.
+   */
+  private async resolveBudgetSuggestions({
+    userId,
+    scope,
+  }: {
+    userId: string;
+    scope: ViewSuggestionScope;
+  }): Promise<ViewSuggestionView[]> {
+    const now = new Date();
+    await this.expireCached({ userId, scope, now });
+    const planned = await this.budgetPlanner.plan(userId);
+    if (!planned.length) {
+      return [];
+    }
+    await this.dropStale({ userId, scope, planned, now });
+    await this.storeSuggestions({
+      userId,
+      scope,
+      pending: planned.map((suggestion) => ({
+        suggestionKey: suggestion.suggestionKey,
+        label: suggestion.label,
+        prompt: suggestion.prompt,
+      })),
+      expiresAt: new Date(now.getTime() + PLANNED_SUGGESTION_TTL_MS),
+    });
+    const active = await this.suggestions.findActive({
+      userId,
+      ...scope,
+      now,
+      limit: MAX_VIEW_SUGGESTIONS,
+    });
+    return this.withPlannedData(active, planned);
+  }
+
+  /** Borra las filas activas que ya no corresponden a un presupuesto en alerta. */
+  private async dropStale({
+    userId,
+    scope,
+    planned,
+    now,
+  }: {
+    userId: string;
+    scope: ViewSuggestionScope;
+    planned: PlannedBudgetSuggestion[];
+    now: Date;
+  }): Promise<void> {
+    const plannedKeys = new Set(planned.map((item) => item.suggestionKey));
+    const active = await this.suggestions.findActive({
+      userId,
+      ...scope,
+      now,
+      limit: MAX_TRACKED_DISMISSAL_KEYS,
+    });
+    const stale = active.filter(
+      (suggestion) => !plannedKeys.has(suggestion.suggestionKey),
+    );
+    if (!stale.length) {
+      return;
+    }
+    await this.suggestions.deleteByIds({
+      userId,
+      suggestionIds: stale.map((suggestion) => suggestion.id),
+    });
+  }
+
+  private withPlannedData(
+    active: StoredViewSuggestion[],
+    planned: PlannedBudgetSuggestion[],
+  ): ViewSuggestionView[] {
+    const plannedByKey = new Map(
+      planned.map((suggestion) => [suggestion.suggestionKey, suggestion]),
+    );
+    return active.flatMap((suggestion) => {
+      const current = plannedByKey.get(suggestion.suggestionKey);
+      if (!current) {
+        return [];
+      }
+      return [
+        {
+          id: suggestion.id,
+          label: current.label,
+          prompt: current.prompt,
+          badge: current.badge,
+          action: null,
+        },
+      ];
+    });
+  }
+}
+
+const BUDGET_VIEW_ROUTE = '/finance/planning';
+
+/**
+ * Las filas de Planificación duran más que la caché del modelo porque su texto
+ * y su badge se derivan del presupuesto vigente en cada lectura.
+ */
+const PLANNED_SUGGESTION_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Planificación muestra presupuestos; el badge es de esa vista o de su hoja. */
+function isBudgetView(scope: ViewSuggestionScope): boolean {
+  return scope.route === BUDGET_VIEW_ROUTE;
 }

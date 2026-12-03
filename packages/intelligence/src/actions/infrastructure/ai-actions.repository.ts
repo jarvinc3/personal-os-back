@@ -93,10 +93,18 @@ export class AiActionsRepository {
     return count;
   }
 
-  findByOrigin(userId: string, originType: string, originReference: string) {
+  /**
+   * Acciones propuestas desde una conversación, en orden cronológico. El origen
+   * guarda `conversacion:invocacion:llamada`, así que el prefijo acota el turno.
+   */
+  listByConversation(userId: string, conversationId: string) {
     return this.prisma.aiAction.findMany({
-      where: { userId, originType, originReference },
-      orderBy: { executedAt: 'desc' },
+      where: {
+        userId,
+        originType: 'AGENT_CONVERSATION',
+        originReference: { startsWith: `${conversationId}:` },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
   }
 

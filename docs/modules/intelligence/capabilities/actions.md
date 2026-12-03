@@ -19,3 +19,19 @@ El registry rechaza al arrancar una definición `WRITE` sin política. En ejecuc
 Todas las rutas requieren JWT y consultan por `userId` autenticado. El listado devuelve hasta 100 acciones propias recientes. El export AI incluye payload y resultado; la rama `ai.actions` permite contarlos y borrarlos.
 
 No hay capacidades de dominio `WRITE` registradas todavía; AI-10 aporta el límite común y las siguientes capacidades deberán proponer una política concreta. Sin política expresa, el comportamiento es fail-closed.
+
+## Primera capacidad WRITE: `finance_budget_update_limit`
+
+Finance registra `finance_budget_update_limit` con `effect: WRITE` y `actionPolicy: CONFIRM_REQUIRED`. Cambia el tope (`amountLimit`) de un presupuesto propio para su periodo actual y nunca se aplica dentro del turno.
+
+- **Proponer:** el agente llama la capacidad; el registry valida los argumentos y `AiActionsService` guarda la fila `PENDING` con `originType: AGENT_CONVERSATION`, el `payload` validado y su `argumentDigest`. El turno devuelve la acción en `actions` del evento `done`.
+- **Confirmar:** `POST /api/intelligence/actions/:actionId/confirm` reclama `PENDING → RUNNING`, vuelve a verificar política, versión y digest, y ejecuta la capacidad con la API pública de presupuestos (`FinanceFacade`).
+- **Rechazos de dominio:** el dominio no se toca y la acción queda `FAILED` con `result.error`:
+
+| Código                     | Cuándo                                                                        |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| `BUDGET_NOT_FOUND`         | El presupuesto no existe o no es del usuario.                                 |
+| `BUDGET_CURRENCY_MISMATCH` | La moneda propuesta no es la moneda base del usuario.                         |
+| `BUDGET_LIMIT_CHANGED`     | El tope vigente ya no coincide con el que mostró la propuesta (otra edición). |
+
+Los códigos de dominio viven en `AiDomainErrorCode` (`packages/contracts/src/ai-capabilities.ts`) y se suman a los `CAPABILITY_*` del marco. Los argumentos, la forma de la card y los estados que pinta la web están en [budget-chat.md](budget-chat.md#finance_budget_update_limit-write-confirm_required).
