@@ -361,7 +361,7 @@ export class AiConversationController {
     stream.write({ type: 'done', ...outcome.answer });
   }
 
-  /** Cierra siempre el stream: con `done` del turno o con un `error` tipado. */
+  /** Escribe el `error` tipado que explica por qué el turno no cerró con `done`. */
   private reportStreamFailure({
     stream,
     outcome,

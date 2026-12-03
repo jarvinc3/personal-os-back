@@ -31,7 +31,6 @@ function fakeResponse() {
     }),
     on: jest.fn(),
   };
-  const write = response.write;
   const events = (): StreamEvent[] =>
     chunks
       .filter((chunk) => chunk.startsWith('event:'))
@@ -39,12 +38,10 @@ function fakeResponse() {
         const [, dataLine] = chunk.trimEnd().split('\n');
         return JSON.parse(dataLine.replace('data: ', '')) as StreamEvent;
       });
-  return { response, chunks, events, write };
+  return { response, chunks, events };
 }
 
-type SendMessageHandler = (input: {
-  onEvent?: (event: StreamEvent) => void;
-}) => Promise<unknown>;
+type SendMessageInput = { onEvent?: (event: StreamEvent) => void };
 
 function controllerWith(sendMessage: jest.Mock) {
   return new AiConversationController(
@@ -92,18 +89,16 @@ describe('AiConversationController', () => {
 
   it('cierra el stream con done cuando el turno termina', async () => {
     const { response, events, chunks } = fakeResponse();
-    const sendMessage: jest.Mock = jest.fn(
-      (input: Parameters<SendMessageHandler>[0]) => {
-        input.onEvent?.({ type: 'start', conversationId: 'conversation-1' });
-        input.onEvent?.({ type: 'chunk', content: 'Vas al 117 %.' });
-        return Promise.resolve({
-          conversationId: 'conversation-1',
-          answer: 'Vas al 117 %.',
-          provider: 'Groq',
-          model: 'model-1',
-        });
-      },
-    );
+    const sendMessage: jest.Mock = jest.fn((input: SendMessageInput) => {
+      input.onEvent?.({ type: 'start', conversationId: 'conversation-1' });
+      input.onEvent?.({ type: 'chunk', content: 'Vas al 117 %.' });
+      return Promise.resolve({
+        conversationId: 'conversation-1',
+        answer: 'Vas al 117 %.',
+        provider: 'Groq',
+        model: 'model-1',
+      });
+    });
 
     await sendStreamedMessage({
       controller: controllerWith(sendMessage),
@@ -121,16 +116,14 @@ describe('AiConversationController', () => {
 
   it('cierra el stream con un error tipado cuando el proveedor no responde', async () => {
     const { response, events } = fakeResponse();
-    const sendMessage: jest.Mock = jest.fn(
-      (input: Parameters<SendMessageHandler>[0]) => {
-        input.onEvent?.({ type: 'start', conversationId: 'conversation-1' });
-        return Promise.reject(
-          new ServiceUnavailableException(
-            'Todos los proveedores fallaron: PROVIDER_COOLDOWN groq 429',
-          ),
-        );
-      },
-    );
+    const sendMessage: jest.Mock = jest.fn((input: SendMessageInput) => {
+      input.onEvent?.({ type: 'start', conversationId: 'conversation-1' });
+      return Promise.reject(
+        new ServiceUnavailableException(
+          'Todos los proveedores fallaron: PROVIDER_COOLDOWN groq 429',
+        ),
+      );
+    });
 
     await sendStreamedMessage({
       controller: controllerWith(sendMessage),
@@ -147,12 +140,10 @@ describe('AiConversationController', () => {
   it('anuncia TURN_TIMEOUT y cierra el stream cuando vence el plazo del turno', async () => {
     jest.useFakeTimers();
     const { response, events } = fakeResponse();
-    const sendMessage: jest.Mock = jest.fn(
-      async (input: Parameters<SendMessageHandler>[0]) => {
-        input.onEvent?.({ type: 'start', conversationId: 'conversation-1' });
-        return new Promise(() => undefined);
-      },
-    );
+    const sendMessage: jest.Mock = jest.fn((input: SendMessageInput) => {
+      input.onEvent?.({ type: 'start', conversationId: 'conversation-1' });
+      return new Promise(() => undefined);
+    });
 
     const pending = sendStreamedMessage({
       controller: controllerWith(sendMessage),
