@@ -32,8 +32,8 @@ overrides:
   mysql2: ">=3.22.0"
   multer: 2.5.0
   # Audit de dependencias de producción: parches sin cambio de major.
-  cross-spawn: 7.1.0
-  engine.io: 6.6.12
+  cross-spawn: 7.1.1
+  engine.io: 6.6.13
   terser: 5.51.3
-  websocket-driver: 0.8.2
+  websocket-driver: 0.8.3
   ws: 8.23.0
