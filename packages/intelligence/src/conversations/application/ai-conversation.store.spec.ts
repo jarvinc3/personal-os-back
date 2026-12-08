@@ -361,25 +361,4 @@ describe('AiConversationStore', () => {
       },
     });
   });
-
-  it('lee la zona del perfil y la deja nula si el usuario no existe', async () => {
-    const prisma = {
-      user: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValueOnce({ timezone: 'America/Santo_Domingo' })
-          .mockResolvedValueOnce(null),
-      },
-    };
-    const store = new AiConversationStore(prisma as never);
-
-    await expect(store.userTimezone('user-A')).resolves.toBe(
-      'America/Santo_Domingo',
-    );
-    await expect(store.userTimezone('user-gone')).resolves.toBeNull();
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({
-      where: { id: 'user-A' },
-      select: { timezone: true },
-    });
-  });
 });

@@ -20,19 +20,24 @@ function setup({
     get: jest.fn().mockReturnValue(limit),
   };
   const conversations = {
-    userTimezone: jest.fn().mockResolvedValue(timezone),
     countUserMessages: jest.fn().mockResolvedValue(sentToday),
+  };
+  const prisma = {
+    user: {
+      findUnique: jest.fn().mockResolvedValue({ timezone }),
+    },
   };
   const service = new AiDailyMessageLimit(
     config as never,
     conversations as unknown as AiConversationStore,
+    prisma as never,
   );
-  return { service, config, conversations };
+  return { service, config, conversations, prisma };
 }
 
 describe('AiDailyMessageLimit', () => {
   it('deja pasar mientras quede cupo del día', async () => {
-    const { service, conversations } = setup({ sentToday: 49 });
+    const { service, conversations, prisma } = setup({ sentToday: 49 });
 
     await expect(
       service.assertCanSend({ userId: 'user-1', now: NOW }),
@@ -41,6 +46,10 @@ describe('AiDailyMessageLimit', () => {
       userId: 'user-1',
       from: new Date('2026-12-08T04:00:00.000Z'),
       to: new Date('2026-12-09T04:00:00.000Z'),
+    });
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      select: { timezone: true },
     });
   });
 
@@ -53,7 +62,7 @@ describe('AiDailyMessageLimit', () => {
       status: 429,
       response: {
         code: AI_CHAT_DAILY_LIMIT_CODE,
-        message: aiChatDailyLimitMessage(50),
+        message: aiChatDailyLimitMessage(),
       },
     });
   });
@@ -63,9 +72,7 @@ describe('AiDailyMessageLimit', () => {
 
     await expect(
       service.assertCanSend({ userId: 'user-1', now: NOW }),
-    ).rejects.toMatchObject({
-      response: { message: aiChatDailyLimitMessage(3) },
-    });
+    ).rejects.toMatchObject({ status: 429 });
   });
 
   it('sin zona en el perfil cuenta el día en UTC', async () => {

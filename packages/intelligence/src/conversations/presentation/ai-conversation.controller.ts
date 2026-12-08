@@ -81,6 +81,9 @@ const AGENT_TIMEOUT_MS = 30_000;
  */
 const STREAM_TURN_DEADLINE_MS = 45_000;
 
+/** El tope diario del chat responde 429 antes de abrir el flujo. */
+const DAILY_LIMIT_STATUS: number = HttpStatus.TOO_MANY_REQUESTS;
+
 /**
  * Tope de la ruta, por encima del plazo del turno: el interceptor general no
  * debe cortar un stream en curso (lo hacía a los 30 s y el socket moría sin
@@ -332,12 +335,13 @@ export class AiConversationController {
         }),
         STREAM_TURN_DEADLINE_MS,
       );
-      // Un turno que falla antes de escribir nada conserva su código HTTP: el
-      // límite diario responde 429 y no un evento `error` con estado 200.
+      // El límite diario conserva su 429 antes de abrir el flujo; el resto de
+      // los fallos siguen cerrando con un evento `error`.
       if (
         outcome.kind === 'failed' &&
         !stream.hasStarted() &&
-        outcome.error instanceof HttpException
+        outcome.error instanceof HttpException &&
+        outcome.error.getStatus() === DAILY_LIMIT_STATUS
       ) {
         throw outcome.error;
       }

@@ -7,6 +7,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { TimeoutError } from 'rxjs';
+import {
+  AI_CHAT_DAILY_LIMIT_CODE,
+  aiChatDailyLimitMessage,
+} from './ai-daily-message-limit';
 
 /**
  * Códigos del evento `error` del stream del agente. La web los usa para decidir
@@ -14,7 +18,7 @@ import { TimeoutError } from 'rxjs';
  */
 export const CONVERSATION_STREAM_ERROR_CODE = {
   TURN_TIMEOUT: 'TURN_TIMEOUT',
-  AI_CHAT_DAILY_LIMIT_REACHED: 'AI_CHAT_DAILY_LIMIT_REACHED',
+  AI_CHAT_DAILY_LIMIT_REACHED: AI_CHAT_DAILY_LIMIT_CODE,
   PROVIDER_UNAVAILABLE: 'PROVIDER_UNAVAILABLE',
   CONVERSATION_NOT_FOUND: 'CONVERSATION_NOT_FOUND',
   INVALID_REQUEST: 'INVALID_REQUEST',
@@ -30,8 +34,7 @@ export type ConversationStreamError = {
 };
 
 const STREAM_ERROR_MESSAGE = {
-  AI_CHAT_DAILY_LIMIT_REACHED:
-    'Alcanzaste el límite de mensajes del agente por hoy. Vuelve mañana para seguir.',
+  AI_CHAT_DAILY_LIMIT_REACHED: aiChatDailyLimitMessage(),
   TURN_TIMEOUT:
     'La respuesta tardó demasiado. Tu mensaje quedó guardado: vuelve a intentarlo.',
   PROVIDER_UNAVAILABLE:

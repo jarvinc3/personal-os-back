@@ -10,16 +10,16 @@ export const AI_CHAT_DAILY_LIMIT_CODE = 'AI_CHAT_DAILY_LIMIT_REACHED';
 /** Día del calendario en la zona del usuario, igual que en el resto de la IA. */
 const DAY_IN_ZONE_FORMAT = 'yyyy-MM-dd';
 
-export function aiChatDailyLimitMessage(limit: number): string {
-  return `Alcanzaste el límite de ${limit} mensajes del agente por hoy. Vuelve mañana para seguir.`;
+export function aiChatDailyLimitMessage(): string {
+  return 'Alcanzaste el límite de mensajes del agente por hoy. Vuelve mañana para seguir.';
 }
 
 /** 429 con código propio para que el cliente muestre su propio texto. */
-export function aiChatDailyLimitError(limit: number): HttpException {
+export function aiChatDailyLimitError(): HttpException {
   return new HttpException(
     {
       code: AI_CHAT_DAILY_LIMIT_CODE,
-      message: aiChatDailyLimitMessage(limit),
+      message: aiChatDailyLimitMessage(),
     },
     HttpStatus.TOO_MANY_REQUESTS,
   );

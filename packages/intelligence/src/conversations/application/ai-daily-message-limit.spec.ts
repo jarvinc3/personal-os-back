@@ -40,13 +40,13 @@ describe('aiChatDayBounds', () => {
 });
 
 describe('aiChatDailyLimitError', () => {
-  it('responde 429 con el código propio y el límite en el texto', () => {
-    const error = aiChatDailyLimitError(50);
+  it('responde 429 con el código propio y el texto del límite', () => {
+    const error = aiChatDailyLimitError();
 
     expect(error.getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
     expect(error.getResponse()).toEqual({
       code: AI_CHAT_DAILY_LIMIT_CODE,
-      message: aiChatDailyLimitMessage(50),
+      message: aiChatDailyLimitMessage(),
     });
   });
 });
