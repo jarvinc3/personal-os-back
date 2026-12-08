@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpException,
   HttpStatus,
   Logger,
   Param,
@@ -22,6 +23,7 @@ import {
   ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import {
@@ -272,6 +274,9 @@ export class AiConversationController {
   })
   @ApiBadRequestResponse({ description: 'Mensaje vacío o demasiado largo' })
   @ApiNotFoundResponse({ description: 'Conversación no encontrada' })
+  @ApiTooManyRequestsResponse({
+    description: 'Límite diario de mensajes del agente alcanzado',
+  })
   @ApiServiceUnavailableResponse({ description: 'Inferencia no disponible' })
   async sendMessage(
     @CurrentUser('sub') userId: string,
@@ -327,6 +332,15 @@ export class AiConversationController {
         }),
         STREAM_TURN_DEADLINE_MS,
       );
+      // Un turno que falla antes de escribir nada conserva su código HTTP: el
+      // límite diario responde 429 y no un evento `error` con estado 200.
+      if (
+        outcome.kind === 'failed' &&
+        !stream.hasStarted() &&
+        outcome.error instanceof HttpException
+      ) {
+        throw outcome.error;
+      }
       if (outcome.kind === 'timedOut' && !stream.hasStarted()) {
         throw new RequestTimeoutException(
           'El agente no respondió antes del plazo',

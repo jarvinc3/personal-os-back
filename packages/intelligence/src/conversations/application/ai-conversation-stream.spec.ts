@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   NotFoundException,
   RequestTimeoutException,
   ServiceUnavailableException,
@@ -87,6 +89,17 @@ describe('conversationStreamError', () => {
     expect(conversationStreamError(new BadRequestException('vacío')).code).toBe(
       CONVERSATION_STREAM_ERROR_CODE.INVALID_REQUEST,
     );
+  });
+
+  it('traduce el límite diario del chat a su propio código', () => {
+    const error = new HttpException(
+      { code: 'AI_CHAT_DAILY_LIMIT_REACHED' },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+
+    expect(conversationStreamError(error)).toMatchObject({
+      code: CONVERSATION_STREAM_ERROR_CODE.AI_CHAT_DAILY_LIMIT_REACHED,
+    });
   });
 
   it('no filtra el detalle técnico en el mensaje al usuario', () => {

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   NotFoundException,
   RequestTimeoutException,
   ServiceUnavailableException,
@@ -13,6 +14,7 @@ import { TimeoutError } from 'rxjs';
  */
 export const CONVERSATION_STREAM_ERROR_CODE = {
   TURN_TIMEOUT: 'TURN_TIMEOUT',
+  AI_CHAT_DAILY_LIMIT_REACHED: 'AI_CHAT_DAILY_LIMIT_REACHED',
   PROVIDER_UNAVAILABLE: 'PROVIDER_UNAVAILABLE',
   CONVERSATION_NOT_FOUND: 'CONVERSATION_NOT_FOUND',
   INVALID_REQUEST: 'INVALID_REQUEST',
@@ -28,6 +30,8 @@ export type ConversationStreamError = {
 };
 
 const STREAM_ERROR_MESSAGE = {
+  AI_CHAT_DAILY_LIMIT_REACHED:
+    'Alcanzaste el límite de mensajes del agente por hoy. Vuelve mañana para seguir.',
   TURN_TIMEOUT:
     'La respuesta tardó demasiado. Tu mensaje quedó guardado: vuelve a intentarlo.',
   PROVIDER_UNAVAILABLE:
@@ -95,6 +99,9 @@ function conversationStreamErrorCode(
     error instanceof TimeoutError
   ) {
     return CONVERSATION_STREAM_ERROR_CODE.TURN_TIMEOUT;
+  }
+  if (error instanceof HttpException && error.getStatus() === 429) {
+    return CONVERSATION_STREAM_ERROR_CODE.AI_CHAT_DAILY_LIMIT_REACHED;
   }
   if (error instanceof ServiceUnavailableException) {
     return CONVERSATION_STREAM_ERROR_CODE.PROVIDER_UNAVAILABLE;

@@ -37,6 +37,7 @@ export const envSchema = z
     GROQ_API_KEY: optionalApiKey,
     OPENROUTER_API_KEY: optionalApiKey,
     /** Peticiones por minuto del plan contratado; el piloto usa el 80 %. */
+    AI_CHAT_DAILY_MESSAGE_LIMIT: defaultedPositiveInt(50),
     AI_PROVIDER_RPM_GROQ: defaultedPositiveInt(30),
     AI_PROVIDER_RPM_OPENROUTER: defaultedPositiveInt(20),
     AI_GMAIL_CLIENT_ID: optionalApiKey,

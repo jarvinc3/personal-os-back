@@ -7,6 +7,8 @@ import {
 import { AiOrchestrator } from './ai.orchestrator';
 import { AiContextAssembler } from './ai-context-assembler';
 import { AiConversationStore } from './ai-conversation.store';
+import { AiDailyMessageLimit } from './ai-daily-message-limit.service';
+import { aiChatDailyLimitError } from './ai-daily-message-limit';
 import { aiInvocationContextKey } from './ai-invocation-context-key';
 
 const readCapability: AiCapabilityDescriptor = {
@@ -70,15 +72,20 @@ function setup() {
     propose: jest.fn(),
     listForConversation: jest.fn().mockResolvedValue([]),
   };
+  const dailyLimit = {
+    assertCanSend: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new AiOrchestrator(
     store as unknown as AiConversationStore,
     assembler as unknown as AiContextAssembler,
     inference,
     capabilities,
     actions as never,
+    dailyLimit as unknown as AiDailyMessageLimit,
   );
   return {
     service,
+    dailyLimit,
     store,
     assembler,
     inference,
@@ -691,5 +698,48 @@ describe('AiOrchestrator', () => {
         ]),
       }),
     );
+  });
+  it('rechaza el mensaje cuando el usuario agotó su cupo del día', async () => {
+    const { service, store, dailyLimit, inference } = setup();
+    dailyLimit.assertCanSend.mockRejectedValue(aiChatDailyLimitError(50));
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: '¿Y este mes?',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'AI_CHAT_DAILY_LIMIT_REACHED' },
+    });
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    expect(store.append).not.toHaveBeenCalled();
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    expect(inference.complete).not.toHaveBeenCalled();
+  });
+
+  it('no gasta cupo al repetir un turno que ya estaba guardado', async () => {
+    const { service, store, dailyLimit, inference } = setup();
+    inference.complete.mockResolvedValue({
+      content: 'Listo',
+      toolCalls: [],
+      provider: 'Groq',
+      model: 'model-1',
+    });
+    store.findTurn.mockResolvedValue({
+      user: { content: '¿Y este mes?', createdAt: new Date() },
+      assistant: null,
+    });
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: '¿Y este mes?',
+        clientMessageId: 'client-1',
+      }),
+    ).resolves.toBeDefined();
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    expect(dailyLimit.assertCanSend).not.toHaveBeenCalled();
   });
 });

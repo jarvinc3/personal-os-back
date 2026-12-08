@@ -48,6 +48,7 @@ import { AiSignalOutboxBridge } from './signals/ai-signal-outbox.bridge';
 import { AiCapabilityRegistry } from './capabilities/ai-capability.registry';
 import { AiConversationController } from './conversations/presentation/ai-conversation.controller';
 import { AiConversationStore } from './conversations/application/ai-conversation.store';
+import { AiDailyMessageLimit } from './conversations/application/ai-daily-message-limit.service';
 import { AiOrchestrator } from './conversations/application/ai.orchestrator';
 import { AiInferenceAdapter } from './conversations/infrastructure/ai-inference.adapter';
 import { AiConversationDataService } from './conversations/application/ai-conversation-data.service';
@@ -130,6 +131,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     { provide: AI_CAPABILITY_REGISTRY, useExisting: AiCapabilityRegistry },
     AiConversationStore,
     AiContextAssembler,
+    AiDailyMessageLimit,
     AiOrchestrator,
     AiInferenceAdapter,
     { provide: AI_CONVERSATION_INFERENCE, useExisting: AiInferenceAdapter },

@@ -387,4 +387,32 @@ export class AiConversationStore {
       throw new NotFoundException('Conversación no encontrada');
     }
   }
+
+  /** Zona del perfil; sin fila o sin zona el tope diario cuenta en UTC. */
+  async userTimezone(userId: string): Promise<string | null> {
+    const profile = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { timezone: true },
+    });
+    return profile?.timezone ?? null;
+  }
+
+  /** Mensajes del propio usuario dentro del rango; las respuestas no cuentan. */
+  async countUserMessages({
+    userId,
+    from,
+    to,
+  }: {
+    userId: string;
+    from: Date;
+    to: Date;
+  }): Promise<number> {
+    return this.prisma.aiConversationMessage.count({
+      where: {
+        userId,
+        role: toStoredRole('user'),
+        createdAt: { gte: from, lt: to },
+      },
+    });
+  }
 }

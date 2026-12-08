@@ -342,4 +342,44 @@ describe('AiConversationStore', () => {
       }),
     );
   });
+  it('cuenta solo los mensajes del usuario dentro del día pedido', async () => {
+    const prisma = {
+      aiConversationMessage: { count: jest.fn().mockResolvedValue(7) },
+    };
+    const store = new AiConversationStore(prisma as never);
+    const from = new Date('2026-12-08T04:00:00.000Z');
+    const to = new Date('2026-12-09T04:00:00.000Z');
+
+    await expect(
+      store.countUserMessages({ userId: 'user-A', from, to }),
+    ).resolves.toBe(7);
+    expect(prisma.aiConversationMessage.count).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-A',
+        role: 'USER',
+        createdAt: { gte: from, lt: to },
+      },
+    });
+  });
+
+  it('lee la zona del perfil y la deja nula si el usuario no existe', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({ timezone: 'America/Santo_Domingo' })
+          .mockResolvedValueOnce(null),
+      },
+    };
+    const store = new AiConversationStore(prisma as never);
+
+    await expect(store.userTimezone('user-A')).resolves.toBe(
+      'America/Santo_Domingo',
+    );
+    await expect(store.userTimezone('user-gone')).resolves.toBeNull();
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      where: { id: 'user-A' },
+      select: { timezone: true },
+    });
+  });
 });

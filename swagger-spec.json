@@ -2225,6 +2225,9 @@
           "404": {
             "description": "Conversación no encontrada"
           },
+          "429": {
+            "description": "Límite diario de mensajes del agente alcanzado"
+          },
           "503": {
             "description": "Inferencia no disponible"
           }

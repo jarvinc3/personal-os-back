@@ -30,6 +30,7 @@ import {
   AiActionsService,
   type AiActionResult,
 } from '../../actions/application/ai-actions.service';
+import { AiDailyMessageLimit } from './ai-daily-message-limit.service';
 
 const MAX_TOOL_ROUNDS = 4;
 const SUMMARY_AFTER_MESSAGES = 24;
@@ -117,6 +118,7 @@ export class AiOrchestrator {
     @Inject(AI_CAPABILITY_REGISTRY)
     private readonly capabilities: AiCapabilityRegistryPort,
     private readonly actions: AiActionsService,
+    private readonly dailyLimit: AiDailyMessageLimit,
   ) {}
 
   async createConversation(userId: string, context?: InvocationContextInput) {
@@ -159,6 +161,11 @@ export class AiOrchestrator {
         history: initial.messages,
         onEvent,
       });
+    }
+
+    // El reintento del mismo turno no gasta cuota: su mensaje ya está guardado.
+    if (!previousTurn.user) {
+      await this.dailyLimit.assertCanSend({ userId });
     }
 
     const resolvedContext = previousTurn.user

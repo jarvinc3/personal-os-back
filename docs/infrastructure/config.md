@@ -17,6 +17,7 @@ Fuente: [`packages/config/src/env.schema.ts`](../../packages/config/src/env.sche
 | `AI_EMAIL_DAILY_COST_LIMIT_USD` / `AI_EMAIL_COST_ALERT_RATIO`                             | Costo > 0 y proporción 0–1; defaults 5 USD y 0.8                                                     |
 | `AI_EMAIL_MAX_CONTENT_CHARS` / `AI_EMAIL_MAX_SUBJECT_CHARS` / `AI_EMAIL_MAX_SENDER_CHARS` | Enteros > 0; defaults 24 000, 1 000 y 320                                                            |
 | `AI_EMAIL_BANK_SENDER_DOMAINS`                                                            | Dominios CSV con al menos uno; default la lista del piloto                                           |
+| `AI_CHAT_DAILY_MESSAGE_LIMIT`                                                             | Entero > 0; mensajes del agente por usuario y día, default 50                                        |
 | `AI_PROVIDER_RPM_GROQ` / `AI_PROVIDER_RPM_OPENROUTER`                                     | Enteros > 0; RPM contratado por proveedor, defaults 30 y 20                                          |
 | `AI_GMAIL_CLIENT_ID` / `AI_GMAIL_CLIENT_SECRET` / `AI_GMAIL_REDIRECT_URI`                 | Opcionales; con cualquiera presente se exigen `AI_GMAIL_TOKEN_ENCRYPTION_KEY` y `OAUTH_STATE_SECRET` |
 | `AI_GMAIL_TOKEN_ENCRYPTION_KEY`                                                           | ≥32; cifra tokens OAuth de Gmail; obligatoria con Gmail configurado                                  |

@@ -1,4 +1,8 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { TIMEOUT_MS_KEY } from '@personal-os/core';
 import { AiConversationController } from './ai-conversation.controller';
@@ -135,6 +139,30 @@ describe('AiConversationController', () => {
     expect(String(last?.message)).not.toContain('PROVIDER_COOLDOWN');
     expect(String(last?.message)).not.toContain('groq');
     expect(response.end).toHaveBeenCalledTimes(1);
+  });
+
+  it('devuelve el 429 del límite diario sin abrir el stream', async () => {
+    const { response, events } = fakeResponse();
+    const sendMessage: jest.Mock = jest.fn(() =>
+      Promise.reject(
+        new HttpException(
+          {
+            code: 'AI_CHAT_DAILY_LIMIT_REACHED',
+            message: 'Alcanzaste el límite de 50 mensajes.',
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        ),
+      ),
+    );
+
+    await expect(
+      sendStreamedMessage({
+        controller: controllerWith(sendMessage),
+        response,
+      }),
+    ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
+    expect(events()).toEqual([]);
+    expect(response.write).not.toHaveBeenCalled();
   });
 
   it('anuncia TURN_TIMEOUT y cierra el stream cuando vence el plazo del turno', async () => {
