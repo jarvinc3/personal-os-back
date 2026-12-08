@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.100.3] - 2026-12-08
+
+### Agregado
+
+- El chat del agente tiene un tope diario por usuario: `AI_CHAT_DAILY_MESSAGE_LIMIT` (default 50) mensajes por día. El día se cuenta en la zona del perfil (`users.timezone`) y, sin zona guardada, en UTC; se cuentan los mensajes `USER` guardados en `ai_conversation_messages`, así que las respuestas del agente, las herramientas y el reintento del mismo `clientMessageId` no gastan cupo. Al pasar el límite el envío responde `429` con `code: AI_CHAT_DAILY_LIMIT_REACHED` y un mensaje en español; con `stream: true` el 429 llega antes de abrir el flujo y, si el turno fallara por esto a mitad de stream, el evento `error` lleva el mismo código. Sin migración.
+
 ## [0.100.2] - 2026-12-05
 
 ### Seguridad
