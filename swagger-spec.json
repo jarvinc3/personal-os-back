@@ -9380,7 +9380,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.100.2",
+    "version": "0.100.3",
     "contact": {}
   },
   "tags": [
