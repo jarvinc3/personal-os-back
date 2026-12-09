@@ -19,6 +19,9 @@ const UPCOMING_MAX_DAYS = 90;
 const ALERT_LIMIT = 20;
 /** Un mes de cobros de suscripciones y patrones: más es una lista que nadie lee. */
 const UPCOMING_LIMIT = 40;
+/** De dónde viene cada cobro previsto, tal como lo lee el modelo. */
+const UPCOMING_SUBSCRIPTION = 'SUBSCRIPTION';
+const UPCOMING_RECURRING = 'RECURRING';
 
 const FILTERS = z
   .object({
@@ -473,8 +476,41 @@ export async function executeSubscriptionUpcoming({
     facade.getUpcomingSubscriptions(userId, query),
     facade.getUpcomingRecurring(userId, { days: query.days }),
   ]);
-  const subscriptionItems = subscriptions.items.map((item) => ({
-    kind: 'SUBSCRIPTION',
+  const items = mergeUpcoming({
+    subscriptions: subscriptions.items.map(upcomingSubscriptionItem),
+    recurring,
+  });
+  return {
+    from: subscriptions.from,
+    to: subscriptions.to,
+    items: items.slice(0, UPCOMING_LIMIT),
+    hasMore: items.length > UPCOMING_LIMIT,
+  };
+}
+
+type UpcomingSubscription = Awaited<
+  ReturnType<FinanceFacade['getUpcomingSubscriptions']>
+>['items'][number];
+
+type UpcomingPattern = Awaited<
+  ReturnType<FinanceFacade['getUpcomingRecurring']>
+>[number];
+
+/** Un cobro previsto, con el mismo contrato para suscripciones y patrones. */
+type UpcomingCharge = {
+  kind: string;
+  sourceId: string;
+  name: string;
+  amount: string;
+  currency: string;
+  date: string;
+  daysUntil: number;
+  paymentMethod: string | null;
+};
+
+function upcomingSubscriptionItem(item: UpcomingSubscription): UpcomingCharge {
+  return {
+    kind: UPCOMING_SUBSCRIPTION,
     sourceId: item.subscriptionId,
     name: item.name,
     amount: moneyText(item.amount),
@@ -482,37 +518,49 @@ export async function executeSubscriptionUpcoming({
     date: item.date,
     daysUntil: item.daysUntil,
     paymentMethod: item.paymentMethod?.name ?? null,
-  }));
-  // Un patrón recurrente confirmado de la misma suscripción es el mismo cobro:
-  // se queda el de suscripciones, que trae el nombre y el método ya resueltos.
+  };
+}
+
+function upcomingRecurringItem(pattern: UpcomingPattern): UpcomingCharge {
+  return {
+    kind: UPCOMING_RECURRING,
+    sourceId: pattern.id,
+    name: pattern.merchantName,
+    amount: moneyText(pattern.avgAmount),
+    currency: pattern.currency,
+    date: pattern.nextExpectedDate,
+    daysUntil: pattern.daysUntil,
+    paymentMethod: null,
+  };
+}
+
+/**
+ * Los dos orígenes, ordenados por día. Un patrón recurrente que se llama igual
+ * que una suscripción es el mismo cobro: se queda el de suscripciones, que trae
+ * el método de pago resuelto.
+ */
+function mergeUpcoming({
+  subscriptions,
+  recurring,
+}: {
+  subscriptions: readonly UpcomingCharge[];
+  recurring: readonly UpcomingPattern[];
+}): UpcomingCharge[] {
   const subscribedNames = new Set(
-    subscriptionItems.map((item) => item.name.toLowerCase()),
+    subscriptions.map((item) => item.name.toLowerCase()),
   );
-  const recurringItems = recurring
-    .filter(
-      (pattern) => !subscribedNames.has(pattern.merchantName.toLowerCase()),
-    )
-    .map((pattern) => ({
-      kind: 'RECURRING',
-      sourceId: pattern.id,
-      name: pattern.merchantName,
-      amount: moneyText(pattern.avgAmount),
-      currency: pattern.currency,
-      date: pattern.nextExpectedDate,
-      daysUntil: pattern.daysUntil,
-      paymentMethod: null,
-    }));
-  const items = [...subscriptionItems, ...recurringItems].sort(
+  const matchesSubscription = (pattern: UpcomingPattern): boolean =>
+    subscribedNames.has(pattern.merchantName.toLowerCase());
+  return [
+    ...subscriptions,
+    ...recurring
+      .filter((pattern) => !matchesSubscription(pattern))
+      .map(upcomingRecurringItem),
+  ].sort(
     (left, right) =>
       left.date.localeCompare(right.date) ||
       left.name.localeCompare(right.name),
   );
-  return {
-    from: subscriptions.from,
-    to: subscriptions.to,
-    items: items.slice(0, UPCOMING_LIMIT),
-    hasMore: items.length > UPCOMING_LIMIT,
-  };
 }
 
 export async function executeSubscriptionAlertList({

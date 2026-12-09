@@ -403,8 +403,8 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     effect: 'WRITE',
     subject: () => 'la pausa de la suscripción',
     summary: 'Pausa de suscripción',
-    applied: (payload, appliedResult) => {
-      const name = categoryName(appliedResult?.name ?? payload.name);
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
       return name ? `Suscripción pausada: ${name}` : 'Suscripción pausada';
     },
   },
@@ -412,8 +412,8 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     effect: 'WRITE',
     subject: () => 'la reanudación de la suscripción',
     summary: 'Reanudar suscripción',
-    applied: (payload, appliedResult) => {
-      const name = categoryName(appliedResult?.name ?? payload.name);
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
       return name ? `Suscripción reanudada: ${name}` : 'Suscripción reanudada';
     },
   },

@@ -234,10 +234,7 @@ function storedPair(input: AiActionUndoInput): DismissedPair {
   const merchantId =
     input.appliedResult?.merchantId ?? input.payload.merchantId;
   const otherMerchantId =
-    input.appliedResult?.otherMerchantId ??
-    input.payload.otherMerchantId ??
-    input.payload.id ??
-    input.payload.otherId;
+    input.appliedResult?.otherMerchantId ?? input.payload.otherMerchantId;
   if (typeof merchantId !== 'string' || typeof otherMerchantId !== 'string') {
     throw new AiCapabilityError(
       'CAPABILITY_INVALID_ARGUMENTS',
