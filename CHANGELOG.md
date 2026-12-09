@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.124.1] - 2026-12-09
+
+### Agregado
+
+- Un **conjunto de evaluación en español** del agente en `packages/intelligence/src/evaluation/`: 92 pedidos de Finanzas, cada uno con su herramienta esperada y, cuando corresponde, sus argumentos. Cubre las 17 capacidades que tenía el registro cuando se escribió el conjunto (lote 1 de #637), en casos de lectura, escritura, dato faltante y pedido sin herramienta, con redacción directa, coloquial y ambigua. Los ids de herramienta son los del registro y una prueba de arquitectura falla si el conjunto pide una capacidad que no existe. Las trece capacidades del lote 2 de #638 todavía no tienen casos.
+- Un **ejecutor** (`pnpm ai:eval`, `scripts/ai/evaluate-agent.ts`) que corre el conjunto con el prompt de sistema y el alcance de herramientas del chat, responde las lecturas con un escenario sintético y **nunca aplica una escritura**: la escritura se califica por la propuesta. No usa la base ni pide sesión.
+- Un **informe** con la precisión de herramienta y de argumentos por módulo, por modelo, por tipo de pedido y por forma de escribir, con tokens, latencia y costo de la ejecución. Se guarda en `reports/ai-evaluation/` como JSON y markdown, y `--against` compara dos ejecuciones con su diferencia en puntos porcentuales.
+- `.github/workflows/ai-evaluation.yml`: ejecución nocturna a las 02:00 de `America/Santo_Domingo` y también manual, sin disparador de `pull_request` ni de `push`, con el informe como artefacto. Una prueba verifica que no se dispare en PRs. Si faltan las claves del proveedor, el trabajo avisa y no falla.
+
+### Documentado
+
+- `docs/modules/intelligence/capabilities/evaluation.md`: qué mide, cómo se califica un turno, el escenario sintético, el costo de cada ejecución y cómo se agregan casos y módulos.
+
 ## [0.124.0] - 2026-12-09
 
 ### Agregado
