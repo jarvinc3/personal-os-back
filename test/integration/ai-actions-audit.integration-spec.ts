@@ -193,6 +193,50 @@ describe('Auditoría de acciones del agente', () => {
     });
   });
 
+  it('registra los pasos con un grupo y cancela solo los pendientes de ese grupo', async () => {
+    const userId = await createUser();
+    const conversationId = await createConversation(userId);
+    const groupId = randomUUID();
+    const applied = await repository.create({
+      ...actionFixture(userId, conversationId),
+      groupId,
+      status: 'SUCCESS',
+      result: { ok: true, data: {} },
+    });
+    const pending = await repository.create({
+      ...actionFixture(userId, conversationId),
+      groupId,
+      actionType: 'agenda_create_task',
+    });
+    const otherGroup = await repository.create({
+      ...actionFixture(userId, conversationId),
+      groupId: randomUUID(),
+    });
+
+    const cancelled = await repository.cancelPendingInGroup({
+      groupId,
+      userId,
+      exceptActionId: applied.id,
+    });
+    const page = await repository.listForUser(userId, {
+      limit: 10,
+      after: null,
+    });
+
+    expect(cancelled).toBe(1);
+    expect(page.find((action) => action.id === applied.id)).toMatchObject({
+      groupId,
+      status: 'SUCCESS',
+    });
+    expect(page.find((action) => action.id === pending.id)).toMatchObject({
+      groupId,
+      status: 'CANCELLED',
+    });
+    expect(page.find((action) => action.id === otherGroup.id)?.status).toBe(
+      'PENDING',
+    );
+  });
+
   it('pagina y filtra el historial sin duplicados ni saltos', async () => {
     const alice = await createUser();
     const bob = await createUser();

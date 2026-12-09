@@ -9762,7 +9762,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.119.1",
+    "version": "0.120.0",
     "contact": {}
   },
   "tags": [
@@ -13891,6 +13891,11 @@
             "type": "string",
             "nullable": true
           },
+          "groupId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Grupo de pasos de una acción entre módulos; `null` si es una acción suelta"
+          },
           "undoable": {
             "type": "boolean",
             "description": "Si la acción se puede deshacer ahora mismo; lo decide el back, no el cliente"
@@ -13927,6 +13932,7 @@
           "outcome",
           "createdAt",
           "executedAt",
+          "groupId",
           "undoable",
           "undoBlockedCode",
           "undoBlockedReason"
@@ -14050,6 +14056,11 @@
             "type": "number",
             "nullable": true
           },
+          "groupId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Grupo de pasos de una acción entre módulos; `null` si es una acción suelta"
+          },
           "confirmedAt": {
             "format": "date-time",
             "type": "string",
@@ -14106,6 +14117,7 @@
           "executedAt",
           "conversationId",
           "actionVersion",
+          "groupId",
           "confirmedAt",
           "cancelledAt",
           "undoneAt",

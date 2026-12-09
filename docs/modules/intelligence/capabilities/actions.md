@@ -18,13 +18,14 @@ Cada fila de `ai_actions` guarda lo necesario para auditar la acción y, más ad
 | ----------------- | ------------------------------------------------------------------------------------------------ |
 | `conversation_id` | Al crear la propuesta desde el chat; queda en nulo si viene de una sugerencia.                   |
 | `action_version`  | Al crear la propuesta, con la `version` de la capacidad.                                         |
+| `group_id`        | Al registrar una acción entre módulos: el mismo en todos sus pasos; nulo en una acción suelta.   |
 | `confirmed_at`    | Al reclamar la acción para ejecutarla (`PENDING → RUNNING`), que es la confirmación del usuario. |
 | `cancelled_at`    | Al reclamar la cancelación (`PENDING → CANCELLED`).                                              |
 | `undone_at`       | Al deshacerla, con `POST /api/intelligence/actions/:actionId/undo`.                              |
 | `undo_payload`    | Datos para deshacer, redactados; nunca secretos ni datos innecesarios.                           |
 | `redacted_at`     | Al resumir la acción pasados 12 meses; desde ahí ya no guarda el antes ni el después.            |
 
-Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con `conversation_id` en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. `GET /api/intelligence/actions/:actionId` publica `conversationId`, `actionVersion`, `confirmedAt`, `cancelledAt`, `undoneAt`, el texto legible `title`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`; `undo_payload` no se publica.
+Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con `conversation_id` en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. `GET /api/intelligence/actions/:actionId` publica `conversationId`, `actionVersion`, `groupId`, `confirmedAt`, `cancelledAt`, `undoneAt`, el texto legible `title`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`; `undo_payload` no se publica.
 
 ## Niveles de confirmación y ajustes de IA
 
@@ -91,7 +92,18 @@ El **origen** sale de `origin_type`, nunca del modelo:
 | `AGENT_EMAIL`                                      | `email`                                      |
 | Cualquier otro, incluido `AGENT` de filas antiguas | `other`                                      |
 
-El identificador de grupo de los pasos entre módulos depende de #626: `ai_actions` todavía no lo guarda, así que el ítem no lo publica. Cuando exista, se suma al ítem sin cambiar la forma de la página.
+El identificador de grupo de los pasos entre módulos se publica como `groupId` en cada ítem del historial y en el detalle; es `null` en una acción suelta ([pasos entre módulos](#pasos-entre-módulos-626)).
+
+## Pasos entre módulos (#626)
+
+Una acción que toca varios módulos se registra como **pasos separados**: una fila de `ai_actions` por paso, con el mismo `group_id` y su propio `targetModule`, estado, política y deshacer. No hay tabla de grupos ni estado agregado: el grupo se lee de las filas que comparten `group_id`.
+
+- `AiActionsService.proposeGroup` genera el `group_id` y registra cada paso con el flujo normal de propuestas (política, digest y versión por paso). Es el punto de entrada para que una capacidad entre módulos proponga su plan; hoy ninguna lo usa, porque los pasos concretos son issues aparte.
+- **Un paso, un ítem:** el historial devuelve cada paso como una fila propia con `groupId`. Deshacer un paso no toca los demás y un paso irreversible no se puede deshacer aunque el grupo tenga pasos reversibles.
+- **Si un paso falla, el grupo se detiene:** los pasos pendientes del grupo quedan `CANCELLED`, los ya aplicados conservan `SUCCESS` y no se registran los pasos que faltaban. Nada se revierte. Es la propuesta del issue #626, aplicada; el owner puede cambiarla por otra alternativa.
+- Un paso ajeno responde 404 como cualquier acción.
+- `group_id` sobrevive a la retención de 12 meses: el resumen borra el antes y el después, no el grupo.
+- La migración agrega `group_id` y su índice `(user_id, group_id, created_at)`; las filas anteriores quedan con el grupo en nulo.
 
 ## Fuente del correo (#629)
 

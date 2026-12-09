@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   HttpStatus,
@@ -104,6 +105,12 @@ export type ProposalOrigin = {
   conversationId?: string;
 };
 
+/** Un paso de una acción que toca varios módulos. */
+export type AiActionGroupStep = {
+  capability: AiCapabilityDescriptor;
+  rawArguments: JsonObject;
+};
+
 export type AiActionResult = {
   outcome:
     | 'PENDING_CONFIRMATION'
@@ -204,16 +211,58 @@ export class AiActionsService {
     });
   }
 
+  /**
+   * Registra una acción que toca varios módulos como pasos separados: una fila
+   * por paso, unidas por un identificador de grupo. Si un paso falla, el grupo
+   * se detiene: los pendientes quedan cancelados y los aplicados conservan su
+   * estado, sin revertir nada.
+   */
+  async proposeGroup({
+    ctx,
+    steps,
+    origin,
+  }: {
+    ctx: AiExecutionContext;
+    steps: readonly AiActionGroupStep[];
+    origin: ProposalOrigin;
+  }): Promise<AiActionResult[]> {
+    if (steps.length === 0) {
+      throw new BadRequestException('La acción no tiene pasos');
+    }
+
+    const groupId = randomUUID();
+    const results: AiActionResult[] = [];
+
+    for (const step of steps) {
+      const result = await this.createProposal({
+        ctx,
+        capability: step.capability,
+        rawArguments: step.rawArguments,
+        origin,
+        groupId,
+      });
+      results.push(result);
+      if (result.outcome === 'FAILED' || result.outcome === 'FORBIDDEN') {
+        break;
+      }
+    }
+
+    return results;
+  }
+
   private async createProposal({
     ctx,
     capability,
     rawArguments,
     origin,
+    groupId,
   }: {
     ctx: AiExecutionContext;
     capability: AiCapabilityDescriptor;
     rawArguments: JsonObject;
     origin: ProposalOrigin;
+    /** Grupo de pasos; falta en una acción suelta. */
+    groupId?: string;
   }): Promise<AiActionResult> {
     const decision = this.policy.decide({
       capability,
@@ -234,6 +283,7 @@ export class AiActionsService {
         actionType: capability.id,
         targetModule: capability.moduleSlug,
         actionVersion: capability.version,
+        groupId,
         payload: rawArguments,
         policy: decision,
         policyVersion: AI_ACTION_POLICY_VERSION,
@@ -241,6 +291,7 @@ export class AiActionsService {
         status: 'FAILED',
         result: { ok: false, error: this.errorCode(error) },
       });
+      await this.cancelPendingStepsOfGroup(action);
       return { outcome: 'FAILED', action };
     }
 
@@ -254,6 +305,7 @@ export class AiActionsService {
         actionType: capability.id,
         targetModule: capability.moduleSlug,
         actionVersion: capability.version,
+        groupId,
         payload,
         policy: decision,
         policyVersion: AI_ACTION_POLICY_VERSION,
@@ -261,6 +313,7 @@ export class AiActionsService {
         status: 'FAILED',
         result: { ok: false, error: 'ACTION_FORBIDDEN' },
       });
+      await this.cancelPendingStepsOfGroup(action);
       return { outcome: 'FORBIDDEN', action };
     }
 
@@ -272,6 +325,7 @@ export class AiActionsService {
       actionType: capability.id,
       targetModule: capability.moduleSlug,
       actionVersion: capability.version,
+      groupId,
       payload,
       policy: decision,
       policyVersion: AI_ACTION_POLICY_VERSION,
@@ -659,6 +713,23 @@ export class AiActionsService {
     return { outcome: 'EXECUTED', action: completed };
   }
 
+  /**
+   * Un paso fallido detiene el grupo: los pendientes quedan cancelados y los ya
+   * aplicados conservan su estado. Nada se revierte.
+   */
+  private async cancelPendingStepsOfGroup(
+    action: StoredAiAction,
+  ): Promise<void> {
+    if (!action.groupId) {
+      return;
+    }
+    await this.actions.cancelPendingInGroup({
+      groupId: action.groupId,
+      userId: action.userId,
+      exceptActionId: action.id,
+    });
+  }
+
   private async failClaimed(
     action: StoredAiAction,
     code: string,
@@ -667,6 +738,7 @@ export class AiActionsService {
       ok: false,
       error: code,
     });
+    await this.cancelPendingStepsOfGroup(action);
     const failed = await this.actions.findById(action.id, action.userId);
     if (!failed) {
       throw new NotFoundException('Acción no encontrada');

@@ -1,5 +1,6 @@
 import {
   AI_ACTION_POLICY_VERSION,
+  AiCapabilityError,
   type AiCapabilityDescriptor,
   type AiCapabilityRegistryPort,
 } from '@personal-os/contracts';
@@ -23,6 +24,7 @@ type MemoryAction = {
   result: Record<string, unknown> | null;
   conversationId: string | null;
   actionVersion: number | null;
+  groupId: string | null;
   createdAt: Date;
   executedAt: Date | null;
   confirmedAt: Date | null;
@@ -60,6 +62,7 @@ function setup(
         result: (input.result as MemoryAction['result']) ?? null,
         conversationId: (input.conversationId as string | undefined) ?? null,
         actionVersion: (input.actionVersion as number | undefined) ?? null,
+        groupId: (input.groupId as string | undefined) ?? null,
         createdAt: new Date('2026-11-02T10:00:00Z'),
         executedAt: null,
         confirmedAt: null,
@@ -100,6 +103,34 @@ function setup(
       action.executedAt = new Date();
       return action;
     }),
+    cancelPendingInGroup: jest.fn(
+      async ({
+        groupId,
+        userId,
+        exceptActionId,
+      }: {
+        groupId: string;
+        userId: string;
+        exceptActionId: string;
+      }) => {
+        await Promise.resolve();
+        let cancelled = 0;
+        for (const action of rows.values()) {
+          if (
+            action.groupId !== groupId ||
+            action.userId !== userId ||
+            action.status !== 'PENDING' ||
+            action.id === exceptActionId
+          ) {
+            continue;
+          }
+          action.status = 'CANCELLED';
+          action.cancelledAt = new Date();
+          cancelled += 1;
+        }
+        return cancelled;
+      },
+    ),
     updateStatus: jest.fn(
       async (
         actionId: string,
@@ -835,5 +866,194 @@ describe('AiActionsService con acciones de origen correo', () => {
     expect(proposal.outcome).toBe('EXECUTED');
     expect(proposal.action.policy).toBe('AUTO_ALLOWED');
     expect(capabilities.execute.mock.calls).toHaveLength(1);
+  });
+});
+
+describe('AiActionsService: pasos entre módulos', () => {
+  const ORIGIN = {
+    type: 'AGENT_CONVERSATION',
+    reference: 'conversation-1:call-1',
+    conversationId: 'conversation-1',
+  };
+
+  function groupStepsFor(descriptor: AiCapabilityDescriptor) {
+    const agenda = {
+      ...descriptor,
+      id: 'agenda.create_task',
+      moduleSlug: 'agenda',
+    };
+    const health = {
+      ...descriptor,
+      id: 'health.log_measure',
+      moduleSlug: 'health',
+    };
+    return {
+      agenda,
+      health,
+      steps: [
+        { capability: descriptor, rawArguments: { budgetId: 'budget-1' } },
+        { capability: agenda, rawArguments: { title: 'Pagar la luz' } },
+        { capability: health, rawArguments: { metric: 'peso' } },
+      ],
+    };
+  }
+
+  it('registra un paso por módulo con el mismo grupo', async () => {
+    const { service, capabilities, ctx, descriptor, rows } = setup();
+    const { agenda, steps } = groupStepsFor(descriptor);
+    capabilities.discover.mockReturnValue([descriptor, agenda]);
+
+    const results = await service.proposeGroup({
+      ctx,
+      origin: ORIGIN,
+      steps: steps.slice(0, 2),
+    });
+
+    expect(results.map((result) => result.outcome)).toEqual([
+      'PENDING_CONFIRMATION',
+      'PENDING_CONFIRMATION',
+    ]);
+    expect(results[0].action.groupId).toEqual(expect.any(String));
+    expect(results[1].action.groupId).toBe(results[0].action.groupId);
+    expect(results.map((result) => result.action.targetModule)).toEqual([
+      'finance',
+      'agenda',
+    ]);
+    expect(rows.size).toBe(2);
+  });
+
+  it('cancela los pendientes y para el grupo cuando un paso falla al proponerse', async () => {
+    const { service, capabilities, ctx, descriptor, rows } = setup();
+    const { agenda, health, steps } = groupStepsFor(descriptor);
+    capabilities.discover.mockReturnValue([descriptor, agenda, health]);
+    capabilities.validateInput.mockImplementation((capabilityId, args) => {
+      if (capabilityId === agenda.id) {
+        throw new AiCapabilityError(
+          'CAPABILITY_INVALID_ARGUMENTS',
+          'La tarea no tiene título',
+        );
+      }
+      return args as never;
+    });
+
+    const results = await service.proposeGroup({ ctx, origin: ORIGIN, steps });
+
+    expect(results.map((result) => result.outcome)).toEqual([
+      'PENDING_CONFIRMATION',
+      'FAILED',
+    ]);
+    const [first, second] = [...rows.values()];
+    expect(first.status).toBe('CANCELLED');
+    expect(second.status).toBe('FAILED');
+    expect(first.groupId).toBe(second.groupId);
+    expect(rows.size).toBe(2);
+  });
+
+  it('conserva lo aplicado y detiene el grupo cuando un paso falla al ejecutarse', async () => {
+    const { service, capabilities, ctx, descriptor, rows } =
+      setup('AUTO_ALLOWED');
+    const { agenda, health, steps } = groupStepsFor(descriptor);
+    capabilities.discover.mockReturnValue([descriptor, agenda, health]);
+    capabilities.execute.mockImplementation((_ctx, capabilityId) => {
+      if (capabilityId === agenda.id) {
+        return Promise.reject(
+          new AiCapabilityError(
+            'CAPABILITY_EXECUTION_FAILED',
+            'Agenda no responde',
+          ),
+        );
+      }
+      return Promise.resolve({ budgetId: 'budget-1' });
+    });
+
+    const results = await service.proposeGroup({ ctx, origin: ORIGIN, steps });
+
+    expect(results.map((result) => result.outcome)).toEqual([
+      'EXECUTED',
+      'FAILED',
+    ]);
+    const [first, second] = [...rows.values()];
+    expect(first.status).toBe('SUCCESS');
+    expect(second.status).toBe('FAILED');
+    expect(rows.size).toBe(2);
+  });
+
+  it('cancela los pendientes del grupo cuando un paso confirmado falla', async () => {
+    const { service, capabilities, ctx, descriptor, rows } = setup();
+    const { agenda, steps } = groupStepsFor(descriptor);
+    capabilities.discover.mockReturnValue([descriptor, agenda]);
+    capabilities.execute.mockRejectedValue(
+      new AiCapabilityError(
+        'CAPABILITY_EXECUTION_FAILED',
+        'Agenda no responde',
+      ),
+    );
+
+    const results = await service.proposeGroup({
+      ctx,
+      origin: ORIGIN,
+      steps: steps.slice(0, 2),
+    });
+
+    await service.confirm(ctx.userId, results[1].action.id);
+
+    expect(rows.get(results[0].action.id)?.status).toBe('CANCELLED');
+    expect(rows.get(results[1].action.id)?.status).toBe('FAILED');
+  });
+
+  it('publica el grupo en el historial y en el detalle', async () => {
+    const { service, capabilities, ctx, descriptor } = setup();
+    const { agenda, steps } = groupStepsFor(descriptor);
+    capabilities.discover.mockReturnValue([descriptor, agenda]);
+    const results = await service.proposeGroup({
+      ctx,
+      origin: ORIGIN,
+      steps: steps.slice(0, 2),
+    });
+
+    const history = await service.listForUser(ctx.userId, {
+      limit: 20,
+      after: null,
+    });
+    const detail = await service.findView(ctx.userId, results[0].action.id);
+
+    expect(history.map((action) => action.groupId)).toEqual([
+      results[0].action.groupId,
+      results[1].action.groupId,
+    ]);
+    expect(detail.groupId).toBe(results[0].action.groupId);
+  });
+
+  it('no devuelve un paso de otro usuario aunque comparta el grupo', async () => {
+    const { service, capabilities, ctx, descriptor } = setup();
+    const { agenda, steps } = groupStepsFor(descriptor);
+    capabilities.discover.mockReturnValue([descriptor, agenda]);
+    const results = await service.proposeGroup({
+      ctx,
+      origin: ORIGIN,
+      steps: steps.slice(0, 2),
+    });
+
+    await expect(
+      service.findView('user-2', results[0].action.id),
+    ).rejects.toThrow('Acción no encontrada');
+  });
+
+  it('deshacer un paso no cambia los demás del grupo', async () => {
+    const { service, capabilities, ctx, descriptor, rows } =
+      setup('AUTO_ALLOWED');
+    const { agenda, steps } = groupStepsFor(descriptor);
+    capabilities.discover.mockReturnValue([descriptor, agenda]);
+    const results = await service.proposeGroup({
+      ctx,
+      origin: ORIGIN,
+      steps: steps.slice(0, 2),
+    });
+
+    const undone = await service.undo(ctx.userId, results[0].action.id);
+
+    expect(undone.outcome).toBe('UNDONE');
+    expect(rows.get(results[1].action.id)?.status).toBe('SUCCESS');
+    expect(rows.get(results[1].action.id)?.undoneAt).toBeNull();
   });
 });

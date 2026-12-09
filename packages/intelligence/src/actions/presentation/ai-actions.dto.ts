@@ -174,6 +174,14 @@ export class AiActionDto {
   @ApiProperty({ type: Number, nullable: true })
   actionVersion!: number | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Grupo de pasos de una acción entre módulos; `null` si es una acción suelta',
+  })
+  groupId!: string | null;
+
   @ApiProperty({ type: Date, nullable: true })
   confirmedAt!: Date | null;
 
@@ -248,6 +256,14 @@ export class AiActionListItemDto {
 
   @ApiProperty({ type: Date, nullable: true })
   executedAt!: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Grupo de pasos de una acción entre módulos; `null` si es una acción suelta',
+  })
+  groupId!: string | null;
 
   @ApiProperty({
     description:

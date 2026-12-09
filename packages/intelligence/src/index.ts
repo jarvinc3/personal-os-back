@@ -10,6 +10,10 @@ export type {
 export { AiActionsRepository } from './actions/infrastructure/ai-actions.repository';
 export { AiActionSourceRepository } from './actions/infrastructure/ai-action-source.repository';
 export { AiActionsService } from './actions/application/ai-actions.service';
+export type {
+  AiActionGroupStep,
+  ProposalOrigin,
+} from './actions/application/ai-actions.service';
 export { AiMemoriesService } from './memories/ai-memories.service';
 export { AiActionPolicyService } from './actions/application/ai-action-policy.service';
 export { aiActionArgumentDigest } from './actions/application/ai-action-argument-digest';

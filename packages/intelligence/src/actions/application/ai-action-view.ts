@@ -38,6 +38,8 @@ export type StoredAiActionView = {
   conversationId: string | null;
   /** Versión de la capacidad con la que se ejecutó. */
   actionVersion: number | null;
+  /** Grupo de pasos de una acción entre módulos; `null` si es una acción suelta. */
+  groupId: string | null;
   confirmedAt: Date | null;
   cancelledAt: Date | null;
   undoneAt: Date | null;
@@ -90,6 +92,7 @@ export function storedActionView(
     createdAt: action.createdAt,
     conversationId: action.conversationId,
     actionVersion: action.actionVersion,
+    groupId: action.groupId,
     confirmedAt: action.confirmedAt,
     cancelledAt: action.cancelledAt,
     undoneAt: action.undoneAt,

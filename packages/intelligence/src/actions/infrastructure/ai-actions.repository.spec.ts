@@ -202,3 +202,56 @@ describe('AiActionsRepository', () => {
     });
   });
 });
+
+describe('AiActionsRepository: pasos de un grupo', () => {
+  it('guarda el grupo con el que se registra el paso', async () => {
+    const created = { id: 'action-1', groupId: 'group-1' };
+    const prisma = {
+      aiAction: { create: jest.fn().mockResolvedValue(created) },
+    };
+    const repository = new AiActionsRepository(prisma as never);
+
+    await repository.create({
+      userId: 'user-1',
+      actionType: 'finance_budget_update_limit',
+      targetModule: 'finance',
+      groupId: 'group-1',
+      payload: { budgetId: 'budget-1' },
+      policy: 'CONFIRM_REQUIRED',
+      policyVersion: 'ai-10-v1',
+      argumentDigest: 'digest-1',
+    });
+
+    expect(prisma.aiAction.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ groupId: 'group-1' }),
+    });
+  });
+
+  it('cancela solo los pasos pendientes del grupo del dueño', async () => {
+    const prisma = {
+      aiAction: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
+    };
+    const repository = new AiActionsRepository(prisma as never);
+
+    await expect(
+      repository.cancelPendingInGroup({
+        groupId: 'group-1',
+        userId: 'user-1',
+        exceptActionId: 'action-2',
+      }),
+    ).resolves.toBe(2);
+    expect(prisma.aiAction.updateMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        groupId: 'group-1',
+        status: 'PENDING',
+        id: { not: 'action-2' },
+      },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: expect.any(Date),
+        executedAt: expect.any(Date),
+      },
+    });
+  });
+});

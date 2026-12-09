@@ -125,6 +125,7 @@ model AiAction {
   result          Json?
   conversationId  String?        @map("conversation_id")
   actionVersion   Int?           @map("action_version")
+  groupId         String?        @map("group_id")
   undoPayload     Json?          @map("undo_payload")
   confirmedAt     DateTime?      @map("confirmed_at") @db.Timestamptz(6)
   cancelledAt     DateTime?      @map("cancelled_at") @db.Timestamptz(6)
@@ -138,6 +139,7 @@ model AiAction {
   @@index([userId], map: "ai_actions_user_id_idx")
   @@index([userId, status, createdAt], map: "ai_actions_user_status_created_idx")
   @@index([userId, conversationId, createdAt], map: "ai_actions_user_conversation_created_idx")
+  @@index([userId, groupId, createdAt], map: "ai_actions_user_group_created_idx")
   @@index([redactedAt, createdAt], map: "ai_actions_redacted_created_idx")
   @@map("ai_actions")
 }

@@ -43,6 +43,7 @@ export class AiActionsRepository {
     actionType: string;
     targetModule: string;
     actionVersion?: number;
+    groupId?: string;
     payload: Record<string, unknown>;
     policy: AiActionPolicy;
     policyVersion: string;
@@ -59,6 +60,7 @@ export class AiActionsRepository {
         actionType: data.actionType,
         targetModule: data.targetModule,
         actionVersion: data.actionVersion,
+        groupId: data.groupId,
         payload: data.payload as Prisma.InputJsonValue,
         policy: data.policy,
         policyVersion: data.policyVersion,
@@ -241,6 +243,32 @@ export class AiActionsRepository {
     }
 
     return this.findById(id, userId);
+  }
+
+  /**
+   * Cancela los pasos pendientes del grupo cuando uno falla. Los aplicados, los
+   * ya cancelados y el paso que falló no se tocan.
+   */
+  async cancelPendingInGroup({
+    groupId,
+    userId,
+    exceptActionId,
+  }: {
+    groupId: string;
+    userId: string;
+    exceptActionId: string;
+  }): Promise<number> {
+    const now = new Date();
+    const { count } = await this.prisma.aiAction.updateMany({
+      where: {
+        userId,
+        groupId,
+        status: 'PENDING',
+        id: { not: exceptActionId },
+      },
+      data: { status: 'CANCELLED', cancelledAt: now, executedAt: now },
+    });
+    return count;
   }
 
   updateStatus(
