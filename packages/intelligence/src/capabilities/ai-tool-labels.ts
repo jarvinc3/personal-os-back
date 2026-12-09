@@ -375,6 +375,137 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
       return label ? `Movimiento ligado a ${label}` : 'Movimiento ligado';
     },
   },
+  finance_subscription_list: {
+    effect: 'READ',
+    subject: () => 'tus suscripciones',
+    summary: 'Suscripciones',
+    applied: () => 'Suscripciones',
+  },
+  finance_subscription_summary: {
+    effect: 'READ',
+    subject: () => 'el resumen de tus suscripciones',
+    summary: 'Resumen de suscripciones',
+    applied: () => 'Resumen de suscripciones',
+  },
+  finance_subscription_upcoming: {
+    effect: 'READ',
+    subject: () => 'tus próximos cobros',
+    summary: 'Próximos cobros',
+    applied: () => 'Próximos cobros',
+  },
+  finance_subscription_alert_list: {
+    effect: 'READ',
+    subject: () => 'las alertas de tus suscripciones',
+    summary: 'Alertas de suscripciones',
+    applied: () => 'Alertas de suscripciones',
+  },
+  finance_subscription_pause: {
+    effect: 'WRITE',
+    subject: () => 'la pausa de la suscripción',
+    summary: 'Pausa de suscripción',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `Suscripción pausada: ${name}` : 'Suscripción pausada';
+    },
+  },
+  finance_subscription_resume: {
+    effect: 'WRITE',
+    subject: () => 'la reanudación de la suscripción',
+    summary: 'Reanudar suscripción',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `Suscripción reanudada: ${name}` : 'Suscripción reanudada';
+    },
+  },
+  finance_subscription_alert_dismiss: {
+    effect: 'WRITE',
+    subject: () => 'las alertas de suscripciones',
+    summary: 'Descartar alertas',
+    applied: (_payload, appliedResult) => {
+      const dismissed = appliedResult?.dismissed;
+      return typeof dismissed === 'number' && dismissed > 0
+        ? `Alertas descartadas: ${dismissed}`
+        : 'Alertas descartadas';
+    },
+  },
+  finance_subscription_payment_record: {
+    effect: 'WRITE',
+    subject: () => 'el pago de la suscripción',
+    summary: 'Pago de suscripción',
+    applied: (payload, appliedResult) => {
+      const amount = movementAmountLabel(payload, appliedResult);
+      return amount ? `Suscripción de ${amount}` : 'Pago de suscripción';
+    },
+  },
+  finance_recurring_list: {
+    effect: 'READ',
+    subject: () => 'tus pagos recurrentes',
+    summary: 'Pagos recurrentes',
+    applied: () => 'Pagos recurrentes',
+  },
+  finance_merchant_list: {
+    effect: 'READ',
+    subject: () => 'tus comercios',
+    summary: 'Comercios',
+    applied: () => 'Comercios',
+  },
+  finance_merchant_create: {
+    effect: 'WRITE',
+    subject: () => 'el comercio',
+    summary: 'Comercio',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Comercio ${name}` : 'Comercio creado';
+    },
+  },
+  finance_merchant_duplicate_dismiss: {
+    effect: 'WRITE',
+    subject: () => 'el duplicado del comercio',
+    summary: 'Duplicado descartado',
+    applied: () => 'No es un duplicado',
+  },
+  finance_spending_over_time: {
+    effect: 'READ',
+    subject: () => 'tu gasto en el tiempo',
+    summary: 'Gasto en el tiempo',
+    applied: () => 'Gasto en el tiempo',
+  },
+  finance_weekly_summary: {
+    effect: 'READ',
+    subject: () => 'el resumen de la semana',
+    summary: 'Resumen semanal',
+    applied: () => 'Resumen semanal',
+  },
+  finance_balance_sheet: {
+    effect: 'READ',
+    subject: () => 'tu patrimonio',
+    summary: 'Patrimonio',
+    applied: () => 'Patrimonio',
+  },
+  finance_bank_charge_list: {
+    effect: 'READ',
+    subject: () => 'los cargos del banco',
+    summary: 'Cargos bancarios',
+    applied: () => 'Cargos bancarios',
+  },
+  finance_card_statement_list: {
+    effect: 'READ',
+    subject: () => 'los estados de cuenta',
+    summary: 'Estados de cuenta',
+    applied: () => 'Estados de cuenta',
+  },
+  finance_card_statement_get: {
+    effect: 'READ',
+    subject: () => 'el estado de cuenta',
+    summary: 'Estado de cuenta',
+    applied: () => 'Estado de cuenta',
+  },
+  finance_institution_list: {
+    effect: 'READ',
+    subject: () => 'tus instituciones',
+    summary: 'Instituciones',
+    applied: () => 'Instituciones',
+  },
 };
 
 /** Texto legible de una acción ya aplicada, o null si no hay etiqueta. */

@@ -12,6 +12,11 @@ export const INSTALLMENT_ID = '88888888-8888-4888-8888-888888888888';
 export const RECEIVABLE_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const ALLOCATION_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 export const PAYMENT_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+export const SUBSCRIPTION_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+export const MERCHANT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+export const OTHER_MERCHANT_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+export const PATTERN_ID = 'pattern-1';
+export const INSTITUTION_ID = 'institution-1';
 export const UNKNOWN_ID = '99999999-9999-4999-8999-999999999999';
 
 /** Un movimiento mapeado por la fachada, con lo mínimo que leen las vistas. */
@@ -187,6 +192,185 @@ export function fakeReceivablePayment(
   };
 }
 
+/** Una suscripción como la devuelve la fachada. */
+export function fakeSubscription(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: SUBSCRIPTION_ID,
+    name: 'Netflix',
+    normalizedKey: 'netflix',
+    domain: 'netflix.com',
+    logoUrl: null,
+    amount: '900.00',
+    currency: 'DOP',
+    billingCycle: 'MONTHLY',
+    billingInterval: 1,
+    anchorDate: '2026-01-15',
+    nextBillingDate: '2026-12-15',
+    trialEndsAt: null,
+    status: 'ACTIVE',
+    pausedAt: null,
+    cancelledAt: null,
+    reminderDaysBefore: 3,
+    lastChargeMismatch: false,
+    lastPaymentAmount: null,
+    lastRemindedFor: null,
+    cardId: CARD_ID,
+    cardName: 'Visa Oro',
+    accountId: null,
+    accountName: null,
+    categoryId: CATEGORY_ID,
+    category: { id: CATEGORY_ID, name: 'Streaming', icon: null, color: null },
+    paymentMethod: {
+      type: 'CARD',
+      id: CARD_ID,
+      name: 'Visa Oro',
+      institution: 'Banco Uno',
+      last4: '4242',
+      logoUrl: null,
+    },
+    manageUrl: null,
+    notes: null,
+    sourcePatternId: null,
+    monthlyEquivalent: '900.00',
+    annualEquivalent: '10800.00',
+    daysUntil: 5,
+    createdAt: '2026-01-15T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** Un comercio con su gasto del mes, como lo lista la fachada. */
+export function fakeMerchant(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: MERCHANT_ID,
+    name: 'Súper Nacional',
+    normalizedKey: 'super nacional',
+    aliases: ['Super Nacional'],
+    categoryId: CATEGORY_ID,
+    categorySource: 'MANUAL',
+    domain: null,
+    logoUrl: null,
+    createdAt: '2026-01-15T00:00:00.000Z',
+    monthSpend: '4500.00',
+    monthMovements: 12,
+    possibleDuplicates: 1,
+    ...overrides,
+  };
+}
+
+/** Un patrón de pago recurrente detectado. */
+export function fakeRecurringPattern(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: PATTERN_ID,
+    merchantId: MERCHANT_ID,
+    merchant: 'Spotify',
+    merchantName: 'Spotify',
+    logoUrl: null,
+    categoryId: CATEGORY_ID,
+    avgAmount: '300.00',
+    currency: 'DOP',
+    frequency: 1,
+    nextExpectedDate: '2026-12-20',
+    lastSeenAt: '2026-11-20T00:00:00.000Z',
+    status: 'CONFIRMED',
+    kind: 'SUBSCRIPTION',
+    confidenceScore: 0.9,
+    amountTolerancePct: 5,
+    monthlyEquivalent: '300.00',
+    annualEquivalent: '3600.00',
+    daysUntil: 10,
+    ...overrides,
+  };
+}
+
+/** Un estado de cuenta con sus importes como string. */
+export function fakeCardStatement(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: 'statement-1',
+    currency: 'DOP',
+    cycleStart: '2026-11-21',
+    cycleEnd: '2026-12-20',
+    dueDate: '2027-01-05',
+    closingBalance: '25000.00',
+    minimumPayment: '2500.00',
+    minimumSource: 'MANUAL',
+    paidAmount: '0.00',
+    remaining: '25000.00',
+    status: 'CLOSED',
+    ...overrides,
+  };
+}
+
+/** Un movimiento dentro de un estado de cuenta, tal como lo devuelve el dominio. */
+export function fakeStatementMovement(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: 'movement-1',
+    type: 'DEBIT',
+    status: 'CONFIRMED',
+    amount: '1500.00',
+    currency: 'DOP',
+    ledgerAmount: '1500.00',
+    ledgerCurrency: 'DOP',
+    transactionDate: new Date('2026-12-01T14:00:00.000Z'),
+    merchant: 'Farmacia',
+    description: null,
+    transferGroupId: null,
+    ...overrides,
+  };
+}
+
+/** El patrimonio con el desglose por moneda que devuelve la fachada. */
+export function fakeBalanceSheet(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const slice = {
+    status: 'COMPLETE',
+    assets: { accounts: '1000.00', cash: '500.00', receivables: '0.00' },
+    liabilities: { creditCards: '500.00', loans: '0.00' },
+    totalAssets: '1500.00',
+    totalLiabilities: '500.00',
+    netWorth: '1000.00',
+    byCurrency: [
+      {
+        currency: 'DOP',
+        assets: '1500.00',
+        available: '1500.00',
+        receivables: '0.00',
+        liabilities: '500.00',
+        netWorth: '1000.00',
+      },
+    ],
+    issues: [],
+  };
+  return {
+    asOf: '2026-12-10',
+    rateDate: '2026-12-10',
+    baseCurrency: 'DOP',
+    global: slice,
+    institutions: [],
+    cash: {
+      totalBase: '500.00',
+      baseCurrency: 'DOP',
+      rateDate: '2026-12-10',
+      status: 'COMPLETE',
+      byCurrency: [],
+    },
+    breakdown: { byCurrency: [], totals: {} },
+    ...overrides,
+  };
+}
+
 /**
  * Fachada doble para las pruebas de capacidades de Finanzas: cada método es un
  * espía y los datos por defecto son una cuenta, una tarjeta y una categoría.
@@ -194,6 +378,184 @@ export function fakeReceivablePayment(
 export function createFakeFacade() {
   return {
     getBaseCurrency: jest.fn().mockResolvedValue('DOP'),
+    listInstitutions: jest.fn().mockResolvedValue({
+      items: [
+        {
+          id: INSTITUTION_ID,
+          name: 'Banco Uno',
+          type: 'bank',
+          shortName: 'BU',
+          sortOrder: 0,
+          domain: null,
+          color: null,
+          logoUrl: null,
+          country: 'DO',
+          isActive: true,
+          isSystem: false,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    listSubscriptionPage: jest.fn().mockResolvedValue({
+      items: [fakeSubscription()],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    getSubscription: jest.fn().mockResolvedValue(fakeSubscription()),
+    getSubscriptionsSummary: jest.fn().mockResolvedValue({
+      baseCurrency: 'DOP',
+      activeCount: 3,
+      monthlyCost: '1500.00',
+      annualCost: '18000.00',
+      previousMonthlyCost: '1200.00',
+      realSpendThisMonth: '1500.00',
+      realSpendPreviousMonth: '1200.00',
+      trend: { direction: 'up', percent: 25 },
+      pendingDetectedCount: 1,
+      cancelledAnnualSavings: '0.00',
+      reminderWindowDays: 3,
+      byCurrency: [
+        {
+          currency: 'DOP',
+          monthlyCost: '1500.00',
+          annualCost: '18000.00',
+          activeCount: 3,
+        },
+      ],
+      upcoming: [],
+    }),
+    getSubscriptionsBreakdown: jest.fn().mockResolvedValue({
+      baseCurrency: 'DOP',
+      by: 'category',
+      items: [
+        { key: 'streaming', label: 'Streaming', count: 2, amount: '900.00' },
+      ],
+    }),
+    getUpcomingSubscriptions: jest.fn().mockResolvedValue({
+      from: '2026-12-10',
+      to: '2027-01-09',
+      items: [
+        {
+          id: `${SUBSCRIPTION_ID}:2026-12-15`,
+          subscriptionId: SUBSCRIPTION_ID,
+          name: 'Netflix',
+          logoUrl: null,
+          amount: '900.00',
+          currency: 'DOP',
+          date: '2026-12-15',
+          daysUntil: 5,
+          paymentMethod: null,
+        },
+      ],
+    }),
+    getUpcomingRecurring: jest.fn().mockResolvedValue([fakeRecurringPattern()]),
+    dismissAllSubscriptionAlerts: jest.fn().mockResolvedValue({ dismissed: 2 }),
+    getSubscriptionAlerts: jest.fn().mockResolvedValue([
+      {
+        id: `UPCOMING_CHARGE:${SUBSCRIPTION_ID}:2026-12-15`,
+        kind: 'UPCOMING_CHARGE',
+        subscriptionId: SUBSCRIPTION_ID,
+        subscriptionName: 'Netflix',
+        date: '2026-12-15',
+        currency: 'DOP',
+        amount: '900.00',
+        previousAmount: null,
+        expectedAmount: null,
+        percent: null,
+        daysUntil: 5,
+      },
+    ]),
+    pauseSubscription: jest
+      .fn()
+      .mockResolvedValue(fakeSubscription({ status: 'PAUSED' })),
+    resumeSubscription: jest
+      .fn()
+      .mockResolvedValue(fakeSubscription({ status: 'ACTIVE' })),
+    confirmSubscriptionPayment: jest.fn().mockResolvedValue({
+      id: PAYMENT_ID,
+      amount: '900.00',
+      currency: 'DOP',
+      paidAt: '2026-12-10T00:00:00.000Z',
+      source: 'MANUAL',
+    }),
+    listRecurringPatterns: jest.fn().mockResolvedValue({
+      items: [fakeRecurringPattern()],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    listMerchantPage: jest.fn().mockResolvedValue({
+      items: [fakeMerchant()],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    getMerchant: jest.fn().mockResolvedValue(fakeMerchant()),
+    createMerchant: jest
+      .fn()
+      .mockResolvedValue(fakeMerchant({ id: OTHER_MERCHANT_ID, name: 'Uber' })),
+    dismissMerchantDuplicate: jest.fn().mockResolvedValue({ dismissed: true }),
+    undoDismissMerchantDuplicate: jest
+      .fn()
+      .mockResolvedValue({ dismissed: false }),
+    dismissedMerchantPairs: jest.fn().mockResolvedValue(new Map()),
+    getSpendingOverTime: jest.fn().mockResolvedValue({
+      points: [
+        { date: '2026-11-01', expenses: '1200.00', income: '0.00' },
+        { date: '2026-12-01', expenses: '1500.00', income: '9000.00' },
+      ],
+    }),
+    getWeeklySummary: jest.fn().mockResolvedValue({
+      weekStart: '2026-12-07',
+      weekEnd: '2026-12-13',
+      currency: 'DOP',
+      expenses: '2500.00',
+      averageExpenses: '2100.00',
+      topCategories: [
+        { name: 'Súper', icon: null, color: null, total: '1500.00' },
+      ],
+      budgetsAtRisk: [
+        {
+          id: 'budget-1',
+          name: 'Súper',
+          pctUsed: 95,
+          spent: '7600.00',
+          limit: '8000.00',
+        },
+      ],
+      upcomingInstallments: [
+        {
+          loanId: LOAN_ID,
+          lenderName: 'Banco Uno',
+          amount: '8500.00',
+          currency: 'DOP',
+          dueDate: '2026-12-15',
+        },
+      ],
+      cardDueDates: [
+        { cardId: CARD_ID, name: 'Visa Oro', lastFour: '4242', dueDay: 20 },
+      ],
+      pendingEmails: 2,
+    }),
+    getBalanceSheet: jest.fn().mockResolvedValue(fakeBalanceSheet()),
+    getBankCharges: jest.fn().mockResolvedValue({
+      from: '2026-12-01',
+      to: '2026-12-31',
+      total: '-50.00',
+      count: 2,
+      byMonth: [{ month: '2026-12', total: '-50.00', count: 2 }],
+      byInstitution: [{ name: 'Popular', total: '-50.00', count: 2 }],
+      byKind: [{ kind: 'COMISION', total: '-50.00', count: 2 }],
+    }),
+    listCardStatementPage: jest.fn().mockResolvedValue({
+      items: [fakeCardStatement()],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    getCardStatement: jest.fn().mockResolvedValue({
+      statement: fakeCardStatement(),
+      movements: [fakeStatementMovement()],
+      payments: [fakeStatementMovement({ type: 'CARD_PAYMENT' })],
+    }),
     listAccounts: jest.fn().mockResolvedValue([
       {
         id: ACCOUNT_ID,

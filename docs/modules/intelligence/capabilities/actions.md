@@ -43,6 +43,8 @@ La decisión vive en una función pura (`resolveActionPolicy`), con su tabla de 
 
 El lote 1 de Finanzas (#637) aplica la tabla así: registrar un gasto o ingreso, transferir y pagar la tarjeta son `USER_PREFERENCE` y se deshacen con la reversión del dominio; clasificar, confirmar un movimiento, crear una categoría y crear un presupuesto también siguen la preferencia; ajustar el saldo es `ALWAYS` porque mueve dinero. El nivel de las tres acciones que mueven saldo vive en una sola constante (`REVERSIBLE_WRITE_CONFIRMATION`, `packages/finance/src/ai/finance-ai-confirmation.ts`), y la confirmación quedó decidida por Jarvin el 9 dic 2026.
 
+El lote 3 de Finanzas (#639) agrega dos casos con `undoOffered: false`, porque deshacer no devuelve el estado anterior: descartar las alertas de suscripciones —vuelven a generarse con el próximo cobro— y crear un comercio, que hoy no se puede borrar. Las dos siguen `ai.confirmBeforeActions` y el historial las publica sin botón. Pausar y reanudar una suscripción se deshacen la una con la otra y descartar un duplicado de comercio se deshace con el `DELETE` de la misma ruta.
+
 El lote 2 de Finanzas (#638) sigue la misma tabla: crear o editar una meta de ahorro, apartar o retirar dinero y unir un movimiento con su cuota, cobro o meta son `USER_PREFERENCE` y declaran su inversa; pagar la próxima cuota, prepagar capital y registrar el pago de un cobro son `ALWAYS`, no declaran inversa y el historial los marca como no deshacibles. El pago de un cobro es irreversible por decisión de Jarvin del 9 dic 2026. Unir un movimiento a un cobro aplica un efecto parecido a un pago, pero el reporte de paridad lo clasifica reversible porque `DELETE /transactions/:id/link` lo deshace; si el owner prefiere confirmación obligatoria, se cambia su nivel en la definición.
 
 ### Origen correo: siempre confirma (#625)
@@ -142,19 +144,20 @@ No hay capacidades de dominio `WRITE` registradas todavía; AI-10 aporta el lím
 
 Una acción migrada se declara una sola vez con `defineAiAction` (`packages/contracts/src/ai-action-definition.ts`): el esquema zod del dominio genera el JSON que ve el modelo y, con el mismo `parse`, la validación de la entrada. No hay un segundo esquema escrito a mano.
 
-| Campo            | Regla                                                                                                       |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- |
-| `title`          | Título en español de la acción, obligatorio en una acción declarada.                                        |
-| `version`        | Entero desde 1; por defecto 1.                                                                              |
-| `effect`         | `READ` o `WRITE`.                                                                                           |
-| `reversibility`  | Obligatorio en una escritura declarada: `REVERSIBLE` o `IRREVERSIBLE`.                                      |
-| `confirmation`   | Obligatorio en una escritura declarada: `USER_PREFERENCE` (reversible) o `ALWAYS`.                          |
-| `handler`        | Ejecuta la acción; el registry lo usa en lugar del `execute` del proveedor.                                 |
-| `undo`           | Aplica la inversa; obligatorio si la acción se declara `REVERSIBLE`.                                        |
-| `undoCheck`      | Dice si el registro tocado sigue intacto; obligatorio si es `REVERSIBLE`.                                   |
-| `undoCheckBatch` | La misma comprobación para una página de acciones, opcional; sin ella, el historial pregunta fila por fila. |
+| Campo            | Regla                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`          | Título en español de la acción, obligatorio en una acción declarada.                                                                  |
+| `version`        | Entero desde 1; por defecto 1.                                                                                                        |
+| `effect`         | `READ` o `WRITE`.                                                                                                                     |
+| `reversibility`  | Obligatorio en una escritura declarada: `REVERSIBLE` o `IRREVERSIBLE`.                                                                |
+| `confirmation`   | Obligatorio en una escritura declarada: `USER_PREFERENCE` (reversible) o `ALWAYS`.                                                    |
+| `handler`        | Ejecuta la acción; el registry lo usa en lugar del `execute` del proveedor.                                                           |
+| `undo`           | Aplica la inversa; obligatorio si la acción se declara `REVERSIBLE`.                                                                  |
+| `undoCheck`      | Dice si el registro tocado sigue intacto; obligatorio si es `REVERSIBLE`.                                                             |
+| `undoCheckBatch` | La misma comprobación para una página de acciones, opcional; sin ella, el historial pregunta fila por fila.                           |
+| `undoOffered`    | `false` en una acción reversible cuyo deshacer no devuelve el estado anterior: no declara `undo` y el historial la publica sin botón. |
 
-El registry rechaza al arrancar una acción declarada sin título, una escritura sin reversibilidad o sin confirmación, y una escritura `REVERSIBLE` que no declare su inversa y su comprobación. También rechaza una acción `IRREVERSIBLE` que deje la confirmación a la preferencia del usuario: lo irreversible siempre confirma. Una acción sin `handler` conserva la forma anterior y sigue ejecutándose por `execute`, así que las capacidades sin migrar no cambian su contrato. El descriptor que se publica lleva `title`, `reversibility`, `confirmation` y `undoable`, y nunca el `handler`.
+El registry rechaza al arrancar una acción declarada sin título, una escritura sin reversibilidad o sin confirmación, y una escritura `REVERSIBLE` que no declare su inversa y su comprobación ni diga que no la ofrece. También rechaza una acción `IRREVERSIBLE` que deje la confirmación a la preferencia del usuario: lo irreversible siempre confirma. Una acción sin `handler` conserva la forma anterior y sigue ejecutándose por `execute`, así que las capacidades sin migrar no cambian su contrato. El descriptor que se publica lleva `title`, `reversibility`, `confirmation` y `undoable`, y nunca el `handler`.
 
 Ambas rutas usan la misma definición: la llamada del agente valida la entrada contra el esquema y la confirmación por REST la vuelve a validar al ejecutar. Un mismo argumento inválido termina en `CAPABILITY_INVALID_ARGUMENTS` por las dos, y con el módulo apagado en `CAPABILITY_UNAVAILABLE`; la prueba de paridad vive en `apps/api/src/architecture/ai-action-parity.architecture.spec.ts`.
 

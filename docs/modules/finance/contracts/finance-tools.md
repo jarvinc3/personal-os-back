@@ -129,9 +129,59 @@ Siempre confirman, aunque `ai.confirmBeforeActions` sea `false`, y no tienen des
 
 Otros rechazos de dominio nuevos: `SAVINGS_GOAL_WITHDRAWAL_EXCEEDS_AVAILABLE`, `TRANSACTION_LINKED`, `TRANSACTION_LINK_INVALID` y `TRANSACTION_LINK_TARGET_NOT_FOUND`.
 
+## Lote 3 — Suscripciones, comercios y consultas (#639)
+
+La mayoría de las capacidades de este lote son lecturas: responden consultas que antes solo se veían en la web. Cada una acota cuántas filas devuelve y qué campos manda al modelo, según la minimización de datos de #627.
+
+| Capacidad                         | Efecto | Entrada                                              | Salida                                                                                    |
+| --------------------------------- | ------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `finance_subscription_list`       | READ   | `status`, `currency`, `frequency`, `search`, `limit` | `subscriptions[]` y `hasMore`; 20 por defecto y 50 como máximo                            |
+| `finance_subscription_summary`    | READ   | `by` (`category`, `instrument`, `currency`)          | costo mensual y anual, gasto real del mes y del anterior, tendencia y `breakdown.items[]` |
+| `finance_subscription_upcoming`   | READ   | `days`, `from`, `to`                                 | `from`, `to`, `items[]` y `hasMore`; 40 cobros y sin repetir el mismo                     |
+| `finance_subscription_alert_list` | READ   | —                                                    | `alerts[]` y `hasMore`; 20 alertas                                                        |
+| `finance_recurring_list`          | READ   | `status`, `limit`                                    | `patterns[]` y `hasMore`; 20 por defecto y 50 como máximo                                 |
+| `finance_merchant_list`           | READ   | `search`, `limit`                                    | `merchants[]` y `hasMore`; 20 por defecto y 50 como máximo                                |
+| `finance_spending_over_time`      | READ   | `from`, `to`, `groupBy`                              | `from`, `to`, `groupBy`, `points[]`, `totalPoints` y `hasMore`; 60 puntos                 |
+| `finance_weekly_summary`          | READ   | `weekStart`                                          | el parte de la semana con sus cuatro listas acotadas a 5                                  |
+| `finance_balance_sheet`           | READ   | —                                                    | totales, situación y desglose por moneda, sin instituciones ni líneas de producto         |
+| `finance_bank_charge_list`        | READ   | `month`, `from`, `to`, `groupBy`                     | `total`, `count`, `groups[]` y `hasMore`; 12 grupos                                       |
+| `finance_card_statement_list`     | READ   | `cardId`, `limit`                                    | `statements[]` y `hasMore`; 6 por defecto y 12 como máximo                                |
+| `finance_card_statement_get`      | READ   | `cardId`, `statementId`                              | `statement`, `movements[]` (20), `payments[]` (10), `movementCount` y `paymentCount`      |
+| `finance_institution_list`        | READ   | `limit`                                              | `institutions[]` y `hasMore`; 20 por defecto y 50 como máximo                             |
+
+- **Próximos cobros sin duplicados:** un patrón recurrente cuyo nombre coincide con una suscripción no se repite; se queda el de suscripciones, que ya trae el método de pago.
+- **Patrimonio `INCOMPLETE`:** `status` e `issues[]` viajan siempre. Con `INCOMPLETE`, `netWorth` y `totalLiabilities` van en `null` y el agente dice qué falta en vez de dar un total definitivo. Las líneas de cada producto y el producto completo no se envían: para eso están las lecturas del producto.
+- **Estados de cuenta:** el estado nunca lleva `minimumSource`. El detalle acota movimientos y pagos y manda el total de cada lista aparte, así el modelo sabe cuántos quedaron fuera.
+- **Gasto en el tiempo:** si hay más de 60 puntos se mandan los 60 más recientes y `totalPoints` dice cuántos eran. Sin rango se usan los últimos seis meses; por defecto agrupa por mes.
+- Los importes viajan como string con dos decimales. Un id ajeno responde `SUBSCRIPTION_NOT_FOUND`, `MERCHANT_NOT_FOUND`, `CARD_STATEMENT_NOT_FOUND` o `ACCOUNT_OR_CARD_NOT_FOUND` antes de tocar nada.
+
+### Escrituras reversibles
+
+| Capacidad                            | Entrada                                   | Deshacer                         |
+| ------------------------------------ | ----------------------------------------- | -------------------------------- |
+| `finance_subscription_pause`         | `subscriptionId`                          | Reanudar la suscripción          |
+| `finance_subscription_resume`        | `subscriptionId`                          | Pausar la suscripción            |
+| `finance_merchant_duplicate_dismiss` | `merchantId`, `otherMerchantId`           | `DELETE` de la misma ruta        |
+| `finance_subscription_alert_dismiss` | —                                         | No se deshace desde el historial |
+| `finance_merchant_create`            | `name`, `categoryId`, `domain`, `aliases` | No se deshace desde el historial |
+
+- **Descartar las alertas** es reversible por dominio —vuelven a generarse con el próximo cobro— y sigue `ai.confirmBeforeActions`, pero deshacer no devuelve el estado anterior, así que el historial no ofrece el botón (decisión de Jarvin del 10 dic 2026).
+- **Crear un comercio** tampoco ofrece deshacer: no existe ruta para borrar un comercio y la papelera no lo cubre. Abrir su borrado con papelera es otro issue; mientras tanto la acción sigue `ai.confirmBeforeActions`.
+- **Descartar un duplicado** se deshace con el `DELETE` de la misma ruta y el par vuelve a aparecer como duplicado posible. La comprobación previa lee los pares descartados del usuario en una sola lectura.
+
+### Escritura irreversible
+
+| Capacidad                             | Entrada                                          | Al confirmar                                 |
+| ------------------------------------- | ------------------------------------------------ | -------------------------------------------- |
+| `finance_subscription_payment_record` | `subscriptionId`, `amount`, `currency`, `paidAt` | Registra el pago y adelanta el próximo cobro |
+
+Mueve dinero, así que siempre pide confirmación aunque `ai.confirmBeforeActions` sea `false`, y no declara deshacer (decisión de Jarvin del 10 dic 2026). Sin `amount` usa el importe de la suscripción; sin `paidAt`, hoy.
+
+Otros rechazos de dominio nuevos: `SUBSCRIPTION_NOT_FOUND`, `MERCHANT_NOT_FOUND`, `MERCHANT_DUPLICATE_NOT_FOUND` y `CARD_STATEMENT_NOT_FOUND`.
+
 ## Lo que el agente todavía no puede hacer
 
-Lo que queda del módulo son las brechas de los lotes 3 a 5 del issue #619, con la tabla completa, el tipo, la reversibilidad y los lotes propuestos en [paridad de herramientas](../intelligence/capabilities/tool-parity.md). Ahí se ve qué método de `FinanceFacade` ya resuelve cada acción.
+Lo que queda del módulo son las brechas de los lotes 4 y 5 del issue #619, con la tabla completa, el tipo, la reversibilidad y los lotes propuestos en [paridad de herramientas](../intelligence/capabilities/tool-parity.md). Ahí se ve qué método de `FinanceFacade` ya resuelve cada acción.
 
 ## Related
 

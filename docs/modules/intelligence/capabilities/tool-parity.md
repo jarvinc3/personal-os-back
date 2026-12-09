@@ -28,7 +28,7 @@ Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente a
 | Movimientos del día a día                     | READ y WRITE | REVERSIBLE     | lote 1, ver abajo             |
 | Planificación: metas, préstamos y cobros      | READ y WRITE | Mixta          | lote 2, ver abajo             |
 
-El lote 1 está implementado (#637) y el lote 2 (#638). El contrato de cada herramienta, sus parámetros y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue son las brechas de los lotes 3 a 5.
+El lote 1 está implementado (#637), el lote 2 (#638) y el lote 3 (#639). El contrato de cada herramienta, sus parámetros y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue son las brechas de los lotes 4 y 5.
 
 ## Orden de las brechas
 
@@ -82,26 +82,31 @@ Jarvin confirmó el 9 dic 2026 que registrar un gasto o ingreso, transferir y pa
 
 ## Lote 3 — Suscripciones, comercios y consultas
 
-| Acción                               | Tipo  | Reversibilidad | Web                                                           | Agente hoy | Observaciones                                                                     |
-| ------------------------------------ | ----- | -------------- | ------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------- |
-| Listar suscripciones                 | READ  | —              | `GET /api/finance/subscriptions`                              | falta      | `listSubscriptions`                                                               |
-| Resumen y desglose de suscripciones  | READ  | —              | `GET /api/finance/subscriptions/summary`, `/breakdown`        | falta      | `getSubscriptionsSummary`                                                         |
-| Ver próximos cobros                  | READ  | —              | `GET /api/finance/subscriptions/upcoming`                     | falta      | También `GET /api/finance/recurring/upcoming`                                     |
-| Ver alertas de suscripciones         | READ  | —              | `GET /api/finance/subscriptions/alerts`                       | falta      | `getSubscriptionAlerts`                                                           |
-| Descartar alertas de suscripciones   | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions/alerts/dismiss-all`          | falta      | Se vuelven a generar con el próximo cobro                                         |
-| Pausar una suscripción               | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions/:id/pause`                   | falta      | Se reanuda con `resume`                                                           |
-| Reanudar una suscripción             | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions/:id/resume`                  | falta      |                                                                                   |
-| Registrar el pago de una suscripción | WRITE | IRREVERSIBLE   | `POST /api/finance/subscriptions/:id/payments`                | falta      | `confirmSubscriptionPayment`; mover saldo sin deshacer exige confirmación siempre |
-| Listar comercios                     | READ  | —              | `GET /api/finance/merchants`                                  | falta      | `listMerchants`                                                                   |
-| Crear un comercio                    | WRITE | REVERSIBLE     | `POST /api/finance/merchants`                                 | falta      | Se borra desde la papelera                                                        |
-| Descartar un duplicado de comercio   | WRITE | REVERSIBLE     | `POST /api/finance/merchants/:id/duplicates/:otherId/dismiss` | falta      | Se revierte con `DELETE` de la misma ruta                                         |
-| Gasto en el tiempo                   | READ  | —              | `GET /api/finance/analytics/spending-over-time`               | falta      | `getSpendingOverTime`, con agrupación por día, semana o mes                       |
-| Resumen semanal                      | READ  | —              | `GET /api/finance/analytics/weekly-summary`                   | falta      |                                                                                   |
-| Patrimonio y balance                 | READ  | —              | `GET /api/finance/balance-sheet`                              | falta      | Devuelve `INCOMPLETE` cuando falta un dato del producto                           |
-| Cargos bancarios por mes             | READ  | —              | `GET /api/finance/bank-charges`                               | falta      | `getBankCharges`                                                                  |
-| Estados de cuenta de la tarjeta      | READ  | —              | `GET /api/finance/cards/:id/statements`                       | falta      | `getCardStatements`                                                               |
-| Instituciones y sus productos        | READ  | —              | `GET /api/finance/institutions`                               | falta      | En la web son las cards de Productos                                              |
-| Listar comercios recurrentes         | READ  | —              | `GET /api/finance/recurring`                                  | falta      |                                                                                   |
+**Implementado en #639.** Es el lote con más lecturas: casi todo lo que agrega son consultas que antes solo existían en la web. Jarvin decidió el 10 dic 2026 que descartar las alertas de suscripciones es reversible pero sin deshacer propio en el historial, porque las alertas descartadas se vuelven a generar con el próximo cobro; y que registrar el pago de una suscripción es irreversible, así que siempre confirma.
+
+| Acción                               | Tipo  | Reversibilidad | Web                                                           | Capacidad declarada                   | Observaciones                                                                                      |
+| ------------------------------------ | ----- | -------------- | ------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Listar suscripciones                 | READ  | —              | `GET /api/finance/subscriptions`                              | `finance_subscription_list`           | `listSubscriptions`; 20 por defecto y 50 como máximo                                               |
+| Resumen y desglose de suscripciones  | READ  | —              | `GET /api/finance/subscriptions/summary`, `/breakdown`        | `finance_subscription_summary`        | `getSubscriptionsSummary` y `getSubscriptionsBreakdown` en una sola lectura                        |
+| Ver próximos cobros                  | READ  | —              | `GET /api/finance/subscriptions/upcoming`                     | `finance_subscription_upcoming`       | Suma `GET /api/finance/recurring/upcoming` y no repite el mismo cobro; 40 filas                    |
+| Ver alertas de suscripciones         | READ  | —              | `GET /api/finance/subscriptions/alerts`                       | `finance_subscription_alert_list`     | `getSubscriptionAlerts`; 20 alertas                                                                |
+| Descartar alertas de suscripciones   | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions/alerts/dismiss-all`          | `finance_subscription_alert_dismiss`  | Sigue `ai.confirmBeforeActions` y no ofrece deshacer: vuelven con el próximo cobro                 |
+| Pausar una suscripción               | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions/:id/pause`                   | `finance_subscription_pause`          | Se reanuda con `resume`, también desde el historial                                                |
+| Reanudar una suscripción             | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions/:id/resume`                  | `finance_subscription_resume`         | Se deshace pausándola                                                                              |
+| Registrar el pago de una suscripción | WRITE | IRREVERSIBLE   | `POST /api/finance/subscriptions/:id/payments`                | `finance_subscription_payment_record` | `confirmSubscriptionPayment`; mueve saldo, siempre confirma y no tiene deshacer                    |
+| Listar comercios                     | READ  | —              | `GET /api/finance/merchants`                                  | `finance_merchant_list`               | `listMerchants`; 20 por defecto y 50 como máximo                                                   |
+| Crear un comercio                    | WRITE | REVERSIBLE     | `POST /api/finance/merchants`                                 | `finance_merchant_create`             | No se deshace: no hay ruta para borrar un comercio; su papelera es otro issue                      |
+| Descartar un duplicado de comercio   | WRITE | REVERSIBLE     | `POST /api/finance/merchants/:id/duplicates/:otherId/dismiss` | `finance_merchant_duplicate_dismiss`  | Se revierte con `DELETE` de la misma ruta                                                          |
+| Gasto en el tiempo                   | READ  | —              | `GET /api/finance/analytics/spending-over-time`               | `finance_spending_over_time`          | `getSpendingOverTime`, por día, semana o mes; 60 puntos                                            |
+| Resumen semanal                      | READ  | —              | `GET /api/finance/analytics/weekly-summary`                   | `finance_weekly_summary`              | Cuatro listas acotadas a 5                                                                         |
+| Patrimonio y balance                 | READ  | —              | `GET /api/finance/balance-sheet`                              | `finance_balance_sheet`               | Devuelve `INCOMPLETE` con `issues[]` cuando falta un dato; sin instituciones ni líneas de producto |
+| Cargos bancarios por mes             | READ  | —              | `GET /api/finance/bank-charges`                               | `finance_bank_charge_list`            | `getBankCharges`; 12 grupos                                                                        |
+| Estados de cuenta de la tarjeta      | READ  | —              | `GET /api/finance/cards/:id/statements`                       | `finance_card_statement_list`         | `getCardStatements`; 6 estados por defecto y 12 como máximo                                        |
+| Ver un estado de cuenta              | READ  | —              | `GET /api/finance/cards/:id/statements/:statementId`          | `finance_card_statement_get`          | 20 movimientos y 10 pagos, con el total de cada lista aparte                                       |
+| Instituciones y sus productos        | READ  | —              | `GET /api/finance/institutions`                               | `finance_institution_list`            | En la web son las cards de Productos; los productos salen de las listas de cuentas y tarjetas      |
+| Listar comercios recurrentes         | READ  | —              | `GET /api/finance/recurring`                                  | `finance_recurring_list`              | `listRecurringPatterns`; 20 por defecto y 50 como máximo                                           |
+
+El tope de filas y los campos que se mandan al modelo de las tres lecturas pesadas están en [datos enviados al modelo](../datos-enviados-al-modelo.md#lecturas-de-finanzas-desde-el-chat-639).
 
 ## Lote 4 — Configuración
 

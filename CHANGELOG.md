@@ -2,6 +2,29 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.125.0] - 2026-12-09
+
+### Agregado
+
+- El agente ve y gestiona mis suscripciones y comercios y responde las consultas de Finanzas que antes solo existían en la web: lote 3 de la paridad de #619 (#639). Finanzas suma diecinueve capacidades declaradas con `defineAiAction`, cada una con título en español, reversibilidad y forma de deshacer:
+  - Lecturas, que nunca piden confirmación ni crean acciones: `finance_subscription_list`, `finance_subscription_summary` (resumen y desglose en una sola lectura), `finance_subscription_upcoming`, `finance_subscription_alert_list`, `finance_recurring_list`, `finance_merchant_list`, `finance_spending_over_time`, `finance_weekly_summary`, `finance_balance_sheet`, `finance_bank_charge_list`, `finance_card_statement_list`, `finance_card_statement_get` e `finance_institution_list`.
+  - Escrituras reversibles: `finance_subscription_pause` y `finance_subscription_resume`, que se deshacen la una con la otra; `finance_merchant_duplicate_dismiss`, que se deshace con el `DELETE` de la misma ruta; `finance_subscription_alert_dismiss` y `finance_merchant_create`, que no ofrecen deshacer.
+  - Escritura irreversible que siempre confirma: `finance_subscription_payment_record`.
+- **Próximos cobros sin duplicados:** `finance_subscription_upcoming` suma las suscripciones y los patrones recurrentes confirmados, ordena por día y no repite un cobro que ya viene de una suscripción; devuelve 40 filas.
+- **Patrimonio honesto:** `finance_balance_sheet` responde `INCOMPLETE` con `issues[]` cuando falta un límite de crédito o un tipo de cambio, y deja `netWorth` y `totalLiabilities` en `null` para que el agente diga qué falta en vez de inventar un total.
+- **Lecturas pesadas acotadas:** estados de cuenta de 6 por lectura y 12 como máximo, con el detalle en 20 movimientos y 10 pagos y el total de cada lista aparte; el gasto en el tiempo manda 60 puntos como máximo, con los más recientes y `totalPoints`; el resumen semanal acota sus cuatro listas a 5 y los cargos bancarios a 12 grupos. Los topes y los campos que viajan al modelo están en `docs/modules/intelligence/datos-enviados-al-modelo.md`.
+- `FinanceFacade` expone `listSubscriptionPage`, `getSubscription`, `getSubscriptionsBreakdown`, `getUpcomingSubscriptions`, `getUpcomingRecurring`, `listRecurringPatterns`, `dismissAllSubscriptionAlerts`, `pauseSubscription`, `resumeSubscription`, `listMerchantPage`, `getMerchant`, `createMerchant`, `dismissMerchantDuplicate`, `undoDismissMerchantDuplicate`, `dismissedMerchantPairs`, `getSpendingOverTime`, `getWeeklySummary`, `getBalanceSheet`, `listCardStatementPage` y `getCardStatement`, que las capacidades necesitan. `getBalanceSheet` y `getWeeklySummary` se apoyan en `BalanceSheetService` y `WeeklySummaryService`, ahora inyectados en la fachada.
+- **Acción reversible sin deshacer:** la definición de una acción acepta `undoOffered: false` para la escritura reversible cuya inversa no devuelve el estado anterior. El registry exige que entonces no declare `undo` ni `undoCheck`, y el descriptor la publica con `undoable: false` y sin botón en el historial.
+- Códigos de dominio nuevos: `SUBSCRIPTION_NOT_FOUND`, `MERCHANT_NOT_FOUND`, `MERCHANT_DUPLICATE_NOT_FOUND` y `CARD_STATEMENT_NOT_FOUND`.
+- Pruebas: paridad de cada capacidad nueva con su ruta REST y la misma entrada inválida por las dos vías, topes de cada lectura pesada, aislamiento por usuario, el ciclo pausar y reanudar, el deshacer de descartar un duplicado y el pago de una suscripción como pendiente de confirmación y sin deshacer.
+
+### Documentado
+
+- `docs/modules/finance/contracts/finance-tools.md`: el contrato del lote 3, con entradas, salidas, topes y las decisiones de Jarvin del 10 dic 2026 sobre las alertas y el pago de una suscripción.
+- `docs/modules/intelligence/capabilities/tool-parity.md`: el lote 3 queda implementado y con su capacidad declarada por fila.
+- `docs/modules/intelligence/capabilities/actions.md`: qué significa `undoOffered` y qué capacidades del lote 3 lo usan.
+- `docs/modules/intelligence/datos-enviados-al-modelo.md`: el tope de filas y los campos de cada lectura de Finanzas del chat.
+
 ## [0.124.1] - 2026-12-09
 
 ### Agregado

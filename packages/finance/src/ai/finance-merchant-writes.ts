@@ -1,0 +1,288 @@
+import {
+  AiCapabilityError,
+  defineAiAction,
+  type AiActionHandler,
+  type AiActionUndoCheck,
+  type AiActionUndoHandler,
+  type AiActionUndoInput,
+  type AiCapabilityDefinition,
+  type JsonObject,
+} from '@personal-os/contracts';
+import { z } from 'zod';
+import type { FinanceFacade } from '../finance.facade';
+import {
+  MAX_MERCHANT_ALIASES,
+  MAX_MERCHANT_ALIAS_LENGTH,
+} from '../merchants/domain/merchant-aliases';
+import { financeActionInput } from './finance-action-input';
+import { REVERSIBLE_WRITE_CONFIRMATION } from './finance-ai-confirmation';
+import {
+  requireOwnedCategory,
+  requireOwnedMerchant,
+} from './finance-ai-targets';
+import { asObject } from './finance-ai-views';
+
+const NAME_MAX_CHARS = 120;
+const DOMAIN_MAX_CHARS = 255;
+
+const CREATE_INPUT = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(NAME_MAX_CHARS)
+      .describe('Nombre del comercio tal como aparece en los movimientos.'),
+    categoryId: z
+      .string()
+      .uuid()
+      .describe('Categoría del comercio, de finance_category_list.')
+      .optional(),
+    domain: z
+      .string()
+      .trim()
+      .min(1)
+      .max(DOMAIN_MAX_CHARS)
+      .describe(
+        'Dominio de la marca para buscar su logo, por ejemplo uber.com.',
+      )
+      .optional(),
+    aliases: z
+      .array(z.string().trim().min(1).max(MAX_MERCHANT_ALIAS_LENGTH))
+      .max(MAX_MERCHANT_ALIASES)
+      .describe('Otros nombres con los que aparece el mismo comercio.')
+      .optional(),
+  })
+  .strict();
+
+const DISMISS_INPUT = z
+  .object({
+    merchantId: z
+      .string()
+      .uuid()
+      .describe('Comercio, de finance_merchant_list.'),
+    otherMerchantId: z
+      .string()
+      .uuid()
+      .describe('El otro comercio del par que parece el mismo.'),
+  })
+  .strict();
+
+const MERCHANT_RESULT_PROPERTIES: Record<string, JsonObject> = {
+  merchantId: { type: 'string' },
+  name: { type: 'string' },
+  categoryId: { type: ['string', 'null'] },
+  aliases: { type: 'array', items: { type: 'string' } },
+};
+
+const DISMISS_RESULT_PROPERTIES: Record<string, JsonObject> = {
+  merchantId: { type: 'string' },
+  otherMerchantId: { type: 'string' },
+  dismissed: { type: 'boolean' },
+};
+
+/**
+ * Crear un comercio no tiene deshacer: el comercio no se puede borrar hoy y su
+ * papelera es otro issue (#639). La acción sigue siendo reversible por dominio
+ * y sigue `ai.confirmBeforeActions`.
+ */
+export function merchantCreateDefinition({
+  handler,
+}: {
+  handler: AiActionHandler;
+}): AiCapabilityDefinition {
+  return defineAiAction({
+    id: 'finance_merchant_create',
+    moduleSlug: 'finance',
+    title: 'Crear un comercio',
+    version: 1,
+    description:
+      'Crea un comercio con su nombre, categoría y otros nombres para reconocerlo en los movimientos. Úsala antes de descartar duplicados o cuando el usuario quiera agrupar sus gastos bajo un nombre propio.',
+    input: financeActionInput(CREATE_INPUT),
+    outputSchema: {
+      type: 'object',
+      properties: { ...MERCHANT_RESULT_PROPERTIES },
+      required: Object.keys(MERCHANT_RESULT_PROPERTIES),
+      additionalProperties: false,
+    },
+    effect: 'WRITE',
+    actionPolicy: 'CONFIRM_REQUIRED',
+    reversibility: 'REVERSIBLE',
+    confirmation: REVERSIBLE_WRITE_CONFIRMATION,
+    undoOffered: false,
+    handler,
+    validateOutput(value) {
+      const output = asObject(value);
+      if (
+        !output ||
+        typeof output.merchantId !== 'string' ||
+        typeof output.name !== 'string'
+      ) {
+        throw new Error('Finance merchant create output is invalid');
+      }
+      return output;
+    },
+  });
+}
+
+export function merchantDuplicateDismissDefinition({
+  handler,
+  undo,
+  undoCheck,
+}: {
+  handler: AiActionHandler;
+  undo: AiActionUndoHandler;
+  undoCheck: AiActionUndoCheck;
+}): AiCapabilityDefinition {
+  return defineAiAction({
+    id: 'finance_merchant_duplicate_dismiss',
+    moduleSlug: 'finance',
+    title: 'Descartar un duplicado de comercio',
+    version: 1,
+    description:
+      'Marca un par de comercios como «no es duplicado» para que no vuelvan a sugerirse. Se deshace con el DELETE de la misma ruta y el par vuelve a mostrarse como duplicado posible.',
+    input: financeActionInput(DISMISS_INPUT),
+    outputSchema: {
+      type: 'object',
+      properties: { ...DISMISS_RESULT_PROPERTIES },
+      required: Object.keys(DISMISS_RESULT_PROPERTIES),
+      additionalProperties: false,
+    },
+    effect: 'WRITE',
+    actionPolicy: 'CONFIRM_REQUIRED',
+    reversibility: 'REVERSIBLE',
+    confirmation: REVERSIBLE_WRITE_CONFIRMATION,
+    handler,
+    undo,
+    undoCheck,
+    validateOutput(value) {
+      const output = asObject(value);
+      if (
+        !output ||
+        typeof output.merchantId !== 'string' ||
+        typeof output.otherMerchantId !== 'string'
+      ) {
+        throw new Error('Finance merchant duplicate output is invalid');
+      }
+      return output;
+    },
+  });
+}
+
+export async function executeMerchantCreate({
+  facade,
+  userId,
+  args,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  args: unknown;
+}): Promise<JsonObject> {
+  const input = CREATE_INPUT.parse(args);
+  if (input.categoryId) {
+    await requireOwnedCategory({
+      facade,
+      userId,
+      categoryId: input.categoryId,
+    });
+  }
+  const created = await facade.createMerchant(userId, {
+    name: input.name,
+    ...(input.categoryId ? { categoryId: input.categoryId } : {}),
+    ...(input.domain ? { domain: input.domain } : {}),
+    ...(input.aliases ? { aliases: input.aliases } : {}),
+  });
+  return {
+    merchantId: created.id,
+    name: created.name,
+    categoryId: created.categoryId,
+    aliases: created.aliases,
+  };
+}
+
+export async function executeMerchantDuplicateDismiss({
+  facade,
+  userId,
+  args,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  args: unknown;
+}): Promise<JsonObject> {
+  const input = DISMISS_INPUT.parse(args);
+  await requireOwnedMerchant({ facade, userId, merchantId: input.merchantId });
+  await requireOwnedMerchant({
+    facade,
+    userId,
+    merchantId: input.otherMerchantId,
+  });
+  const dismissal = await facade.dismissMerchantDuplicate(
+    userId,
+    input.merchantId,
+    input.otherMerchantId,
+  );
+  return {
+    merchantId: input.merchantId,
+    otherMerchantId: input.otherMerchantId,
+    dismissed: dismissal.dismissed,
+  };
+}
+
+type DismissedPair = { merchantId: string; otherMerchantId: string };
+
+function storedPair(input: AiActionUndoInput): DismissedPair {
+  const merchantId =
+    input.appliedResult?.merchantId ?? input.payload.merchantId;
+  const otherMerchantId =
+    input.appliedResult?.otherMerchantId ?? input.payload.otherMerchantId;
+  if (typeof merchantId !== 'string' || typeof otherMerchantId !== 'string') {
+    throw new AiCapabilityError(
+      'CAPABILITY_INVALID_ARGUMENTS',
+      'The stored action has no merchant pair',
+      {},
+    );
+  }
+  return { merchantId, otherMerchantId };
+}
+
+/** Deshacer solo procede si el par sigue descartado. */
+export function merchantDuplicateUndoCheck({
+  facade,
+}: {
+  facade: FinanceFacade;
+}): AiActionUndoCheck {
+  return async (ctx, input) => {
+    const pair = storedPair(input);
+    const dismissed = await facade.dismissedMerchantPairs(ctx.userId);
+    if (
+      !dismissed.has(pair.merchantId) &&
+      !dismissed.has(pair.otherMerchantId)
+    ) {
+      return 'UNDO_TARGET_MISSING';
+    }
+    return dismissed.get(pair.merchantId)?.has(pair.otherMerchantId)
+      ? null
+      : 'UNDO_TARGET_CHANGED';
+  };
+}
+
+/** La inversa: el mismo par deja de estar descartado y se vuelve a sugerir. */
+export function merchantDuplicateUndo({
+  facade,
+}: {
+  facade: FinanceFacade;
+}): AiActionUndoHandler {
+  return async (ctx, input) => {
+    const pair = storedPair(input);
+    const dismissal = await facade.undoDismissMerchantDuplicate(
+      ctx.userId,
+      pair.merchantId,
+      pair.otherMerchantId,
+    );
+    return {
+      merchantId: pair.merchantId,
+      otherMerchantId: pair.otherMerchantId,
+      dismissed: dismissal.dismissed,
+    };
+  };
+}

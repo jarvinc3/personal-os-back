@@ -95,6 +95,36 @@ export function monthWindow({
   };
 }
 
+/** El mes local `AAAA-MM` desplazado los meses que se pidan. */
+export function shiftMonth(month: string, delta: number): string {
+  const [year, monthNumber] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, monthNumber - 1 + delta, 1))
+    .toISOString()
+    .slice(0, 7);
+}
+
+/**
+ * Ventana de los últimos `months` meses locales, contando el actual. Es el
+ * rango por defecto de las lecturas que el agente no acota por su cuenta.
+ */
+export function monthsWindow({
+  months,
+  timeZone,
+  now,
+}: {
+  months: number;
+  timeZone: string;
+  now: Date;
+}): { from: string; to: string } {
+  const current = currentMonth(timeZone, now);
+  const first = monthWindow({
+    month: shiftMonth(current, -(months - 1)),
+    timeZone,
+  });
+  const last = monthWindow({ month: current, timeZone });
+  return { from: first.from, to: last.to };
+}
+
 /** Primer instante del día local pedido, en ISO. */
 export function localDayStartOf({
   day,

@@ -50,6 +50,8 @@ import {
   executeAccountList,
   executeCardList,
   executeCategoryList,
+  executeInstitutionList,
+  institutionListDefinition,
 } from './finance-catalog-read';
 import {
   categoryCreateDefinition,
@@ -71,6 +73,64 @@ import {
   executeSpendingByCategory,
   spendingByCategoryDefinition,
 } from './finance-spending-by-category';
+import {
+  bankChargeListDefinition,
+  executeBankChargeList,
+  executeSpendingOverTime,
+  executeWeeklySummary,
+  spendingOverTimeDefinition,
+  weeklySummaryDefinition,
+} from './finance-analytics-read';
+import {
+  balanceSheetDefinition,
+  executeBalanceSheet,
+} from './finance-balance-sheet-read';
+import {
+  cardStatementGetDefinition,
+  cardStatementListDefinition,
+  executeCardStatementGet,
+  executeCardStatementList,
+} from './finance-statement-read';
+import {
+  executeMerchantList,
+  merchantListDefinition,
+} from './finance-merchant-read';
+import {
+  executeMerchantCreate,
+  executeMerchantDuplicateDismiss,
+  merchantCreateDefinition,
+  merchantDuplicateDismissDefinition,
+  merchantDuplicateUndo,
+  merchantDuplicateUndoCheck,
+} from './finance-merchant-writes';
+import {
+  executeRecurringList,
+  recurringListDefinition,
+} from './finance-recurring-read';
+import {
+  executeSubscriptionAlertList,
+  executeSubscriptionList,
+  executeSubscriptionSummary,
+  executeSubscriptionUpcoming,
+  subscriptionAlertListDefinition,
+  subscriptionListDefinition,
+  subscriptionSummaryDefinition,
+  subscriptionUpcomingDefinition,
+} from './finance-subscription-read';
+import {
+  executeSubscriptionAlertDismiss,
+  executeSubscriptionPause,
+  executeSubscriptionPayment,
+  executeSubscriptionResume,
+  subscriptionAlertDismissDefinition,
+  subscriptionPauseDefinition,
+  subscriptionPauseUndo,
+  subscriptionPauseUndoCheck,
+  subscriptionPaymentDefinition,
+  subscriptionResumeDefinition,
+  subscriptionResumeUndo,
+  subscriptionResumeUndoCheck,
+} from './finance-subscription-writes';
 import {
   executeTransactionConfirm,
   transactionConfirmDefinition,
@@ -244,6 +304,112 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
             userId: ctx.userId,
             timeZone: await this.userTimeZone(ctx.userId),
             now: new Date(),
+            args,
+          }),
+      }),
+      institutionListDefinition({
+        handler: (ctx, args) =>
+          executeInstitutionList({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      subscriptionListDefinition({
+        handler: (ctx, args) =>
+          executeSubscriptionList({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      subscriptionSummaryDefinition({
+        handler: (ctx, args) =>
+          executeSubscriptionSummary({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      subscriptionUpcomingDefinition({
+        handler: (ctx, args) =>
+          executeSubscriptionUpcoming({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      subscriptionAlertListDefinition({
+        handler: (ctx) =>
+          executeSubscriptionAlertList({
+            facade: this.facade,
+            userId: ctx.userId,
+          }),
+      }),
+      recurringListDefinition({
+        handler: (ctx, args) =>
+          executeRecurringList({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      merchantListDefinition({
+        handler: (ctx, args) =>
+          executeMerchantList({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      spendingOverTimeDefinition({
+        handler: async (ctx, args) =>
+          executeSpendingOverTime({
+            facade: this.facade,
+            userId: ctx.userId,
+            timeZone: await this.userTimeZone(ctx.userId),
+            now: new Date(),
+            args,
+          }),
+      }),
+      weeklySummaryDefinition({
+        handler: (ctx, args) =>
+          executeWeeklySummary({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      bankChargeListDefinition({
+        handler: async (ctx, args) =>
+          executeBankChargeList({
+            facade: this.facade,
+            userId: ctx.userId,
+            timeZone: await this.userTimeZone(ctx.userId),
+            now: new Date(),
+            args,
+          }),
+      }),
+      balanceSheetDefinition({
+        handler: (ctx) =>
+          executeBalanceSheet({
+            facade: this.facade,
+            userId: ctx.userId,
+          }),
+      }),
+      cardStatementListDefinition({
+        handler: (ctx, args) =>
+          executeCardStatementList({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      cardStatementGetDefinition({
+        handler: (ctx, args) =>
+          executeCardStatementGet({
+            facade: this.facade,
+            userId: ctx.userId,
             args,
           }),
       }),
@@ -460,6 +626,59 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
           }),
         undo: transactionLinkUndo({ facade: this.facade }),
         undoCheck: transactionLinkUndoCheck({ facade: this.facade }),
+      }),
+      subscriptionPauseDefinition({
+        handler: (ctx, args) =>
+          executeSubscriptionPause({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: subscriptionPauseUndo({ facade: this.facade }),
+        undoCheck: subscriptionPauseUndoCheck({ facade: this.facade }),
+      }),
+      subscriptionResumeDefinition({
+        handler: (ctx, args) =>
+          executeSubscriptionResume({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: subscriptionResumeUndo({ facade: this.facade }),
+        undoCheck: subscriptionResumeUndoCheck({ facade: this.facade }),
+      }),
+      subscriptionAlertDismissDefinition({
+        handler: (ctx) =>
+          executeSubscriptionAlertDismiss({
+            facade: this.facade,
+            userId: ctx.userId,
+          }),
+      }),
+      subscriptionPaymentDefinition({
+        handler: (ctx, args) =>
+          executeSubscriptionPayment({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      merchantCreateDefinition({
+        handler: (ctx, args) =>
+          executeMerchantCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      merchantDuplicateDismissDefinition({
+        handler: (ctx, args) =>
+          executeMerchantDuplicateDismiss({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: merchantDuplicateUndo({ facade: this.facade }),
+        undoCheck: merchantDuplicateUndoCheck({ facade: this.facade }),
       }),
     ];
   }

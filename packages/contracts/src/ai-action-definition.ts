@@ -35,6 +35,11 @@ export type AiActionSpec = {
   validateOutput?: (value: unknown) => JsonValue;
   handler: AiActionHandler;
   /**
+   * `false` en una acción reversible que no ofrece deshacer porque su inversa
+   * no devuelve el estado anterior. El resto de acciones reversibles lo omite.
+   */
+  undoOffered?: boolean;
+  /**
    * Cómo se deshace y cómo se comprueba que el registro sigue intacto. Las dos
    * son obligatorias en una acción reversible: el historial y el deshacer leen
    * la misma definición, así que no pueden divergir.

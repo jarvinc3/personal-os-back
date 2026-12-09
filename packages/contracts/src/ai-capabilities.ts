@@ -31,6 +31,12 @@ export interface AiCapabilityDefinition {
    * como antes de migrarla.
    */
   handler?: AiActionHandler;
+  /**
+   * Una acción reversible cuya inversa no se ofrece en el historial. Solo
+   * cuando deshacer no devuelve el estado anterior; si está en `false`, la
+   * acción no declara `undo`.
+   */
+  undoOffered?: boolean;
   /** Inversa de la acción; obligatoria si se declara reversible. */
   undo?: AiActionUndoHandler;
   /** Si el registro tocado sigue intacto; obligatoria si se declara reversible. */
@@ -196,6 +202,10 @@ export type AiDomainErrorCode =
   | 'LOAN_PREPAYMENT_CHANGED'
   | 'RECEIVABLE_NOT_FOUND'
   | 'RECEIVABLE_EXCESS_UNRESOLVED'
+  | 'SUBSCRIPTION_NOT_FOUND'
+  | 'MERCHANT_NOT_FOUND'
+  | 'MERCHANT_DUPLICATE_NOT_FOUND'
+  | 'CARD_STATEMENT_NOT_FOUND'
   | 'TRANSACTION_LINKED'
   | 'TRANSACTION_LINK_INVALID'
   | 'TRANSACTION_LINK_TARGET_NOT_FOUND';

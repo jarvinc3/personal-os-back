@@ -29,6 +29,21 @@ const CATEGORY_LIST_INPUT = z
   })
   .strict();
 
+const DEFAULT_PAGE = 20;
+const MAX_PAGE = 50;
+
+const INSTITUTION_LIST_INPUT = z
+  .object({
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_PAGE)
+      .describe('Instituciones que quieres ver como máximo.')
+      .optional(),
+  })
+  .strict();
+
 const ACCOUNT_PROPERTIES: Record<string, JsonObject> = {
   accountId: { type: 'string' },
   name: { type: 'string' },
@@ -71,6 +86,16 @@ const CATEGORY_PROPERTIES: Record<string, JsonObject> = {
   name: { type: 'string' },
   type: { type: 'string' },
   parentId: { type: ['string', 'null'] },
+  isSystem: { type: 'boolean' },
+};
+
+const INSTITUTION_PROPERTIES: Record<string, JsonObject> = {
+  institutionId: { type: 'string' },
+  name: { type: 'string' },
+  type: { type: 'string' },
+  shortName: { type: ['string', 'null'] },
+  country: { type: ['string', 'null'] },
+  isActive: { type: 'boolean' },
   isSystem: { type: 'boolean' },
 };
 
@@ -275,5 +300,72 @@ export async function executeCategoryList({
       parentId: category.parentId,
       isSystem: category.isSystem,
     })),
+  };
+}
+
+export function institutionListDefinition({
+  handler,
+}: {
+  handler: AiActionHandler;
+}): AiCapabilityDefinition {
+  return defineAiAction({
+    id: 'finance_institution_list',
+    moduleSlug: 'finance',
+    title: 'Listar las instituciones y sus productos',
+    version: 1,
+    description:
+      'Devuelve los bancos y emisores del usuario con su id, nombre, tipo y país. Cada producto ya viene con el nombre de su institución: cruza esta lista con finance_account_list y finance_card_list para responder qué tiene en cada banco.',
+    input: financeActionInput(INSTITUTION_LIST_INPUT),
+    outputSchema: {
+      type: 'object',
+      properties: {
+        institutions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { ...INSTITUTION_PROPERTIES },
+            required: Object.keys(INSTITUTION_PROPERTIES),
+            additionalProperties: false,
+          },
+        },
+        hasMore: { type: 'boolean' },
+      },
+      required: ['institutions', 'hasMore'],
+      additionalProperties: false,
+    },
+    effect: 'READ',
+    handler,
+    validateOutput(value) {
+      const output = asObject(value);
+      if (!output || !Array.isArray(output.institutions)) {
+        throw new Error('Finance institution list output is invalid');
+      }
+      return output;
+    },
+  });
+}
+
+export async function executeInstitutionList({
+  facade,
+  userId,
+  args,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  args: unknown;
+}): Promise<JsonObject> {
+  const { limit } = INSTITUTION_LIST_INPUT.parse(args);
+  const page = await facade.listInstitutions(userId, limit ?? DEFAULT_PAGE);
+  return {
+    institutions: page.items.map((institution) => ({
+      institutionId: institution.id,
+      name: institution.name,
+      type: institution.type,
+      shortName: institution.shortName,
+      country: institution.country,
+      isActive: institution.isActive,
+      isSystem: institution.isSystem,
+    })),
+    hasMore: page.hasMore,
   };
 }
