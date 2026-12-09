@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.108.0] - 2026-12-08
+
+### Agregado
+
+- El agente puede recordar datos del usuario: la tabla `ai_memories` guarda la frase, el módulo (nulo = general), la conversación de origen (nula si se borra) y si está confirmada, con RLS como el resto de `ai_*` y un tope de 100 confirmadas por cuenta. `GET/PATCH/POST/DELETE /api/intelligence/memories` lista, edita (queda confirmado), confirma, descarta y borra; una memoria ajena o inexistente responde 404 y un dato con números de cuenta, códigos, contraseñas o tokens se rechaza con un mensaje en español.
+- La herramienta incorporada `remember_user_data` deja la propuesta sin confirmar, y el evento `done` y el historial devuelven `memoryProposal` con `id` y `content`. Solo las memorias confirmadas del módulo de la vista y las generales entran al prompt (tope de 12 y 1200 caracteres), y las usadas actualizan `last_used_at`.
+- La rama de datos `ai.memories` cuenta y borra las memorias de la cuenta, y `GET /api/intelligence/knowledge/me/export` las incluye. Migración aditiva, sin cambios en los datos existentes.
+
 ## [0.107.0] - 2026-12-08
 
 ### Agregado
