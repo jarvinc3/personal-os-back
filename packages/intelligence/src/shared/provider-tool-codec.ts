@@ -1,4 +1,22 @@
+import type { AiToolSpec } from '@personal-os/contracts';
 import type { AiToolDefinition } from './ai.types';
+
+/**
+ * La herramienta que viaja al proveedor. El chat y la evaluación tienen que
+ * mandar lo mismo: si cambia lo que el modelo recibe, cambia la medición.
+ */
+export function toProviderToolDefinitions(
+  tools: readonly AiToolSpec[],
+): AiToolDefinition[] {
+  return tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.parameters,
+    mutating: tool.effect === 'WRITE',
+    targetModule: tool.moduleSlug,
+  }));
+}
+
 export function toolsToOpenAiFormat(tools: AiToolDefinition[]) {
   return tools.map((t) => ({
     type: 'function' as const,

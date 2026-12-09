@@ -15,6 +15,7 @@
 | [capabilities/actions.md](./capabilities/actions.md)                       | Política, confirmación, auditoría y deshacer de acciones AI-10/AI-13                      |
 | [capabilities/retention.md](./capabilities/retention.md)                   | Retención de memorias y acciones, resumen a 12 meses y borrado de cuenta (#631)           |
 | [capabilities/tools.md](./capabilities/tools.md)                           | Registry AI-8, contratos de ejecución y alcance por módulo (#619)                         |
+| [capabilities/evaluation.md](./capabilities/evaluation.md)                 | Conjunto en español y evaluación nocturna de herramienta y argumentos (#632)              |
 | [capabilities/tool-parity.md](./capabilities/tool-parity.md)               | Paridad del agente con la web: brechas por módulo y lotes propuestos (#619)               |
 | [contracts/http.md](./contracts/http.md)                                   | REST, Knowledge (AI-4), conversaciones (AI-9), sugerencias (#358/#215) y acciones (AI-10) |
 | [contracts/finance-tools.md](../finance/contracts/finance-tools.md)        | Tools `finance` (dueño finance)                                                           |

@@ -69,3 +69,42 @@ export {
 } from './knowledge/knowledge-normalizer';
 export { parseUserEmailPayload } from './knowledge/knowledge-payload';
 export type { EmailLabel } from './knowledge/knowledge-payload';
+export { AI_EVALUATION_QUESTION_TOOL_ID } from './evaluation/agent-evaluation-case';
+export {
+  AI_EVALUATION_DATASET_VERSION,
+  AI_EVALUATION_SUITE,
+  evaluationCasesForModule,
+} from './evaluation/agent-evaluation-dataset';
+export {
+  EVALUATION_MODULE_CONTEXT,
+  EVALUATION_READ_RESULTS,
+  EVALUATION_TONE,
+  EVALUATION_USER_DEFAULTS,
+} from './evaluation/agent-evaluation-scenario';
+export {
+  buildEvaluationReport,
+  compareEvaluationReports,
+} from './evaluation/agent-evaluation-report';
+export {
+  renderEvaluationComparison,
+  renderEvaluationReportMarkdown,
+} from './evaluation/agent-evaluation-markdown';
+export type {
+  AiEvaluationCall,
+  AiEvaluationCaseOutcome,
+  AiEvaluationComparisonRow,
+  AiEvaluationCost,
+  AiEvaluationReport,
+  AiEvaluationScore,
+} from './evaluation/agent-evaluation-report';
+export { runAgentEvaluation } from './evaluation/agent-evaluation-runner';
+export type { RunAgentEvaluationInput } from './evaluation/agent-evaluation-runner';
+export type {
+  AiEvaluationCompletion,
+  EvaluationInference,
+  EvaluationReadResults,
+} from './evaluation/agent-evaluation-turn';
+export { createAiServiceEvaluationInference } from './evaluation/agent-evaluation-inference';
+export { createEvaluationPromptBuilder } from './evaluation/agent-evaluation-prompt';
+export type { EvaluationPromptBuilder } from './evaluation/agent-evaluation-prompt';
+export { toEvaluationDescriptors } from './evaluation/agent-evaluation-toolset';

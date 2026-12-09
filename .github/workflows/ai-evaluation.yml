@@ -1,0 +1,98 @@
+name: AI evaluation
+
+# Evaluación nocturna del agente (#632). No se dispara en PRs ni en push: no es
+# un gate del CI. Mide la herramienta y los argumentos que elige el modelo y
+# guarda el informe para comparar ejecuciones y modelos.
+on:
+  schedule:
+    # 02:00 en UTC-4 (America/Santo_Domingo), todos los días.
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: 'Proveedor a medir; vacío usa el primero con clave.'
+        required: false
+        type: choice
+        options: ['', groq, openrouter]
+      model:
+        description: 'Modelo único para comparar; vacío usa el de cada tarea.'
+        required: false
+        type: string
+      limit:
+        description: 'Cantidad de casos; vacío corre el conjunto completo.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-evaluation
+  # Una ejecución larga no se corta por otra: el informe compara modelos y una
+  # corrida a medias ensucia la comparación.
+  cancel-in-progress: false
+
+env:
+  NODE_ENV: test
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prisma generate
+        run: pnpm db:generate
+
+      - name: Build workspace packages
+        run: pnpm build:packages
+
+      - name: ¿Hay claves de proveedor?
+        id: keys
+        run: |
+          if [ -n "$GROQ_API_KEY$OPENROUTER_API_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::La evaluación nocturna necesita GROQ_API_KEY u OPENROUTER_API_KEY en los secretos del repo; esta noche no corrió."
+          fi
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
+      - name: Correr el conjunto
+        if: steps.keys.outputs.configured == 'true'
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          EVAL_PROVIDER: ${{ inputs.provider }}
+          EVAL_MODEL: ${{ inputs.model }}
+          EVAL_LIMIT: ${{ inputs.limit }}
+        run: |
+          ARGS=()
+          if [ -n "$EVAL_PROVIDER" ]; then ARGS+=(--provider "$EVAL_PROVIDER"); fi
+          if [ -n "$EVAL_MODEL" ]; then ARGS+=(--model "$EVAL_MODEL"); fi
+          if [ -n "$EVAL_LIMIT" ]; then ARGS+=(--limit "$EVAL_LIMIT"); fi
+          pnpm ai:eval -- "${ARGS[@]}"
+
+      - name: Guardar el informe
+        if: steps.keys.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-evaluation
+          path: reports/ai-evaluation/
+          retention-days: 90
+          if-no-files-found: error
