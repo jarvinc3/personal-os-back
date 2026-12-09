@@ -329,6 +329,8 @@ describe('acciones declaradas una sola vez', () => {
           reversibility: 'REVERSIBLE',
           confirmation: 'USER_PREFERENCE',
           handler,
+          undo: jest.fn().mockResolvedValue({ result: 'undone' }),
+          undoCheck: jest.fn().mockResolvedValue(null),
         }),
       ],
       output: { result: 'provider' },
@@ -351,5 +353,93 @@ describe('acciones declaradas una sola vez', () => {
     ).resolves.toEqual({ result: 'declared' });
     expect(handler).toHaveBeenCalledWith(writeContext, { query: 'value' });
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('rechaza una acción reversible que no declara su inversa', () => {
+    const { registry } = createRegistry();
+
+    expect(() =>
+      registry.register(
+        provider('finance', {
+          definitions: [
+            declaredWrite({
+              title: 'Cambiar el tope',
+              reversibility: 'REVERSIBLE',
+              confirmation: 'USER_PREFERENCE',
+            }),
+          ],
+        }).instance,
+      ),
+    ).toThrow(/Invalid capability definition from finance/);
+  });
+
+  it('deshace con la inversa declarada y responde lo que quedó', async () => {
+    const { registry } = createRegistry();
+    const undo = jest.fn().mockResolvedValue({ result: 'restored' });
+    const undoCheck = jest.fn().mockResolvedValue(null);
+    registry.register(
+      provider('finance', {
+        definitions: [
+          declaredWrite({
+            title: 'Cambiar el tope',
+            reversibility: 'REVERSIBLE',
+            confirmation: 'USER_PREFERENCE',
+            undo,
+            undoCheck,
+          }),
+        ],
+      }).instance,
+    );
+    const input = {
+      payload: { query: 'value' },
+      appliedResult: { result: 'ok' },
+      executedAt: new Date('2026-12-09T10:00:00Z'),
+    };
+
+    await expect(
+      registry.undo(context, 'finance.change', input),
+    ).resolves.toEqual({ undone: { result: 'restored' } });
+    expect(undoCheck).toHaveBeenCalledWith(context, input);
+    expect(undo).toHaveBeenCalledWith(context, input);
+  });
+
+  it('no deshace si el registro tocado cambió', async () => {
+    const { registry } = createRegistry();
+    const undo = jest.fn().mockResolvedValue({ result: 'restored' });
+    registry.register(
+      provider('finance', {
+        definitions: [
+          declaredWrite({
+            title: 'Cambiar el tope',
+            reversibility: 'REVERSIBLE',
+            confirmation: 'USER_PREFERENCE',
+            undo,
+            undoCheck: jest.fn().mockResolvedValue('UNDO_TARGET_CHANGED'),
+          }),
+        ],
+      }).instance,
+    );
+
+    await expect(
+      registry.undo(context, 'finance.change', {
+        payload: { query: 'value' },
+        appliedResult: null,
+        executedAt: new Date('2026-12-09T10:00:00Z'),
+      }),
+    ).resolves.toEqual({ blocked: 'UNDO_TARGET_CHANGED' });
+    expect(undo).not.toHaveBeenCalled();
+  });
+
+  it('rechaza deshacer una capacidad que no declara inversa', async () => {
+    const { registry } = createRegistry();
+    registry.register(provider('finance').instance);
+
+    await expect(
+      registry.undo(context, 'finance.lookup', {
+        payload: { query: 'value' },
+        appliedResult: null,
+        executedAt: new Date('2026-12-09T10:00:00Z'),
+      }),
+    ).rejects.toMatchObject({ code: 'CAPABILITY_UNDO_NOT_DECLARED' });
   });
 });

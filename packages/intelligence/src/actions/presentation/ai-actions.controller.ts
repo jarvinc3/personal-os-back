@@ -1,12 +1,14 @@
 import { Controller, Get, Param, Post } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '@personal-os/core';
 import { AiActionsService } from '../application/ai-actions.service';
+import type { AiActionHistoryView } from '../application/ai-action-view';
 import { AiActionDto, AiActionResultDto } from './ai-actions.dto';
 
 @ApiTags('intelligence-actions')
@@ -31,7 +33,7 @@ export class AiActionsController {
     @CurrentUser('sub') userId: string,
     @Param('actionId') actionId: string,
   ) {
-    return this.toDto(await this.actions.find(userId, actionId));
+    return this.toDto(await this.actions.findView(userId, actionId));
   }
 
   @Post(':actionId/confirm')
@@ -56,30 +58,32 @@ export class AiActionsController {
     return { outcome: result.outcome, action: this.toDto(result.action) };
   }
 
-  private toDto(action: {
-    id: string;
-    actionType: string;
-    targetModule: string;
-    policy: AiActionDto['policy'];
-    status: string;
-    payload: unknown;
-    result: unknown;
-    createdAt: Date;
-    executedAt: Date | null;
-    conversationId: string | null;
-    actionVersion: number | null;
-    confirmedAt: Date | null;
-    cancelledAt: Date | null;
-    undoneAt: Date | null;
-  }): AiActionDto {
+  @Post(':actionId/undo')
+  @ApiOperation({ summary: 'Deshacer una acción aplicada del agente' })
+  @ApiOkResponse({ type: AiActionResultDto })
+  @ApiConflictResponse({
+    description:
+      'La acción no se puede deshacer; `details.reason` dice por qué',
+  })
+  async undo(
+    @CurrentUser('sub') userId: string,
+    @Param('actionId') actionId: string,
+  ) {
+    const result = await this.actions.undo(userId, actionId);
+    return { outcome: result.outcome, action: this.toDto(result.action) };
+  }
+
+  private toDto(action: AiActionHistoryView): AiActionDto {
     return {
       id: action.id,
       actionType: action.actionType,
       targetModule: action.targetModule,
       policy: action.policy,
       status: action.status,
-      payload: action.payload as Record<string, unknown>,
-      result: action.result as Record<string, unknown> | null,
+      outcome: action.outcome,
+      title: action.title,
+      payload: action.payload,
+      result: action.result,
       createdAt: action.createdAt,
       executedAt: action.executedAt,
       conversationId: action.conversationId,
@@ -87,6 +91,9 @@ export class AiActionsController {
       confirmedAt: action.confirmedAt,
       cancelledAt: action.cancelledAt,
       undoneAt: action.undoneAt,
+      undoable: action.undoable,
+      undoBlockedCode: action.undoBlockedCode,
+      undoBlockedReason: action.undoBlockedReason,
     };
   }
 }

@@ -200,6 +200,7 @@ function createHarness({ moduleEnabled }: { moduleEnabled: boolean }): Harness {
       repository,
       new AiActionPolicyService(),
       registry,
+      { get: () => 3 } as never,
     ),
     store,
     definition,

@@ -1,5 +1,6 @@
 import {
   aiToolLabels,
+  appliedActionLabel,
   labelledCapabilities,
   toolCallEffect,
   toolCallLabel,
@@ -99,5 +100,37 @@ describe('aiToolLabels', () => {
       { capabilityId: 'finance_budget_overview', effect: 'READ' },
       { capabilityId: 'finance_budget_update_limit', effect: 'WRITE' },
     ]);
+  });
+});
+
+describe('appliedActionLabel', () => {
+  it('nombra el cambio de tope con los dos importes', () => {
+    expect(
+      appliedActionLabel({
+        capabilityId: 'finance_budget_update_limit',
+        payload: { categoryName: 'Comida', currentLimit: '6500.00' },
+        appliedResult: { limitAmount: '8000.00' },
+      }),
+    ).toBe('Tope de Comida 6,500 → 8,000');
+  });
+
+  it('sin los importes nombra el cambio y no inventa cifras', () => {
+    expect(
+      appliedActionLabel({
+        capabilityId: 'finance_budget_update_limit',
+        payload: { categoryName: 'Comida' },
+        appliedResult: null,
+      }),
+    ).toBe('Tope de Comida');
+  });
+
+  it('una capacidad sin etiqueta no devuelve texto', () => {
+    expect(
+      appliedActionLabel({
+        capabilityId: 'finance.create_transaction',
+        payload: {},
+        appliedResult: null,
+      }),
+    ).toBeNull();
   });
 });

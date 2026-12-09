@@ -1,15 +1,20 @@
 import {
   ConflictException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '@personal-os/config';
 import {
   AI_ACTION_POLICY_VERSION,
   AI_CAPABILITY_REGISTRY,
   AiCapabilityError,
   type AiActionPolicy,
+  type AiActionUndoInput,
   type AiCapabilityDescriptor,
   type AiCapabilityRegistryPort,
   type AiExecutionContext,
@@ -18,11 +23,68 @@ import {
 } from '@personal-os/contracts';
 import type { AiAction as StoredAiAction } from '@personal-os/database';
 import { parseUserPreferences, UsersService } from '@personal-os/users';
+import { randomUUID } from 'node:crypto';
 import { AiActionsRepository } from '../infrastructure/ai-actions.repository';
+import { isJsonObject } from '../../capabilities/ai-capability-definition';
 import { aiActionArgumentDigest } from './ai-action-argument-digest';
 import { followsUserPreference, isPolicyAllowedFor } from './ai-action-policy';
 import { AiActionPolicyService } from './ai-action-policy.service';
-import { storedActionView, type StoredAiActionView } from './ai-action-view';
+import {
+  assessActionUndo,
+  undoBlocked,
+  type AiActionUndoAssessment,
+  type AiActionUndoBlocked,
+} from './ai-action-undo';
+import {
+  storedActionView,
+  type AiActionHistoryView,
+  type StoredAiActionView,
+} from './ai-action-view';
+
+/** Código del rechazo cuando la acción ya no se puede deshacer. */
+const ACTION_NOT_UNDOABLE_CODE = 'ACTION_NOT_UNDOABLE';
+
+function undoContext(userId: string): AiExecutionContext {
+  return {
+    userId,
+    invocationId: randomUUID(),
+    correlationId: 'action-undo',
+  };
+}
+
+/** Lo que la definición inversa lee de la fila guardada. */
+function actionUndoInput(action: StoredAiAction): AiActionUndoInput {
+  return {
+    payload: isJsonObject(action.payload) ? action.payload : {},
+    appliedResult: appliedResultOf(action),
+    // Sin `executedAt`, la ventana cuenta desde la creación y nunca se alarga.
+    executedAt: action.executedAt ?? action.createdAt,
+  };
+}
+
+/**
+ * El resultado que la acción validó, sin el sobre `{ ok, data }` con el que se
+ * guarda: la inversa lee el mismo objeto que devolvió el dominio.
+ */
+function appliedResultOf(action: StoredAiAction): JsonObject | null {
+  if (!isJsonObject(action.result)) {
+    return null;
+  }
+  const { data } = action.result;
+  return isJsonObject(data) ? data : null;
+}
+
+function actionNotUndoable(blocked: AiActionUndoBlocked): HttpException {
+  return new HttpException(
+    {
+      code: ACTION_NOT_UNDOABLE_CODE,
+      message: blocked.undoBlockedReason,
+      reason: blocked.undoBlockedCode,
+      undoable: false,
+    },
+    HttpStatus.CONFLICT,
+  );
+}
 
 /** Origen de una propuesta: el chat de una conversación o una sugerencia. */
 export type ProposalOrigin = {
@@ -40,8 +102,16 @@ export type AiActionResult = {
     | 'ALREADY_CLAIMED'
     | 'FORBIDDEN'
     | 'FAILED'
-    | 'CANCELLED';
+    | 'CANCELLED'
+    | 'UNDONE'
+    | 'ALREADY_UNDONE';
   action: StoredAiAction;
+};
+
+/** Resultado ya listo para el cliente: la acción con su estado de deshacer. */
+export type AiActionOutcomeView = {
+  outcome: AiActionResult['outcome'];
+  action: AiActionHistoryView;
 };
 
 @Injectable()
@@ -51,6 +121,7 @@ export class AiActionsService {
     private readonly policy: AiActionPolicyService,
     @Inject(AI_CAPABILITY_REGISTRY)
     private readonly capabilities: AiCapabilityRegistryPort,
+    private readonly config: ConfigService<Env, true>,
     @Optional()
     private readonly users?: UsersService,
   ) {}
@@ -188,8 +259,11 @@ export class AiActionsService {
     }).ai.confirmBeforeActions;
   }
 
-  async listForUser(userId: string) {
-    return this.actions.listForUser(userId);
+  async listForUser(userId: string): Promise<AiActionHistoryView[]> {
+    const actions = await this.actions.listForUser(userId);
+    return Promise.all(
+      actions.map((action) => this.historyView(userId, action)),
+    );
   }
 
   /** Una acción propia, con su estado actual aunque ya esté resuelta. */
@@ -199,6 +273,14 @@ export class AiActionsService {
       throw new NotFoundException('Acción no encontrada');
     }
     return action;
+  }
+
+  /** Una acción del historial, con el estado de su deshacer. */
+  async findView(
+    userId: string,
+    actionId: string,
+  ): Promise<AiActionHistoryView> {
+    return this.historyView(userId, await this.find(userId, actionId));
   }
 
   /** Acciones propuestas dentro de una conversación, listas para pintar. */
@@ -213,7 +295,20 @@ export class AiActionsService {
     return actions.map(storedActionView);
   }
 
-  async confirm(userId: string, actionId: string): Promise<AiActionResult> {
+  async confirm(
+    userId: string,
+    actionId: string,
+  ): Promise<AiActionOutcomeView> {
+    return this.outcomeView(
+      userId,
+      await this.confirmPending(userId, actionId),
+    );
+  }
+
+  private async confirmPending(
+    userId: string,
+    actionId: string,
+  ): Promise<AiActionResult> {
     const action = await this.actions.findById(actionId, userId);
     if (!action) {
       throw new NotFoundException('Acción no encontrada');
@@ -247,7 +342,14 @@ export class AiActionsService {
     return this.executeClaimed(userId, claimed, 'CONFIRM_REQUIRED');
   }
 
-  async cancel(userId: string, actionId: string): Promise<AiActionResult> {
+  async cancel(userId: string, actionId: string): Promise<AiActionOutcomeView> {
+    return this.outcomeView(userId, await this.cancelPending(userId, actionId));
+  }
+
+  private async cancelPending(
+    userId: string,
+    actionId: string,
+  ): Promise<AiActionResult> {
     const action = await this.actions.findById(actionId, userId);
     if (!action) {
       throw new NotFoundException('Acción no encontrada');
@@ -282,6 +384,124 @@ export class AiActionsService {
       return { outcome: 'ALREADY_CLAIMED', action: latest };
     }
     throw new ConflictException(`La acción está ${latest.status}`);
+  }
+
+  /**
+   * Deshace una acción aplicada. La ventana y el estado salen de la regla pura;
+   * el módulo comprueba que el registro sigue intacto y aplica la inversa.
+   * Repetir el deshacer no duplica el efecto: la marca se escribe una sola vez.
+   */
+  async undo(userId: string, actionId: string): Promise<AiActionOutcomeView> {
+    return this.outcomeView(userId, await this.undoApplied(userId, actionId));
+  }
+
+  private async undoApplied(
+    userId: string,
+    actionId: string,
+  ): Promise<AiActionResult> {
+    const action = await this.find(userId, actionId);
+    if (action.undoneAt) {
+      return { outcome: 'ALREADY_UNDONE', action };
+    }
+    const descriptor = this.capabilityFor(action.actionType);
+    if (!descriptor) {
+      throw actionNotUndoable(undoBlocked('UNDO_CAPABILITY_MISSING'));
+    }
+    const assessment = assessActionUndo({
+      action,
+      descriptor,
+      now: new Date(),
+      windowDays: this.undoWindowDays(),
+    });
+    if (!assessment.undoable) {
+      throw actionNotUndoable(assessment);
+    }
+    const undone = await this.capabilities.undo(
+      undoContext(userId),
+      descriptor.id,
+      actionUndoInput(action),
+    );
+    if ('blocked' in undone) {
+      throw actionNotUndoable(undoBlocked(undone.blocked));
+    }
+    const marked = await this.actions.markUndone({
+      id: action.id,
+      userId,
+      undoPayload: { data: undone.undone },
+    });
+    if (marked) {
+      return { outcome: 'UNDONE', action: marked };
+    }
+    // Otra petición deshizo la misma acción mientras esta corría.
+    return {
+      outcome: 'ALREADY_UNDONE',
+      action: await this.find(userId, actionId),
+    };
+  }
+
+  /** Resultado para el cliente: la acción con lo que necesita el botón Deshacer. */
+  private async outcomeView(
+    userId: string,
+    result: AiActionResult,
+  ): Promise<AiActionOutcomeView> {
+    return {
+      outcome: result.outcome,
+      action: await this.historyView(userId, result.action),
+    };
+  }
+
+  private async historyView(
+    userId: string,
+    action: StoredAiAction,
+  ): Promise<AiActionHistoryView> {
+    return {
+      ...storedActionView(action),
+      ...(await this.undoAssessment(userId, action)),
+    };
+  }
+
+  /**
+   * Estado del deshacer: la regla pura y, si la acción todavía entra, la
+   * comprobación del módulo de que el registro sigue como lo dejó.
+   */
+  private async undoAssessment(
+    userId: string,
+    action: StoredAiAction,
+  ): Promise<AiActionUndoAssessment> {
+    const descriptor = this.capabilityFor(action.actionType);
+    const assessment = assessActionUndo({
+      action,
+      descriptor,
+      now: new Date(),
+      windowDays: this.undoWindowDays(),
+    });
+    if (!assessment.undoable || !descriptor) {
+      return assessment;
+    }
+    try {
+      const blocked = await this.capabilities.undoCheck(
+        undoContext(userId),
+        descriptor.id,
+        actionUndoInput(action),
+      );
+      return blocked ? undoBlocked(blocked) : assessment;
+    } catch {
+      // El historial no se cae porque un módulo no responda la comprobación:
+      // esa fila se pinta como no deshacible y el deshacer sí da el error.
+      return undoBlocked('UNDO_CHECK_FAILED');
+    }
+  }
+
+  private capabilityFor(
+    actionType: string,
+  ): AiCapabilityDescriptor | undefined {
+    return this.capabilities
+      .discover()
+      .find((candidate) => candidate.id === actionType);
+  }
+
+  private undoWindowDays(): number {
+    return this.config.get('AI_ACTION_UNDO_WINDOW_DAYS', { infer: true });
   }
 
   private async executeClaimed(

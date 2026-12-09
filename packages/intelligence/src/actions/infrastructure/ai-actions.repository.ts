@@ -178,6 +178,32 @@ export class AiActionsRepository {
     });
   }
 
+  /**
+   * Marca la acción como deshecha una sola vez, con lo que dejó la inversa.
+   * Devuelve null si otra petición ya la había deshecho o ya no estaba aplicada.
+   */
+  async markUndone({
+    id,
+    userId,
+    undoPayload,
+  }: {
+    id: string;
+    userId: string;
+    undoPayload: Record<string, unknown>;
+  }) {
+    const { count } = await this.prisma.aiAction.updateMany({
+      where: { id, userId, status: 'SUCCESS', undoneAt: null },
+      data: {
+        undoneAt: new Date(),
+        undoPayload: undoPayload as Prisma.InputJsonValue,
+      },
+    });
+    if (count === 0) {
+      return null;
+    }
+    return this.findById(id, userId);
+  }
+
   /** Mark RUNNING actions claimed before cutoff as FAILED (crash recovery). */
   async failStaleRunning(claimedBefore: Date): Promise<number> {
     const result = await this.prisma.aiAction.updateMany({

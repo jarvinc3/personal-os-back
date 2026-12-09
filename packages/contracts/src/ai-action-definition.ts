@@ -2,6 +2,8 @@ import type {
   AiActionConfirmation,
   AiActionHandler,
   AiActionReversibility,
+  AiActionUndoCheck,
+  AiActionUndoHandler,
   AiCapabilityDefinition,
 } from './ai-capabilities';
 import type { AiActionPolicy } from './ai-conversation';
@@ -31,6 +33,13 @@ export type AiActionSpec = {
   outputSchema: JsonObject;
   validateOutput?: (value: unknown) => JsonValue;
   handler: AiActionHandler;
+  /**
+   * Cómo se deshace y cómo se comprueba que el registro sigue intacto. Las dos
+   * son obligatorias en una acción reversible: el historial y el deshacer leen
+   * la misma definición, así que no pueden divergir.
+   */
+  undo?: AiActionUndoHandler;
+  undoCheck?: AiActionUndoCheck;
 };
 
 /**

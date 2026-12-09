@@ -1,4 +1,10 @@
 import type { AiAction as StoredAiAction } from '@personal-os/database';
+import { isJsonObject } from '../../capabilities/ai-capability-definition';
+import { appliedActionLabel } from '../../capabilities/ai-tool-labels';
+import type { AiActionUndoAssessment } from './ai-action-undo';
+
+/** Texto de una acción sin etiqueta: solo pasa en filas de capacidades retiradas. */
+const FALLBACK_ACTION_TITLE = 'Acción del agente';
 
 /** Resultado que se publica para una acción ya guardada, sin volver a ejecutarla. */
 export type StoredAiActionOutcome =
@@ -8,7 +14,8 @@ export type StoredAiActionOutcome =
   | 'ALREADY_CLAIMED'
   | 'FORBIDDEN'
   | 'FAILED'
-  | 'CANCELLED';
+  | 'CANCELLED'
+  | 'UNDONE';
 
 /** Acción tal como la pinta el cliente, igual en el stream y en el historial. */
 export type StoredAiActionView = {
@@ -28,7 +35,13 @@ export type StoredAiActionView = {
   confirmedAt: Date | null;
   cancelledAt: Date | null;
   undoneAt: Date | null;
+  executedAt: Date | null;
+  /** Texto legible de la acción, ya armado por el back. */
+  title: string;
 };
+
+/** Acción del historial: su vista más si se puede deshacer y por qué no. */
+export type AiActionHistoryView = StoredAiActionView & AiActionUndoAssessment;
 
 /**
  * Marca que la notificación de una propuesta proactiva abre una acción del
@@ -48,23 +61,34 @@ export function agentActionContext(moduleSlug: string): AgentActionContext {
 }
 
 export function storedActionView(action: StoredAiAction): StoredAiActionView {
+  const payload = isJsonObject(action.payload) ? action.payload : {};
+  const appliedResult = isJsonObject(action.result) ? action.result : null;
   return {
     id: action.id,
     actionType: action.actionType,
     targetModule: action.targetModule,
     policy: action.policy,
     status: action.status,
-    outcome: actionOutcomeFromStatus(action.status),
+    outcome: action.undoneAt
+      ? 'UNDONE'
+      : actionOutcomeFromStatus(action.status),
     // El payload se validó como objeto JSON al crear la propuesta y el resultado
     // lo escribe el servicio de acciones; el DTO publica un objeto.
-    payload: action.payload as Record<string, unknown>,
-    result: action.result as Record<string, unknown> | null,
+    payload,
+    result: appliedResult,
     createdAt: action.createdAt,
     conversationId: action.conversationId,
     actionVersion: action.actionVersion,
     confirmedAt: action.confirmedAt,
     cancelledAt: action.cancelledAt,
     undoneAt: action.undoneAt,
+    executedAt: action.executedAt,
+    title:
+      appliedActionLabel({
+        capabilityId: action.actionType,
+        payload,
+        appliedResult,
+      }) ?? FALLBACK_ACTION_TITLE,
   };
 }
 

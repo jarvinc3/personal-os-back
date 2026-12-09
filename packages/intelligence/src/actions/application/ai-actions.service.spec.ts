@@ -27,6 +27,7 @@ type MemoryAction = {
   confirmedAt: Date | null;
   cancelledAt: Date | null;
   undoneAt: Date | null;
+  undoPayload: Record<string, unknown> | null;
 };
 
 function setup(
@@ -34,6 +35,7 @@ function setup(
   options: {
     confirmation?: AiCapabilityDescriptor['confirmation'];
     confirmBeforeActions?: boolean;
+    undoable?: boolean;
   } = {},
 ) {
   const rows = new Map<string, MemoryAction>();
@@ -61,6 +63,7 @@ function setup(
         confirmedAt: null,
         cancelledAt: null,
         undoneAt: null,
+        undoPayload: null,
       };
       rows.set(action.id, action);
       return action;
@@ -117,6 +120,31 @@ function setup(
         return { count: 1 };
       },
     ),
+    markUndone: jest.fn(
+      async ({
+        id: actionId,
+        userId,
+        undoPayload,
+      }: {
+        id: string;
+        userId: string;
+        undoPayload: Record<string, unknown>;
+      }) => {
+        await Promise.resolve();
+        const action = rows.get(actionId);
+        if (
+          !action ||
+          action.userId !== userId ||
+          action.status !== 'SUCCESS' ||
+          action.undoneAt
+        ) {
+          return null;
+        }
+        action.undoneAt = new Date();
+        action.undoPayload = undoPayload;
+        return action;
+      },
+    ),
   };
   const descriptor: AiCapabilityDescriptor = {
     id: 'finance.update_budget',
@@ -127,6 +155,7 @@ function setup(
     outputSchema: { type: 'object' },
     effect: 'WRITE',
     actionPolicy: policy,
+    undoable: options.undoable ?? true,
     ...(options.confirmation
       ? {
           reversibility: 'REVERSIBLE' as const,
@@ -139,8 +168,11 @@ function setup(
     discover: jest.fn().mockReturnValue([descriptor]),
     validateInput: jest.fn((_capabilityId, args) => args as never),
     execute: jest.fn().mockResolvedValue({ budgetId: 'budget-1' }),
+    undoCheck: jest.fn().mockResolvedValue(null),
+    undo: jest.fn().mockResolvedValue({ undone: { budgetId: 'budget-1' } }),
     readContext: jest.fn(),
   };
+  const config = { get: jest.fn().mockReturnValue(3) };
   const users = {
     findById: jest.fn().mockResolvedValue({
       preferences: {
@@ -154,6 +186,7 @@ function setup(
     repository as unknown as AiActionsRepository,
     new AiActionPolicyService(),
     capabilities,
+    config as never,
     users as never,
   );
   const ctx = {
@@ -161,7 +194,7 @@ function setup(
     invocationId: 'invocation-1',
     correlationId: 'conversation-1',
   };
-  return { service, repository, capabilities, descriptor, ctx, rows };
+  return { service, repository, capabilities, config, descriptor, ctx, rows };
 }
 
 describe('AiActionsService', () => {
@@ -461,5 +494,164 @@ describe('AiActionsService', () => {
     });
     expect(capabilities.execute.mock.calls).toHaveLength(0);
     expect(repository.updateStatus).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AiActionsService: deshacer', () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  /** Una acción ya aplicada, como la deja una confirmación con el dueño. */
+  async function applied({ undoable = true }: { undoable?: boolean } = {}) {
+    const harness = setup('CONFIRM_REQUIRED', {
+      confirmation: 'USER_PREFERENCE',
+      confirmBeforeActions: false,
+      undoable,
+    });
+    const proposal = await harness.service.propose({
+      ctx: harness.ctx,
+      capability: harness.descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    return { ...harness, proposal };
+  }
+
+  it('aplica la inversa y deja la acción como deshecha', async () => {
+    const { service, capabilities, proposal } = await applied();
+
+    const result = await service.undo('user-1', proposal.action.id);
+
+    expect(result.outcome).toBe('UNDONE');
+    expect(result.action).toMatchObject({
+      id: proposal.action.id,
+      status: 'SUCCESS',
+      outcome: 'UNDONE',
+      undoable: false,
+      undoBlockedCode: 'UNDO_ALREADY_DONE',
+      undoBlockedReason: 'La acción ya se deshizo.',
+    });
+    expect(result.action.undoneAt).toBeInstanceOf(Date);
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    expect(capabilities.undo).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-1' }),
+      'finance.update_budget',
+      expect.objectContaining({
+        payload: { budgetId: 'budget-1' },
+        appliedResult: { budgetId: 'budget-1' },
+      }),
+    );
+  });
+
+  it('no deshace fuera de la ventana de 3 días', async () => {
+    const { service, capabilities, proposal, rows } = await applied();
+    const stored = rows.get(proposal.action.id);
+    stored!.executedAt = new Date(Date.now() - 3 * DAY_MS - 60_000);
+
+    await expect(
+      service.undo('user-1', proposal.action.id),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: 'ACTION_NOT_UNDOABLE',
+        reason: 'UNDO_WINDOW_EXPIRED',
+        message: 'El plazo para deshacer venció.',
+      },
+    });
+    expect(capabilities.undo.mock.calls).toHaveLength(0);
+  });
+
+  it('no deshace si el registro cambió después', async () => {
+    const { service, capabilities, proposal, repository } = await applied();
+    capabilities.undo.mockResolvedValue({ blocked: 'UNDO_TARGET_CHANGED' });
+
+    await expect(
+      service.undo('user-1', proposal.action.id),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: {
+        reason: 'UNDO_TARGET_CHANGED',
+        message: 'El registro cambió después de aplicar la acción.',
+      },
+    });
+    expect(repository.markUndone).not.toHaveBeenCalled();
+  });
+
+  it('no deshace una acción irreversible', async () => {
+    const { service, capabilities, proposal } = await applied({
+      undoable: false,
+    });
+
+    await expect(
+      service.undo('user-1', proposal.action.id),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: {
+        reason: 'UNDO_IRREVERSIBLE',
+        message: 'La acción es irreversible.',
+      },
+    });
+    expect(capabilities.undo.mock.calls).toHaveLength(0);
+  });
+
+  it('deshacer dos veces no repite el efecto', async () => {
+    const { service, capabilities, proposal } = await applied();
+
+    await service.undo('user-1', proposal.action.id);
+    const repeated = await service.undo('user-1', proposal.action.id);
+
+    expect(repeated.outcome).toBe('ALREADY_UNDONE');
+    expect(capabilities.undo.mock.calls).toHaveLength(1);
+  });
+
+  it('no deshace la acción de otro usuario', async () => {
+    const { service, proposal } = await applied();
+
+    await expect(
+      service.undo('user-2', proposal.action.id),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('el historial dice si se puede deshacer, por qué no y el texto legible', async () => {
+    const { service, proposal } = await applied();
+
+    const [listed] = await service.listForUser('user-1');
+
+    expect(listed).toMatchObject({
+      id: proposal.action.id,
+      outcome: 'EXECUTED',
+      undoable: true,
+      undoBlockedCode: null,
+      undoBlockedReason: null,
+      title: 'Acción del agente',
+    });
+  });
+
+  it('el historial avisa cuando el registro cambió después', async () => {
+    const { service, capabilities } = await applied();
+    capabilities.undoCheck.mockResolvedValue('UNDO_TARGET_CHANGED');
+
+    const [listed] = await service.listForUser('user-1');
+
+    expect(listed).toMatchObject({
+      undoable: false,
+      undoBlockedCode: 'UNDO_TARGET_CHANGED',
+      undoBlockedReason: 'El registro cambió después de aplicar la acción.',
+    });
+  });
+
+  it('el historial no se cae si el módulo no responde la comprobación', async () => {
+    const { service, capabilities } = await applied();
+    capabilities.undoCheck.mockRejectedValue(new Error('módulo caído'));
+
+    const [listed] = await service.listForUser('user-1');
+
+    expect(listed).toMatchObject({
+      undoable: false,
+      undoBlockedCode: 'UNDO_CHECK_FAILED',
+    });
   });
 });

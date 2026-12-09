@@ -49,6 +49,8 @@ Cambia el tope de un presupuesto existente. Declara `reversibility: REVERSIBLE` 
 
 Delega en `FinanceFacade.updateBudget`.
 
+Declara su inversa: `POST /api/intelligence/actions/:actionId/undo` vuelve al tope anterior (`previousLimit`) si el presupuesto sigue con el tope que dejó la acción. Si alguien lo cambió después, responde `UNDO_TARGET_CHANGED` y no lo pisa; si ya no existe, `UNDO_TARGET_MISSING`. Reglas de la ventana y de la idempotencia en [actions.md](../intelligence/capabilities/actions.md#deshacer-una-acción-aplicada-ai-13).
+
 ## Lo que el agente todavía no puede hacer
 
 El resto del módulo son brechas del issue #619, con la tabla completa, el tipo, la reversibilidad y los lotes propuestos en [paridad de herramientas](../intelligence/capabilities/tool-parity.md). Ahí se ve qué método de `FinanceFacade` ya resuelve cada acción.

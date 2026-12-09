@@ -23,6 +23,8 @@ import {
 } from './finance-budget-overview';
 import {
   budgetUpdateLimitDefinition,
+  budgetUpdateLimitUndo,
+  budgetUpdateLimitUndoCheck,
   executeBudgetUpdateLimit,
 } from './finance-budget-update-limit';
 import { financeActionInput } from './finance-action-input';
@@ -114,6 +116,8 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
       }),
       budgetUpdateLimitDefinition({
         handler: (ctx, args) => this.runBudgetUpdateLimit(ctx, args),
+        undo: budgetUpdateLimitUndo({ facade: this.facade }),
+        undoCheck: budgetUpdateLimitUndoCheck({ facade: this.facade }),
       }),
     ];
   }

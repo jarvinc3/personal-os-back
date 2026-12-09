@@ -138,9 +138,27 @@ function hasValidActionMetadata(
   ) {
     return false;
   }
-  return !(
+  if (
     candidate.reversibility === 'IRREVERSIBLE' &&
     candidate.confirmation === 'USER_PREFERENCE'
+  ) {
+    return false;
+  }
+  return hasValidUndo(candidate);
+}
+
+/**
+ * Una escritura reversible declara su inversa y su comprobación; una
+ * irreversible no declara ninguna. Sin esto, una acción podría decirse
+ * reversible y no haber forma de deshacerla.
+ */
+function hasValidUndo(candidate: Partial<AiCapabilityDefinition>): boolean {
+  if (candidate.reversibility === 'IRREVERSIBLE') {
+    return candidate.undo === undefined && candidate.undoCheck === undefined;
+  }
+  return (
+    typeof candidate.undo === 'function' &&
+    typeof candidate.undoCheck === 'function'
   );
 }
 
@@ -169,6 +187,7 @@ export function toCapabilityDescriptor(
     ...(definition.confirmation
       ? { confirmation: definition.confirmation }
       : {}),
+    undoable: typeof definition.undo === 'function',
   };
 }
 

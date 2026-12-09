@@ -31,6 +31,10 @@ export interface AiCapabilityDefinition {
    * como antes de migrarla.
    */
   handler?: AiActionHandler;
+  /** Inversa de la acción; obligatoria si se declara reversible. */
+  undo?: AiActionUndoHandler;
+  /** Si el registro tocado sigue intacto; obligatoria si se declara reversible. */
+  undoCheck?: AiActionUndoCheck;
 }
 
 /** Si una escritura aplicada puede volver al valor que tenía. */
@@ -51,6 +55,43 @@ export type AiActionHandler = (
   ctx: AiExecutionContext,
   args: JsonObject,
 ) => Promise<JsonValue>;
+
+/**
+ * Lo que una definición inversa necesita: lo que se propuso y lo que quedó
+ * guardado al aplicarla. El `executedAt` es la referencia de la ventana.
+ */
+export type AiActionUndoInput = {
+  payload: JsonObject;
+  /** Lo que la acción guardó al aplicarse; null si no dejó resultado. */
+  appliedResult: JsonObject | null;
+  executedAt: Date;
+};
+
+/** Por qué el dominio ya no puede deshacer sin pisar un cambio ajeno. */
+export const AI_ACTION_UNDO_BLOCKS = [
+  'UNDO_TARGET_CHANGED',
+  'UNDO_TARGET_MISSING',
+] as const;
+export type AiActionUndoBlock = (typeof AI_ACTION_UNDO_BLOCKS)[number];
+
+/** Aplica la inversa y devuelve lo que quedó, para el registro de la acción. */
+export type AiActionUndoHandler = (
+  ctx: AiExecutionContext,
+  input: AiActionUndoInput,
+) => Promise<JsonObject>;
+
+/**
+ * Comprueba, en una lectura, que el registro que tocó la acción sigue como la
+ * dejó. `null` significa que se puede deshacer; el historial lo usa para avisar
+ * antes de que el usuario intente el deshacer.
+ */
+export type AiActionUndoCheck = (
+  ctx: AiExecutionContext,
+  input: AiActionUndoInput,
+) => Promise<AiActionUndoBlock | null>;
+
+export type AiActionUndoResult =
+  { undone: JsonObject } | { blocked: AiActionUndoBlock };
 export interface AiExecutionContext {
   // Set by the host from verified auth/signal ownership, never from tool args.
   userId: string;
@@ -82,8 +123,11 @@ export interface AiCapabilityProvider {
 
 export type AiCapabilityDescriptor = Omit<
   AiCapabilityDefinition,
-  'validateInput' | 'validateOutput' | 'handler'
->;
+  'validateInput' | 'validateOutput' | 'handler' | 'undo' | 'undoCheck'
+> & {
+  /** La definición declara cómo deshacerla; lo irreversible queda en `false`. */
+  undoable: boolean;
+};
 
 /**
  * Códigos de rechazo propios de una capacidad de dominio. Llegan al resultado
@@ -102,6 +146,7 @@ export type AiCapabilityErrorCode =
   | 'CAPABILITY_CONTEXT_UNAVAILABLE'
   | 'CAPABILITY_INVALID_DEFINITION'
   | 'CAPABILITY_MUTATION_POLICY_REQUIRED'
+  | 'CAPABILITY_UNDO_NOT_DECLARED'
   | AiDomainErrorCode;
 
 export class AiCapabilityError extends Error {
@@ -124,6 +169,18 @@ export interface AiCapabilityRegistryPort {
     args: unknown,
   ): Promise<JsonValue>;
   validateInput(capabilityId: string, args: unknown): JsonObject;
+  /** Si el registro tocado por una acción aplicada sigue intacto. */
+  undoCheck(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    input: AiActionUndoInput,
+  ): Promise<AiActionUndoBlock | null>;
+  /** Aplica la inversa declarada, después de comprobar el registro tocado. */
+  undo(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    input: AiActionUndoInput,
+  ): Promise<AiActionUndoResult>;
   readContext(ctx: AiExecutionContext, moduleSlug: string): Promise<JsonObject>;
   resolveEntity?(
     ctx: AiExecutionContext,

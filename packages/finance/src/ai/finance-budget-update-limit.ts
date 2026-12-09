@@ -3,6 +3,9 @@ import {
   AiCapabilityError,
   defineAiAction,
   type AiActionHandler,
+  type AiActionUndoCheck,
+  type AiActionUndoHandler,
+  type AiActionUndoInput,
   type AiCapabilityDefinition,
   type JsonObject,
 } from '@personal-os/contracts';
@@ -89,8 +92,12 @@ const UPDATE_LIMIT_RESULT_PROPERTIES = {
 
 export function budgetUpdateLimitDefinition({
   handler,
+  undo,
+  undoCheck,
 }: {
   handler: AiActionHandler;
+  undo: AiActionUndoHandler;
+  undoCheck: AiActionUndoCheck;
 }): AiCapabilityDefinition {
   return defineAiAction({
     id: 'finance_budget_update_limit',
@@ -111,6 +118,8 @@ export function budgetUpdateLimitDefinition({
     reversibility: 'REVERSIBLE',
     confirmation: 'USER_PREFERENCE',
     handler,
+    undo,
+    undoCheck,
     validateOutput(value) {
       const output = value as JsonObject | null;
       if (
@@ -260,4 +269,95 @@ async function readOwnedBudget({
     }
     throw error;
   }
+}
+
+/**
+ * El tope que hay que volver a poner: el que la acción leyó antes de cambiarlo.
+ * El payload ya pasó por el esquema del dominio al proponerse.
+ */
+function restorableLimit({
+  payload,
+  appliedResult,
+}: AiActionUndoInput): string {
+  const previousLimit = appliedResult?.previousLimit ?? payload.currentLimit;
+  if (typeof previousLimit !== 'string') {
+    throw new AiCapabilityError(
+      'CAPABILITY_INVALID_OUTPUT',
+      'The stored action has no previous limit',
+      { budgetId: payload.budgetId },
+    );
+  }
+  return previousLimit;
+}
+
+/** El tope que dejó la acción; es lo que tiene que seguir ahí para deshacer. */
+function appliedLimit({ payload, appliedResult }: AiActionUndoInput): string {
+  const limitAmount = appliedResult?.limitAmount ?? payload.proposedLimit;
+  if (typeof limitAmount !== 'string') {
+    throw new AiCapabilityError(
+      'CAPABILITY_INVALID_OUTPUT',
+      'The stored action has no applied limit',
+      { budgetId: payload.budgetId },
+    );
+  }
+  return limitAmount;
+}
+
+function undoBudgetId(payload: JsonObject): string {
+  const budgetId = payload.budgetId;
+  if (typeof budgetId !== 'string' || !budgetId) {
+    throw new AiCapabilityError(
+      'CAPABILITY_INVALID_ARGUMENTS',
+      'The stored action has no budgetId',
+      {},
+    );
+  }
+  return budgetId;
+}
+
+/**
+ * Deshacer un cambio de tope solo procede si el presupuesto sigue con el tope
+ * que dejó la acción: un cambio posterior se respeta y se informa.
+ */
+export function budgetUpdateLimitUndoCheck({
+  facade,
+}: {
+  facade: FinanceFacade;
+}): AiActionUndoCheck {
+  return async (ctx, input) => {
+    const budget = await facade
+      .getBudget(ctx.userId, undoBudgetId(input.payload))
+      .catch((error: unknown) => {
+        if (error instanceof NotFoundException) {
+          return null;
+        }
+        throw error;
+      });
+    if (!budget) {
+      return 'UNDO_TARGET_MISSING';
+    }
+    return toMoney(budget.amountLimit).equals(toMoney(appliedLimit(input)))
+      ? null
+      : 'UNDO_TARGET_CHANGED';
+  };
+}
+
+/** La inversa: devuelve el presupuesto al tope que tenía antes de la acción. */
+export function budgetUpdateLimitUndo({
+  facade,
+}: {
+  facade: FinanceFacade;
+}): AiActionUndoHandler {
+  return async (ctx, input) => {
+    const budgetId = undoBudgetId(input.payload);
+    const appliedLimitAmount = appliedLimit(input);
+    const updated = await facade.updateBudget(ctx.userId, budgetId, {
+      amountLimit: toMoney(restorableLimit(input)).toNumber(),
+    });
+    return {
+      budgetId,
+      restoredLimit: toMoney(updated.amountLimit).toFixed(2),
+      undoneLimit: toMoney(appliedLimitAmount).toFixed(2),
+    };
+  };
 }

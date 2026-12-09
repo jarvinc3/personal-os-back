@@ -18,6 +18,8 @@ type ToolLabelBuilder = {
   effect: AiCapabilityEffect;
   subject: (args: JsonObject) => string;
   summary: string;
+  /** Texto de la acción ya aplicada, con sus números y sin datos crudos. */
+  applied: (payload: JsonObject, appliedResult: JsonObject | null) => string;
 };
 
 const MONTH_NAMES = [
@@ -36,6 +38,18 @@ const MONTH_NAMES = [
 ] as const;
 
 const CATEGORY_MAX_CHARS = 40;
+const MONEY_FORMAT = new Intl.NumberFormat('es-DO', {
+  maximumFractionDigits: 2,
+});
+
+/** Un importe decimal del back como texto legible; null si no lo es. */
+function moneyLabel(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^\d+(\.\d{1,2})?$/.test(value)) {
+    return null;
+  }
+  const amount = Number(value);
+  return Number.isFinite(amount) ? MONEY_FORMAT.format(amount) : null;
+}
 const GENERIC_LABELS: AiToolLabels = {
   start: 'Consultando tus datos…',
   end: 'Consulté tus datos',
@@ -78,6 +92,10 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
       return month ? `el resumen de ${month}` : 'el resumen del mes';
     },
     summary: 'Resumen del mes',
+    applied: (payload) => {
+      const month = monthName(payload.month);
+      return month ? `Resumen de ${month}` : 'Resumen del mes';
+    },
   },
   finance_budget_overview: {
     effect: 'READ',
@@ -88,6 +106,10 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
         : 'los presupuestos del mes';
     },
     summary: 'Presupuestos del mes',
+    applied: (payload) => {
+      const month = monthName(payload.month);
+      return month ? `Presupuestos de ${month}` : 'Presupuestos del mes';
+    },
   },
   finance_budget_update_limit: {
     effect: 'WRITE',
@@ -96,8 +118,32 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
       return category ? `el tope de ${category}` : 'el tope del presupuesto';
     },
     summary: 'Cambio de tope',
+    applied: (payload, appliedResult) => {
+      const category = categoryName(payload.categoryName);
+      const subject = `Tope de ${category ?? 'presupuesto'}`;
+      const from = moneyLabel(payload.currentLimit);
+      const to = moneyLabel(
+        appliedResult?.limitAmount ?? payload.proposedLimit,
+      );
+      // Sin los dos importes, la etiqueta nombra el cambio y no inventa cifras.
+      return from && to ? `${subject} ${from} → ${to}` : subject;
+    },
   },
 };
+
+/** Texto legible de una acción ya aplicada, o null si no hay etiqueta. */
+export function appliedActionLabel({
+  capabilityId,
+  payload,
+  appliedResult,
+}: {
+  capabilityId: string;
+  payload: JsonObject;
+  appliedResult: JsonObject | null;
+}): string | null {
+  const label = TOOL_LABELS[capabilityId];
+  return label ? label.applied(payload, appliedResult) : null;
+}
 
 /** Las capacidades con etiqueta, para la prueba de arquitectura. */
 export function labelledCapabilities(): readonly {

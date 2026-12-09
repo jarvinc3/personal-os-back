@@ -7,6 +7,8 @@ import {
 } from './finance-budget-overview';
 import {
   budgetUpdateLimitDefinition,
+  budgetUpdateLimitUndo,
+  budgetUpdateLimitUndoCheck,
   executeBudgetUpdateLimit,
 } from './finance-budget-update-limit';
 
@@ -14,6 +16,14 @@ const BUDGET_ID = '0f5a1b0c-3c9c-4c58-b0e6-9c4b1e2a7d10';
 
 /** Las definiciones piden su manejador; estas pruebas solo miran el esquema. */
 const unusedHandler = jest.fn();
+
+function limitDefinition() {
+  return budgetUpdateLimitDefinition({
+    handler: unusedHandler,
+    undo: jest.fn().mockResolvedValue({ budgetId: BUDGET_ID }),
+    undoCheck: jest.fn().mockResolvedValue(null),
+  });
+}
 
 function budgetRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -162,9 +172,7 @@ describe('finance_budget_update_limit', () => {
   }
 
   it('declara la acción con título, reversibilidad y confirmación', () => {
-    expect(
-      budgetUpdateLimitDefinition({ handler: unusedHandler }),
-    ).toMatchObject({
+    expect(limitDefinition()).toMatchObject({
       id: 'finance_budget_update_limit',
       effect: 'WRITE',
       actionPolicy: 'CONFIRM_REQUIRED',
@@ -175,9 +183,7 @@ describe('finance_budget_update_limit', () => {
   });
 
   it('genera el esquema de la herramienta desde la validación de la entrada', () => {
-    const definition = budgetUpdateLimitDefinition({
-      handler: unusedHandler,
-    });
+    const definition = limitDefinition();
     const schema = definition.inputSchema as {
       properties: Record<string, unknown>;
       required: string[];
@@ -196,7 +202,7 @@ describe('finance_budget_update_limit', () => {
 
   it('aplica el tope nuevo y devuelve el resultado validado', async () => {
     const { facade } = setup();
-    const definition = budgetUpdateLimitDefinition({ handler: unusedHandler });
+    const definition = limitDefinition();
 
     const output = await executeBudgetUpdateLimit({
       facade: facade as never,
@@ -258,7 +264,7 @@ describe('finance_budget_update_limit', () => {
   });
 
   it('rechaza un tope nuevo en cero o igual al vigente', () => {
-    const definition = budgetUpdateLimitDefinition({ handler: unusedHandler });
+    const definition = limitDefinition();
 
     expect(() =>
       definition.validateInput(validProposal({ proposedLimit: '0.00' })),
@@ -272,7 +278,7 @@ describe('finance_budget_update_limit', () => {
   });
 
   it('rechaza montos con más de dos decimales o una moneda inválida', () => {
-    const definition = budgetUpdateLimitDefinition({ handler: unusedHandler });
+    const definition = limitDefinition();
 
     expect(() =>
       definition.validateInput(validProposal({ proposedLimit: '8000.555' })),
@@ -289,5 +295,77 @@ describe('finance_budget_update_limit', () => {
     const error = new AiCapabilityError('BUDGET_LIMIT_CHANGED', 'cambió');
 
     expect(error.code).toBe('BUDGET_LIMIT_CHANGED');
+  });
+});
+
+describe('deshacer finance_budget_update_limit', () => {
+  const applied = {
+    payload: validProposal(),
+    appliedResult: { limitAmount: '8000.00', previousLimit: '6500.00' },
+    executedAt: new Date('2026-12-09T10:00:00.000Z'),
+  };
+
+  it('se puede deshacer mientras el tope siga en el valor aplicado', async () => {
+    const facade = {
+      getBudget: jest
+        .fn()
+        .mockResolvedValue(budgetRow({ amountLimit: '8000' })),
+    };
+
+    const undoCheck = budgetUpdateLimitUndoCheck({ facade: facade as never });
+
+    await expect(
+      undoCheck({ userId: 'user-1' } as never, applied),
+    ).resolves.toBeNull();
+  });
+
+  it('no se deshace si el tope cambió después', async () => {
+    const facade = {
+      getBudget: jest
+        .fn()
+        .mockResolvedValue(budgetRow({ amountLimit: '9000' })),
+    };
+
+    const undoCheck = budgetUpdateLimitUndoCheck({ facade: facade as never });
+
+    await expect(
+      undoCheck({ userId: 'user-1' } as never, applied),
+    ).resolves.toBe('UNDO_TARGET_CHANGED');
+  });
+
+  it('no se deshace si el presupuesto ya no existe', async () => {
+    const facade = {
+      getBudget: jest
+        .fn()
+        .mockRejectedValue(new NotFoundException('Presupuesto no encontrado')),
+    };
+
+    const undoCheck = budgetUpdateLimitUndoCheck({ facade: facade as never });
+
+    await expect(
+      undoCheck({ userId: 'user-1' } as never, applied),
+    ).resolves.toBe('UNDO_TARGET_MISSING');
+  });
+
+  it('devuelve el presupuesto al tope anterior y lo registra', async () => {
+    const updateBudget = jest
+      .fn()
+      .mockResolvedValue(
+        budgetRow({ amountLimit: '6500', effectiveLimit: '6500' }),
+      );
+    const facade = { updateBudget };
+
+    const undo = budgetUpdateLimitUndo({ facade: facade as never });
+
+    await expect(undo({ userId: 'user-1' } as never, applied)).resolves.toEqual(
+      {
+        budgetId: BUDGET_ID,
+        restoredLimit: '6500.00',
+        undoneLimit: '8000.00',
+      },
+    );
+    expect(updateBudget).toHaveBeenCalledWith('user-1', BUDGET_ID, {
+      amountLimit: 6500,
+    });
   });
 });

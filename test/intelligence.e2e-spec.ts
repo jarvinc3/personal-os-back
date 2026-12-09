@@ -279,17 +279,39 @@ describe('Intelligence API (e2e)', () => {
   };
   const actionRecord = {
     id: 'action-1',
-    actionType: 'finance.update_budget',
+    actionType: 'finance_budget_update_limit',
     targetModule: 'finance',
     policy: 'CONFIRM_REQUIRED',
-    status: 'PENDING',
+    status: 'SUCCESS',
+    outcome: 'EXECUTED',
+    title: 'Tope de Comida 6,500 → 8,000',
     payload: { budgetId: 'budget-1' },
     result: null,
     createdAt: new Date('2026-11-02T10:00:00Z'),
-    executedAt: null,
+    executedAt: new Date('2026-11-02T10:05:00Z'),
+    conversationId: null,
+    actionVersion: 1,
+    confirmedAt: new Date('2026-11-02T10:05:00Z'),
+    cancelledAt: null,
+    undoneAt: null,
+    undoable: true,
+    undoBlockedCode: null,
+    undoBlockedReason: null,
   };
   const actions = {
     listForUser: jest.fn().mockResolvedValue([actionRecord]),
+    findView: jest.fn().mockResolvedValue(actionRecord),
+    undo: jest.fn().mockResolvedValue({
+      outcome: 'UNDONE',
+      action: {
+        ...actionRecord,
+        outcome: 'UNDONE',
+        undoneAt: new Date('2026-11-02T11:00:00Z'),
+        undoable: false,
+        undoBlockedCode: 'UNDO_ALREADY_DONE',
+        undoBlockedReason: 'La acción ya se deshizo.',
+      },
+    }),
     listForConversation: jest.fn().mockResolvedValue([]),
     confirm: jest
       .fn()
@@ -537,7 +559,12 @@ describe('Intelligence API (e2e)', () => {
         expect(body.data[0]).toMatchObject({
           id: 'action-1',
           policy: 'CONFIRM_REQUIRED',
-          status: 'PENDING',
+          status: 'SUCCESS',
+          outcome: 'EXECUTED',
+          title: 'Tope de Comida 6,500 → 8,000',
+          undoable: true,
+          undoBlockedCode: null,
+          undoBlockedReason: null,
         });
         expect(body.data[0]).not.toHaveProperty('userId');
         expect(body.data[0]).not.toHaveProperty('argumentDigest');
@@ -551,7 +578,7 @@ describe('Intelligence API (e2e)', () => {
       .expect(({ body }) =>
         expect(body.data).toMatchObject({
           outcome: 'EXECUTED',
-          action: { id: 'action-1', status: 'PENDING' },
+          action: { id: 'action-1', status: 'SUCCESS' },
         }),
       );
     expect(actions.confirm).toHaveBeenCalledWith('user-123', 'action-1');
@@ -561,6 +588,23 @@ describe('Intelligence API (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(201);
     expect(actions.cancel).toHaveBeenCalledWith('user-123', 'action-1');
+
+    await request(app.getHttpServer())
+      .post('/api/intelligence/actions/action-1/undo')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201)
+      .expect(({ body }) =>
+        expect(body.data).toMatchObject({
+          outcome: 'UNDONE',
+          action: {
+            id: 'action-1',
+            outcome: 'UNDONE',
+            undoable: false,
+            undoBlockedCode: 'UNDO_ALREADY_DONE',
+          },
+        }),
+      );
+    expect(actions.undo).toHaveBeenCalledWith('user-123', 'action-1');
 
     await request(app.getHttpServer())
       .post('/api/intelligence/actions/action-1/confirm')
@@ -1043,6 +1087,9 @@ describe('Intelligence API (e2e)', () => {
     expect(document.paths?.['/api/intelligence/actions']?.get).toBeDefined();
     expect(
       document.paths?.['/api/intelligence/actions/{actionId}/confirm']?.post,
+    ).toBeDefined();
+    expect(
+      document.paths?.['/api/intelligence/actions/{actionId}/undo']?.post,
     ).toBeDefined();
     expect(
       document.paths?.[

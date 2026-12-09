@@ -20,10 +20,10 @@ Cada fila de `ai_actions` guarda lo necesario para auditar la acción y, más ad
 | `action_version`  | Al crear la propuesta, con la `version` de la capacidad.                                         |
 | `confirmed_at`    | Al reclamar la acción para ejecutarla (`PENDING → RUNNING`), que es la confirmación del usuario. |
 | `cancelled_at`    | Al reclamar la cancelación (`PENDING → CANCELLED`).                                              |
-| `undone_at`       | Al deshacerla (lo escribe el deshacer, AI-13).                                                   |
+| `undone_at`       | Al deshacerla, con `POST /api/intelligence/actions/:actionId/undo`.                              |
 | `undo_payload`    | Datos para deshacer, redactados; nunca secretos ni datos innecesarios.                           |
 
-Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con `conversation_id` en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. `GET /api/intelligence/actions` publica `conversationId`, `actionVersion`, `confirmedAt`, `cancelledAt` y `undoneAt`; `undo_payload` no se publica.
+Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con `conversation_id` en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. `GET /api/intelligence/actions` publica `conversationId`, `actionVersion`, `confirmedAt`, `cancelledAt`, `undoneAt`, el texto legible `title`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`; `undo_payload` no se publica.
 
 ## Niveles de confirmación y ajustes de IA
 
@@ -62,8 +62,10 @@ Una acción migrada se declara una sola vez con `defineAiAction` (`packages/cont
 | `reversibility` | Obligatorio en una escritura declarada: `REVERSIBLE` o `IRREVERSIBLE`.             |
 | `confirmation`  | Obligatorio en una escritura declarada: `USER_PREFERENCE` (reversible) o `ALWAYS`. |
 | `handler`       | Ejecuta la acción; el registry lo usa en lugar del `execute` del proveedor.        |
+| `undo`          | Aplica la inversa; obligatorio si la acción se declara `REVERSIBLE`.               |
+| `undoCheck`     | Dice si el registro tocado sigue intacto; obligatorio si es `REVERSIBLE`.          |
 
-El registry rechaza al arrancar una acción declarada sin título y una escritura sin reversibilidad o sin confirmación. También rechaza una acción `IRREVERSIBLE` que deje la confirmación a la preferencia del usuario: lo irreversible siempre confirma. Una acción sin `handler` conserva la forma anterior y sigue ejecutándose por `execute`, así que las capacidades sin migrar no cambian su contrato. El descriptor que se publica lleva `title`, `reversibility` y `confirmation`, y nunca el `handler`.
+El registry rechaza al arrancar una acción declarada sin título, una escritura sin reversibilidad o sin confirmación, y una escritura `REVERSIBLE` que no declare su inversa y su comprobación. También rechaza una acción `IRREVERSIBLE` que deje la confirmación a la preferencia del usuario: lo irreversible siempre confirma. Una acción sin `handler` conserva la forma anterior y sigue ejecutándose por `execute`, así que las capacidades sin migrar no cambian su contrato. El descriptor que se publica lleva `title`, `reversibility`, `confirmation` y `undoable`, y nunca el `handler`.
 
 Ambas rutas usan la misma definición: la llamada del agente valida la entrada contra el esquema y la confirmación por REST la vuelve a validar al ejecutar. Un mismo argumento inválido termina en `CAPABILITY_INVALID_ARGUMENTS` por las dos, y con el módulo apagado en `CAPABILITY_UNAVAILABLE`; la prueba de paridad vive en `apps/api/src/architecture/ai-action-parity.architecture.spec.ts`.
 
@@ -82,3 +84,27 @@ Finance registra `finance_budget_update_limit` con `effect: WRITE` y `actionPoli
 | `BUDGET_LIMIT_CHANGED`     | El tope vigente ya no coincide con el que mostró la propuesta (otra edición). |
 
 Los códigos de dominio viven en `AiDomainErrorCode` (`packages/contracts/src/ai-capabilities.ts`) y se suman a los `CAPABILITY_*` del marco. Los argumentos, la forma de la card y los estados que pinta la web están en [budget-chat.md](budget-chat.md#finance_budget_update_limit-write-confirm_required).
+
+## Deshacer una acción aplicada (AI-13)
+
+`POST /api/intelligence/actions/:actionId/undo` deshace una acción propia que ya se aplicó. La decisión no la toma el cliente: el back publica `undoable` en el historial y responde el motivo cuando no se puede.
+
+| Comprobación                                         | Motivo (`details.reason`) |
+| ---------------------------------------------------- | ------------------------- |
+| La acción ya estaba deshecha                         | `UNDO_ALREADY_DONE`       |
+| Nunca se aplicó (pendiente, cancelada o fallida)     | `UNDO_NOT_APPLIED`        |
+| Su capacidad ya no está registrada                   | `UNDO_CAPABILITY_MISSING` |
+| Se declaró irreversible                              | `UNDO_IRREVERSIBLE`       |
+| Pasó la ventana de `AI_ACTION_UNDO_WINDOW_DAYS`      | `UNDO_WINDOW_EXPIRED`     |
+| El registro afectado cambió después                  | `UNDO_TARGET_CHANGED`     |
+| El registro afectado ya no existe                    | `UNDO_TARGET_MISSING`     |
+| El módulo no respondió la comprobación del historial | `UNDO_CHECK_FAILED`       |
+
+- **Ventana:** `AI_ACTION_UNDO_WINDOW_DAYS` (default 3) cuenta desde `executed_at`; sin esa fecha se usa `created_at`, así que la ventana nunca se alarga por un dato que falta.
+- **Registro intacto:** lo comprueba el propio módulo con `undoCheck`, en una lectura, y otra vez dentro de `undo` justo antes de aplicar la inversa. Un cambio posterior se respeta: no se pisa y se responde el motivo.
+- **Nunca borra para deshacer.** Una acción que mueve saldo declara como inversa un movimiento compensatorio, igual que una reversión del dominio; el movimiento original queda intacto.
+- **Idempotente:** la marca `undone_at` se escribe con un `update` condicionado a `status = SUCCESS` y `undone_at IS NULL`. Un segundo deshacer responde `ALREADY_UNDONE` sin volver a llamar al dominio. Las inversas declaran ser idempotentes porque dos peticiones simultáneas pueden ejecutar la misma antes de marcar.
+- **Sin comprobar disponibilidad del módulo:** deshacer es la reparación de un cambio ya aplicado, no una acción nueva del modelo; si el módulo está apagado, el error del dominio se informa igual.
+- **Un paso, un ítem:** cada paso de una acción entre módulos es una fila propia del historial y se deshace por separado.
+
+El historial (`GET /api/intelligence/actions` y `GET /:actionId`) añade `title` («Tope de Comida 6,500 → 8,000»), `undoable` y, cuando no lo es, `undoBlockedCode` y `undoBlockedReason` en español; `outcome` pasa a `UNDONE` al deshacerla. El motivo del historial es la regla pura más la comprobación del módulo, así que la web puede deshabilitar el botón antes de que el usuario lo intente. Si la comprobación de una fila falla, esa fila se publica como `UNDO_CHECK_FAILED` y el resto del historial se sirve igual.

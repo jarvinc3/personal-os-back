@@ -2381,6 +2381,45 @@
         ]
       }
     },
+    "/api/intelligence/actions/{actionId}/undo": {
+      "post": {
+        "operationId": "AiActionsController_undo",
+        "parameters": [
+          {
+            "name": "actionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiActionResultDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La acción no se puede deshacer; `details.reason` dice por qué"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Deshacer una acción aplicada del agente",
+        "tags": [
+          "intelligence-actions"
+        ]
+      }
+    },
     "/api/intelligence/view-suggestions": {
       "get": {
         "operationId": "ViewSuggestionsController_resolveForView",
@@ -13561,6 +13600,25 @@
               "CANCELLED"
             ]
           },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "PENDING_CONFIRMATION",
+              "EXECUTED",
+              "ALREADY_EXECUTED",
+              "ALREADY_CLAIMED",
+              "FORBIDDEN",
+              "FAILED",
+              "CANCELLED",
+              "UNDONE"
+            ],
+            "description": "Estado de la acción; `UNDONE` cuando ya se deshizo."
+          },
+          "title": {
+            "type": "string",
+            "description": "Texto legible y ya armado por el back",
+            "example": "Tope de Comida 6,500 → 8,000"
+          },
           "payload": {
             "type": "object",
             "additionalProperties": true
@@ -13577,6 +13635,30 @@
           "executedAt": {
             "type": "object",
             "nullable": true
+          },
+          "undoable": {
+            "type": "boolean",
+            "description": "Si la acción se puede deshacer ahora mismo; lo decide el back, no el cliente"
+          },
+          "undoBlockedCode": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "UNDO_ALREADY_DONE",
+              "UNDO_NOT_APPLIED",
+              "UNDO_CAPABILITY_MISSING",
+              "UNDO_IRREVERSIBLE",
+              "UNDO_WINDOW_EXPIRED",
+              "UNDO_TARGET_CHANGED",
+              "UNDO_TARGET_MISSING",
+              "UNDO_CHECK_FAILED"
+            ],
+            "description": "Motivo tipado cuando no se puede deshacer"
+          },
+          "undoBlockedReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "El mismo motivo en español, para deshabilitar y explicar"
           }
         },
         "required": [
@@ -13588,7 +13670,12 @@
           "payload",
           "result",
           "createdAt",
-          "executedAt"
+          "executedAt",
+          "outcome",
+          "title",
+          "undoable",
+          "undoBlockedCode",
+          "undoBlockedReason"
         ]
       },
       "AiActionResultDto": {
@@ -13603,7 +13690,9 @@
               "ALREADY_CLAIMED",
               "FORBIDDEN",
               "FAILED",
-              "CANCELLED"
+              "CANCELLED",
+              "UNDONE",
+              "ALREADY_UNDONE"
             ]
           },
           "action": {

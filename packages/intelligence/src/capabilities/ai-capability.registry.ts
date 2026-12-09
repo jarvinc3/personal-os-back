@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import {
   AI_ACTION_POLICY_VERSION,
   AiCapabilityError,
+  type AiActionUndoBlock,
+  type AiActionUndoCheck,
+  type AiActionUndoHandler,
+  type AiActionUndoInput,
+  type AiActionUndoResult,
   type AiCapabilityDefinition,
   type AiCapabilityDescriptor,
   type AiCapabilityProvider,
@@ -143,6 +148,81 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
         { capabilityId },
       );
     }
+  }
+
+  /** Si el registro que tocó la acción aplicada sigue como la dejó. */
+  async undoCheck(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    input: AiActionUndoInput,
+  ): Promise<AiActionUndoBlock | null> {
+    const { undoCheck } = this.undoHandlers(capabilityId);
+    return undoCheck(ctx, input);
+  }
+
+  /**
+   * Deshace una acción aplicada: primero comprueba que el registro sigue
+   * intacto y después aplica la inversa. Un dominio que cambió responde el
+   * motivo en vez de pisar el cambio ajeno.
+   */
+  async undo(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    input: AiActionUndoInput,
+  ): Promise<AiActionUndoResult> {
+    const { undo, undoCheck } = this.undoHandlers(capabilityId);
+    const blocked = await undoCheck(ctx, input);
+    if (blocked) {
+      return { blocked };
+    }
+    let undone: JsonObject;
+    try {
+      undone = await undo(ctx, input);
+    } catch (error) {
+      if (error instanceof AiCapabilityError) {
+        throw error;
+      }
+      throw new AiCapabilityError(
+        'CAPABILITY_EXECUTION_FAILED',
+        `Undo for ${capabilityId} failed: ${errorMessage(error)}`,
+        { capabilityId },
+      );
+    }
+    if (!isJsonObject(undone)) {
+      throw new AiCapabilityError(
+        'CAPABILITY_INVALID_OUTPUT',
+        `Undo for ${capabilityId} must return a JSON object`,
+        { capabilityId },
+      );
+    }
+    return { undone };
+  }
+
+  /**
+   * Las dos mitades de la inversa de una acción. Una capacidad que se declara
+   * reversible las declara en su definición; el registro no inventa ninguna.
+   */
+  private undoHandlers(capabilityId: string): {
+    undo: AiActionUndoHandler;
+    undoCheck: AiActionUndoCheck;
+  } {
+    const registered = this.capabilities.get(capabilityId);
+    if (!registered) {
+      throw new AiCapabilityError(
+        'CAPABILITY_NOT_FOUND',
+        `Capability ${capabilityId} is not registered`,
+        { capabilityId },
+      );
+    }
+    const { undo, undoCheck } = registered.definition;
+    if (!undo || !undoCheck) {
+      throw new AiCapabilityError(
+        'CAPABILITY_UNDO_NOT_DECLARED',
+        `Capability ${capabilityId} does not declare how to undo`,
+        { capabilityId },
+      );
+    }
+    return { undo, undoCheck };
   }
 
   async readContext(
