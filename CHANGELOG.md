@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.100.4] - 2026-12-08
+
+### Agregado
+
+- Suites de integración `test/integration/user-isolation-*.integration-spec.ts` que prueban el aislamiento entre usuarios. Levantan la aplicación real con Prisma contra `TEST_DATABASE_URL` y un par de usuarios A y B: A crea cada recurso por los endpoints normales y B intenta listarlo, leerlo, editarlo y borrarlo por ID. La prueba exige que B reciba una negativa sin datos o una lista sin el ID de A, y que el recurso de A siga intacto. Cubre catálogo de finanzas, movimientos, planificación, comercios, suscripciones, conciliaciones, papelera, referencias cruzadas al crear (cuenta, institución o categoría de otro usuario), conversaciones y sugerencias de inteligencia, propuestas de correo, consentimiento, notificaciones, tokens push y ajustes. Corren en el job `backend` del CI junto al resto de las pruebas de integración. Sin cambios de comportamiento ni de contrato.
+
 ## [0.100.3] - 2026-12-08
 
 ### Agregado
