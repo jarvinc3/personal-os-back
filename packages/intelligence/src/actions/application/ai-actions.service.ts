@@ -403,16 +403,10 @@ export class AiActionsService {
     if (action.undoneAt) {
       return { outcome: 'ALREADY_UNDONE', action };
     }
-    const descriptor = this.capabilityFor(action.actionType);
+    const { descriptor, assessment } = this.undoState(action);
     if (!descriptor) {
       throw actionNotUndoable(undoBlocked('UNDO_CAPABILITY_MISSING'));
     }
-    const assessment = assessActionUndo({
-      action,
-      descriptor,
-      now: new Date(),
-      windowDays: this.undoWindowDays(),
-    });
     if (!assessment.undoable) {
       throw actionNotUndoable(assessment);
     }
@@ -468,13 +462,7 @@ export class AiActionsService {
     userId: string,
     action: StoredAiAction,
   ): Promise<AiActionUndoAssessment> {
-    const descriptor = this.capabilityFor(action.actionType);
-    const assessment = assessActionUndo({
-      action,
-      descriptor,
-      now: new Date(),
-      windowDays: this.undoWindowDays(),
-    });
+    const { descriptor, assessment } = this.undoState(action);
     if (!assessment.undoable || !descriptor) {
       return assessment;
     }
@@ -492,12 +480,27 @@ export class AiActionsService {
     }
   }
 
-  private capabilityFor(
-    actionType: string,
-  ): AiCapabilityDescriptor | undefined {
-    return this.capabilities
+  /**
+   * La definición de la acción y el veredicto genérico de su deshacer. Las dos
+   * salidas del deshacer leen este mismo par, así que la regla y la definición
+   * no pueden divergir entre el historial y la petición.
+   */
+  private undoState(action: StoredAiAction): {
+    descriptor: AiCapabilityDescriptor | undefined;
+    assessment: AiActionUndoAssessment;
+  } {
+    const descriptor = this.capabilities
       .discover()
-      .find((candidate) => candidate.id === actionType);
+      .find((candidate) => candidate.id === action.actionType);
+    return {
+      descriptor,
+      assessment: assessActionUndo({
+        action,
+        descriptor,
+        now: new Date(),
+        windowDays: this.undoWindowDays(),
+      }),
+    };
   }
 
   private undoWindowDays(): number {
