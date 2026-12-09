@@ -13,6 +13,7 @@ import {
   AGENT_ACTION_KIND,
   agentActionContext,
 } from '../actions/application/ai-action-view';
+import { signalEmailMessageId } from '../actions/application/ai-action-source';
 import { AiActionsService } from '../actions/application/ai-actions.service';
 import { ViewSuggestionBudgetService } from '../suggestions/application/view-suggestion-budget.service';
 import {
@@ -149,6 +150,7 @@ export class AiProactiveService {
     const action = await this.proposeAction({
       userId,
       suggestionId: suggestion.id,
+      emailMessageId: signalEmailMessageId(signal),
       action: reasoning.suggestion.action,
     });
     if (action) {
@@ -237,15 +239,18 @@ export class AiProactiveService {
 
   /**
    * La acción propuesta nace de una capacidad `WRITE` con confirmación y pasa
-   * por la política AI-10: nunca se aplica sola.
+   * por la política AI-10: nunca se aplica sola. Si la señal vino de un correo,
+   * guarda ese origen y la confirmación es obligatoria.
    */
   private async proposeAction({
     userId,
     suggestionId,
+    emailMessageId,
     action,
   }: {
     userId: string;
     suggestionId: string;
+    emailMessageId: string | null;
     action: GeneratedProactiveAction | undefined;
   }): Promise<ProposedAgentAction | null> {
     if (!action) {
@@ -276,16 +281,27 @@ export class AiProactiveService {
       );
       return null;
     }
-    const proposal = await this.actions.proposeFromSuggestion({
-      ctx: {
-        userId,
-        invocationId: randomUUID(),
-        correlationId: suggestionId,
-      },
-      capability: descriptor,
-      rawArguments: action.arguments,
-      suggestionId,
-    });
+    const proposal = emailMessageId
+      ? await this.actions.proposeFromEmail({
+          ctx: {
+            userId,
+            invocationId: randomUUID(),
+            correlationId: suggestionId,
+          },
+          capability: descriptor,
+          rawArguments: action.arguments,
+          emailMessageId,
+        })
+      : await this.actions.proposeFromSuggestion({
+          ctx: {
+            userId,
+            invocationId: randomUUID(),
+            correlationId: suggestionId,
+          },
+          capability: descriptor,
+          rawArguments: action.arguments,
+          suggestionId,
+        });
     return proposal.outcome === 'PENDING_CONFIRMATION'
       ? {
           actionId: proposal.action.id,

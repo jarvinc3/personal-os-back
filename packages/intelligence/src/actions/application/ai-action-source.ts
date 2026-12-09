@@ -26,6 +26,22 @@ export type AiActionEmailResolution =
  */
 const EMAIL_DERIVED_SIGNAL_TYPES = ['FINANCE.TRANSACTION_DETECTED'] as const;
 
+/** Lo que guarda `ai_signals.source_type` cuando la señal nació de un correo. */
+export const EMAIL_MESSAGE_SOURCE_TYPE = 'EMAIL_MESSAGE';
+
+/**
+ * El mensaje del que salió una señal, si nació de un correo. Lo decide la fila
+ * guardada, no el modelo.
+ */
+export function signalEmailMessageId(signal: {
+  sourceType: string;
+  sourceId: string;
+}): string | null {
+  return signal.sourceType === EMAIL_MESSAGE_SOURCE_TYPE
+    ? signal.sourceId
+    : null;
+}
+
 /** El tipo alcanza para saber que el origen fue un correo, aunque la señal ya no esté. */
 export function isEmailDerivedSignalType(signalType: string): boolean {
   return (EMAIL_DERIVED_SIGNAL_TYPES as readonly string[]).includes(signalType);

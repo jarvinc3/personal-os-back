@@ -8,6 +8,11 @@ import {
 } from '@personal-os/contracts';
 import { AiInferenceGateway } from '../inference/application/ai-inference.gateway';
 import { inferenceCostUsd } from '../inference/inference-pricing';
+import { isEmailDerivedSignalType } from '../actions/application/ai-action-source';
+import {
+  UNTRUSTED_EMAIL_RULE,
+  untrustedEmailBlock,
+} from '../shared/untrusted-email';
 
 export type GeneratedProactiveAction = {
   actionType: string;
@@ -40,6 +45,7 @@ const SYSTEM_PROMPT = [
   'Sos el asistente de Personal OS. Un evento del usuario quedó esperando una decisión y tenés que ofrecer una ayuda breve.',
   'Escribí un título de máximo 80 caracteres y un cuerpo de máximo 280, en español, sin emojis.',
   'No inventes datos: no conocés el monto, el comercio, fechas ni identificadores del evento.',
+  UNTRUSTED_EMAIL_RULE,
   'Si no podés ayudar con este evento, devolvé el cuerpo vacío.',
   'Solo podés proponer una acción si aparece en la lista de acciones disponibles y podés completar todos sus argumentos con datos ciertos.',
   'Respondé solo con el JSON del esquema.',
@@ -163,12 +169,14 @@ export class ProactiveSuggestionGenerator {
     const actionBlock = actions.length
       ? `\n\nAcciones disponibles (JSON):\n${JSON.stringify(actions)}`
       : '\n\nNo hay acciones disponibles: devolvé siempre action en null.';
+    // El evento viene de un correo, así que viaja delimitado como dato.
+    const event = JSON.stringify({ signalType, reviewReason });
+    const eventBlock = isEmailDerivedSignalType(signalType)
+      ? untrustedEmailBlock(event)
+      : event;
     return [
       { role: 'system', content: `${SYSTEM_PROMPT}${actionBlock}` },
-      {
-        role: 'user',
-        content: `Evento (JSON):\n${JSON.stringify({ signalType, reviewReason })}`,
-      },
+      { role: 'user', content: `Evento (JSON):\n${eventBlock}` },
     ];
   }
 

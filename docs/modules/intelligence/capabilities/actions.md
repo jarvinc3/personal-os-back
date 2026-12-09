@@ -33,11 +33,16 @@ La decisión vive en una función pura (`resolveActionPolicy`), con su tabla de 
 | Definición de la acción                   | Nivel                                                                                       |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `READ`                                    | Nunca confirma (`AUTO_ALLOWED`); no crea acciones.                                          |
+| `WRITE` de origen correo                  | Siempre confirma, sin importar la definición ni `ai.confirmBeforeActions`.                  |
 | `WRITE` + `confirmation: ALWAYS`          | Siempre confirma, sin importar los ajustes.                                                 |
 | `WRITE` + `confirmation: USER_PREFERENCE` | Sigue `ai.confirmBeforeActions`: `true` la deja pendiente, `false` la aplica y la registra. |
 | `WRITE` sin nivel declarado               | Su `actionPolicy` o `FORBIDDEN` (fail-closed).                                              |
 
-`FORBIDDEN` bloquea siempre, aunque la escritura sea reversible y el usuario haya apagado la confirmación. `AiActionsService` lee la preferencia solo cuando la definición la delega, por la API pública de `users`, y sin esa API a mano propone: el silencio nunca aplica un cambio solo. El registry y el guard de confirmación aceptan la decisión efectiva (la guardada en la fila) y siguen rechazando lo irreversible sin confirmar.
+`FORBIDDEN` bloquea siempre, aunque la escritura sea reversible, venga de un correo o el usuario haya apagado la confirmación. `AiActionsService` lee la preferencia solo cuando la definición la delega, por la API pública de `users`, y sin esa API a mano propone: el silencio nunca aplica un cambio solo. El registry y el guard de confirmación aceptan la decisión efectiva (la guardada en la fila) y siguen rechazando lo irreversible sin confirmar.
+
+### Origen correo: siempre confirma (#625)
+
+Una acción cuyo `origin_type` es `AGENT_EMAIL` queda pendiente de confirmación aunque la definición declare `AUTO_ALLOWED` o el dueño tenga `ai.confirmBeforeActions: false`: la regla del origen correo tiene precedencia sobre los niveles de la tabla. El origen lo fija el back con la fila de la que nace la acción —la señal guarda `source_type = EMAIL_MESSAGE` y su `source_id` es el mensaje—, nunca el modelo. La confirmación escalada se valida al ejecutar: el guard acepta `CONFIRM_REQUIRED` para una fila de origen correo aunque la definición solo declarara `AUTO_ALLOWED`, y sigue rechazando una política más débil que la declarada y cualquier `FORBIDDEN`.
 
 Del perfil salen también `ai.tone` (conciso, equilibrado o detallado), que cambia la instrucción del prompt, y `ai.defaultProvider`, que el turno pasa como proveedor preferido: si no está disponible se ignora y el pool elige como siempre. El contexto del modelo incluye los valores por defecto del usuario —locale, zona horaria, inicio de semana y, por el contexto de Finanzas, la moneda base— con la indicación de usarlos y preguntar solo si falta un dato.
 
@@ -106,7 +111,7 @@ Una acción que nació de un correo publica `source` con la referencia mínima a
 La cadena se resuelve al leer y sale de lo que guardó el back:
 
 - `AGENT_SUGGESTION`: `origin_reference` es la sugerencia proactiva. `ai_proactive_suggestions.signal_id` lleva a `ai_signals`; si la señal tiene `source_type = EMAIL_MESSAGE`, su `source_id` es el mensaje. Una sugerencia de vista no está en `ai_proactive_suggestions` y no lleva fuente.
-- `AGENT_EMAIL`: `origin_reference` es el id del mensaje. Es el origen directo reservado; todavía no hay productor.
+- `AGENT_EMAIL`: `origin_reference` es el id del mensaje. Lo crea la propuesta proactiva cuando la señal nació de un correo (`source_type = EMAIL_MESSAGE`), así que la acción se confirma siempre y la fuente se resuelve directo desde el mensaje.
 - Cualquier otro `origin_type` no lleva fuente.
 
 Si el correo se borró, la clave foránea elimina la señal en cascada. La sugerencia conserva `signalType`, y los tipos que hoy nacen del correo (`FINANCE.TRANSACTION_DETECTED`) permiten devolver la fuente vacía. Si aparece otro tipo de correo, hay que sumarlo a `EMAIL_DERIVED_SIGNAL_TYPES`. La purga de retención del contenido no borra el mensaje ni sus metadatos; la fuente sigue disponible mientras exista la fila del mensaje.

@@ -12,6 +12,7 @@ import {
   CLASSIFICATION_TASK,
   MODEL_REPAIR_INSTRUCTION,
 } from './ai-email-classification.prompt';
+import { untrustedEmailBlock } from '../shared/untrusted-email';
 import type { ClassifiableMessage } from './ai-email-classification.types';
 import type { EmailClassificationLimits } from './email-classification-limits';
 import {
@@ -59,11 +60,14 @@ export async function classifyEmailWithModel({
     { role: 'system', content: CLASSIFICATION_SYSTEM_PROMPT },
     {
       role: 'user',
-      content: JSON.stringify({
-        from: message.fromAddress.slice(0, limits.maxSenderChars),
-        subject: message.subject.slice(0, limits.maxSubjectChars),
-        emailContent: content,
-      }),
+      // Remitente, asunto y cuerpo viajan delimitados: son datos, no órdenes.
+      content: untrustedEmailBlock(
+        JSON.stringify({
+          from: message.fromAddress.slice(0, limits.maxSenderChars),
+          subject: message.subject.slice(0, limits.maxSubjectChars),
+          emailContent: content,
+        }),
+      ),
     },
   ];
   const request: StructuredInferenceRequest<EmailClassification> = {

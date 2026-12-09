@@ -13,6 +13,8 @@ const suggestionRow = {
 const relevantSignal = {
   type: 'FINANCE.TRANSACTION_DETECTED',
   status: 'ROUTED',
+  sourceType: 'EMAIL_MESSAGE',
+  sourceId: 'email-1',
   payload: {
     consumption: { outcome: 'REVIEW_REQUIRED', reason: 'NO_LEDGER_TARGET' },
   },
@@ -52,13 +54,13 @@ function setup({
       ? jest.fn().mockRejectedValue(generateError)
       : jest.fn().mockResolvedValue(generated),
   };
+  const actionProposal = proposal ?? {
+    outcome: 'PENDING_CONFIRMATION',
+    action: { id: 'action-1', targetModule: 'finance' },
+  };
   const actions = {
-    proposeFromSuggestion: jest.fn().mockResolvedValue(
-      proposal ?? {
-        outcome: 'PENDING_CONFIRMATION',
-        action: { id: 'action-1', targetModule: 'finance' },
-      },
-    ),
+    proposeFromSuggestion: jest.fn().mockResolvedValue(actionProposal),
+    proposeFromEmail: jest.fn().mockResolvedValue(actionProposal),
   };
   const registry = {
     discover: jest.fn().mockReturnValue(capabilities),
@@ -209,14 +211,15 @@ describe('AiProactiveService', () => {
     });
 
     expect(decision.outcome).toBe('SUGGESTED');
-    expect(actions.proposeFromSuggestion).toHaveBeenCalledWith(
+    expect(actions.proposeFromEmail).toHaveBeenCalledWith(
       expect.objectContaining({
-        suggestionId: 'suggestion-1',
+        emailMessageId: 'email-1',
         capability: expect.objectContaining({
           actionPolicy: 'CONFIRM_REQUIRED',
         }),
       }),
     );
+    expect(actions.proposeFromSuggestion).not.toHaveBeenCalled();
     expect(signals.setActionId).toHaveBeenCalledWith({
       userId: 'user-1',
       suggestionId: 'suggestion-1',
@@ -231,6 +234,36 @@ describe('AiProactiveService', () => {
         },
       }),
     );
+  });
+
+  it('una señal que no nació de un correo propone por sugerencia', async () => {
+    const { service, actions } = setup({
+      signal: {
+        ...relevantSignal,
+        sourceType: 'DOMAIN_EVENT',
+        sourceId: 'event-1',
+      },
+      generated: {
+        title: 'Tenés un movimiento por revisar',
+        body: 'Quedó esperando una decisión.',
+        costUsd: 0.0002,
+        action: { actionType: 'finance.resolve-review', arguments: {} },
+      },
+      capabilities: [
+        {
+          id: 'finance.resolve-review',
+          effect: 'WRITE',
+          actionPolicy: 'CONFIRM_REQUIRED',
+        },
+      ],
+    });
+
+    await service.consider({ userId: 'user-1', signalId: 'signal-1' });
+
+    expect(actions.proposeFromSuggestion).toHaveBeenCalledWith(
+      expect.objectContaining({ suggestionId: 'suggestion-1' }),
+    );
+    expect(actions.proposeFromEmail).not.toHaveBeenCalled();
   });
 
   it('sin la preferencia de ayuda proactiva no razona ni notifica', async () => {

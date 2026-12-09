@@ -45,7 +45,13 @@ export class ProactiveSuggestionStore {
   }): Promise<ProactiveSignalSnapshot | null> {
     return this.prisma.aiSignal.findFirst({
       where: { id: signalId, userId },
-      select: { type: true, status: true, payload: true },
+      select: {
+        type: true,
+        status: true,
+        payload: true,
+        sourceType: true,
+        sourceId: true,
+      },
     });
   }
 

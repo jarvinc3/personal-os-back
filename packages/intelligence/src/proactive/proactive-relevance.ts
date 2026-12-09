@@ -15,6 +15,9 @@ export type ProactiveSignalSnapshot = {
   type: string;
   status: string;
   payload: unknown;
+  /** De dónde salió la señal: el mensaje, si nació de un correo. */
+  sourceType: string;
+  sourceId: string;
 };
 
 export function isRelevantSignal(signal: ProactiveSignalSnapshot): boolean {

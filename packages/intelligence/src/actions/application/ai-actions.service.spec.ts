@@ -752,3 +752,88 @@ describe('AiActionsService: deshacer', () => {
     expect(listed.origin).toBe('email');
   });
 });
+
+describe('AiActionsService con acciones de origen correo', () => {
+  it('deja pendiente una escritura que el dueño dejó en automático', async () => {
+    const { service, ctx, descriptor, capabilities } = setup(
+      'CONFIRM_REQUIRED',
+      { confirmation: 'USER_PREFERENCE', confirmBeforeActions: false },
+    );
+
+    const proposal = await service.proposeFromEmail({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      emailMessageId: 'email-1',
+    });
+
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(proposal.action).toMatchObject({
+      originType: 'AGENT_EMAIL',
+      originReference: 'email-1',
+      policy: 'CONFIRM_REQUIRED',
+      status: 'PENDING',
+    });
+    expect(capabilities.execute.mock.calls).toHaveLength(0);
+  });
+
+  it('también deja pendiente una capacidad que solo declara AUTO_ALLOWED', async () => {
+    const { service, ctx, descriptor, capabilities } = setup('AUTO_ALLOWED', {
+      confirmBeforeActions: false,
+    });
+
+    const proposal = await service.proposeFromEmail({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      emailMessageId: 'email-1',
+    });
+
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(proposal.action.policy).toBe('CONFIRM_REQUIRED');
+    expect(capabilities.execute.mock.calls).toHaveLength(0);
+  });
+
+  it('el mismo correo con política FORBIDDEN sigue bloqueado', async () => {
+    const { service, ctx, descriptor, capabilities } = setup('FORBIDDEN', {
+      confirmBeforeActions: false,
+    });
+
+    const proposal = await service.proposeFromEmail({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      emailMessageId: 'email-1',
+    });
+
+    expect(proposal.outcome).toBe('FORBIDDEN');
+    expect(proposal.action).toMatchObject({
+      originType: 'AGENT_EMAIL',
+      policy: 'FORBIDDEN',
+      status: 'FAILED',
+    });
+    expect(capabilities.execute.mock.calls).toHaveLength(0);
+  });
+
+  it('una propuesta del chat sin correo sigue aplicándose sola con la preferencia apagada', async () => {
+    const { service, ctx, descriptor, capabilities } = setup(
+      'CONFIRM_REQUIRED',
+      { confirmation: 'USER_PREFERENCE', confirmBeforeActions: false },
+    );
+
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+
+    expect(proposal.outcome).toBe('EXECUTED');
+    expect(proposal.action.policy).toBe('AUTO_ALLOWED');
+    expect(capabilities.execute.mock.calls).toHaveLength(1);
+  });
+});

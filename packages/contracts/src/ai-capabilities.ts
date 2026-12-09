@@ -122,6 +122,8 @@ export interface AiExecutionContext {
     argumentDigest: string;
     policyVersion: string;
     decision: Exclude<AiActionPolicy, 'FORBIDDEN'>;
+    /** La acción nació de un correo: la confirmación la escaló. */
+    emailDerived?: boolean;
   };
 }
 export interface AiCapabilityProvider {

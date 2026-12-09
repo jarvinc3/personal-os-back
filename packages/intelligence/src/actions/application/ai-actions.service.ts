@@ -177,6 +177,33 @@ export class AiActionsService {
     });
   }
 
+  /**
+   * Propuesta nacida de un correo. El origen lo fija el back con el mensaje del
+   * que salió y la confirmación es obligatoria aunque el dueño la tenga
+   * desactivada; `FORBIDDEN` sigue bloqueando.
+   */
+  async proposeFromEmail({
+    ctx,
+    capability,
+    rawArguments,
+    emailMessageId,
+  }: {
+    ctx: AiExecutionContext;
+    capability: AiCapabilityDescriptor;
+    rawArguments: JsonObject;
+    emailMessageId: string;
+  }): Promise<AiActionResult> {
+    return this.createProposal({
+      ctx,
+      capability,
+      rawArguments,
+      origin: {
+        type: AI_ACTION_ORIGIN_TYPE.EMAIL,
+        reference: emailMessageId,
+      },
+    });
+  }
+
   private async createProposal({
     ctx,
     capability,
@@ -188,12 +215,13 @@ export class AiActionsService {
     rawArguments: JsonObject;
     origin: ProposalOrigin;
   }): Promise<AiActionResult> {
-    const decision = this.policy.decide(
+    const decision = this.policy.decide({
       capability,
-      followsUserPreference(capability)
+      confirmBeforeActions: followsUserPreference(capability)
         ? await this.confirmBeforeActions(ctx.userId)
         : true,
-    );
+      emailDerived: origin.type === AI_ACTION_ORIGIN_TYPE.EMAIL,
+    });
     let payload: JsonObject;
     try {
       payload = this.capabilities.validateInput(capability.id, rawArguments);
@@ -576,10 +604,11 @@ export class AiActionsService {
     const descriptor = this.capabilities
       .discover()
       .find((candidate) => candidate.id === claimed.actionType);
+    const emailDerived = claimed.originType === AI_ACTION_ORIGIN_TYPE.EMAIL;
     if (
       !descriptor ||
       descriptor.moduleSlug !== claimed.targetModule ||
-      !isPolicyAllowedFor(descriptor, claimed.policy) ||
+      !isPolicyAllowedFor(descriptor, claimed.policy, { emailDerived }) ||
       claimed.policy !== expectedPolicy ||
       claimed.policyVersion !== AI_ACTION_POLICY_VERSION
     ) {
@@ -602,6 +631,7 @@ export class AiActionsService {
         argumentDigest: digest,
         policyVersion: claimed.policyVersion,
         decision: expectedPolicy,
+        emailDerived,
       },
     };
     let result: JsonValue;

@@ -3,11 +3,10 @@ import type { AiAction as StoredAiAction } from '@personal-os/database';
 import { PrismaService } from '@personal-os/database';
 import { AI_ACTION_ORIGIN_TYPE } from '../application/ai-action-origin';
 import {
+  EMAIL_MESSAGE_SOURCE_TYPE,
   isEmailDerivedSignalType,
   type AiActionEmailResolution,
 } from '../application/ai-action-source';
-
-const EMAIL_MESSAGE_SOURCE_TYPE = 'EMAIL_MESSAGE';
 
 type SourceAction = Pick<
   StoredAiAction,
