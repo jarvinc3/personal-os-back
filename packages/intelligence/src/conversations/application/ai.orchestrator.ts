@@ -732,10 +732,16 @@ export class AiOrchestrator {
     moduleSlug: string | null;
     call: AiToolCall;
   }): Promise<{ content: string; ok: boolean; actionId?: string }> {
+    const blockedWrite = await this.blockedWriteResult({
+      userId: ctx.userId,
+      tools,
+      descriptor,
+      call,
+    });
+    if (blockedWrite) {
+      return blockedWrite;
+    }
     if (call.name === MEMORY_TOOL_ID) {
-      if (await this.writesBlocked({ userId: ctx.userId, tools })) {
-        return this.budgetExhaustedToolResult();
-      }
       return this.proposeMemory({
         ctx,
         memoryProposals,
@@ -743,39 +749,24 @@ export class AiOrchestrator {
         call,
       });
     }
-    if (call.name === REQUEST_WRITE_TOOLS_ID) {
-      if (await this.writesBlocked({ userId: ctx.userId, tools })) {
-        return this.budgetExhaustedToolResult();
-      }
-      if (tools.scope.canRequestWriteTools) {
-        return this.loadWriteTools({
-          tools,
-          requestedModuleSlug: call.arguments.moduleSlug,
-        });
-      }
+    if (
+      call.name === REQUEST_WRITE_TOOLS_ID &&
+      tools.scope.canRequestWriteTools
+    ) {
+      return this.loadWriteTools({
+        tools,
+        requestedModuleSlug: call.arguments.moduleSlug,
+      });
     }
     // Fuera del chat general la herramienta no está en la lista: cae como
     // capacidad desconocida y no puede cargar otro módulo.
     if (!descriptor) {
-      const knownWrite = tools.capabilities.some(
-        (capability) =>
-          capability.id === call.name && capability.effect === 'WRITE',
-      );
-      if (
-        knownWrite &&
-        (await this.writesBlocked({ userId: ctx.userId, tools }))
-      ) {
-        return this.budgetExhaustedToolResult();
-      }
       return {
         content: JSON.stringify({ ok: false, error: 'CAPABILITY_NOT_FOUND' }),
         ok: false,
       };
     }
     if (descriptor.effect === 'WRITE') {
-      if (await this.writesBlocked({ userId: ctx.userId, tools })) {
-        return this.budgetExhaustedToolResult();
-      }
       try {
         const action = await this.actions.propose({
           ctx,
@@ -828,6 +819,55 @@ export class AiOrchestrator {
           : 'CAPABILITY_EXECUTION_FAILED';
       return { content: JSON.stringify({ ok: false, error: code }), ok: false };
     }
+  }
+
+  /**
+   * Si la llamada es una escritura y el presupuesto la frena, devuelve la
+   * negativa que ve el modelo; null deja seguir el resto del turno.
+   */
+  private async blockedWriteResult({
+    userId,
+    tools,
+    descriptor,
+    call,
+  }: {
+    userId: string;
+    tools: TurnTools;
+    descriptor: AiCapabilityDescriptor | undefined;
+    call: AiToolCall;
+  }): Promise<{ content: string; ok: boolean } | null> {
+    if (!this.isWriteCall({ tools, descriptor, call })) {
+      return null;
+    }
+    if (!(await this.writesBlocked({ userId, tools }))) {
+      return null;
+    }
+    return this.budgetExhaustedToolResult();
+  }
+
+  /**
+   * Las herramientas incorporadas que escriben o cargan escrituras cuentan
+   * como escritura; el resto sale del efecto declarado por la capacidad.
+   */
+  private isWriteCall({
+    tools,
+    descriptor,
+    call,
+  }: {
+    tools: TurnTools;
+    descriptor: AiCapabilityDescriptor | undefined;
+    call: AiToolCall;
+  }): boolean {
+    if (call.name === MEMORY_TOOL_ID || call.name === REQUEST_WRITE_TOOLS_ID) {
+      return true;
+    }
+    if (descriptor) {
+      return descriptor.effect === 'WRITE';
+    }
+    return tools.capabilities.some(
+      (capability) =>
+        capability.id === call.name && capability.effect === 'WRITE',
+    );
   }
 
   /**

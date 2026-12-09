@@ -55,7 +55,7 @@ export class AiBudgetService {
     now?: Date;
   }): Promise<AiBudgetUsage> {
     const budget = await this.resolveAiBudget({ userId, now });
-    const measured = await this.prisma.aiInference.aggregate({
+    const costAggregate = await this.prisma.aiInference.aggregate({
       where: {
         userId,
         createdAt: {
@@ -66,7 +66,7 @@ export class AiBudgetService {
       _sum: { costUsd: true },
     });
     return aiBudgetUsage({
-      costUsd: Number(measured._sum.costUsd ?? 0),
+      costUsd: Number(costAggregate._sum.costUsd ?? 0),
       limitUsd: budget.limitUsd,
       resetAt: budget.period.to,
     });
