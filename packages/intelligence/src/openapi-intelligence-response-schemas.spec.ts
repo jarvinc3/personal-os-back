@@ -119,6 +119,21 @@ function resolveSchema(
   return name ? document.components?.schemas?.[name] : undefined;
 }
 
+type SchemaPropertiesInput = {
+  document: OpenApiDocument;
+  schema: string;
+};
+
+/** Los campos publicados de un esquema con nombre, o nada si no está. */
+function schemaProperties({
+  document,
+  schema,
+}: SchemaPropertiesInput): Record<string, Record<string, unknown>> | undefined {
+  const component = document.components?.schemas?.[schema] as
+    { properties?: Record<string, Record<string, unknown>> } | undefined;
+  return component?.properties;
+}
+
 describe('OpenAPI response schemas of intelligence', () => {
   let document: OpenApiDocument;
 
@@ -333,7 +348,12 @@ describe('OpenAPI response schemas of intelligence', () => {
   });
 
   it('publica el tipo real de los campos nulables', () => {
-    const nullableFields = [
+    const nullableFields: readonly {
+      schema: string;
+      field: string;
+      type: 'string' | 'number';
+      format?: string;
+    }[] = [
       { schema: 'AiMemoryDto', field: 'moduleSlug', type: 'string' },
       {
         schema: 'AiMemoryDto',
@@ -429,18 +449,18 @@ describe('OpenAPI response schemas of intelligence', () => {
         field: 'templateFingerprint',
         type: 'string',
       },
-    ] as const;
+    ];
 
-    for (const { schema, field, type, ...rest } of nullableFields) {
-      const properties = (
-        document.components?.schemas?.[schema] as
-          { properties?: Record<string, Record<string, unknown>> } | undefined
-      )?.properties;
-      expect({ schema, field, ...properties?.[field] }).toMatchObject({
+    for (const { schema, field, type, format } of nullableFields) {
+      expect({
+        schema,
+        field,
+        ...schemaProperties({ document, schema })?.[field],
+      }).toMatchObject({
         schema,
         field,
         type,
-        ...('format' in rest ? { format: rest.format } : {}),
+        ...(format ? { format } : {}),
         nullable: true,
       });
     }
