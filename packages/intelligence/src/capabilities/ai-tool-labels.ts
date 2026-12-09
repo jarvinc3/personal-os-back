@@ -276,6 +276,105 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
         : `Presupuesto de ${amount}`;
     },
   },
+  finance_savings_goal_list: {
+    effect: 'READ',
+    subject: () => 'tus metas de ahorro',
+    summary: 'Metas de ahorro',
+    applied: () => 'Metas de ahorro',
+  },
+  finance_savings_goal_create: {
+    effect: 'WRITE',
+    subject: () => 'la meta de ahorro',
+    summary: 'Nueva meta',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Meta ${name}` : 'Meta nueva';
+    },
+  },
+  finance_savings_goal_update: {
+    effect: 'WRITE',
+    subject: () => 'la meta de ahorro',
+    summary: 'Cambio de meta',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Meta ${name}` : 'Meta actualizada';
+    },
+  },
+  finance_savings_goal_allocate: {
+    effect: 'WRITE',
+    subject: () => 'el apartado de la meta',
+    summary: 'Aporte a la meta',
+    applied: (payload, appliedResult) => {
+      const amount = movementAmountLabel(payload, appliedResult);
+      return amount ? `Aporte de ${amount}` : 'Aporte a la meta';
+    },
+  },
+  finance_loan_list: {
+    effect: 'READ',
+    subject: () => 'tus préstamos',
+    summary: 'Préstamos',
+    applied: () => 'Préstamos',
+  },
+  finance_loan_schedule: {
+    effect: 'READ',
+    subject: () => 'el plan de cuotas',
+    summary: 'Plan de cuotas',
+    applied: () => 'Plan de cuotas',
+  },
+  finance_loan_prepayment_preview: {
+    effect: 'READ',
+    subject: () => 'la vista previa del prepago',
+    summary: 'Vista previa del prepago',
+    applied: () => 'Vista previa del prepago',
+  },
+  finance_loan_pay_installment: {
+    effect: 'WRITE',
+    subject: () => 'el pago de la cuota',
+    summary: 'Pago de cuota',
+    applied: (payload, appliedResult) => {
+      const amount = moneyLabel(appliedResult?.paidAmount ?? payload.amount);
+      return amount ? `Cuota de ${amount}` : 'Cuota pagada';
+    },
+  },
+  finance_loan_prepay: {
+    effect: 'WRITE',
+    subject: () => 'el prepago',
+    summary: 'Prepago',
+    applied: (payload, appliedResult) => {
+      const amount = movementAmountLabel(payload, appliedResult);
+      return amount ? `Prepago de ${amount}` : 'Prepago';
+    },
+  },
+  finance_receivable_list: {
+    effect: 'READ',
+    subject: () => 'tus cobros',
+    summary: 'Cobros',
+    applied: () => 'Cobros',
+  },
+  finance_receivable_get: {
+    effect: 'READ',
+    subject: () => 'el cobro',
+    summary: 'Cobro',
+    applied: () => 'Cobro',
+  },
+  finance_receivable_payment_record: {
+    effect: 'WRITE',
+    subject: () => 'el pago del cobro',
+    summary: 'Pago de cobro',
+    applied: (payload, appliedResult) => {
+      const amount = movementAmountLabel(payload, appliedResult);
+      return amount ? `Cobro de ${amount}` : 'Cobro registrado';
+    },
+  },
+  finance_transaction_link: {
+    effect: 'WRITE',
+    subject: () => 'el vínculo del movimiento',
+    summary: 'Vínculo',
+    applied: (_payload, appliedResult) => {
+      const label = categoryName(appliedResult?.label);
+      return label ? `Movimiento ligado a ${label}` : 'Movimiento ligado';
+    },
+  },
 };
 
 /** Texto legible de una acción ya aplicada, o null si no hay etiqueta. */

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { CursorQueryDto } from '@personal-os/core';
 import { AnalyticsService } from './analytics/application/analytics.service';
 import { CatalogService } from './catalog/application/catalog.service';
 import type { CreateCategoryDto } from './catalog/presentation/dto/create-category.dto';
@@ -33,6 +34,7 @@ import type { PayInstallmentCommand } from './planning/application/pay-next-loan
 import { PayNextLoanInstallmentUseCase } from './planning/application/pay-next-loan-installment.use-case';
 import { PlanningService } from './planning/application/planning.service';
 import { RecordReceivablePaymentUseCase } from './planning/application/record-receivable-payment.use-case';
+import { RemoveSavingsGoalContributionUseCase } from './planning/application/remove-savings-goal-contribution.use-case';
 import { UnlinkTransactionUseCase } from './planning/application/unlink-transaction.use-case';
 import type { CreateBudgetDto } from './planning/presentation/dto/create-budget.dto';
 import type { CreateReceivablePaymentDto } from './planning/presentation/dto/create-receivable-payment.dto';
@@ -72,6 +74,7 @@ export class FinanceFacade {
     private readonly payLoanInstallment: PayNextLoanInstallmentUseCase,
     private readonly prepayLoanTx: ApplyLoanPrepaymentUseCase,
     private readonly allocateToGoal: AllocateToGoalUseCase,
+    private readonly removeGoalContribution: RemoveSavingsGoalContributionUseCase,
     private readonly recordReceivable: RecordReceivablePaymentUseCase,
     private readonly analytics: AnalyticsService,
     private readonly statements: CardStatementsService,
@@ -224,6 +227,17 @@ export class FinanceFacade {
   getLoanSchedule(userId: string, loanId: string) {
     return this.planning.listLoanInstallments(userId, loanId);
   }
+  getLoan(userId: string, id: string) {
+    return this.planning.getLoan(userId, id);
+  }
+  previewLoanPrepayment(
+    userId: string,
+    loanId: string,
+    amount: number,
+    mode: LoanPrepaymentCommand['mode'],
+  ) {
+    return this.prepayLoanTx.preview({ userId, loanId, amount, mode });
+  }
   listBudgets(userId: string) {
     return this.planning.listBudgets(userId);
   }
@@ -244,6 +258,35 @@ export class FinanceFacade {
   }
   updateSavingsGoal(userId: string, id: string, dto: UpdateSavingsGoalDto) {
     return this.planning.updateSavingsGoal(userId, id, dto, new Date());
+  }
+  deleteSavingsGoal(userId: string, id: string) {
+    return this.planning.deleteSavingsGoal(userId, id);
+  }
+  getSavingsGoal(userId: string, id: string) {
+    return this.planning.getSavingsGoal(userId, id);
+  }
+  getSavingsGoalContribution(
+    userId: string,
+    goalId: string,
+    contributionId: string,
+  ) {
+    return this.planning.getSavingsGoalContribution(
+      userId,
+      goalId,
+      contributionId,
+    );
+  }
+  removeSavingsGoalContribution(
+    userId: string,
+    goalId: string,
+    contributionId: string,
+  ) {
+    return this.removeGoalContribution.execute({
+      userId,
+      goalId,
+      contributionId,
+      now: new Date(),
+    });
   }
   recordSavingsGoalContribution(
     userId: string,
@@ -271,6 +314,15 @@ export class FinanceFacade {
   }
   listLoans(userId: string) {
     return this.planning.listLoans(userId);
+  }
+  listReceivables(userId: string) {
+    return this.planning.listReceivables(userId);
+  }
+  getReceivable(userId: string, id: string) {
+    return this.planning.getReceivable(userId, id);
+  }
+  listReceivablePayments(userId: string, id: string, query: CursorQueryDto) {
+    return this.planning.listReceivablePayments(userId, id, query);
   }
   updateLoan(userId: string, id: string, dto: UpdateLoanDto) {
     return this.planning.updateLoan(userId, id, dto, new Date());

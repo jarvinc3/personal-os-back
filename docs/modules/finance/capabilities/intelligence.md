@@ -2,7 +2,7 @@
 
 `FinanceAiCapabilities` implementa el contrato neutral `AiCapabilityProvider` dentro de Finance. Intelligence registra y ejecuta el provider; el runtime no importa `FinanceFacade`.
 
-Las diecisiete acciones se declaran con `defineAiAction` y `financeActionInput`: el esquema zod de cada entrada genera el JSON de la herramienta y su validación. Cada una lleva su título en español; las de lectura no declaran reversibilidad ni confirmación porque nunca confirman, y cada escritura declara si es reversible y quién confirma. El detalle del marco está en [actions.md](../../intelligence/capabilities/actions.md#definición-única-de-una-acción).
+Las treinta acciones se declaran con `defineAiAction` y `financeActionInput`: el esquema zod de cada entrada genera el JSON de la herramienta y su validación. Cada una lleva su título en español; las de lectura no declaran reversibilidad ni confirmación porque nunca confirman, y cada escritura declara si es reversible y quién confirma. El detalle del marco está en [actions.md](../../intelligence/capabilities/actions.md#definición-única-de-una-acción).
 
 ## Lote 1 — Movimientos del día a día (#637)
 
@@ -32,6 +32,33 @@ Deshacer nunca borra: registrar un gasto, transferir y pagar la tarjeta se desha
 Las lecturas devuelven resultados acotados: la lista de movimientos va paginada con 20 por defecto y 50 como máximo, y cada movimiento viaja con lo que el modelo necesita para decidir, no con el contrato HTTP completo.
 
 Un id de cuenta, tarjeta, categoría o movimiento de otra cuenta responde `ACCOUNT_OR_CARD_NOT_FOUND`, `CATEGORY_NOT_FOUND` o `TRANSACTION_NOT_FOUND` antes de tocar el dominio.
+
+## Lote 2 — Planificación (#638)
+
+Metas de ahorro, préstamos y cobros: leer para responder cómo va la planificación, y escribir lo reversible o lo que el owner confirmó que siempre confirma. La tabla completa de cada herramienta está en [finance-tools.md](../contracts/finance-tools.md#lote-2--planificación-638).
+
+| Capacidad                           | Efecto | Confirmación                         | Deshacer                                   |
+| ----------------------------------- | ------ | ------------------------------------ | ------------------------------------------ |
+| `finance_savings_goal_list`         | READ   | —                                    | —                                          |
+| `finance_savings_goal_create`       | WRITE  | `USER_PREFERENCE`                    | Papelera                                   |
+| `finance_savings_goal_update`       | WRITE  | `USER_PREFERENCE`                    | Devuelve los valores anteriores            |
+| `finance_savings_goal_allocate`     | WRITE  | `USER_PREFERENCE`                    | Elimina la asignación y recalcula el saldo |
+| `finance_loan_list`                 | READ   | —                                    | —                                          |
+| `finance_loan_schedule`             | READ   | —                                    | —                                          |
+| `finance_loan_prepayment_preview`   | READ   | —                                    | —                                          |
+| `finance_loan_pay_installment`      | WRITE  | `ALWAYS` (mueve saldo, sin deshacer) | No tiene                                   |
+| `finance_loan_prepay`               | WRITE  | `ALWAYS` (mueve saldo, sin deshacer) | No tiene                                   |
+| `finance_receivable_list`           | READ   | —                                    | —                                          |
+| `finance_receivable_get`            | READ   | —                                    | —                                          |
+| `finance_receivable_payment_record` | WRITE  | `ALWAYS` (decisión del 9 dic 2026)   | No tiene                                   |
+| `finance_transaction_link`          | WRITE  | `USER_PREFERENCE`                    | `DELETE` del mismo vínculo                 |
+
+- **Apartar o retirar es reversible**, como dice el reporte de paridad: no mueve dinero real cuando la cuenta es la de la meta y se deshace eliminando la asignación. La decisión de #633 de tratarlo como irreversible no prevaleció; el owner puede cambiarlo con una línea en `finance-ai-confirmation.ts`.
+- **Unir a un cobro aplica un pago**, pero el reporte lo clasifica reversible porque se deshace con el `DELETE`; así queda implementado y anotado en el PR por si el owner prefiere confirmación obligatoria.
+- **Pagar la cuota, prepagar y registrar el pago de un cobro** siempre confirman y no tienen deshacer. El historial los publica como no deshacibles con su motivo. Una acción con origen en un correo también queda pendiente aunque sea reversible.
+- **El prepago incluye la vista previa**: el agente llama la lectura, copia sus números en `expected*` y la confirmación verifica que sigan siendo válidos antes de aplicar. Si no, responde `LOAN_PREPAYMENT_CHANGED`.
+
+`FinanceFacade` suma `getSavingsGoal`, `getSavingsGoalContribution`, `removeSavingsGoalContribution`, `deleteSavingsGoal`, `listReceivables`, `getReceivable`, `listReceivablePayments`, `getLoan` y `previewLoanPrepayment`, que las capacidades necesitan y no estaban en su superficie pública.
 
 ## `finance_monthly_summary`
 
@@ -64,6 +91,6 @@ El detalle de la propuesta y de la tarjeta que pinta el cliente está en [budget
 
 ## Qué queda fuera de la definición única
 
-Del lote 1 solo queda fuera lo que el issue dejó para los lotes siguientes: metas de ahorro, préstamos, cobros y unir movimientos con su cuota, cobro o meta (lote 2), y las acciones masivas o destructivas, entre ellas reversar o borrar entidades desde el agente (lote 5). Esas rutas siguen existiendo solo como REST y no cambian.
+Del lote 1 y del lote 2 solo queda fuera lo que los issues dejaron para los lotes siguientes: suscripciones, comercios y consultas (lote 3), configuración (lote 4), y las acciones masivas o destructivas, entre ellas reversar o borrar entidades desde el agente (lote 5). Esas rutas siguen existiendo solo como REST y no cambian.
 
-**Código y pruebas:** `packages/finance/src/ai/` — `finance-ai-capabilities.ts` registra todo; `finance-transaction-read.ts`, `finance-catalog-read.ts` y `finance-spending-by-category.ts` son las lecturas; `finance-transaction-create.ts`, `finance-transaction-update.ts`, `finance-transaction-confirm.ts`, `finance-movement-writes.ts`, `finance-balance-adjust.ts`, `finance-category-create.ts` y `finance-budget-create.ts` son las escrituras con su inversa. La paridad con las rutas REST se prueba en `apps/api/src/architecture/finance-ai-parity.architecture.spec.ts`.
+**Código y pruebas:** `packages/finance/src/ai/` — `finance-ai-capabilities.ts` registra todo; `finance-transaction-read.ts`, `finance-catalog-read.ts`, `finance-spending-by-category.ts`, `finance-savings-goal-read.ts`, `finance-loan-read.ts` y `finance-receivable-read.ts` son las lecturas; `finance-transaction-create.ts`, `finance-transaction-update.ts`, `finance-transaction-confirm.ts`, `finance-movement-writes.ts`, `finance-balance-adjust.ts`, `finance-category-create.ts`, `finance-budget-create.ts`, `finance-savings-goal-create.ts`, `finance-savings-goal-update.ts`, `finance-savings-goal-allocate.ts` y `finance-transaction-link.ts` son las escrituras con su inversa; `finance-loan-pay-installment.ts`, `finance-loan-prepay.ts` y `finance-receivable-payment.ts` son las irreversibles. La paridad con las rutas REST se prueba en `apps/api/src/architecture/finance-ai-parity.architecture.spec.ts`.

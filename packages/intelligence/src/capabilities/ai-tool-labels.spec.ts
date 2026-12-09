@@ -113,6 +113,19 @@ describe('aiToolLabels', () => {
       { capabilityId: 'finance_balance_adjust', effect: 'WRITE' },
       { capabilityId: 'finance_category_create', effect: 'WRITE' },
       { capabilityId: 'finance_budget_create', effect: 'WRITE' },
+      { capabilityId: 'finance_savings_goal_list', effect: 'READ' },
+      { capabilityId: 'finance_savings_goal_create', effect: 'WRITE' },
+      { capabilityId: 'finance_savings_goal_update', effect: 'WRITE' },
+      { capabilityId: 'finance_savings_goal_allocate', effect: 'WRITE' },
+      { capabilityId: 'finance_loan_list', effect: 'READ' },
+      { capabilityId: 'finance_loan_schedule', effect: 'READ' },
+      { capabilityId: 'finance_loan_prepayment_preview', effect: 'READ' },
+      { capabilityId: 'finance_loan_pay_installment', effect: 'WRITE' },
+      { capabilityId: 'finance_loan_prepay', effect: 'WRITE' },
+      { capabilityId: 'finance_receivable_list', effect: 'READ' },
+      { capabilityId: 'finance_receivable_get', effect: 'READ' },
+      { capabilityId: 'finance_receivable_payment_record', effect: 'WRITE' },
+      { capabilityId: 'finance_transaction_link', effect: 'WRITE' },
     ]);
   });
 });
