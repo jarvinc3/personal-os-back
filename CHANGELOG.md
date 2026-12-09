@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.105.0] - 2026-12-08
+
+### Agregado
+
+- La ayuda proactiva del agente respeta la preferencia `ai.proactiveInsights` del perfil, leída por la API pública de `users`: apagada, la señal no llega al modelo, no deja sugerencia ni notificación y `GET /api/intelligence/proactive-suggestions` responde la lista vacía con los límites en cero.
+- La notificación de una propuesta proactiva con acción publica en `data` el `actionId`, `kind: "agent-action"` y el `context` de invocación del chat (la ruta raíz del módulo de la capacidad, por ejemplo `{ "route": "/finance" }`), para que el cliente abra el chat con la tarjeta de confirmar.
+- `GET /api/intelligence/actions/:actionId` devuelve una acción propia con el mismo formato que el listado, incluido su estado final cuando ya se confirmó, canceló o venció; una acción ajena o inexistente responde 404.
+
 ## [0.104.0] - 2026-12-08
 
 ### Seguridad
