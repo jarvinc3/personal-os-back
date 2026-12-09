@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.119.0] - 2026-12-09
+
+### Cambiado
+
+- El clasificador de correos manda al modelo solo lo que la tarea necesita: remitente (254 caracteres), asunto (300) y un extracto del cuerpo (2 500) con la cabecera del texto y las líneas que traen monto, fecha, referencia o últimos 4. Antes viajaba el cuerpo hasta 24 000 caracteres. Los techos son del cliente (`email-model-input.ts`): `AI_EMAIL_MAX_CONTENT_CHARS`, `AI_EMAIL_MAX_SUBJECT_CHARS` y `AI_EMAIL_MAX_SENDER_CHARS` bajan sus defaults a 2 500, 300 y 254 y solo pueden pedir menos.
+- El inventario por tarea queda en [docs/modules/intelligence/datos-enviados-al-modelo.md](docs/modules/intelligence/datos-enviados-al-modelo.md): qué datos de correo recibe el modelo en clasificación, propuestas de producto, sugerencias de vista, propuestas proactivas y chat, qué se excluye y por qué, y qué se guarda de la respuesta.
+
+### Seguridad
+
+- Los registros operativos no guardan el contenido de los correos: `ai_inferences` conserva solo la huella HMAC y sus métricas, y los avisos de la clasificación llevan el identificador del mensaje y un código saneado. Sin cambios en las reglas de retención.
+
 ## [0.118.0] - 2026-12-09
 
 ### Agregado
