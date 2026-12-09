@@ -42,7 +42,7 @@ function isModuleEnabled(
  * La vista manda. Un chat abierto en un módulo activo que declara capacidades
  * recibe ese módulo completo; cualquier otra vista se lee como chat general.
  */
-function viewModule({
+function activeViewModule({
   capabilities,
   viewModuleSlug,
   enabledModuleSlugs,
@@ -84,7 +84,7 @@ export function resolveToolScope({
   enabledModuleSlugs,
   writeModuleSlugs = [],
 }: AiToolScopeInput): AiToolScope {
-  const moduleSlug = viewModule({
+  const moduleSlug = activeViewModule({
     capabilities,
     viewModuleSlug,
     enabledModuleSlugs,
@@ -177,12 +177,13 @@ export function resolveWriteToolsRequest({
     );
   }
   if (!isModuleEnabled(enabledModuleSlugs, moduleSlug)) {
-    return moduleKnownHere(capabilities, moduleSlug)
-      ? refusal(
-          'MODULE_NOT_ACTIVE',
-          `El módulo «${moduleSlug}» no está activo en tu cuenta.`,
-        )
-      : refusal('MODULE_NOT_FOUND', `El módulo «${moduleSlug}» no existe.`);
+    if (moduleKnownHere(capabilities, moduleSlug)) {
+      return refusal(
+        'MODULE_NOT_ACTIVE',
+        `El módulo «${moduleSlug}» no está activo en tu cuenta.`,
+      );
+    }
+    return refusal('MODULE_NOT_FOUND', `El módulo «${moduleSlug}» no existe.`);
   }
 
   const writeCapabilityIds = capabilities

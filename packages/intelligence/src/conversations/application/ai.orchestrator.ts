@@ -110,7 +110,14 @@ type TurnTools = {
   writeModuleSlugs: string[];
 };
 
-function toolIds(scope: AiToolScope): string {
+/** Lo que arma el mensaje de sistema del turno, sin las herramientas. */
+type TurnContextInput = Omit<
+  Parameters<AiContextAssembler['assemble']>[0],
+  'descriptors'
+>;
+
+/** Clave del conjunto de herramientas, para saber si el alcance cambió. */
+function toolScopeKey(scope: AiToolScope): string {
   return scope.descriptors.map((descriptor) => descriptor.id).join('|');
 }
 
@@ -467,7 +474,7 @@ export class AiOrchestrator {
         enabledModuleSlugs: profile.enabledModuleSlugs,
       }),
     };
-    const assembleInput = {
+    const assembleInput: TurnContextInput = {
       ctx,
       history,
       memories: memoryContextLines(memoryViews.map((memory) => memory.content)),
@@ -519,21 +526,11 @@ export class AiOrchestrator {
         messages.push(toolMessage);
         pendingMessages.push(toolMessage);
       }
-      const scopeBefore = toolIds(tools.scope);
-      tools.scope = resolveToolScope({
-        capabilities: tools.capabilities,
-        viewModuleSlug: tools.viewModuleSlug,
-        enabledModuleSlugs: tools.enabledModuleSlugs,
-        writeModuleSlugs: tools.writeModuleSlugs,
+      await this.refreshTurnScope({
+        tools,
+        messages,
+        contextInput: assembleInput,
       });
-      if (toolIds(tools.scope) !== scopeBefore) {
-        // El módulo recién cargado entra también al contexto que ve el modelo.
-        const nextSystemMessage = await this.contextAssembler.assemble({
-          ...assembleInput,
-          descriptors: tools.scope.descriptors,
-        });
-        messages[0] = nextSystemMessage[0];
-      }
       completion = await this.requestCompletion({
         messages,
         definitions:
@@ -585,6 +582,37 @@ export class AiOrchestrator {
         createdAt: action.createdAt,
       })),
     };
+  }
+
+  /**
+   * Vuelve a calcular el alcance con las escrituras ya cargadas en el turno.
+   * Cuando entra un módulo nuevo, rearma el mensaje de sistema —que `assemble`
+   * devuelve primero— para que el modelo vea también el contexto de ese módulo.
+   */
+  private async refreshTurnScope({
+    tools,
+    messages,
+    contextInput,
+  }: {
+    tools: TurnTools;
+    messages: AiConversationMessage[];
+    contextInput: TurnContextInput;
+  }): Promise<void> {
+    const previousKey = toolScopeKey(tools.scope);
+    tools.scope = resolveToolScope({
+      capabilities: tools.capabilities,
+      viewModuleSlug: tools.viewModuleSlug,
+      enabledModuleSlugs: tools.enabledModuleSlugs,
+      writeModuleSlugs: tools.writeModuleSlugs,
+    });
+    if (toolScopeKey(tools.scope) === previousKey) {
+      return;
+    }
+    const [systemMessage] = await this.contextAssembler.assemble({
+      ...contextInput,
+      descriptors: tools.scope.descriptors,
+    });
+    messages[0] = systemMessage;
   }
 
   private async executeTool({
@@ -687,6 +715,8 @@ export class AiOrchestrator {
         requestedModuleSlug: call.arguments.moduleSlug,
       });
     }
+    // Fuera del chat general la herramienta no está en la lista: cae como
+    // capacidad desconocida y no puede cargar otro módulo.
     if (!descriptor) {
       return {
         content: JSON.stringify({ ok: false, error: 'CAPABILITY_NOT_FOUND' }),
