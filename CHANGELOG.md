@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.112.0] - 2026-12-09
+
+### Agregado
+
+- El chat del agente mide cada llamada al modelo: deja una fila en `ai_inferences` con `task: AI_CHAT` (o `AI_CHAT_SUMMARY` para el resumen de conversaciones largas), `sourceType: AI_CONVERSATION`, la conversación, proveedor, modelo, tokens y `cost_usd`. Un turno con dos llamadas deja dos filas, y un reintento con el mismo `clientMessageId` no duplica filas ni cobro.
+- El costo del chat suma al freno diario global de 5 USD que comparten el correo y las sugerencias de vista. Al alcanzarlo, el turno responde `429` con `code: AI_DAILY_COST_LIMIT_REACHED` y no llama al modelo; si el stream ya estaba abierto, el error llega como evento `error`. El tope de 50 mensajes por día no cambia.
+- El uso de tokens del streaming se toma del último fragmento del proveedor (Groq y OpenRouter). Sin uso informado, la fila queda con costo nulo: no se inventa una estimación. Un fallo del proveedor deja el intento en `FAILED` sin costo.
+
 ## [0.111.0] - 2026-12-09
 
 ### Agregado
