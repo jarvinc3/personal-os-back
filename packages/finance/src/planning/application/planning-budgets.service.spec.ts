@@ -127,4 +127,41 @@ describe('PlanningService budgets', () => {
     });
     expect(createBudget).toHaveBeenCalledTimes(1);
   });
+
+  it('reads every budget limit of a page in one query, without its spend', async () => {
+    const findBudgetLimitsByIds = jest.fn().mockResolvedValue([
+      { id: 'budget-1', amountLimit: '8000.00' },
+      { id: 'budget-2', amountLimit: '1500.50' },
+    ]);
+    const sumBudgetSpent = jest.fn();
+    const repo = {
+      findBudgetLimitsByIds,
+      sumBudgetSpent,
+    } as unknown as PlanningBudgetRepository;
+    const service = new PlanningService(
+      { budgets: repo } as unknown as PlanningRepository,
+      ownership,
+      syncInstallments,
+      ledger,
+      {} as unknown as AdjustBalanceUseCase,
+      {} as unknown as DeleteTransactionUseCase,
+    );
+
+    const limits = await service.lookupBudgetLimits('user-1', [
+      'budget-1',
+      'budget-2',
+    ]);
+
+    expect(findBudgetLimitsByIds).toHaveBeenCalledWith('user-1', [
+      'budget-1',
+      'budget-2',
+    ]);
+    expect(sumBudgetSpent).not.toHaveBeenCalled();
+    expect(limits).toEqual(
+      new Map([
+        ['budget-1', '8000.00'],
+        ['budget-2', '1500.50'],
+      ]),
+    );
+  });
 });

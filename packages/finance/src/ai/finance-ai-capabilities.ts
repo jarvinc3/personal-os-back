@@ -40,6 +40,7 @@ import {
   budgetUpdateLimitDefinition,
   budgetUpdateLimitUndo,
   budgetUpdateLimitUndoCheck,
+  budgetUpdateLimitUndoCheckBatch,
   executeBudgetUpdateLimit,
 } from './finance-budget-update-limit';
 import {
@@ -205,6 +206,9 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
         handler: (ctx, args) => this.runBudgetUpdateLimit(ctx, args),
         undo: budgetUpdateLimitUndo({ facade: this.facade }),
         undoCheck: budgetUpdateLimitUndoCheck({ facade: this.facade }),
+        undoCheckBatch: budgetUpdateLimitUndoCheckBatch({
+          facade: this.facade,
+        }),
       }),
       transactionCreateDefinition({
         handler: async (ctx, args) =>

@@ -154,11 +154,17 @@ function hasValidActionMetadata(
  */
 function hasValidUndo(candidate: Partial<AiCapabilityDefinition>): boolean {
   if (candidate.reversibility === 'IRREVERSIBLE') {
-    return candidate.undo === undefined && candidate.undoCheck === undefined;
+    return (
+      candidate.undo === undefined &&
+      candidate.undoCheck === undefined &&
+      candidate.undoCheckBatch === undefined
+    );
   }
   return (
     typeof candidate.undo === 'function' &&
-    typeof candidate.undoCheck === 'function'
+    typeof candidate.undoCheck === 'function' &&
+    (candidate.undoCheckBatch === undefined ||
+      typeof candidate.undoCheckBatch === 'function')
   );
 }
 

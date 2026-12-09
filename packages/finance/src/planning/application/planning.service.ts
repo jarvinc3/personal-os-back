@@ -62,6 +62,10 @@ export class PlanningService {
     return this.budgets.getBudget(userId, id);
   }
 
+  lookupBudgetLimits(userId: string, ids: readonly string[]) {
+    return this.budgets.lookupBudgetLimits(userId, ids);
+  }
+
   lookupBudgets(userId: string, ids: readonly string[]) {
     return this.budgets.lookupBudgets(userId, ids);
   }

@@ -9,6 +9,7 @@ import { FinanceOwnershipService } from '../../shared/application/finance-owners
 import { assertRestored } from '../../shared/application/assert-restored';
 import { budgetCategoryIds } from '../../shared/infrastructure/budget-spent.reader';
 import { endOfUtcDay } from '../../shared/domain/local-day';
+import { decimalToString } from '../../shared/domain/mappers';
 import {
   BUDGET_ROLLOVER,
   carriedOverFrom,
@@ -76,6 +77,20 @@ export class PlanningBudgets {
       rows.map((row) => this.mapWithSpent(userId, row)),
     );
     return new Map(mapped.map((row) => [row.id, row]));
+  }
+
+  /**
+   * Solo el tope vigente de cada presupuesto, en una lectura: quien compara un
+   * tope no necesita el gasto del periodo ni las categorías.
+   */
+  async lookupBudgetLimits(
+    userId: string,
+    ids: readonly string[],
+  ): Promise<Map<string, string>> {
+    const rows = await this.repo.findBudgetLimitsByIds(userId, ids);
+    return new Map(
+      rows.map((row) => [row.id, decimalToString(row.amountLimit)]),
+    );
   }
 
   async createBudget(userId: string, dto: CreateBudgetDto) {

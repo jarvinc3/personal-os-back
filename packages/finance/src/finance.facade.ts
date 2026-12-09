@@ -198,6 +198,9 @@ export class FinanceFacade {
   getBudget(userId: string, id: string) {
     return this.planning.getBudget(userId, id);
   }
+  lookupBudgetLimits(userId: string, ids: readonly string[]) {
+    return this.planning.lookupBudgetLimits(userId, ids);
+  }
   payNextLoanInstallment(
     userId: string,
     loanId: string,

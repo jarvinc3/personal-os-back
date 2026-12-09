@@ -202,6 +202,15 @@ function setup(
     validateInput: jest.fn((_capabilityId, args) => args as never),
     execute: jest.fn().mockResolvedValue({ budgetId: 'budget-1' }),
     undoCheck: jest.fn().mockResolvedValue(null),
+    undoCheckBatch: jest
+      .fn()
+      .mockImplementation(
+        (
+          _ctx: unknown,
+          _capabilityId: string,
+          items: readonly { actionId: string }[],
+        ) => new Map(items.map((item) => [item.actionId, null] as const)),
+      ),
     undo: jest.fn().mockResolvedValue({ undone: { budgetId: 'budget-1' } }),
     readContext: jest.fn(),
     listEntityOptions: jest.fn().mockResolvedValue(null),
@@ -682,8 +691,10 @@ describe('AiActionsService: deshacer', () => {
   });
 
   it('el historial avisa cuando el registro cambió después', async () => {
-    const { service, capabilities } = await applied();
-    capabilities.undoCheck.mockResolvedValue('UNDO_TARGET_CHANGED');
+    const { service, capabilities, proposal } = await applied();
+    capabilities.undoCheckBatch.mockResolvedValue(
+      new Map([[proposal.action.id, 'UNDO_TARGET_CHANGED'] as const]),
+    );
 
     const [listed] = await service.listForUser('user-1', {
       limit: 20,
@@ -699,7 +710,7 @@ describe('AiActionsService: deshacer', () => {
 
   it('el historial no se cae si el módulo no responde la comprobación', async () => {
     const { service, capabilities } = await applied();
-    capabilities.undoCheck.mockRejectedValue(new Error('módulo caído'));
+    capabilities.undoCheckBatch.mockRejectedValue(new Error('módulo caído'));
 
     const [listed] = await service.listForUser('user-1', {
       limit: 20,
@@ -710,6 +721,47 @@ describe('AiActionsService: deshacer', () => {
       undoable: false,
       undoBlockedCode: 'UNDO_CHECK_FAILED',
     });
+  });
+
+  it('comprueba la página con una sola consulta por capacidad', async () => {
+    const { service, capabilities, ctx, descriptor } = await applied();
+    for (const budgetId of ['budget-2', 'budget-3']) {
+      await service.propose({
+        ctx,
+        capability: descriptor,
+        rawArguments: { budgetId },
+        origin: {
+          type: 'AGENT_CONVERSATION',
+          reference: `conversation-1:${budgetId}`,
+        },
+      });
+    }
+
+    const listed = await service.listForUser('user-1', {
+      limit: 20,
+      after: null,
+    });
+
+    expect(listed).toHaveLength(3);
+    expect(capabilities.undoCheckBatch.mock.calls).toHaveLength(1);
+    expect(capabilities.undoCheck.mock.calls).toHaveLength(0);
+    expect(capabilities.undoCheckBatch.mock.calls[0][2]).toHaveLength(3);
+  });
+
+  it('no consulta el módulo por una acción que no se puede deshacer', async () => {
+    const { service, capabilities } = await applied({ undoable: false });
+
+    const [listed] = await service.listForUser('user-1', {
+      limit: 20,
+      after: null,
+    });
+
+    expect(listed).toMatchObject({
+      undoable: false,
+      undoBlockedCode: 'UNDO_IRREVERSIBLE',
+    });
+    expect(capabilities.undoCheckBatch.mock.calls).toHaveLength(0);
+    expect(capabilities.undoCheck.mock.calls).toHaveLength(0);
   });
 
   it('pasa al repositorio la página y los filtros pedidos', async () => {

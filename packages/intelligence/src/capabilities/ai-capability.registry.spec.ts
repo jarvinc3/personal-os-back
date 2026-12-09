@@ -475,3 +475,97 @@ describe('acciones declaradas una sola vez', () => {
     ).rejects.toMatchObject({ code: 'CAPABILITY_UNDO_NOT_DECLARED' });
   });
 });
+
+describe('comprobar el deshacer de una página', () => {
+  const input = {
+    payload: { query: 'value' },
+    appliedResult: null,
+    executedAt: new Date('2026-12-09T10:00:00Z'),
+  };
+  const items = [
+    { actionId: 'action-1', input },
+    { actionId: 'action-2', input },
+  ];
+
+  function batchWrite(
+    overrides: Partial<AiCapabilityDefinition> = {},
+  ): AiCapabilityDefinition {
+    return definition('finance', 'finance.change', {
+      effect: 'WRITE',
+      actionPolicy: 'CONFIRM_REQUIRED',
+      title: 'Cambiar el tope',
+      reversibility: 'REVERSIBLE',
+      confirmation: 'USER_PREFERENCE',
+      handler: jest.fn(),
+      undo: jest.fn().mockResolvedValue({ result: 'restored' }),
+      undoCheck: jest.fn().mockResolvedValue(null),
+      ...overrides,
+    });
+  }
+
+  it('usa la comprobación agrupada declarada para toda la página', async () => {
+    const { registry } = createRegistry();
+    const undoCheck = jest.fn();
+    const undoCheckBatch = jest.fn().mockResolvedValue(
+      new Map([
+        ['action-1', null],
+        ['action-2', 'UNDO_TARGET_CHANGED'],
+      ] as const),
+    );
+    registry.register(
+      provider('finance', {
+        definitions: [batchWrite({ undoCheck, undoCheckBatch })],
+      }).instance,
+    );
+
+    const verdicts = await registry.undoCheckBatch(
+      context,
+      'finance.change',
+      items,
+    );
+
+    expect(undoCheckBatch).toHaveBeenCalledWith(context, items);
+    expect(undoCheck).not.toHaveBeenCalled();
+    expect(verdicts).toEqual(
+      new Map([
+        ['action-1', null],
+        ['action-2', 'UNDO_TARGET_CHANGED'],
+      ]),
+    );
+  });
+
+  it('pregunta fila por fila cuando la capacidad no declara la comprobación agrupada', async () => {
+    const { registry } = createRegistry();
+    const undoCheck = jest
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce('UNDO_TARGET_MISSING');
+    registry.register(
+      provider('finance', { definitions: [batchWrite({ undoCheck })] })
+        .instance,
+    );
+
+    const verdicts = await registry.undoCheckBatch(
+      context,
+      'finance.change',
+      items,
+    );
+
+    expect(undoCheck).toHaveBeenCalledTimes(2);
+    expect(verdicts).toEqual(
+      new Map([
+        ['action-1', null],
+        ['action-2', 'UNDO_TARGET_MISSING'],
+      ]),
+    );
+  });
+
+  it('rechaza la comprobación agrupada de una capacidad sin inversa', async () => {
+    const { registry } = createRegistry();
+    registry.register(provider('finance').instance);
+
+    await expect(
+      registry.undoCheckBatch(context, 'finance.lookup', items),
+    ).rejects.toMatchObject({ code: 'CAPABILITY_UNDO_NOT_DECLARED' });
+  });
+});
