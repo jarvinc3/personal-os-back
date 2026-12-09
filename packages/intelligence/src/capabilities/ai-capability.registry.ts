@@ -11,6 +11,7 @@ import {
   type JsonValue,
 } from '@personal-os/contracts';
 import { aiActionArgumentDigest } from '../actions/application/ai-action-argument-digest';
+import { isPolicyAllowedFor } from '../actions/application/ai-action-policy';
 import { AiActionsRepository } from '../actions/infrastructure/ai-actions.repository';
 import {
   errorMessage,
@@ -307,7 +308,7 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
       Boolean(authorization.argumentDigest) &&
       authorization.capabilityId === definition.id &&
       authorization.policyVersion === AI_ACTION_POLICY_VERSION &&
-      authorization.decision === definition.actionPolicy &&
+      isPolicyAllowedFor(definition, authorization.decision) &&
       authorization.argumentDigest === aiActionArgumentDigest(validatedArgs)
     );
   }

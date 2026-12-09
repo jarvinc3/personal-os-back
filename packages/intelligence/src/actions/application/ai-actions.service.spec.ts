@@ -31,6 +31,10 @@ type MemoryAction = {
 
 function setup(
   policy: AiCapabilityDescriptor['actionPolicy'] = 'CONFIRM_REQUIRED',
+  options: {
+    confirmation?: AiCapabilityDescriptor['confirmation'];
+    confirmBeforeActions?: boolean;
+  } = {},
 ) {
   const rows = new Map<string, MemoryAction>();
   let id = 0;
@@ -123,6 +127,12 @@ function setup(
     outputSchema: { type: 'object' },
     effect: 'WRITE',
     actionPolicy: policy,
+    ...(options.confirmation
+      ? {
+          reversibility: 'REVERSIBLE' as const,
+          confirmation: options.confirmation,
+        }
+      : {}),
   };
   const capabilities: jest.Mocked<AiCapabilityRegistryPort> = {
     register: jest.fn(),
@@ -131,10 +141,20 @@ function setup(
     execute: jest.fn().mockResolvedValue({ budgetId: 'budget-1' }),
     readContext: jest.fn(),
   };
+  const users = {
+    findById: jest.fn().mockResolvedValue({
+      preferences: {
+        ai: { confirmBeforeActions: options.confirmBeforeActions ?? true },
+      },
+      locale: 'es-DO',
+      timezone: 'America/Santo_Domingo',
+    }),
+  };
   const service = new AiActionsService(
     repository as unknown as AiActionsRepository,
     new AiActionPolicyService(),
     capabilities,
+    users as never,
   );
   const ctx = {
     userId: 'user-1',
@@ -145,6 +165,69 @@ function setup(
 }
 
 describe('AiActionsService', () => {
+  it('aplica sola una escritura reversible cuando el dueño apagó la confirmación', async () => {
+    const { service, ctx, descriptor } = setup('CONFIRM_REQUIRED', {
+      confirmation: 'USER_PREFERENCE',
+      confirmBeforeActions: false,
+    });
+
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+
+    expect(proposal.outcome).toBe('EXECUTED');
+    expect(proposal.action.status).toBe('SUCCESS');
+  });
+
+  it('deja pendiente la escritura reversible cuando el dueño pide confirmar', async () => {
+    const { service, ctx, descriptor } = setup('CONFIRM_REQUIRED', {
+      confirmation: 'USER_PREFERENCE',
+      confirmBeforeActions: true,
+    });
+
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(proposal.action.status).toBe('PENDING');
+  });
+
+  it('no aplica sola una escritura irreversible aunque el dueño apague la confirmación', async () => {
+    const { service, ctx, descriptor } = setup('CONFIRM_REQUIRED', {
+      confirmation: 'ALWAYS',
+      confirmBeforeActions: false,
+    });
+
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(proposal.action.status).toBe('PENDING');
+  });
+
   it('deja una CONFIRM_REQUIRED pendiente sin tocar el proveedor', async () => {
     const { service, capabilities, ctx, repository, descriptor } = setup();
     const proposal = await service.propose({

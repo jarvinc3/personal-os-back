@@ -1,7 +1,9 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   AI_ACTION_POLICY_VERSION,
@@ -14,10 +16,11 @@ import {
   type JsonObject,
   type JsonValue,
 } from '@personal-os/contracts';
-import { Inject } from '@nestjs/common';
 import type { AiAction as StoredAiAction } from '@personal-os/database';
+import { parseUserPreferences, UsersService } from '@personal-os/users';
 import { AiActionsRepository } from '../infrastructure/ai-actions.repository';
 import { aiActionArgumentDigest } from './ai-action-argument-digest';
+import { followsUserPreference, isPolicyAllowedFor } from './ai-action-policy';
 import { AiActionPolicyService } from './ai-action-policy.service';
 import { storedActionView, type StoredAiActionView } from './ai-action-view';
 
@@ -48,6 +51,8 @@ export class AiActionsService {
     private readonly policy: AiActionPolicyService,
     @Inject(AI_CAPABILITY_REGISTRY)
     private readonly capabilities: AiCapabilityRegistryPort,
+    @Optional()
+    private readonly users?: UsersService,
   ) {}
 
   async propose({
@@ -98,7 +103,12 @@ export class AiActionsService {
     rawArguments: JsonObject;
     origin: ProposalOrigin;
   }): Promise<AiActionResult> {
-    const decision = this.policy.decide(capability);
+    const decision = this.policy.decide(
+      capability,
+      followsUserPreference(capability)
+        ? await this.confirmBeforeActions(ctx.userId)
+        : true,
+    );
     let payload: JsonObject;
     try {
       payload = this.capabilities.validateInput(capability.id, rawArguments);
@@ -161,6 +171,21 @@ export class AiActionsService {
     }
 
     return this.executeClaimed(ctx.userId, action, 'AUTO_ALLOWED');
+  }
+
+  /**
+   * `ai.confirmBeforeActions` del dueño. Sin la API pública de usuarios a mano
+   * se propone, que es el lado seguro: nunca se aplica sola.
+   */
+  private async confirmBeforeActions(userId: string): Promise<boolean> {
+    if (!this.users) {
+      return true;
+    }
+    const profile = await this.users.findById(userId);
+    return parseUserPreferences(profile.preferences, {
+      locale: profile.locale,
+      timezone: profile.timezone,
+    }).ai.confirmBeforeActions;
   }
 
   async listForUser(userId: string) {
@@ -269,9 +294,8 @@ export class AiActionsService {
       .find((candidate) => candidate.id === claimed.actionType);
     if (
       !descriptor ||
-      descriptor.effect !== 'WRITE' ||
       descriptor.moduleSlug !== claimed.targetModule ||
-      descriptor.actionPolicy !== expectedPolicy ||
+      !isPolicyAllowedFor(descriptor, claimed.policy) ||
       claimed.policy !== expectedPolicy ||
       claimed.policyVersion !== AI_ACTION_POLICY_VERSION
     ) {
