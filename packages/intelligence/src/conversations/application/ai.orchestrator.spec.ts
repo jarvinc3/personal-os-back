@@ -11,6 +11,7 @@ import { AiContextAssembler } from './ai-context-assembler';
 import { AiConversationStore } from './ai-conversation.store';
 import type { AiBudgetService } from './ai-budget.service';
 import { aiInvocationContextKey } from './ai-invocation-context-key';
+import { questionToolResult } from './ai-question-rules';
 import { AI_BUDGET_EXHAUSTED_CODE, AI_BUDGET_USAGE_STATE } from './ai-budget';
 import { aiDailyCostLimitError } from '../../inference/application/ai-daily-cost-limit';
 import type { AiChatInferenceService } from '../../inference/application/ai-chat-inference.service';
@@ -82,11 +83,14 @@ function setup() {
     findOwned: jest.fn().mockResolvedValue(conversation),
     findTurn: jest.fn().mockResolvedValue({ user: null, assistant: null }),
     append: jest.fn().mockResolvedValue(undefined),
-    appendTurn: jest.fn().mockResolvedValue(undefined),
+    appendTurn: jest.fn().mockResolvedValue({ questionId: null }),
     setTitleFromFirstMessage: jest.fn().mockResolvedValue(undefined),
     setInvocationContext: jest.fn().mockResolvedValue(undefined),
     create: jest.fn().mockResolvedValue({ id: 'conversation-1' }),
     saveSummary: jest.fn().mockResolvedValue(undefined),
+    findQuestion: jest.fn().mockResolvedValue(null),
+    countUserMessagesAfter: jest.fn().mockResolvedValue(0),
+    markQuestionAnswered: jest.fn().mockResolvedValue(true),
   };
   const assembler = {
     assemble: jest.fn(({ history }: { history: never[] }) => [...history]),
@@ -104,6 +108,7 @@ function setup() {
       .mockResolvedValue({ expenses: '1250.00', currency: 'DOP' }),
     readContext: jest.fn().mockResolvedValue({ available: true }),
     resolveEntity: jest.fn().mockResolvedValue({ id: 'entity-1' }),
+    listEntityOptions: jest.fn().mockResolvedValue([]),
     register: jest.fn(),
   };
   const actions = {
@@ -382,6 +387,7 @@ describe('AiOrchestrator', () => {
       },
       expect.objectContaining({ name: 'remember_user_data' }),
       expect.objectContaining({ name: 'request_write_tools' }),
+      expect.objectContaining({ name: 'ask_user' }),
     ]);
     expect(firstRequest.preferredProvider).toBe('groq');
     expect(firstRequest.inference).toMatchObject({
@@ -638,6 +644,7 @@ describe('AiOrchestrator', () => {
       readCapability.id,
       writeCapability.id,
       'remember_user_data',
+      'ask_user',
     ]);
   });
 
@@ -678,11 +685,13 @@ describe('AiOrchestrator', () => {
       readCapability.id,
       'remember_user_data',
       'request_write_tools',
+      'ask_user',
     ]);
     expect(toolsOf(streamCalls[1][0])).toEqual([
       readCapability.id,
       writeCapability.id,
       'remember_user_data',
+      'ask_user',
     ]);
     expect(events).toContainEqual(
       expect.objectContaining({
@@ -791,6 +800,7 @@ describe('AiOrchestrator', () => {
       readCapability.id,
       'remember_user_data',
       'request_write_tools',
+      'ask_user',
     ]);
   });
 
@@ -1264,7 +1274,10 @@ describe('AiOrchestrator', () => {
     const request = inference.complete.mock.calls[0][0] as {
       tools: Array<{ name: string; effect: 'READ' | 'WRITE' }>;
     };
-    expect(request.tools.map((tool) => tool.name)).toEqual([readCapability.id]);
+    expect(request.tools.map((tool) => tool.name)).toEqual([
+      readCapability.id,
+      'ask_user',
+    ]);
     expect(request.tools.some((tool) => tool.effect === 'WRITE')).toBe(false);
     expect(answer.usage).toMatchObject({
       usedPercent: 100,
@@ -1364,5 +1377,393 @@ describe('AiOrchestrator', () => {
     });
 
     expect(actions.propose).toHaveBeenCalled();
+  });
+});
+
+describe('preguntas al usuario', () => {
+  const questionId = '00000000-0000-4000-8000-000000000101';
+  const accountQuestion = {
+    prompt: '¿Con qué cuenta registro el gasto?',
+    field: 'accountId',
+    kind: 'entity' as const,
+    entityType: 'account' as const,
+    options: [],
+    allowFreeText: false,
+  };
+  const askCall = {
+    id: 'ask-call-1',
+    name: 'ask_user',
+    arguments: {
+      prompt: accountQuestion.prompt,
+      field: 'accountId',
+      kind: 'entity',
+      entityType: 'account',
+    },
+  };
+
+  it('pregunta por una cuenta con las opciones del usuario y cierra el turno', async () => {
+    const { service, inference, capabilities, store } = setup();
+    const events: AiConversationStreamEvent[] = [];
+    capabilities.listEntityOptions.mockResolvedValue([
+      { value: 'account-1', label: 'Efectivo' },
+      { value: 'account-2', label: 'Ahorro' },
+    ]);
+    inference.stream.mockResolvedValue({
+      content: '',
+      toolCalls: [askCall],
+      provider: 'Groq',
+      model: 'model-1',
+    });
+    store.appendTurn.mockResolvedValue({ questionId });
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: 'Registra un gasto de 200',
+        onEvent: (event) => events.push(event),
+      }),
+    ).resolves.toMatchObject({
+      answer: accountQuestion.prompt,
+      question: {
+        id: questionId,
+        ...accountQuestion,
+        options: [
+          { value: 'account-1', label: 'Efectivo' },
+          { value: 'account-2', label: 'Ahorro' },
+        ],
+        status: 'PENDING',
+      },
+    });
+    // El turno termina esperando al usuario: una sola llamada al modelo.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    expect(inference.stream).toHaveBeenCalledTimes(1);
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    expect(capabilities.listEntityOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-1' }),
+      'account',
+    );
+    expect(events.map((event) => event.type)).toEqual([
+      'start',
+      'reset',
+      'chunk',
+      'question',
+      'done',
+    ]);
+    expect(events[3]).toMatchObject({
+      type: 'question',
+      id: questionId,
+      options: [
+        { value: 'account-1', label: 'Efectivo' },
+        { value: 'account-2', label: 'Ahorro' },
+      ],
+    });
+    expect(store.appendTurn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messages: expect.arrayContaining([
+          expect.objectContaining({
+            message: expect.objectContaining({
+              role: 'tool',
+              name: 'ask_user',
+              toolCallId: 'ask-call-1',
+            }),
+            question: expect.objectContaining({
+              field: 'accountId',
+              kind: 'entity',
+              entityType: 'account',
+              options: [
+                { value: 'account-1', label: 'Efectivo' },
+                { value: 'account-2', label: 'Ahorro' },
+              ],
+            }),
+          }),
+        ]),
+      }),
+    );
+  });
+
+  it('sin opciones del usuario le devuelve el motivo al modelo y sigue el turno', async () => {
+    const { service, inference, capabilities, store } = setup();
+    capabilities.listEntityOptions.mockResolvedValue([]);
+    inference.complete
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [askCall],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: '¿Me dices con qué cuenta lo registro?',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: 'Registra un gasto de 200',
+      }),
+    ).resolves.toMatchObject({
+      answer: '¿Me dices con qué cuenta lo registro?',
+    });
+    expect(toolResult(store, 'ask-call-1')).toMatchObject({
+      ok: false,
+      error: 'QUESTION_WITHOUT_OPTIONS',
+    });
+  });
+
+  it('una pregunta mal armada vuelve al modelo con el motivo', async () => {
+    const { service, inference, store } = setup();
+    inference.complete
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'ask-call-1',
+            name: 'ask_user',
+            arguments: { prompt: '¿Cuenta?' },
+          },
+        ],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: 'Necesito la cuenta.',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'Registra un gasto',
+    });
+
+    expect(toolResult(store, 'ask-call-1')).toMatchObject({
+      ok: false,
+      error: 'QUESTION_REJECTED',
+      message:
+        'El campo debe nombrar el dato en camelCase, por ejemplo accountId.',
+    });
+  });
+
+  it('consume la respuesta de una pregunta propia y pendiente antes del turno', async () => {
+    const { service, inference, store } = setup();
+    const storedContent = questionToolResult({ question: accountQuestion });
+    store.findQuestion.mockResolvedValue({
+      id: questionId,
+      content: storedContent,
+      sequence: 4,
+    });
+    inference.complete.mockResolvedValue({
+      content: 'Listo: 200 en Efectivo.',
+      toolCalls: [],
+      provider: 'Groq',
+      model: 'model-1',
+    });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'account-1',
+      answerToQuestionId: questionId,
+    });
+
+    expect(store.findQuestion).toHaveBeenCalledWith({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      questionId,
+    });
+    expect(store.countUserMessagesAfter).toHaveBeenCalledWith({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      sequence: 4,
+    });
+    expect(store.markQuestionAnswered).toHaveBeenCalledWith({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      questionId,
+      previousContent: storedContent,
+      question: accountQuestion,
+      answer: 'account-1',
+    });
+    // La respuesta se guarda como el mensaje del usuario de este turno.
+    expect(store.append).toHaveBeenCalledWith({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      message: { role: 'user', content: 'account-1' },
+      clientMessageId: undefined,
+    });
+  });
+
+  it('rechaza una pregunta ajena o inexistente sin guardar el mensaje', async () => {
+    const { service, store } = setup();
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: 'account-1',
+        answerToQuestionId: questionId,
+      }),
+    ).rejects.toThrow('La pregunta no existe en esta conversación');
+    expect(store.append).not.toHaveBeenCalled();
+  });
+
+  it('rechaza una pregunta ya respondida', async () => {
+    const { service, store } = setup();
+    store.findQuestion.mockResolvedValue({
+      id: questionId,
+      content: questionToolResult({
+        question: accountQuestion,
+        answer: 'account-1',
+      }),
+      sequence: 4,
+    });
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: 'account-2',
+        answerToQuestionId: questionId,
+      }),
+    ).rejects.toThrow('Esta pregunta ya fue respondida.');
+    expect(store.markQuestionAnswered).not.toHaveBeenCalled();
+  });
+
+  it('rechaza la respuesta a una pregunta que quedó atrás en el hilo', async () => {
+    const { service, store } = setup();
+    store.findQuestion.mockResolvedValue({
+      id: questionId,
+      content: questionToolResult({ question: accountQuestion }),
+      sequence: 4,
+    });
+    store.countUserMessagesAfter.mockResolvedValue(1);
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: 'account-1',
+        answerToQuestionId: questionId,
+      }),
+    ).rejects.toThrow(
+      'La pregunta ya no está vigente: escribe el dato en un mensaje nuevo.',
+    );
+    expect(store.markQuestionAnswered).not.toHaveBeenCalled();
+  });
+
+  it('rechaza una respuesta que no es una de las opciones', async () => {
+    const { service, store } = setup();
+    store.findQuestion.mockResolvedValue({
+      id: questionId,
+      content: questionToolResult({
+        question: {
+          ...accountQuestion,
+          options: [{ value: 'account-1', label: 'Efectivo' }],
+        },
+      }),
+      sequence: 4,
+    });
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: 'cuenta-inventada',
+        answerToQuestionId: questionId,
+      }),
+    ).rejects.toThrow('La respuesta no es una de las opciones de la pregunta.');
+    expect(store.markQuestionAnswered).not.toHaveBeenCalled();
+  });
+
+  it('rechaza la respuesta si otra se adelantó y la pregunta ya cambió', async () => {
+    const { service, store } = setup();
+    store.findQuestion.mockResolvedValue({
+      id: questionId,
+      content: questionToolResult({ question: accountQuestion }),
+      sequence: 4,
+    });
+    store.markQuestionAnswered.mockResolvedValue(false);
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: 'account-1',
+        answerToQuestionId: questionId,
+      }),
+    ).rejects.toThrow('Esta pregunta ya fue respondida.');
+  });
+
+  it('el reintento devuelve la pregunta guardada del turno', async () => {
+    const { service, store, conversation } = setup();
+    const createdAt = new Date('2026-12-09T10:00:00Z');
+    conversation.messages = [
+      {
+        id: 'message-question',
+        role: 'tool',
+        content: questionToolResult({
+          question: {
+            ...accountQuestion,
+            options: [{ value: 'account-1', label: 'Efectivo' }],
+          },
+        }),
+        createdAt: new Date('2026-12-09T09:59:59Z'),
+      },
+      {
+        id: 'message-answer',
+        role: 'assistant',
+        content: accountQuestion.prompt,
+        createdAt,
+      },
+    ] as never;
+    store.findTurn.mockResolvedValue({
+      user: {
+        id: 'message-user',
+        role: 'user',
+        content: 'Registra un gasto de 200',
+        clientMessageId: 'turn-1',
+        provider: null,
+        model: null,
+        createdAt,
+      },
+      assistant: {
+        id: 'message-answer',
+        role: 'assistant',
+        content: accountQuestion.prompt,
+        clientMessageId: 'turn-1',
+        provider: 'Groq',
+        model: 'model-1',
+        createdAt,
+      },
+    });
+    const events: AiConversationStreamEvent[] = [];
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: 'Registra un gasto de 200',
+        clientMessageId: 'turn-1',
+        onEvent: (event) => events.push(event),
+      }),
+    ).resolves.toMatchObject({
+      question: {
+        id: 'message-question',
+        status: 'PENDING',
+        options: [{ value: 'account-1', label: 'Efectivo' }],
+      },
+    });
+    expect(events.map((event) => event.type)).toEqual([
+      'start',
+      'chunk',
+      'question',
+      'done',
+    ]);
   });
 });

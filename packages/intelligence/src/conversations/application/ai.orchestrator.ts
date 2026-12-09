@@ -15,7 +15,12 @@ import {
   type JsonObject,
 } from '@personal-os/contracts';
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@personal-os/database';
 import { parseUserPreferences, UsersService } from '@personal-os/users';
 import type { AiInvocationContext } from '@personal-os/core';
@@ -25,10 +30,30 @@ import {
 } from './ai-invocation-context-key';
 import { AiContextAssembler } from './ai-context-assembler';
 import { groupByAssistantMessage } from './ai-conversation-attachments';
+import { questionsByAssistantMessage } from './ai-conversation-questions';
 import {
   AiConversationStore,
+  type AppendedMessage,
   type StoredTurnMessage,
 } from './ai-conversation.store';
+import {
+  AI_QUESTION_KIND,
+  AI_QUESTION_STATUS,
+  AI_QUESTION_TOOL,
+  AI_QUESTION_TOOL_ID,
+  QUESTION_ANSWER_REJECTION,
+  QUESTION_TOOL_ERROR,
+  entityOptionsEmptyMessage,
+  questionAnswerRejection,
+  questionErrorToolResult,
+  questionToolResult,
+  readQuestionPayload,
+  readQuestionToolResult,
+  type AiQuestionPayload,
+  type AiQuestionView,
+  type QuestionAnswerRejection,
+} from './ai-question-rules';
+import { AiQuestionUnavailableError } from './ai-conversation-stream';
 import {
   AiActionsService,
   type AiActionResult,
@@ -164,6 +189,8 @@ export type AiConversationAnswer = {
   usage: AiBudgetUsage;
   actions: AiConversationActionView[];
   memoryProposal?: MemoryProposalView;
+  /** El turno que termina preguntando: el cliente espera la respuesta. */
+  question?: AiQuestionView;
 };
 
 export type AiConversationStreamEvent =
@@ -188,6 +215,7 @@ export type AiConversationStreamEvent =
     }
   | { type: 'chunk'; content: string }
   | { type: 'reset' }
+  | ({ type: 'question' } & AiQuestionView)
   | ({ type: 'done' } & AiConversationAnswer)
   | { type: 'error'; message: string; code?: string };
 
@@ -197,6 +225,8 @@ export type SendMessageInput = {
   content: string;
   context?: InvocationContextInput;
   clientMessageId?: string;
+  /** Pregunta del turno anterior a la que este mensaje responde. */
+  answerToQuestionId?: string;
   onEvent?: (event: AiConversationStreamEvent) => void;
   signal?: AbortSignal;
 };
@@ -220,6 +250,21 @@ type ResolvedInvocationContext = {
 
 /** Mensaje del historial ya guardado: alcanza rol y fecha para ubicar el turno. */
 type TimedHistoryMessage = { role: string; createdAt: Date };
+
+/** Un mensaje del historial con lo que necesita agrupar pregunta y acciones. */
+type ReplayableHistoryMessage = TimedHistoryMessage & {
+  id: string;
+  content: string;
+};
+
+/** Motivo del rechazo con la respuesta HTTP que le corresponde. */
+function questionAnswerException(
+  rejection: QuestionAnswerRejection,
+): HttpException {
+  return rejection.code === QUESTION_ANSWER_REJECTION.NOT_AN_OPTION
+    ? new BadRequestException(rejection.message)
+    : new AiQuestionUnavailableError(rejection.message);
+}
 
 type RequestCompletionInput = {
   messages: readonly AiConversationMessage[];
@@ -304,6 +349,7 @@ export class AiOrchestrator {
     content,
     context,
     clientMessageId,
+    answerToQuestionId,
     onEvent,
     signal,
   }: SendMessageInput): Promise<AiConversationAnswer> {
@@ -345,6 +391,16 @@ export class AiOrchestrator {
     const entity = storedContext
       ? await this.resolveEntitySnapshot(userId, storedContext.entityRef)
       : (resolvedContext?.entity ?? null);
+    // La pregunta se consume antes de abrir el stream y de guardar el mensaje:
+    // un rechazo queda como error HTTP y no deja nada a medias.
+    if (!previousTurn.user && answerToQuestionId) {
+      await this.acceptQuestionAnswer({
+        userId,
+        conversationId,
+        questionId: answerToQuestionId,
+        answer: content,
+      });
+    }
     onEvent?.({ type: 'start', conversationId });
     const hadUserMessages = initial.messages.some(
       (message) => message.role === 'user',
@@ -410,7 +466,7 @@ export class AiOrchestrator {
     userId: string;
     conversationId: string;
     assistant: StoredTurnMessage;
-    history: readonly TimedHistoryMessage[];
+    history: readonly ReplayableHistoryMessage[];
     onEvent?: (event: AiConversationStreamEvent) => void;
   }): Promise<AiConversationAnswer> {
     const actions = await this.replayedTurnActions({
@@ -419,6 +475,10 @@ export class AiOrchestrator {
       assistantCreatedAt: assistant.createdAt,
       history,
     });
+    const question = this.replayedQuestion({
+      history,
+      assistantCreatedAt: assistant.createdAt,
+    });
     const answer: AiConversationAnswer = {
       conversationId,
       answer: assistant.content,
@@ -426,11 +486,32 @@ export class AiOrchestrator {
       model: assistant.model ?? 'saved',
       usage: await this.budget.getUsage({ userId }),
       actions,
+      ...(question ? { question } : {}),
     };
     onEvent?.({ type: 'start', conversationId });
     onEvent?.({ type: 'chunk', content: answer.answer });
+    if (question) {
+      onEvent?.({ type: 'question', ...question });
+    }
     onEvent?.({ type: 'done', ...answer });
     return answer;
+  }
+
+  /** El reintento devuelve la pregunta del turno para que la card no se pierda. */
+  private replayedQuestion({
+    history,
+    assistantCreatedAt,
+  }: {
+    history: readonly ReplayableHistoryMessage[];
+    assistantCreatedAt: Date;
+  }): AiQuestionView | undefined {
+    const groups = questionsByAssistantMessage(history);
+    const index = history.findIndex(
+      (message) =>
+        message.role === 'assistant' &&
+        message.createdAt.getTime() === assistantCreatedAt.getTime(),
+    );
+    return index === -1 ? undefined : (groups[index] ?? undefined);
   }
 
   /** El reintento devuelve también las propuestas del turno, para no perder la card. */
@@ -528,7 +609,8 @@ export class AiOrchestrator {
     });
     const proposedActions: AiActionResult[] = [];
     const memoryProposals: MemoryProposalView[] = [];
-    const pendingMessages: AiConversationMessage[] = [];
+    const pendingEntries: AppendedMessage[] = [];
+    let question: AiQuestionPayload | null = null;
     let completion = await this.requestCompletion({
       messages,
       definitions: this.buildDefinitions(tools.scope, tools.writesAllowed),
@@ -542,18 +624,25 @@ export class AiOrchestrator {
       if (!completion.toolCalls.length) {
         break;
       }
-      onEvent?.({ type: 'status', message: TOOL_STATUS });
-      onEvent?.({ type: 'reset' });
+      // Una ronda que pregunta espera al usuario: sin estado de «consultando»
+      // ni reset que borre la pregunta recién mostrada.
+      const asksQuestion = completion.toolCalls.some(
+        (call) => call.name === AI_QUESTION_TOOL_ID,
+      );
+      if (!asksQuestion) {
+        onEvent?.({ type: 'status', message: TOOL_STATUS });
+        onEvent?.({ type: 'reset' });
+      }
       const assistantToolCall: AiConversationMessage = {
         role: 'assistant',
         content: completion.content,
         toolCalls: completion.toolCalls,
       };
       messages.push(assistantToolCall);
-      pendingMessages.push(assistantToolCall);
+      pendingEntries.push({ message: assistantToolCall });
 
       for (const call of completion.toolCalls) {
-        const toolMessage = await this.executeTool({
+        const executed = await this.executeTool({
           ctx,
           tools,
           proposedActions,
@@ -562,8 +651,17 @@ export class AiOrchestrator {
           call,
           onEvent,
         });
-        messages.push(toolMessage);
-        pendingMessages.push(toolMessage);
+        messages.push(executed.message);
+        pendingEntries.push({
+          message: executed.message,
+          ...(executed.question ? { question: executed.question } : {}),
+        });
+        if (executed.question) {
+          question = executed.question;
+        }
+      }
+      if (question) {
+        break;
       }
       await this.refreshTurnScope({
         tools,
@@ -583,15 +681,17 @@ export class AiOrchestrator {
       });
     }
 
-    const answerText = completion.content.trim() || EMPTY_ANSWER;
-    if (!completion.content.trim()) {
+    const answerText = question
+      ? question.prompt
+      : completion.content.trim() || EMPTY_ANSWER;
+    if (!question && !completion.content.trim()) {
       onEvent?.({ type: 'chunk', content: answerText });
     }
-    await this.conversations.appendTurn({
+    const { questionId } = await this.conversations.appendTurn({
       userId,
       conversationId,
       messages: [
-        ...pendingMessages.map((message) => ({ message })),
+        ...pendingEntries,
         {
           message: { role: 'assistant', content: answerText },
           clientMessageId,
@@ -600,6 +700,16 @@ export class AiOrchestrator {
         },
       ],
     });
+    const askedQuestion: AiQuestionView | undefined =
+      question && questionId
+        ? { id: questionId, ...question, status: AI_QUESTION_STATUS.PENDING }
+        : undefined;
+    if (askedQuestion) {
+      // El mensaje visible del turno es la pregunta, no el texto parcial.
+      onEvent?.({ type: 'reset' });
+      onEvent?.({ type: 'chunk', content: answerText });
+      onEvent?.({ type: 'question', ...askedQuestion });
+    }
     await this.memories.markUsed(
       userId,
       memoryViews.map((memory) => memory.id),
@@ -614,6 +724,7 @@ export class AiOrchestrator {
       provider: completion.provider,
       model: completion.model,
       usage: await this.budget.getUsage({ userId }),
+      ...(askedQuestion ? { question: askedQuestion } : {}),
       ...(memoryProposals[0] ? { memoryProposal: memoryProposals[0] } : {}),
       actions: proposedActions.map(({ outcome, action }) => ({
         id: action.id,
@@ -679,7 +790,14 @@ export class AiOrchestrator {
     moduleSlug: string | null;
     call: AiToolCall;
     onEvent?: (event: AiConversationStreamEvent) => void;
-  }): Promise<AiConversationMessage> {
+  }): Promise<{
+    message: AiConversationMessage;
+    question?: AiQuestionPayload;
+  }> {
+    // Preguntar no consulta datos: no emite línea de herramienta, solo la pregunta.
+    if (call.name === AI_QUESTION_TOOL_ID) {
+      return this.askQuestion({ ctx, call });
+    }
     const descriptor = tools.scope.descriptors.find(
       (item) => item.id === call.name,
     );
@@ -721,11 +839,142 @@ export class AiOrchestrator {
       ...(outcome.actionId ? { actionId: outcome.actionId } : {}),
     });
     return {
-      role: 'tool',
-      toolCallId: call.id,
-      name: call.name,
-      content: outcome.content,
+      message: {
+        role: 'tool',
+        toolCallId: call.id,
+        name: call.name,
+        content: outcome.content,
+      },
     };
+  }
+
+  /**
+   * Arma la pregunta del turno. Las opciones de una entidad salen de los datos
+   * del usuario, nunca de lo que escriba el modelo; el turno termina esperando.
+   */
+  private async askQuestion({
+    ctx,
+    call,
+  }: {
+    ctx: AiExecutionContext;
+    call: AiToolCall;
+  }): Promise<{
+    message: AiConversationMessage;
+    question?: AiQuestionPayload;
+  }> {
+    const parsed = readQuestionPayload(call.arguments);
+    if ('error' in parsed) {
+      return this.rejectedQuestion({
+        call,
+        code: QUESTION_TOOL_ERROR.REJECTED,
+        message: parsed.error,
+      });
+    }
+    const resolved = await this.withEntityOptions(ctx, parsed.question);
+    if ('error' in resolved) {
+      return this.rejectedQuestion({
+        call,
+        code: QUESTION_TOOL_ERROR.WITHOUT_OPTIONS,
+        message: resolved.error,
+      });
+    }
+    return {
+      message: {
+        role: 'tool',
+        toolCallId: call.id,
+        name: call.name,
+        content: questionToolResult({ question: resolved.question }),
+      },
+      question: resolved.question,
+    };
+  }
+
+  private rejectedQuestion({
+    call,
+    code,
+    message,
+  }: {
+    call: AiToolCall;
+    code: string;
+    message: string;
+  }): { message: AiConversationMessage } {
+    return {
+      message: {
+        role: 'tool',
+        toolCallId: call.id,
+        name: call.name,
+        content: questionErrorToolResult({ code, message }),
+      },
+    };
+  }
+
+  private async withEntityOptions(
+    ctx: AiExecutionContext,
+    question: AiQuestionPayload,
+  ): Promise<{ question: AiQuestionPayload } | { error: string }> {
+    if (question.kind !== AI_QUESTION_KIND.ENTITY || !question.entityType) {
+      return { question };
+    }
+    const options = await this.capabilities.listEntityOptions(
+      ctx,
+      question.entityType,
+    );
+    if (!options?.length) {
+      return { error: entityOptionsEmptyMessage(question.entityType) };
+    }
+    return { question: { ...question, options } };
+  }
+
+  /**
+   * Consume la respuesta de una pregunta del turno anterior. Una pregunta
+   * respondida, de otra conversación, de otro dueño o que quedó atrás en el hilo
+   * se rechaza con un motivo claro y no guarda nada.
+   */
+  private async acceptQuestionAnswer({
+    userId,
+    conversationId,
+    questionId,
+    answer,
+  }: {
+    userId: string;
+    conversationId: string;
+    questionId: string;
+    answer: string;
+  }): Promise<void> {
+    const row = await this.conversations.findQuestion({
+      userId,
+      conversationId,
+      questionId,
+    });
+    const stored = row ? readQuestionToolResult(row.content) : null;
+    if (!row || !stored) {
+      throw new NotFoundException('La pregunta no existe en esta conversación');
+    }
+    const laterMessages = await this.conversations.countUserMessagesAfter({
+      userId,
+      conversationId,
+      sequence: row.sequence,
+    });
+    const rejection = questionAnswerRejection({
+      question: stored.question,
+      status: stored.status,
+      answer,
+      hasLaterUserMessage: laterMessages > 0,
+    });
+    if (rejection) {
+      throw questionAnswerException(rejection);
+    }
+    const marked = await this.conversations.markQuestionAnswered({
+      userId,
+      conversationId,
+      questionId,
+      previousContent: row.content,
+      question: stored.question,
+      answer,
+    });
+    if (!marked) {
+      throw new AiQuestionUnavailableError('Esta pregunta ya fue respondida.');
+    }
   }
 
   /** Ejecuta una llamada y devuelve lo que ve el modelo, sin publicar eventos. */
@@ -1046,6 +1295,7 @@ export class AiOrchestrator {
       ...(writesAllowed && scope.canRequestWriteTools
         ? [REQUEST_WRITE_TOOLS_TOOL]
         : []),
+      AI_QUESTION_TOOL,
     ];
   }
 

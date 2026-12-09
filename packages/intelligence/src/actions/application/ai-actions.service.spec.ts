@@ -173,6 +173,7 @@ function setup(
     undoCheck: jest.fn().mockResolvedValue(null),
     undo: jest.fn().mockResolvedValue({ undone: { budgetId: 'budget-1' } }),
     readContext: jest.fn(),
+    listEntityOptions: jest.fn().mockResolvedValue(null),
   };
   const config = { get: jest.fn().mockReturnValue(3) };
   const users = {

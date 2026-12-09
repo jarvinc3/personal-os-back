@@ -347,14 +347,17 @@ calcularla con esta fórmula antes de pedir la última conversación.
 `POST /api/intelligence/conversations/:conversationId/messages` con
 `stream: true`.
 
-| Evento   | Datos                                                         | Cuándo                                                     |
-| -------- | ------------------------------------------------------------- | ---------------------------------------------------------- |
-| `start`  | `{ type, conversationId }`                                    | Aceptado el turno.                                         |
-| `status` | `{ type, message }`                                           | Progreso («Consultando tus datos…»).                       |
-| `chunk`  | `{ type, content }`                                           | Texto parcial acumulable.                                  |
-| `reset`  | `{ type }`                                                    | El texto mostrado ya no vale; descartarlo antes de seguir. |
-| `done`   | `{ type, conversationId, answer, provider, model, actions? }` | Turno terminado y guardado.                                |
-| `error`  | `{ type, code, message }`                                     | El turno no se pudo completar. `message` va en español.    |
+| Evento       | Datos                                                                            | Cuándo                                                     |
+| ------------ | -------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `start`      | `{ type, conversationId }`                                                       | Aceptado el turno.                                         |
+| `status`     | `{ type, message }`                                                              | Progreso («Consultando tus datos…»).                       |
+| `tool_start` | `{ type, callId, capabilityId, moduleSlug?, effect?, label }`                    | Una herramienta del agente empieza.                        |
+| `tool_end`   | `{ type, callId, capabilityId, ok, label, summary, actionId? }`                  | La misma herramienta termina.                              |
+| `question`   | `{ type, id, prompt, field, kind, entityType?, options, allowFreeText, status }` | El agente pide un dato: el turno termina esperándolo.      |
+| `chunk`      | `{ type, content }`                                                              | Texto parcial acumulable.                                  |
+| `reset`      | `{ type }`                                                                       | El texto mostrado ya no vale; descartarlo antes de seguir. |
+| `done`       | `{ type, conversationId, answer, provider, model, usage, actions?, question? }`  | Turno terminado y guardado.                                |
+| `error`      | `{ type, code, message }`                                                        | El turno no se pudo completar. `message` va en español.    |
 
 El stream **siempre** cierra con `done` o con `error`: el back ya no corta el
 socket sin evento. Si el turno termina y el orquestador no escribió `done`, el
@@ -369,6 +372,7 @@ Códigos de `error`:
 | `TURN_TIMEOUT`           | Se agotó el plazo del turno (45 s). El mensaje del usuario quedó guardado.        | Sí, con el mismo `clientMessageId`.                     |
 | `PROVIDER_UNAVAILABLE`   | Ningún proveedor de IA respondió (429, 402, enfriamiento, timeout del proveedor). | Sí, más tarde; es un fallo del proveedor, no del turno. |
 | `CONVERSATION_NOT_FOUND` | La conversación no existe o no es del usuario.                                    | No.                                                     |
+| `QUESTION_UNAVAILABLE`   | La pregunta ya se respondió, quedó atrás en el hilo o no es de esa conversación.  | No; escribir el dato en un mensaje nuevo.               |
 | `INVALID_REQUEST`        | El `clientMessageId` ya se usó con otro contenido, o el mensaje no es válido.     | No; corregir el envío.                                  |
 | `INTERNAL`               | Fallo inesperado. El detalle queda en el log.                                     | Sí.                                                     |
 

@@ -1,6 +1,7 @@
 import type {
   AiCapabilityDefinition,
   AiCapabilityProvider,
+  AiChoiceOption,
   AiExecutionContext,
   JsonObject,
   JsonValue,
@@ -84,6 +85,7 @@ function provider(
     output?: unknown;
     definitions?: AiCapabilityDefinition[];
     context?: JsonObject;
+    entityOptions?: readonly AiChoiceOption[] | null;
   } = {},
 ) {
   const execute = jest
@@ -97,6 +99,13 @@ function provider(
     readContext: jest.fn(() =>
       Promise.resolve(options.context ?? { moduleSlug }),
     ),
+    ...(options.entityOptions === undefined
+      ? {}
+      : {
+          listEntityOptions: jest.fn(() =>
+            Promise.resolve(options.entityOptions ?? null),
+          ),
+        }),
   };
   return { instance, execute };
 }
@@ -183,6 +192,29 @@ describe('AiCapabilityRegistry', () => {
     await expect(registry.readContext(context, 'finance')).resolves.toEqual({
       accounts: [],
     });
+  });
+
+  it('toma las opciones de entidad del primer proveedor disponible que las declare', async () => {
+    const { registry } = createRegistry();
+    registry.register(provider('finance', { entityOptions: null }).instance);
+    registry.register(
+      provider('users', {
+        entityOptions: [{ value: 'account-1', label: 'Efectivo' }],
+      }).instance,
+    );
+
+    await expect(
+      registry.listEntityOptions(context, 'account'),
+    ).resolves.toEqual([{ value: 'account-1', label: 'Efectivo' }]);
+  });
+
+  it('devuelve null cuando ningún proveedor disponible maneja el tipo de entidad', async () => {
+    const { registry } = createRegistry();
+    registry.register(provider('finance', { entityOptions: null }).instance);
+
+    await expect(
+      registry.listEntityOptions(context, 'institution'),
+    ).resolves.toBeNull();
   });
 
   it('rejects mutating definitions without an explicit policy', () => {

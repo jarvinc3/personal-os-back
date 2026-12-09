@@ -26,6 +26,12 @@ describe('FinanceAiCapabilities', () => {
     };
     const facade = {
       getBaseCurrency: jest.fn().mockResolvedValue('DOP'),
+      listAccounts: jest.fn().mockResolvedValue([]),
+      listCards: jest.fn().mockResolvedValue([]),
+      listCategories: jest.fn().mockResolvedValue([]),
+      listInstitutions: jest
+        .fn()
+        .mockResolvedValue({ items: [], nextCursor: null, hasMore: false }),
       listBudgets: jest.fn().mockResolvedValue([]),
       getBudget: jest.fn(),
       updateBudget: jest.fn(),
@@ -126,6 +132,55 @@ describe('FinanceAiCapabilities', () => {
       service.resolveEntity(ctx, { type: 'email_message', id: 'mail-1' }),
     ).rejects.toThrow('Tipo de entidad no soportado');
     expect(entities.lookup).not.toHaveBeenCalled();
+  });
+
+  it('arma las opciones de una pregunta con las cuentas del usuario y sin datos de la cuenta', async () => {
+    const { service, facade } = setup();
+    facade.listAccounts.mockResolvedValue([
+      {
+        id: 'account-1',
+        name: 'Efectivo',
+        number: '1234567890123456',
+        balance: '1250.00',
+      },
+      { id: 'account-2', name: '  ', number: null, balance: '0.00' },
+    ]);
+
+    await expect(service.listEntityOptions(ctx, 'account')).resolves.toEqual([
+      { value: 'account-1', label: 'Efectivo' },
+    ]);
+  });
+
+  it('ofrece las categorías, las tarjetas y la primera página de instituciones', async () => {
+    const { service, facade } = setup();
+    facade.listCategories.mockResolvedValue([
+      { id: 'category-1', name: 'Alimentación' },
+    ]);
+    facade.listCards.mockResolvedValue([{ id: 'card-1', name: 'Visa' }]);
+    facade.listInstitutions.mockResolvedValue({
+      items: [{ id: 'institution-1', name: 'BHD' }],
+      nextCursor: null,
+      hasMore: false,
+    });
+
+    await expect(service.listEntityOptions(ctx, 'category')).resolves.toEqual([
+      { value: 'category-1', label: 'Alimentación' },
+    ]);
+    await expect(service.listEntityOptions(ctx, 'card')).resolves.toEqual([
+      { value: 'card-1', label: 'Visa' },
+    ]);
+    await expect(
+      service.listEntityOptions(ctx, 'institution'),
+    ).resolves.toEqual([{ value: 'institution-1', label: 'BHD' }]);
+    expect(facade.listInstitutions).toHaveBeenCalledWith('user-1', 20);
+  });
+
+  it('no opina sobre un tipo de entidad que no ofrece', async () => {
+    const { service } = setup();
+
+    await expect(
+      service.listEntityOptions(ctx, 'transaction' as never),
+    ).resolves.toBeNull();
   });
 
   it('rejects an invalid month and reports disabled Finance as unavailable', async () => {

@@ -1,8 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
+  AI_ENTITY_OPTION_TYPE,
   AiCapabilityError,
   defineAiAction,
   type AiCapabilityDefinition,
+  type AiChoiceOption,
+  type AiEntityOptionType,
   type AiExecutionContext,
   type JsonObject,
 } from '@personal-os/contracts';
@@ -37,6 +40,21 @@ const monthlySummaryInput = z
       .describe('Mes local en formato AAAA-MM.'),
   })
   .strict();
+
+/** Tope de opciones que una pregunta ofrece; más es una lista que nadie lee. */
+const ENTITY_OPTION_LIMIT = 20;
+
+/** Solo id y nombre: ni saldos, ni números de cuenta o tarjeta. */
+function toNamedOptions(
+  rows: readonly { id: string; name?: string | null }[],
+): readonly AiChoiceOption[] {
+  return rows
+    .flatMap((row) => {
+      const label = row.name?.trim();
+      return label ? [{ value: row.id, label }] : [];
+    })
+    .slice(0, ENTITY_OPTION_LIMIT);
+}
 
 const financeEntityTypeByInvocationType: Record<
   AiInvocationEntityRefType,
@@ -220,6 +238,29 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
       return null;
     }
     return toFinanceEntityContext({ type: ref.type, id: ref.id, entity });
+  }
+
+  async listEntityOptions(
+    ctx: AiExecutionContext,
+    entityType: AiEntityOptionType,
+  ): Promise<readonly AiChoiceOption[] | null> {
+    switch (entityType) {
+      case AI_ENTITY_OPTION_TYPE.ACCOUNT:
+        return toNamedOptions(await this.facade.listAccounts(ctx.userId));
+      case AI_ENTITY_OPTION_TYPE.CARD:
+        return toNamedOptions(await this.facade.listCards(ctx.userId));
+      case AI_ENTITY_OPTION_TYPE.CATEGORY:
+        return toNamedOptions(await this.facade.listCategories(ctx.userId));
+      case AI_ENTITY_OPTION_TYPE.INSTITUTION: {
+        const page = await this.facade.listInstitutions(
+          ctx.userId,
+          ENTITY_OPTION_LIMIT,
+        );
+        return toNamedOptions(page.items);
+      }
+      default:
+        return null;
+    }
   }
 
   async execute(

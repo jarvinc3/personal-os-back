@@ -90,6 +90,9 @@ export class FinanceFacade {
   listCards(userId: string) {
     return this.catalog.listCards(userId);
   }
+  listInstitutions(userId: string, limit: number) {
+    return this.catalog.listInstitutionsPage(userId, { limit });
+  }
   getAnalyticsSummary(userId: string, dateFrom?: string, dateTo?: string) {
     return this.analytics.getAnalyticsSummary(userId, dateFrom, dateTo);
   }

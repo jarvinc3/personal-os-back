@@ -6,7 +6,7 @@ Las capacidades pertenecen al módulo que las implementa. Ese módulo entrega al
 
 `apps/api` compone los proveedores mediante `AI_CAPABILITY_PROVIDERS`. Cada proveedor recibe un `AiExecutionContext` creado por el host con usuario, invocación y correlación; esos campos nunca se aceptan desde argumentos generados por el modelo. Un proveedor puede declarar que no está disponible para ese contexto; el registry responde con `CAPABILITY_UNAVAILABLE` sin afectar otras capacidades.
 
-El registry también delega la lectura de contexto al proveedor del módulo. La infraestructura de AI no importa Finance ni ejecuta una selección central por dominio. Los descriptores `WRITE` requieren `actionPolicy`; AI-10 impone el claim auditable antes de cualquier ejecución y mantiene los `READ` sin el ciclo de acciones.
+El registry también delega la lectura de contexto al proveedor del módulo y las opciones de una pregunta de entidad (`listEntityOptions`): el primer proveedor disponible que maneje el tipo responde `value` y `label` con los datos del propio usuario, o `null` para que siga el siguiente. Una pregunta de cuenta, tarjeta, categoría o institución nunca usa opciones escritas por el modelo. La infraestructura de AI no importa Finance ni ejecuta una selección central por dominio. Los descriptores `WRITE` requieren `actionPolicy`; AI-10 impone el claim auditable antes de cualquier ejecución y mantiene los `READ` sin el ciclo de acciones.
 
 ## Alcance de herramientas por módulo (#619)
 
@@ -29,6 +29,6 @@ El registry también delega la lectura de contexto al proveedor del módulo. La 
 - **Sin perfil disponible** (el orquestador no recibe `UsersService`) no se filtra por módulo y las escrituras se siguen pidiendo. En la aplicación real `UsersModule` es global, así que ese caso solo aparece en pruebas.
 - La llamada a `request_write_tools` emite sus propios eventos `tool_start` y `tool_end`, y queda en el historial como cualquier otra herramienta.
 
-Las herramientas incorporadas de la conversación (`remember_user_data` y `request_write_tools`) no son capacidades de módulo: las suma el orquestador y no pasan por el registry.
+Las herramientas incorporadas de la conversación (`remember_user_data`, `request_write_tools` y `ask_user`) no son capacidades de módulo: las suma el orquestador y no pasan por el registry. `ask_user` se suma siempre, porque preguntar un dato no escribe nada; con el presupuesto de IA agotado el chat sigue pudiendo preguntar y recibir respuestas, aunque no proponga escrituras.
 
 Paridad con la web y brechas pendientes: [tool-parity.md](./tool-parity.md).

@@ -22,6 +22,7 @@ export const CONVERSATION_STREAM_ERROR_CODE = {
   AI_DAILY_COST_LIMIT_REACHED: AI_DAILY_COST_LIMIT_CODE,
   PROVIDER_UNAVAILABLE: 'PROVIDER_UNAVAILABLE',
   CONVERSATION_NOT_FOUND: 'CONVERSATION_NOT_FOUND',
+  QUESTION_UNAVAILABLE: 'QUESTION_UNAVAILABLE',
   INVALID_REQUEST: 'INVALID_REQUEST',
   INTERNAL: 'INTERNAL',
 } as const;
@@ -41,6 +42,8 @@ const STREAM_ERROR_MESSAGE = {
   PROVIDER_UNAVAILABLE:
     'El agente no está disponible en este momento. Inténtalo de nuevo en unos minutos.',
   CONVERSATION_NOT_FOUND: 'Esta conversación ya no está disponible.',
+  QUESTION_UNAVAILABLE:
+    'Esa pregunta ya no se puede responder. Escribe el dato en un mensaje nuevo si lo necesitas.',
   INVALID_REQUEST:
     'No se pudo enviar el mensaje. Revísalo y vuelve a intentarlo.',
   INTERNAL: 'No se pudo completar la respuesta. Inténtalo de nuevo.',
@@ -50,6 +53,13 @@ export type ConversationTurnOutcome<T> =
   | { kind: 'completed'; answer: T }
   | { kind: 'timedOut' }
   | { kind: 'failed'; error: unknown };
+
+/**
+ * La respuesta apunta a una pregunta que ya se respondió, que quedó atrás en el
+ * hilo o que no es de esta conversación. El cliente la distingue de un error
+ * técnico para volver a pedir el dato.
+ */
+export class AiQuestionUnavailableError extends ConflictException {}
 
 /**
  * Espera el turno hasta el plazo. El turno no se cancela al vencer: la respuesta
@@ -111,6 +121,9 @@ function conversationStreamErrorCode(
   }
   if (error instanceof ServiceUnavailableException) {
     return CONVERSATION_STREAM_ERROR_CODE.PROVIDER_UNAVAILABLE;
+  }
+  if (error instanceof AiQuestionUnavailableError) {
+    return CONVERSATION_STREAM_ERROR_CODE.QUESTION_UNAVAILABLE;
   }
   if (error instanceof NotFoundException) {
     return CONVERSATION_STREAM_ERROR_CODE.CONVERSATION_NOT_FOUND;

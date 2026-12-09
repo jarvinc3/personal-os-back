@@ -300,7 +300,9 @@ describe('AiConversationStore', () => {
 
   it('saves a full turn and touches the conversation in one transaction', async () => {
     const transaction = {
-      aiConversationMessage: { create: jest.fn().mockResolvedValue({}) },
+      aiConversationMessage: {
+        create: jest.fn().mockResolvedValue({ id: 'message-1' }),
+      },
       aiConversation: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
     const prisma = {
@@ -311,18 +313,20 @@ describe('AiConversationStore', () => {
     };
     const store = new AiConversationStore(prisma as never);
 
-    await store.appendTurn({
-      userId: 'user-A',
-      conversationId: 'conversation-1',
-      messages: [
-        {
-          message: { role: 'assistant', content: 'Gastaste RD$1,250.' },
-          clientMessageId: 'turn-1',
-          provider: 'Groq',
-          model: 'model-1',
-        },
-      ],
-    });
+    await expect(
+      store.appendTurn({
+        userId: 'user-A',
+        conversationId: 'conversation-1',
+        messages: [
+          {
+            message: { role: 'assistant', content: 'Gastaste RD$1,250.' },
+            clientMessageId: 'turn-1',
+            provider: 'Groq',
+            model: 'model-1',
+          },
+        ],
+      }),
+    ).resolves.toEqual({ questionId: null });
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(transaction.aiConversationMessage.create).toHaveBeenCalledWith({
@@ -335,11 +339,169 @@ describe('AiConversationStore', () => {
         provider: 'Groq',
         model: 'model-1',
       }),
+      select: { id: true },
     });
     expect(transaction.aiConversation.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'conversation-1', userId: 'user-A' },
       }),
     );
+  });
+
+  it('devuelve el id de la fila que guarda la pregunta del turno', async () => {
+    const transaction = {
+      aiConversationMessage: {
+        create: jest
+          .fn()
+          .mockResolvedValueOnce({ id: 'tool-message-1' })
+          .mockResolvedValueOnce({ id: 'question-1' }),
+      },
+      aiConversation: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    };
+    const prisma = {
+      $transaction: jest.fn(
+        (callback: (value: typeof transaction) => unknown) =>
+          callback(transaction),
+      ),
+    };
+    const store = new AiConversationStore(prisma as never);
+    const question = {
+      prompt: '¿Con qué cuenta?',
+      field: 'accountId',
+      kind: 'entity' as const,
+      entityType: 'account' as const,
+      options: [],
+      allowFreeText: false,
+    };
+
+    await expect(
+      store.appendTurn({
+        userId: 'user-A',
+        conversationId: 'conversation-1',
+        messages: [
+          {
+            message: {
+              role: 'assistant',
+              content: '',
+              toolCalls: [{ id: 'call-1', name: 'ask_user', arguments: {} }],
+            },
+          },
+          {
+            message: {
+              role: 'tool',
+              content: '{"ok":true}',
+              name: 'ask_user',
+              toolCallId: 'call-1',
+            },
+            question,
+          },
+          { message: { role: 'assistant', content: question.prompt } },
+        ],
+      }),
+    ).resolves.toEqual({ questionId: 'question-1' });
+  });
+
+  it('busca la pregunta solo en la conversación del dueño', async () => {
+    const prisma = {
+      aiConversationMessage: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'question-1',
+          content: '{"ok":true}',
+          sequence: 4,
+        }),
+      },
+    };
+    const store = new AiConversationStore(prisma as never);
+
+    await expect(
+      store.findQuestion({
+        userId: 'user-A',
+        conversationId: 'conversation-1',
+        questionId: 'question-1',
+      }),
+    ).resolves.toMatchObject({ id: 'question-1', sequence: 4 });
+    expect(prisma.aiConversationMessage.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'question-1',
+        userId: 'user-A',
+        conversationId: 'conversation-1',
+        name: 'ask_user',
+      },
+      select: { id: true, content: true, sequence: true },
+    });
+  });
+
+  it('cuenta los mensajes del usuario posteriores a la pregunta', async () => {
+    const prisma = {
+      aiConversationMessage: { count: jest.fn().mockResolvedValue(1) },
+    };
+    const store = new AiConversationStore(prisma as never);
+
+    await expect(
+      store.countUserMessagesAfter({
+        userId: 'user-A',
+        conversationId: 'conversation-1',
+        sequence: 4,
+      }),
+    ).resolves.toBe(1);
+    expect(prisma.aiConversationMessage.count).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-A',
+        conversationId: 'conversation-1',
+        role: 'USER',
+        sequence: { gt: 4 },
+      },
+    });
+  });
+
+  it('solo marca respondida la pregunta cuyo contenido sigue intacto', async () => {
+    const prisma = {
+      aiConversationMessage: {
+        updateMany: jest
+          .fn()
+          .mockResolvedValueOnce({ count: 1 })
+          .mockResolvedValueOnce({ count: 0 }),
+      },
+    };
+    const store = new AiConversationStore(prisma as never);
+    const question = {
+      prompt: '¿Con qué cuenta?',
+      field: 'accountId',
+      kind: 'choice' as const,
+      options: [{ value: 'account-1', label: 'Efectivo' }],
+      allowFreeText: false,
+    };
+
+    await expect(
+      store.markQuestionAnswered({
+        userId: 'user-A',
+        conversationId: 'conversation-1',
+        questionId: 'question-1',
+        previousContent: '{"ok":true}',
+        question,
+        answer: 'account-1',
+      }),
+    ).resolves.toBe(true);
+    await expect(
+      store.markQuestionAnswered({
+        userId: 'user-A',
+        conversationId: 'conversation-1',
+        questionId: 'question-1',
+        previousContent: '{"ok":true}',
+        question,
+        answer: 'account-1',
+      }),
+    ).resolves.toBe(false);
+    expect(prisma.aiConversationMessage.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'question-1',
+        userId: 'user-A',
+        conversationId: 'conversation-1',
+        content: '{"ok":true}',
+      },
+      data: {
+        content: expect.stringContaining('"status":"ANSWERED"'),
+      },
+    });
   });
 });

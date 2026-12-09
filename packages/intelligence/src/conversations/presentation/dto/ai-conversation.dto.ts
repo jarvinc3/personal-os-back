@@ -12,12 +12,17 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import type { AiActionPolicy } from '@personal-os/contracts';
+import { AI_ENTITY_OPTION_TYPES } from '@personal-os/contracts';
 import { AI_INVOCATION_ENTITY_TYPES } from '@personal-os/core';
 import type { AiInvocationEntityRefType } from '@personal-os/core';
 import {
   AI_BUDGET_USAGE_STATE,
   type AiBudgetUsageState,
 } from '../../application/ai-budget';
+import {
+  AI_QUESTION_KINDS,
+  AI_QUESTION_STATUSES,
+} from '../../application/ai-question-rules';
 import {
   AI_ACTION_ORIGINS,
   type AiActionOrigin,
@@ -96,6 +101,15 @@ export class SendAiConversationMessageDto {
   @ValidateNested()
   @Type(() => AiInvocationContextDto)
   context?: AiInvocationContextDto;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Pregunta del turno anterior a la que responde este mensaje; el valor elegido o escrito va en `content`',
+  })
+  @IsOptional()
+  @IsUUID()
+  answerToQuestionId?: string;
 }
 
 export class CreateAiConversationDto {
@@ -136,6 +150,49 @@ export class AiMemoryProposalDto {
   content!: string;
 }
 
+export class AiQuestionOptionDto {
+  @ApiProperty({ description: 'Lo que vuelve en la respuesta' })
+  value!: string;
+
+  @ApiProperty({ description: 'Lo que el usuario lee' })
+  label!: string;
+}
+
+export class AiConversationQuestionDto {
+  @ApiProperty({ description: 'Identidad de la pregunta para responderla' })
+  id!: string;
+
+  @ApiProperty()
+  prompt!: string;
+
+  @ApiProperty({ description: 'Dato que falta, en camelCase' })
+  field!: string;
+
+  @ApiProperty({ enum: AI_QUESTION_KINDS })
+  kind!: string;
+
+  @ApiPropertyOptional({
+    enum: AI_ENTITY_OPTION_TYPES,
+    description: 'Tipo de entidad del usuario que se elige',
+  })
+  entityType?: string;
+
+  @ApiPropertyOptional({
+    type: () => [AiQuestionOptionDto],
+    description: 'Opciones del propio usuario; nunca datos sensibles',
+  })
+  options?: AiQuestionOptionDto[];
+
+  @ApiProperty({ description: 'Si además se puede escribir la respuesta' })
+  allowFreeText!: boolean;
+
+  @ApiProperty({ enum: AI_QUESTION_STATUSES })
+  status!: string;
+
+  @ApiPropertyOptional({ description: 'Valor elegido o escrito' })
+  answer?: string;
+}
+
 export class AiConversationMessageDto {
   @ApiProperty({ enum: ['user', 'assistant'] })
   role!: 'user' | 'assistant';
@@ -165,6 +222,13 @@ export class AiConversationMessageDto {
     description: 'Dato que el agente propuso recordar en ese turno',
   })
   memoryProposal?: AiMemoryProposalDto;
+
+  @ApiPropertyOptional({
+    type: () => AiConversationQuestionDto,
+    description:
+      'Pregunta que el agente hizo en ese turno, con su estado y la respuesta si la hubo',
+  })
+  question?: AiConversationQuestionDto;
 }
 
 export class AiConversationSummaryDto {
@@ -282,6 +346,13 @@ export class AiConversationAnswerDto {
     description: 'Dato que el agente propuso recordar en ese turno',
   })
   memoryProposal?: AiMemoryProposalDto;
+
+  @ApiPropertyOptional({
+    type: () => AiConversationQuestionDto,
+    description:
+      'Pregunta que espera la respuesta: el turno terminó sin llamar de nuevo al modelo',
+  })
+  question?: AiConversationQuestionDto;
 }
 
 export class AiConversationActionDto {

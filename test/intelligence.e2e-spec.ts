@@ -447,6 +447,65 @@ describe('Intelligence API (e2e)', () => {
         expect(text).toContain('event: done');
       });
 
+    const questionId = '00000000-0000-4000-8000-000000000020';
+    await request(app.getHttpServer())
+      .post('/api/intelligence/conversations/conversation-1/messages')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ content: 'account-1', answerToQuestionId: questionId })
+      .expect(201);
+    expect(orchestrator.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-123',
+        conversationId: 'conversation-1',
+        content: 'account-1',
+        answerToQuestionId: questionId,
+      }),
+    );
+
+    orchestrator.sendMessage.mockImplementationOnce(
+      async (input: {
+        onEvent?: (event: { type: string; [key: string]: unknown }) => void;
+      }) => {
+        const question = {
+          id: questionId,
+          prompt: '¿Con qué cuenta registro el gasto?',
+          field: 'accountId',
+          kind: 'entity',
+          entityType: 'account',
+          options: [{ value: 'account-1', label: 'Efectivo' }],
+          allowFreeText: false,
+          status: 'PENDING',
+        };
+        const answer = {
+          conversationId: 'conversation-1',
+          answer: question.prompt,
+          provider: 'Groq',
+          model: 'test-model',
+          usage: usageView,
+          actions: [],
+          question,
+        };
+        input.onEvent?.({ type: 'start', conversationId: 'conversation-1' });
+        input.onEvent?.({ type: 'reset' });
+        input.onEvent?.({ type: 'chunk', content: question.prompt });
+        input.onEvent?.({ type: 'question', ...question });
+        input.onEvent?.({ type: 'done', ...answer });
+        return Promise.resolve(answer);
+      },
+    );
+    await request(app.getHttpServer())
+      .post('/api/intelligence/conversations/conversation-1/messages')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ content: 'Registra un gasto de 200', stream: true })
+      .expect(200)
+      .expect('Content-Type', /text\/event-stream/)
+      .expect(({ text }) => {
+        expect(text).toContain('event: question');
+        expect(text).toContain(questionId);
+        expect(text).toContain('"allowFreeText":false');
+        expect(text).toContain('event: done');
+      });
+
     const anotherUserToken = createTestJwt({ sub: 'user-B' });
     await request(app.getHttpServer())
       .get('/api/intelligence/conversations/conversation-1')
@@ -471,6 +530,68 @@ describe('Intelligence API (e2e)', () => {
       .get('/api/ai/sessions')
       .set('Authorization', `Bearer ${token}`)
       .expect(404);
+  });
+
+  it('devuelve la pregunta del turno con su estado en el historial', async () => {
+    conversations.findOwned.mockResolvedValueOnce({
+      ...conversation,
+      messages: [
+        {
+          id: 'message-user',
+          role: 'user',
+          content: 'Registra un gasto de 200',
+          createdAt: new Date('2026-11-02T10:01:00Z'),
+        },
+        {
+          id: 'message-question',
+          role: 'tool',
+          name: 'ask_user',
+          toolCallId: 'ask-call-1',
+          content: JSON.stringify({
+            ok: true,
+            status: 'ANSWERED',
+            question: {
+              prompt: '¿Con qué cuenta registro el gasto?',
+              field: 'accountId',
+              kind: 'entity',
+              entityType: 'account',
+              options: [{ value: 'account-1', label: 'Efectivo' }],
+              allowFreeText: false,
+            },
+            answer: 'account-1',
+          }),
+          createdAt: new Date('2026-11-02T10:01:30Z'),
+        },
+        {
+          id: 'message-assistant',
+          role: 'assistant',
+          content: '¿Con qué cuenta registro el gasto?',
+          createdAt: new Date('2026-11-02T10:02:00Z'),
+        },
+      ],
+    });
+
+    await request(app.getHttpServer())
+      .get('/api/intelligence/conversations/conversation-1')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.data.messages[0].question).toBeUndefined();
+        expect(body.data.messages[1]).toMatchObject({
+          role: 'assistant',
+          question: {
+            id: 'message-question',
+            status: 'ANSWERED',
+            answer: 'account-1',
+            field: 'accountId',
+            entityType: 'account',
+            allowFreeText: false,
+            options: [{ value: 'account-1', label: 'Efectivo' }],
+          },
+        });
+        // La fila de la herramienta no se publica como mensaje visible.
+        expect(JSON.stringify(body)).not.toContain('ask-call-1');
+      });
   });
 
   it('expone el uso diario del presupuesto sin importes ni mensajes', async () => {
@@ -1298,5 +1419,29 @@ describe('Intelligence API (e2e)', () => {
       properties: Record<string, never>;
     };
     expect(sendMessage.properties.content).toBeDefined();
+    expect(sendMessage.properties.answerToQuestionId).toMatchObject({
+      type: 'string',
+      format: 'uuid',
+    });
+    const questionSchema = document.components?.schemas
+      ?.AiConversationQuestionDto as
+      { properties?: Record<string, unknown> } | undefined;
+    expect(questionSchema?.properties?.kind).toMatchObject({
+      enum: ['choice', 'text', 'amount', 'date', 'entity'],
+    });
+    expect(questionSchema?.properties?.entityType).toMatchObject({
+      enum: ['account', 'card', 'category', 'institution'],
+    });
+    expect(questionSchema?.properties?.status).toMatchObject({
+      enum: ['PENDING', 'ANSWERED'],
+    });
+    const conversationMessageSchema = document.components?.schemas
+      ?.AiConversationMessageDto as
+      { properties?: Record<string, unknown> } | undefined;
+    expect(conversationMessageSchema?.properties?.question).toBeDefined();
+    const answerSchema = document.components?.schemas
+      ?.AiConversationAnswerDto as
+      { properties?: Record<string, unknown> } | undefined;
+    expect(answerSchema?.properties?.question).toBeDefined();
   });
 });

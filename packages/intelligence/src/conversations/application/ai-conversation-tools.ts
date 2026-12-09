@@ -8,6 +8,7 @@ import {
   toolCallEffect,
   toolCallLabel,
 } from '../../capabilities/ai-tool-labels';
+import { AI_QUESTION_TOOL_ID } from './ai-question-rules';
 
 /** Llamada publicada al cliente: sin argumentos ni resultados crudos. */
 export type RedactedToolCallView = {
@@ -72,21 +73,24 @@ export function redactedToolCalls({
   calls: readonly AiToolCall[];
   results: ReadonlyMap<string, StoredToolResult>;
 }): RedactedToolCallView[] {
-  return calls.map((call) => {
-    const toolResult = results.get(call.id) ?? { ok: false };
-    return {
-      callId: call.id,
-      capabilityId: call.name,
-      effect: toolCallEffect(call.name),
-      label: toolCallLabel({
+  // La pregunta viaja en su propio `question`; no es una consulta de datos.
+  return calls
+    .filter((call) => call.name !== AI_QUESTION_TOOL_ID)
+    .map((call) => {
+      const toolResult = results.get(call.id) ?? { ok: false };
+      return {
+        callId: call.id,
         capabilityId: call.name,
-        arguments: call.arguments,
+        effect: toolCallEffect(call.name),
+        label: toolCallLabel({
+          capabilityId: call.name,
+          arguments: call.arguments,
+          ok: toolResult.ok,
+        }),
         ok: toolResult.ok,
-      }),
-      ok: toolResult.ok,
-      ...(toolResult.actionId ? { actionId: toolResult.actionId } : {}),
-    };
-  });
+        ...(toolResult.actionId ? { actionId: toolResult.actionId } : {}),
+      };
+    });
 }
 
 /**

@@ -40,6 +40,7 @@ import {
   type AiConversationAnswer,
 } from '../application/ai.orchestrator';
 import { groupByAssistantMessage } from '../application/ai-conversation-attachments';
+import { questionsByAssistantMessage } from '../application/ai-conversation-questions';
 import {
   toolCallsByAssistantMessage,
   toolResultsByCallId,
@@ -67,12 +68,14 @@ import {
   AiConversationCreatedDto,
   AiConversationDetailDto,
   AiConversationPageDto,
+  AiConversationQuestionDto,
   AiConversationSummaryDto,
   SendAiConversationMessageDto,
   CreateAiConversationDto,
   AiConversationLatestDto,
   LatestAiConversationQueryDto,
 } from './dto/ai-conversation.dto';
+import type { AiQuestionView } from '../application/ai-question-rules';
 
 /**
  * Un turno hace hasta cuatro rondas de herramientas, así que el límite global
@@ -123,6 +126,11 @@ function toConversationSummary(
   return { ...summary, messageCount: _count.messages };
 }
 
+/** Las opciones viajan como lista propia del cliente, no como la guardada. */
+function toQuestionDto(question: AiQuestionView): AiConversationQuestionDto {
+  return { ...question, options: [...question.options] };
+}
+
 function toConversationDetail({
   conversation,
   actions,
@@ -140,6 +148,7 @@ function toConversationDetail({
     messages: conversation.messages,
     results: toolResultsByCallId(conversation.messages),
   });
+  const questionGroups = questionsByAssistantMessage(conversation.messages);
   const memoryGroups = groupByAssistantMessage({
     messages: conversation.messages,
     items: memoryProposals,
@@ -151,6 +160,7 @@ function toConversationDetail({
     const turnActions = groups[index] ?? [];
     const turnToolCalls = toolGroups[index] ?? [];
     const turnMemory = memoryGroups[index]?.[0];
+    const turnQuestion = questionGroups[index];
     return [
       {
         role: message.role,
@@ -158,6 +168,7 @@ function toConversationDetail({
         createdAt: message.createdAt,
         ...(turnActions.length ? { actions: [...turnActions] } : {}),
         ...(turnToolCalls.length ? { toolCalls: [...turnToolCalls] } : {}),
+        ...(turnQuestion ? { question: toQuestionDto(turnQuestion) } : {}),
         ...(turnMemory
           ? {
               memoryProposal: {
@@ -318,7 +329,7 @@ export class AiConversationController {
   @ApiCreatedResponse({ type: AiConversationAnswerDto })
   @ApiOkResponse({
     description:
-      'Flujo text/event-stream con start, status, chunk, reset, done y error cuando stream=true',
+      'Flujo text/event-stream con start, status, tool_start, tool_end, question, chunk, reset, done y error cuando stream=true',
   })
   @ApiBadRequestResponse({ description: 'Mensaje vacío o demasiado largo' })
   @ApiNotFoundResponse({ description: 'Conversación no encontrada' })
@@ -339,6 +350,7 @@ export class AiConversationController {
       content: dto.content.trim(),
       context: dto.context,
       clientMessageId: dto.clientMessageId,
+      answerToQuestionId: dto.answerToQuestionId,
     };
     if (dto.stream === true) {
       await this.streamMessage({ input, response });

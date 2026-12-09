@@ -6,6 +6,11 @@ import {
   aiInvocationContextKey,
   readInvocationContext,
 } from './ai-invocation-context-key';
+import {
+  AI_QUESTION_TOOL_ID,
+  questionToolResult,
+  type AiQuestionPayload,
+} from './ai-question-rules';
 
 const LEGACY_CONTEXT_BATCH_SIZE = 50;
 
@@ -43,11 +48,19 @@ export type StoredConversationTurn = {
   assistant: StoredTurnMessage | null;
 };
 
-type AppendedMessage = {
+export type AppendedMessage = {
   message: AiConversationMessage;
   clientMessageId?: string;
   provider?: string;
   model?: string;
+  /** La pregunta que cierra el turno; su fila guarda el estado y la respuesta. */
+  question?: AiQuestionPayload;
+};
+
+export type StoredQuestionRow = {
+  id: string;
+  content: string;
+  sequence: number;
 };
 
 type AppendTurnInput = {
@@ -169,6 +182,7 @@ export class AiConversationStore {
         messages: {
           orderBy: { sequence: 'asc' },
           select: {
+            id: true,
             role: true,
             content: true,
             name: true,
@@ -185,6 +199,7 @@ export class AiConversationStore {
     return {
       ...conversation,
       messages: conversation.messages.map((message) => ({
+        id: message.id,
         role: message.role.toLowerCase() as AiConversationMessage['role'],
         content: message.content,
         ...(message.name ? { name: message.name } : {}),
@@ -293,13 +308,14 @@ export class AiConversationStore {
     userId,
     conversationId,
     messages,
-  }: AppendTurnInput): Promise<void> {
+  }: AppendTurnInput): Promise<{ questionId: string | null }> {
     if (messages.length === 0) {
-      return;
+      return { questionId: null };
     }
+    let questionId: string | null = null;
     await this.prisma.$transaction(async (transaction) => {
       for (const entry of messages) {
-        await transaction.aiConversationMessage.create({
+        const created = await transaction.aiConversationMessage.create({
           data: {
             userId,
             conversationId,
@@ -314,13 +330,90 @@ export class AiConversationStore {
             provider: entry.provider,
             model: entry.model,
           },
+          select: { id: true },
         });
+        if (entry.question) {
+          questionId = created.id;
+        }
       }
       await transaction.aiConversation.updateMany({
         where: { id: conversationId, userId },
         data: { updatedAt: new Date() },
       });
     });
+    return { questionId };
+  }
+
+  /** La pregunta de este turno, con el contenido que el modelo vio como resultado. */
+  findQuestion({
+    userId,
+    conversationId,
+    questionId,
+  }: {
+    userId: string;
+    conversationId: string;
+    questionId: string;
+  }): Promise<StoredQuestionRow | null> {
+    return this.prisma.aiConversationMessage.findFirst({
+      where: {
+        id: questionId,
+        userId,
+        conversationId,
+        name: AI_QUESTION_TOOL_ID,
+      },
+      select: { id: true, content: true, sequence: true },
+    });
+  }
+
+  /** Un mensaje del usuario después de la pregunta la dejó atrás. */
+  countUserMessagesAfter({
+    userId,
+    conversationId,
+    sequence,
+  }: {
+    userId: string;
+    conversationId: string;
+    sequence: number;
+  }): Promise<number> {
+    return this.prisma.aiConversationMessage.count({
+      where: {
+        userId,
+        conversationId,
+        role: 'USER',
+        sequence: { gt: sequence },
+      },
+    });
+  }
+
+  /**
+   * Marca la pregunta como respondida solo si su contenido sigue intacto: dos
+   * respuestas a la vez no se pisan y la que pierde se rechaza.
+   */
+  async markQuestionAnswered({
+    userId,
+    conversationId,
+    questionId,
+    previousContent,
+    question,
+    answer,
+  }: {
+    userId: string;
+    conversationId: string;
+    questionId: string;
+    previousContent: string;
+    question: AiQuestionPayload;
+    answer: string;
+  }): Promise<boolean> {
+    const { count } = await this.prisma.aiConversationMessage.updateMany({
+      where: {
+        id: questionId,
+        userId,
+        conversationId,
+        content: previousContent,
+      },
+      data: { content: questionToolResult({ question, answer }) },
+    });
+    return count === 1;
   }
 
   async findTurn({

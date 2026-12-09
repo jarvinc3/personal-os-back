@@ -6,7 +6,7 @@ Qué herramientas recibe el modelo lo decide `resolveToolScope` en cada turno, n
 
 El bucle admite hasta cuatro rondas de llamadas a herramientas. Un módulo apagado o una capacidad fallida se devuelve al modelo con un código tipado sanitizado; la conversación puede continuar. Una capacidad `WRITE` nunca se ejecuta dentro del turno: el turno la propone y el usuario la confirma por `POST /api/intelligence/actions/:actionId/confirm`.
 
-La respuesta se puede pedir completa o por partes. Con `stream: true`, el mismo `POST /api/intelligence/conversations/:conversationId/messages` responde `text/event-stream` con `start`, `status`, `tool_start`, `tool_end`, `chunk`, `reset`, `done` y `error`; sin `stream` conserva el JSON. Si una ronda de herramientas invalida el texto que ya se mostró, llega `reset` antes de continuar. Los trozos parciales no se guardan: solo se persiste el turno cuando termina.
+La respuesta se puede pedir completa o por partes. Con `stream: true`, el mismo `POST /api/intelligence/conversations/:conversationId/messages` responde `text/event-stream` con `start`, `status`, `tool_start`, `tool_end`, `question`, `chunk`, `reset`, `done` y `error`; sin `stream` conserva el JSON. Si una ronda de herramientas invalida el texto que ya se mostró, llega `reset` antes de continuar. Los trozos parciales no se guardan: solo se persiste el turno cuando termina.
 
 Cada llamada al modelo se mide en `ai_inferences` y su costo suma al freno diario global de 5 USD que comparten las tareas de IA; ver [inference.md](inference.md#chat-del-agente). El costo nunca se muestra al usuario.
 
@@ -21,15 +21,27 @@ El historial (`GET /api/intelligence/conversations/:conversationId` y `/latest`)
 - El plazo del turno es de 45 s y lo administra el controlador. Al vencer emite `error` con `code: TURN_TIMEOUT` y cierra la respuesta; el turno sigue en segundo plano y, si termina, su respuesta queda guardada.
 - El tope de la ruta sube a 60 s, por encima del plazo del turno, porque el interceptor general (`TimeoutInterceptor`, 5 s por defecto, 30 s en las rutas del agente del PR #490) cortaba a los 30 s y el filtro de excepciones destruía el socket con las cabeceras SSE ya enviadas. Ese era el fallo de «No se pudo completar la respuesta».
 - Mientras el turno corre, el servidor manda comentarios SSE `: keep-alive` cada 15 s. No llevan `data:` y ningún cliente los interpreta como evento.
-- Un fallo del proveedor (`429`, `402`, enfriamiento, timeout) llega como `error` con `code: PROVIDER_UNAVAILABLE`, no como socket cortado. Los demás códigos son `CONVERSATION_NOT_FOUND`, `INVALID_REQUEST` e `INTERNAL`. El detalle técnico queda en el log; el mensaje al usuario va en español.
+- Un fallo del proveedor (`429`, `402`, enfriamiento, timeout) llega como `error` con `code: PROVIDER_UNAVAILABLE`, no como socket cortado. Los demás códigos son `CONVERSATION_NOT_FOUND`, `QUESTION_UNAVAILABLE`, `INVALID_REQUEST` e `INTERNAL`. El detalle técnico queda en el log; el mensaje al usuario va en español.
 - Si el cliente corta la conexión, el turno se aborta y no se escribe nada más.
-- Reintentar con el mismo `clientMessageId` devuelve la respuesta guardada **con sus `actions`**, para que la card del agente siga en su sitio.
+- Reintentar con el mismo `clientMessageId` devuelve la respuesta guardada **con sus `actions`** y **su `question`**, para que la card y la pregunta sigan en su sitio.
 
 La forma exacta de cada evento y de los códigos para la web está en [budget-chat.md](budget-chat.md#eventos-y-códigos-de-error-del-stream).
 
 Cada envío puede llevar un `clientMessageId` (UUID). El mensaje del usuario y la respuesta final comparten esa clave por turno. Repetir el mismo id con el mismo contenido reutiliza el mensaje guardado y retoma la generación si el turno quedó a medias; si ya hay respuesta, la devuelve sin volver a llamar al modelo. Repetirlo con otro contenido responde 409. Los mensajes internos de herramientas se guardan en una sola transacción al cerrar el turno, así que un fallo no deja llamadas ni resultados sueltos.
 
 Las conversaciones y sus mensajes se guardan en `ai_conversations` y `ai_conversation_messages`. El resumen privado vive en la conversación y solo se usa para reconstruir su contexto; no crea observaciones ni conocimiento global. La API acepta contexto de invocación opcional (`route`, `view` o `sheet`, `entityRef` y `filters`) al crear la conversación o enviar un mensaje. `entityRef.type` se limita a los tipos que Finance puede resolver (`transaction`, `account`, `card`, `loan`, `budget`, `savings_goal`, `receivable`, `subscription`, `merchant`, `category`, `institution`). Las referencias se resuelven con consultas acotadas al usuario autenticado; una referencia no disponible se rechaza antes de persistir el contexto o el mensaje.
+
+### Preguntar el dato que falta (#617)
+
+Cuando falta un dato y los valores por defecto de los ajustes no lo resuelven, el agente lo pide con la herramienta incorporada `ask_user` en vez de inventarlo. La llamada lleva `prompt` (en español), `field` (el dato, en camelCase), `kind` (`choice`, `text`, `amount`, `date` o `entity`), `options` opcionales con `value` y `label`, y `allowFreeText`. El prompt del sistema le indica preguntar solo en ese caso y no repetir el dato.
+
+Con `kind: entity` el modelo no escribe las opciones: elige `entityType` (`account`, `card`, `category` o `institution`) y el back las arma con los datos del propio usuario. El registry delega en el proveedor del módulo (`listEntityOptions`), y Finance responde cuentas, tarjetas, categorías y la primera página de instituciones con `value` (el id) y `label` (el nombre). Nunca sale un número de cuenta, un saldo ni un dato ajeno; si el usuario no tiene ninguna, la herramienta le devuelve el motivo al modelo en vez de mostrar una pregunta sin opciones.
+
+La pregunta termina el turno: no hay otra llamada al modelo. El stream emite `question` con `{ questionId, prompt, field, kind, entityType?, options, allowFreeText }` antes de `done`, y `done` repite la pregunta con `status: PENDING`. El texto visible del mensaje del asistente es el `prompt`.
+
+La respuesta llega en el mensaje siguiente con `answerToQuestionId` (UUID) y el valor elegido o escrito en `content`. Antes de llamar al modelo, el back exige que la pregunta sea del propio usuario y de esa conversación (si no, 404), que siga `PENDING` (409), que no tenga un mensaje del usuario posterior (409: la pregunta quedó atrás) y que el valor sea una de las opciones cuando `allowFreeText` es `false` (400). El cierre de la pregunta es condicional al contenido guardado, así que dos respuestas a la vez no se pisan: la que pierde recibe el 409. En el stream, los tres conflictos llegan con `code: QUESTION_UNAVAILABLE` y un mensaje en español; un envío rechazado no guarda el mensaje del usuario.
+
+La pregunta se guarda en el turno como resultado de la herramienta (`ai_conversation_messages` con `name: ask_user`). Su `id` de fila es el `questionId` y el JSON guardado lleva el estado y la respuesta, así que no hace falta migración ni columna nueva. Responderla reescribe ese JSON con `status: ANSWERED` y el valor, y el modelo ve el par pregunta/respuesta como resultado de su herramienta en el turno siguiente. El historial devuelve en el mensaje del asistente un `question` con `id`, `prompt`, `field`, `kind`, `entityType?`, `options`, `allowFreeText`, `status` y `answer?`; la fila de la herramienta no se publica como mensaje. Una pregunta respondida es de solo lectura.
 
 ### Entidad resuelta al agente
 

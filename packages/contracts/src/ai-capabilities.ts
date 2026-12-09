@@ -55,6 +55,25 @@ export type AiActionHandler = (
   ctx: AiExecutionContext,
   args: JsonObject,
 ) => Promise<JsonValue>;
+/**
+ * Opciones que un módulo ofrece para una pregunta del agente: solo el valor que
+ * vuelve al elegir y su texto visible, nunca números de cuenta ni datos ajenos.
+ */
+export const AI_ENTITY_OPTION_TYPE = {
+  ACCOUNT: 'account',
+  CARD: 'card',
+  CATEGORY: 'category',
+  INSTITUTION: 'institution',
+} as const;
+export type AiEntityOptionType =
+  (typeof AI_ENTITY_OPTION_TYPE)[keyof typeof AI_ENTITY_OPTION_TYPE];
+export const AI_ENTITY_OPTION_TYPES = Object.values(AI_ENTITY_OPTION_TYPE);
+
+/** Una opción que el usuario puede tocar: el valor que vuelve y su texto. */
+export interface AiChoiceOption {
+  value: string;
+  label: string;
+}
 
 /**
  * Lo que una definición inversa necesita: lo que se propuso y lo que quedó
@@ -118,6 +137,14 @@ export interface AiCapabilityProvider {
     ctx: AiExecutionContext,
     ref: { type: string; id: string },
   ): Promise<JsonValue | null>;
+  /**
+   * Opciones del propio usuario para una pregunta. `null` significa que el
+   * proveedor no maneja ese tipo de entidad y el registry prueba el siguiente.
+   */
+  listEntityOptions?(
+    ctx: AiExecutionContext,
+    entityType: AiEntityOptionType,
+  ): Promise<readonly AiChoiceOption[] | null>;
   readContext?(ctx: AiExecutionContext): Promise<JsonObject>;
 }
 
@@ -186,4 +213,8 @@ export interface AiCapabilityRegistryPort {
     ctx: AiExecutionContext,
     ref: { type: string; id: string },
   ): Promise<JsonValue | null>;
+  listEntityOptions(
+    ctx: AiExecutionContext,
+    entityType: AiEntityOptionType,
+  ): Promise<readonly AiChoiceOption[] | null>;
 }

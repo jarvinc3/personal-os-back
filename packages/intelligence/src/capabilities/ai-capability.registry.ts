@@ -11,6 +11,8 @@ import {
   type AiCapabilityDescriptor,
   type AiCapabilityProvider,
   type AiCapabilityRegistryPort,
+  type AiChoiceOption,
+  type AiEntityOptionType,
   type AiExecutionContext,
   type JsonObject,
   type JsonValue,
@@ -282,6 +284,27 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
         const resolved = await candidate.resolveEntity(ctx, ref);
         if (resolved !== null) {
           return resolved;
+        }
+      }
+    }
+    return null;
+  }
+
+  async listEntityOptions(
+    ctx: AiExecutionContext,
+    entityType: AiEntityOptionType,
+  ): Promise<readonly AiChoiceOption[] | null> {
+    for (const provider of this.providers.values()) {
+      for (const candidate of provider) {
+        if (
+          !candidate.listEntityOptions ||
+          !(await this.isAvailable(candidate, ctx))
+        ) {
+          continue;
+        }
+        const options = await candidate.listEntityOptions(ctx, entityType);
+        if (options !== null) {
+          return options;
         }
       }
     }
