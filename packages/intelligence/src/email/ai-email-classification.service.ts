@@ -48,6 +48,7 @@ import { groundBhdClassification, isBhdEmail } from './bhd-email-grounding';
 import { groundClassificationCurrency } from './email-currency-grounding';
 import { parseBhdFixedFormat } from './bhd-email-format';
 import { groundAccountLast4FromText } from './email-account-last4-grounding';
+import { emailModelExcerpt } from './email-model-input';
 import {
   EMAIL_CLASSIFICATION_VERSIONS,
   isRecallAuditSample,
@@ -953,10 +954,10 @@ export class AiEmailClassificationService {
 
   /** El contenido que ve el modelo, recortado al máximo configurado. */
   private modelContent(message: ClassifiableMessage): string {
-    return (message.content?.sanitizedBody ?? '').slice(
-      0,
-      this.limits.maxContentChars,
-    );
+    return emailModelExcerpt({
+      body: message.content?.sanitizedBody ?? '',
+      maxChars: this.limits.maxContentChars,
+    });
   }
 
   private safeErrorDescription(error: unknown) {

@@ -74,9 +74,9 @@ describe('envSchema AI limits', () => {
     expect(parsed.AI_EMAIL_INITIAL_BUDGET).toBe(500);
     expect(parsed.AI_EMAIL_DAILY_COST_LIMIT_USD).toBe(5);
     expect(parsed.AI_EMAIL_COST_ALERT_RATIO).toBe(0.8);
-    expect(parsed.AI_EMAIL_MAX_CONTENT_CHARS).toBe(24_000);
-    expect(parsed.AI_EMAIL_MAX_SUBJECT_CHARS).toBe(1_000);
-    expect(parsed.AI_EMAIL_MAX_SENDER_CHARS).toBe(320);
+    expect(parsed.AI_EMAIL_MAX_CONTENT_CHARS).toBe(2_500);
+    expect(parsed.AI_EMAIL_MAX_SUBJECT_CHARS).toBe(300);
+    expect(parsed.AI_EMAIL_MAX_SENDER_CHARS).toBe(254);
     expect(parsed.AI_PROVIDER_RPM_GROQ).toBe(30);
     expect(parsed.AI_PROVIDER_RPM_OPENROUTER).toBe(20);
     expect(parsed.AI_DAILY_INSIGHT_QUOTA).toBe(20);

@@ -15,7 +15,7 @@ Fuente: [`packages/config/src/env.schema.ts`](../../packages/config/src/env.sche
 | `AI_EMAIL_DAILY_TOKEN_BUDGET` / `AI_EMAIL_INITIAL_BUDGET`                                 | Enteros > 0; defaults 320 000 tokens por día y 500 clasificaciones iniciales                         |
 | `AI_EMAIL_CLASSIFICATIONS_PER_MINUTE`                                                     | Entero > 0; default 20 clasificaciones por minuto y usuario                                          |
 | `AI_EMAIL_DAILY_COST_LIMIT_USD` / `AI_EMAIL_COST_ALERT_RATIO`                             | Costo > 0 y proporción 0–1; defaults 5 USD y 0.8                                                     |
-| `AI_EMAIL_MAX_CONTENT_CHARS` / `AI_EMAIL_MAX_SUBJECT_CHARS` / `AI_EMAIL_MAX_SENDER_CHARS` | Enteros > 0; defaults 24 000, 1 000 y 320                                                            |
+| `AI_EMAIL_MAX_CONTENT_CHARS` / `AI_EMAIL_MAX_SUBJECT_CHARS` / `AI_EMAIL_MAX_SENDER_CHARS` | Enteros > 0; defaults 2 500, 300 y 254                                                               |
 | `AI_EMAIL_BANK_SENDER_DOMAINS`                                                            | Dominios CSV con al menos uno; default la lista del piloto                                           |
 | `AI_DAILY_COST_BUDGET_USD`                                                                | Costo > 0; presupuesto diario de IA por usuario, default provisional 1 USD                           |
 | `AI_PROVIDER_RPM_GROQ` / `AI_PROVIDER_RPM_OPENROUTER`                                     | Enteros > 0; RPM contratado por proveedor, defaults 30 y 20                                          |
@@ -46,6 +46,8 @@ Fuente: [`packages/config/src/env.schema.ts`](../../packages/config/src/env.sche
 | `RESEND_API_KEY` / `MAIL_FROM`                                                            | Condicionales                                                                                        |
 
 **Auth:** JWT vía JWKS. No usar `SUPABASE_JWT_SECRET`.
+
+**Correo al modelo:** el techo del extracto lo pone `packages/intelligence/src/email/email-model-input.ts` (2 500, 300 y 254 caracteres) y estas variables solo pueden pedir menos. Inventario por tarea: [datos-enviados-al-modelo.md](../modules/intelligence/datos-enviados-al-modelo.md).
 
 **FCM:** la credencial se arma con `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL` y `FIREBASE_PRIVATE_KEY`; la clave acepta saltos de línea reales o `\n` literales. Si falta alguna, el canal push queda apagado y el arranque sigue; los logs solo nombran la variable faltante, nunca su valor.
 

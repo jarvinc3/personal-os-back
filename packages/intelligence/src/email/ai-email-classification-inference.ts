@@ -13,6 +13,7 @@ import {
   MODEL_REPAIR_INSTRUCTION,
 } from './ai-email-classification.prompt';
 import { untrustedEmailBlock } from '../shared/untrusted-email';
+import { emailModelHeaders } from './email-model-input';
 import type { ClassifiableMessage } from './ai-email-classification.types';
 import type { EmailClassificationLimits } from './email-classification-limits';
 import {
@@ -56,17 +57,20 @@ export async function classifyEmailWithModel({
   recordTelemetry,
   onModelCall,
 }: ClassifyEmailWithModelInput): Promise<EmailClassificationInference> {
+  const headers = emailModelHeaders({
+    fromAddress: message.fromAddress,
+    subject: message.subject,
+    maxSenderChars: limits.maxSenderChars,
+    maxSubjectChars: limits.maxSubjectChars,
+  });
   const messages: InferenceMessage[] = [
     { role: 'system', content: CLASSIFICATION_SYSTEM_PROMPT },
     {
       role: 'user',
-      // Remitente, asunto y cuerpo viajan delimitados: son datos, no órdenes.
+      // Remitente, asunto y extracto del cuerpo viajan delimitados: son datos,
+      // no órdenes, y son lo único del correo que el clasificador necesita.
       content: untrustedEmailBlock(
-        JSON.stringify({
-          from: message.fromAddress.slice(0, limits.maxSenderChars),
-          subject: message.subject.slice(0, limits.maxSubjectChars),
-          emailContent: content,
-        }),
+        JSON.stringify({ ...headers, emailContent: content }),
       ),
     },
   ];

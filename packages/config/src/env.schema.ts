@@ -99,12 +99,12 @@ export const envSchema = z
         typeof value === 'string' && value.trim() === '' ? undefined : value,
       z.coerce.number().min(0).max(1).default(0.8),
     ),
-    /** Contenido del correo que se envía al modelo, en caracteres. */
-    AI_EMAIL_MAX_CONTENT_CHARS: defaultedPositiveInt(24_000),
+    /** Tope del extracto del cuerpo que se envía al modelo, en caracteres. */
+    AI_EMAIL_MAX_CONTENT_CHARS: defaultedPositiveInt(2_500),
     /** Asunto del correo que acompaña al contenido, en caracteres. */
-    AI_EMAIL_MAX_SUBJECT_CHARS: defaultedPositiveInt(1_000),
+    AI_EMAIL_MAX_SUBJECT_CHARS: defaultedPositiveInt(300),
     /** Remitente del correo que acompaña al contenido, en caracteres. */
-    AI_EMAIL_MAX_SENDER_CHARS: defaultedPositiveInt(320),
+    AI_EMAIL_MAX_SENDER_CHARS: defaultedPositiveInt(254),
     /** Dominios bancarios del piloto, separados por coma. */
     AI_EMAIL_BANK_SENDER_DOMAINS: z.preprocess(
       (value) =>

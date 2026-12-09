@@ -32,7 +32,9 @@ tabla, un precio conservador por defecto. No guarda prompts, respuestas,
 contenido de errores ni secuencias de tokens. La clave HMAC
 deriva `DATA_ENCRYPTION_KEY` con el propósito versionado
 `personal-os:ai-inference:fingerprint:v1`; rotar la clave de cifrado rota la
-huella y no requiere conservar el texto original.
+huella y no requiere conservar el texto original. Qué datos de correo recibe
+el modelo en cada tarea y qué se guarda de la respuesta:
+[datos-enviados-al-modelo.md](../datos-enviados-al-modelo.md).
 
 Las escrituras de telemetría son best effort: un fallo se registra como warning
 sanitizado y no descarta una inferencia válida. El cron diario elimina filas
