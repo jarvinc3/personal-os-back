@@ -263,4 +263,11 @@ export class MerchantsRepository {
       targetId,
     });
   }
+
+  /** Movimientos que la fusión movería del comercio de origen al de destino. */
+  countTransactions(userId: string, merchantId: string) {
+    return this.prisma.finTransaction.count({
+      where: { userId, merchantId },
+    });
+  }
 }

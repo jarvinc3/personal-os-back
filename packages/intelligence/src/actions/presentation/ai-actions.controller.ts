@@ -162,6 +162,7 @@ export class AiActionsController {
       origin: action.origin,
       source: action.source,
       payload: action.payload,
+      preview: action.preview,
       result: action.result,
       createdAt: action.createdAt,
       executedAt: action.executedAt,

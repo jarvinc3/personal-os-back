@@ -50,6 +50,7 @@ export class AiActionsRepository {
     argumentDigest: string;
     status?: AiActionStatus;
     result?: Record<string, unknown>;
+    preview?: Record<string, unknown>;
   }) {
     return this.prisma.aiAction.create({
       data: {
@@ -62,6 +63,9 @@ export class AiActionsRepository {
         actionVersion: data.actionVersion,
         groupId: data.groupId,
         payload: data.payload as Prisma.InputJsonValue,
+        preview: data.preview
+          ? (data.preview as Prisma.InputJsonValue)
+          : undefined,
         policy: data.policy,
         policyVersion: data.policyVersion,
         argumentDigest: data.argumentDigest,
@@ -307,6 +311,56 @@ export class AiActionsRepository {
       data: {
         undoneAt: new Date(),
         undoPayload: undoPayload as Prisma.InputJsonValue,
+      },
+    });
+    if (count === 0) {
+      return null;
+    }
+    return this.findById(id, userId);
+  }
+
+  /**
+   * Reemplaza la vista previa de una propuesta que sigue pendiente, cuando lo
+   * afectado cambió entre la propuesta y la confirmación (#641).
+   */
+  async replacePreview({
+    id,
+    userId,
+    preview,
+  }: {
+    id: string;
+    userId: string;
+    preview: Record<string, unknown>;
+  }) {
+    const { count } = await this.prisma.aiAction.updateMany({
+      where: { id, userId, status: 'PENDING' },
+      data: { preview: preview as Prisma.InputJsonValue },
+    });
+    if (count === 0) {
+      return null;
+    }
+    return this.findById(id, userId);
+  }
+
+  /**
+   * Cierra una propuesta que ya no se puede aplicar, sin pasar por RUNNING.
+   * Devuelve la fila cerrada o null si otra petición la movió antes.
+   */
+  async failPending({
+    id,
+    userId,
+    error,
+  }: {
+    id: string;
+    userId: string;
+    error: string;
+  }) {
+    const { count } = await this.prisma.aiAction.updateMany({
+      where: { id, userId, status: 'PENDING' },
+      data: {
+        status: 'FAILED',
+        result: { ok: false, error },
+        executedAt: new Date(),
       },
     });
     if (count === 0) {

@@ -29,6 +29,16 @@ import { ReverseTransferUseCase } from './ledger/application/reverse-transfer.us
 import { UnconfirmTransactionUseCase } from './ledger/application/unconfirm-transaction.use-case';
 import { UpdateTransactionUseCase } from './ledger/application/update-transaction.use-case';
 import { MerchantsService } from './merchants/application/merchants.service';
+import type { MerchantMergeImpact } from './merchants/application/merchants.service';
+import { WriteOffReceivableUseCase } from './planning/application/write-off-receivable.use-case';
+import { MergeTransactionUseCase } from './ledger/application/merge-transaction.use-case';
+import { DeletionImpactService } from './shared/application/deletion-impact.service';
+import { DeletionLifecycleService } from './shared/application/deletion-lifecycle.service';
+import { RecycleBinService } from './shared/application/recycle-bin.service';
+import type { DeletionEntity } from './shared/domain/deletion-snapshot';
+import type { DeletionImpact } from './shared/domain/deletion-impact';
+import type { DeletionImpactKind } from './shared/domain/deletion-impact';
+import type { PendingDeletion } from './shared/domain/recycle-bin';
 import { AllocateToGoalUseCase } from './planning/application/allocate-to-goal.use-case';
 import type { LoanPrepaymentCommand } from './planning/application/apply-loan-prepayment.use-case';
 import { ApplyLoanPrepaymentUseCase } from './planning/application/apply-loan-prepayment.use-case';
@@ -61,6 +71,7 @@ import type {
 } from './recurring/presentation/dto/list-recurring-query.dto';
 import { WipeFinanceUserDataUseCase } from './shared/application/wipe-finance-user-data.use-case';
 import { CardStatementsService } from './statements/application/card-statements.service';
+import { StatementImportsService } from './statements/application/statement-imports.service';
 import { SubscriptionsService } from './subscriptions/application/subscriptions.service';
 import type { SubscriptionBreakdown } from './subscriptions/presentation/dto/subscription-breakdown-query.dto';
 import type { UpcomingSubscriptionsQueryDto } from './subscriptions/presentation/dto/upcoming-subscriptions-query.dto';
@@ -92,6 +103,7 @@ export class FinanceFacade {
     private readonly weeklySummaryReport: WeeklySummaryService,
     private readonly balanceSheetReport: BalanceSheetService,
     private readonly statements: CardStatementsService,
+    private readonly statementImports: StatementImportsService,
     private readonly linkTx: LinkTransactionUseCase,
     private readonly unlinkTx: UnlinkTransactionUseCase,
     private readonly wipeFinance: WipeFinanceUserDataUseCase,
@@ -102,6 +114,11 @@ export class FinanceFacade {
     private readonly recurring: RecurringService,
     private readonly subscriptions: SubscriptionsService,
     private readonly reconciliations: ReconciliationsService,
+    private readonly recycleBin: RecycleBinService,
+    private readonly deletionImpact: DeletionImpactService,
+    private readonly deletionLifecycle: DeletionLifecycleService,
+    private readonly mergeTransactionTx: MergeTransactionUseCase,
+    private readonly writeOffReceivableTx: WriteOffReceivableUseCase,
   ) {}
   getBaseCurrency(userId: string) {
     return this.resolveBaseCurrency.execute(userId);
@@ -507,5 +524,97 @@ export class FinanceFacade {
     },
   ) {
     return this.wipeFinance.wipeBranches(userId, branchIds, options);
+  }
+
+  /** Lo que hay en la papelera: archivados y borrados pendientes. */
+  getRecycleBin(userId: string, query: CursorQueryDto) {
+    return this.recycleBin.get(userId, query);
+  }
+
+  /** Las entradas de la papelera que siguen pendientes, en una sola lectura. */
+  pendingDeletions(
+    userId: string,
+    refs: readonly { kind: DeletionEntity; id: string }[],
+  ): Promise<ReadonlyMap<string, PendingDeletion>> {
+    return this.recycleBin.pendingDeletions(userId, refs);
+  }
+
+  /** Lo que un borrado se llevaría hoy, con las mismas reglas que el `DELETE`. */
+  describeDeletion(
+    userId: string,
+    ref: { kind: DeletionImpactKind; id: string },
+  ): Promise<DeletionImpact | null> {
+    return this.deletionImpact.describe({ userId, kind: ref.kind, id: ref.id });
+  }
+
+  /** El mismo borrado de la ruta REST, con su cascada y sus validaciones. */
+  deleteEntity(userId: string, ref: { kind: DeletionEntity; id: string }) {
+    return this.deletionLifecycle.delete({
+      userId,
+      kind: ref.kind,
+      id: ref.id,
+    });
+  }
+
+  /** El mismo `POST .../restore` de la ruta REST. */
+  restoreEntity(userId: string, ref: { kind: DeletionEntity; id: string }) {
+    return this.deletionLifecycle.restore({
+      userId,
+      kind: ref.kind,
+      id: ref.id,
+      now: new Date(),
+    });
+  }
+
+  /** Borra el posible duplicado y conserva el movimiento que queda. */
+  mergeTransaction(userId: string, duplicateId: string, intoId: string) {
+    return this.mergeTransactionTx.execute(userId, duplicateId, intoId);
+  }
+
+  /** Mueve los movimientos de un comercio a otro y borra el de origen. */
+  mergeMerchants(userId: string, id: string, targetId: string) {
+    return this.merchants.merge(userId, id, targetId);
+  }
+
+  merchantMergeImpact(
+    userId: string,
+    sourceId: string,
+    targetId: string,
+  ): Promise<MerchantMergeImpact | null> {
+    return this.merchants.mergeImpact(userId, sourceId, targetId);
+  }
+
+  cancelSubscription(userId: string, id: string) {
+    return this.subscriptions.cancel(userId, id);
+  }
+
+  /** Perdona la deuda de un cobro incobrable; no mueve dinero. */
+  writeOffReceivable(
+    userId: string,
+    receivableId: string,
+    command: { amount?: number; reason?: string },
+  ) {
+    return this.writeOffReceivableTx.execute({
+      userId,
+      receivableId,
+      command,
+      now: new Date(),
+    });
+  }
+
+  getStatementImport(userId: string, importId: string) {
+    return this.statementImports.getImport(userId, importId);
+  }
+
+  applyStatementImport(
+    userId: string,
+    importId: string,
+    options: { adjust: boolean },
+  ) {
+    return this.statementImports.apply({
+      userId,
+      importId,
+      adjust: options.adjust,
+    });
   }
 }

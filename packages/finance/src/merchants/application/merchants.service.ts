@@ -23,6 +23,15 @@ import type {
 
 export type { ResolveMerchantInput, ResolvedMerchant };
 
+/** Lo que la fusión de dos comercios mueve, sin aplicarla. */
+export type MerchantMergeImpact = {
+  sourceId: string;
+  sourceName: string;
+  targetId: string;
+  targetName: string;
+  movements: number;
+};
+
 @Injectable()
 export class MerchantsService {
   private readonly duplicateFinder: MerchantDuplicates;
@@ -125,6 +134,32 @@ export class MerchantsService {
 
   merge(userId: string, id: string, targetId: string): Promise<MerchantView> {
     return this.writes.merge(userId, id, targetId);
+  }
+
+  /**
+   * Lo que la fusión movería: los dos comercios y cuántos movimientos pasan al
+   * que queda. Es la misma lectura al proponer y al confirmar.
+   */
+  async mergeImpact(
+    userId: string,
+    sourceId: string,
+    targetId: string,
+  ): Promise<MerchantMergeImpact | null> {
+    const [source, target, movements] = await Promise.all([
+      this.repo.findMerchantById(userId, sourceId),
+      this.repo.findMerchantById(userId, targetId),
+      this.repo.countTransactions(userId, sourceId),
+    ]);
+    if (!source || !target) {
+      return null;
+    }
+    return {
+      sourceId,
+      sourceName: source.name,
+      targetId,
+      targetName: target.name,
+      movements,
+    };
   }
 
   uploadLogo(

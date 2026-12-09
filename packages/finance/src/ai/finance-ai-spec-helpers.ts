@@ -17,6 +17,9 @@ export const MERCHANT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 export const OTHER_MERCHANT_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 export const PATTERN_ID = 'pattern-1';
 export const INSTITUTION_ID = 'institution-1';
+export const STATEMENT_IMPORT_ID = '3f3f3f3f-3f3f-4f3f-8f3f-3f3f3f3f3f3f';
+export const STATEMENT_LINE_ID = '4f4f4f4f-4f4f-4f4f-8f4f-4f4f4f4f4f4f';
+export const OTHER_STATEMENT_LINE_ID = '5f5f5f5f-5f5f-4f5f-8f5f-5f5f5f5f5f5f';
 export const UNKNOWN_ID = '99999999-9999-4999-8999-999999999999';
 
 /** Un movimiento mapeado por la fachada, con lo mínimo que leen las vistas. */
@@ -375,6 +378,92 @@ export function fakeBalanceSheet(
  * Fachada doble para las pruebas de capacidades de Finanzas: cada método es un
  * espía y los datos por defecto son una cuenta, una tarjeta y una categoría.
  */
+/** Lo que un borrado de la cuenta Ahorro se llevaría, para la vista previa. */
+export function fakeDeletionImpact(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    kind: 'account',
+    id: ACCOUNT_ID,
+    name: 'Ahorro',
+    counts: {
+      accounts: 0,
+      cards: 2,
+      loans: 0,
+      transactions: 142,
+      installments: 0,
+    },
+    samples: [
+      { label: 'Súper', detail: 'DOP 450.00 · 2026-12-05' },
+      { label: 'Farmacia', detail: 'DOP 120.00 · 2026-12-04' },
+    ],
+    ...overrides,
+  };
+}
+
+/** Una importación de estado de cuenta analizada, lista para aplicar. */
+export function fakeStatementImport(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: STATEMENT_IMPORT_ID,
+    status: 'READY',
+    error: null,
+    failureReason: null,
+    target: {
+      kind: 'CARD',
+      id: CARD_ID,
+      name: 'Visa Oro',
+      currency: 'DOP',
+    },
+    header: {
+      currency: 'DOP',
+      periodStart: '2026-11-01',
+      periodEnd: '2026-11-30',
+      dueDate: '2026-12-15',
+      previousBalance: '0.00',
+      closingBalance: '1200.00',
+      minimumPayment: '200.00',
+    },
+    period: { from: '2026-11-01', to: '2026-11-30' },
+    counts: { lines: 2, matched: 1, missing: 1, extra: 0 },
+    lines: [
+      {
+        id: STATEMENT_LINE_ID,
+        date: '2026-11-05',
+        description: 'Súper Nacional',
+        amount: '450.00',
+        currency: 'DOP',
+        type: 'DEBIT',
+        reference: null,
+        decision: 'CREATE',
+        categoryId: null,
+        categoryName: null,
+        transactionId: null,
+      },
+      {
+        id: OTHER_STATEMENT_LINE_ID,
+        date: '2026-11-06',
+        description: 'Pago recibido',
+        amount: '300.00',
+        currency: 'DOP',
+        type: 'CREDIT',
+        reference: null,
+        decision: 'MATCH',
+        categoryId: null,
+        categoryName: null,
+        transactionId: TRANSACTION_ID,
+      },
+    ],
+    extra: [],
+    difference: '1200.00',
+    adjustment: null,
+    createdAt: '2026-12-01T12:00:00.000Z',
+    appliedAt: null,
+    ...overrides,
+  };
+}
+
 export function createFakeFacade() {
   return {
     getBaseCurrency: jest.fn().mockResolvedValue('DOP'),
@@ -759,6 +848,70 @@ export function createFakeFacade() {
       label: 'Cuota 6: Banco Uno',
     }),
     unlinkTransaction: jest.fn().mockResolvedValue({ success: true }),
+    getRecycleBin: jest.fn().mockResolvedValue({
+      archived: [],
+      items: [
+        {
+          type: 'account',
+          id: ACCOUNT_ID,
+          label: 'Ahorro',
+          logoUrl: null,
+          deletedAt: '2026-12-08T12:00:00.000Z',
+          sizeBytes: 2048,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    pendingDeletions: jest.fn().mockResolvedValue(
+      new Map([
+        [
+          `account:${ACCOUNT_ID}`,
+          {
+            type: 'account',
+            id: ACCOUNT_ID,
+            deletedAt: '2026-12-08T12:00:00.000Z',
+            sizeBytes: 2048,
+          },
+        ],
+      ]),
+    ),
+    describeDeletion: jest.fn().mockResolvedValue(fakeDeletionImpact()),
+    deleteEntity: jest.fn().mockResolvedValue({ success: true }),
+    restoreEntity: jest.fn().mockResolvedValue({ success: true }),
+    mergeTransaction: jest.fn().mockResolvedValue({ success: true }),
+    previewReconciliation: jest.fn().mockResolvedValue({
+      accountId: ACCOUNT_ID,
+      cardId: null,
+      currency: 'DOP',
+      name: 'Ahorro',
+      appBalance: '1000.00',
+      realBalance: '1200.00',
+      difference: '-200.00',
+      suggestedAdjustments: [{ kind: 'COMISION', amount: '-200.00' }],
+    }),
+    createReconciliation: jest.fn().mockResolvedValue({
+      id: 'reconciliation-1',
+      currency: 'DOP',
+      difference: '-200.00',
+      adjustments: [],
+    }),
+    mergeMerchants: jest.fn().mockResolvedValue(fakeMerchant()),
+    merchantMergeImpact: jest.fn().mockResolvedValue({
+      sourceId: MERCHANT_ID,
+      sourceName: 'Super Nacional',
+      targetId: OTHER_MERCHANT_ID,
+      targetName: 'Super Nacional SA',
+      movements: 12,
+    }),
+    cancelSubscription: jest
+      .fn()
+      .mockResolvedValue(fakeSubscription({ status: 'CANCELLED' })),
+    writeOffReceivable: jest.fn().mockResolvedValue(undefined),
+    getStatementImport: jest.fn().mockResolvedValue(fakeStatementImport()),
+    applyStatementImport: jest
+      .fn()
+      .mockResolvedValue(fakeStatementImport({ status: 'APPLIED' })),
   };
 }
 

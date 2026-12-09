@@ -7,6 +7,7 @@ export type {
   SampleImportManifest,
   SampleManifestItem,
 } from './email/email-sample-import.service';
+export { AiKnowledgeAiCapabilities } from './knowledge/ai-knowledge-ai-capabilities';
 export { AiActionsRepository } from './actions/infrastructure/ai-actions.repository';
 export { AiActionSourceRepository } from './actions/infrastructure/ai-action-source.repository';
 export { AiActionsService } from './actions/application/ai-actions.service';

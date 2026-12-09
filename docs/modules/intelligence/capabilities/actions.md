@@ -23,9 +23,24 @@ Cada fila de `ai_actions` guarda lo necesario para auditar la acción y, más ad
 | `cancelled_at`    | Al reclamar la cancelación (`PENDING → CANCELLED`).                                              |
 | `undone_at`       | Al deshacerla, con `POST /api/intelligence/actions/:actionId/undo`.                              |
 | `undo_payload`    | Datos para deshacer, redactados; nunca secretos ni datos innecesarios.                           |
+| `preview`         | Lo que la acción va a afectar, calculado al proponerla y recalculado al confirmar (#641).        |
 | `redacted_at`     | Al resumir la acción pasados 12 meses; desde ahí ya no guarda el antes ni el después.            |
 
 Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con `conversation_id` en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. `GET /api/intelligence/actions/:actionId` publica `conversationId`, `actionVersion`, `groupId`, `confirmedAt`, `cancelledAt`, `undoneAt`, el texto legible `title`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`; `undo_payload` no se publica.
+
+## Vista previa de lo afectado (#641)
+
+Las acciones masivas o destructivas declaran `preview` en su definición: una función que recibe los argumentos ya validados y devuelve `{ summary, total, examples, warnings }`, con el `summary` en español, el total de registros y hasta diez ejemplos. El `preview` es opcional; una acción que no lo declara se comporta como antes.
+
+| Momento   | Qué pasa                                                                                                                                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Proponer  | `AiActionsService` calcula la vista previa con el registro ya validado, la guarda en `ai_actions.preview` y la publica en la acción. Si no se puede calcular, la propuesta se registra `FAILED` con el código del rechazo y no llega al usuario. |
+| Confirmar | Antes de reclamar la fila, el back la recalcula. Si la firma cambió, no se aplica: la fila sigue `PENDING` con la vista previa nueva y la confirmación responde `PREVIEW_CHANGED`. Si ya no se puede calcular, la fila se cierra `FAILED`.       |
+| Historial | `GET /api/intelligence/actions/:actionId` publica `preview` (o `null` cuando la acción no la declara). La lista sigue redactada y no la incluye.                                                                                                 |
+
+El modelo recibe la vista previa en el resultado de su llamada (`preview` con `summary`, `total`, `examples` y `warnings`), así que puede decir qué va a cambiar antes de que el usuario confirme. La firma se compara con el mismo JSON canónico que el resto de la acción, en `ai-action-preview.ts`.
+
+El lote 5 de Finanzas (#641) aplica todo esto: las quince escrituras y las dos lecturas de la papelera y la conciliación lo declaran, y `ai_knowledge_delete` también. Vaciar los datos de la cuenta y resetear el corpus del correo no se declaran: no hay capacidad que los ejecute.
 
 ## Niveles de confirmación y ajustes de IA
 
@@ -46,6 +61,8 @@ El lote 1 de Finanzas (#637) aplica la tabla así: registrar un gasto o ingreso,
 El lote 4 (#640) trae las acciones de la cuenta: perfil, inicio de semana, interruptor y ajustes de módulo y preferencias de notificaciones son `USER_PREFERENCE` y declaran su inversa; marcar notificaciones como leídas también, y se deshace devolviendo a no leídas las que la acción marcó. Cambiar la moneda base de Finanzas es reversible pero declara `ALWAYS` en lugar de la preferencia del usuario, porque mueve todos los totales del módulo (decisión de Jarvin del 9 dic 2026).
 
 El lote 3 de Finanzas (#639) agrega dos casos con `undoOffered: false`, porque deshacer no devuelve el estado anterior: descartar las alertas de suscripciones —vuelven a generarse con el próximo cobro— y crear un comercio, que hoy no se puede borrar. Las dos siguen `ai.confirmBeforeActions` y el historial las publica sin botón. Pausar y reanudar una suscripción se deshacen la una con la otra y descartar un duplicado de comercio se deshace con el `DELETE` de la misma ruta.
+
+El lote 5 de Finanzas (#641) declara `ALWAYS` en todas sus escrituras, también en las reversibles: borrar una entidad de la papelera, restaurarla, desvincular un movimiento, y las diez irreversibles (reversar, fusionar, aplicar un estado de cuenta, cancelar una suscripción, castigar un cobro y conciliar). `ai_knowledge_delete` también es `ALWAYS` porque borra los datos de IA del dueño.
 
 El lote 2 de Finanzas (#638) sigue la misma tabla: crear o editar una meta de ahorro, apartar o retirar dinero y unir un movimiento con su cuota, cobro o meta son `USER_PREFERENCE` y declaran su inversa; pagar la próxima cuota, prepagar capital y registrar el pago de un cobro son `ALWAYS`, no declaran inversa y el historial los marca como no deshacibles. El pago de un cobro es irreversible por decisión de Jarvin del 9 dic 2026. Unir un movimiento a un cobro aplica un efecto parecido a un pago, pero el reporte de paridad lo clasifica reversible porque `DELETE /transactions/:id/link` lo deshace; si el owner prefiere confirmación obligatoria, se cambia su nivel en la definición.
 

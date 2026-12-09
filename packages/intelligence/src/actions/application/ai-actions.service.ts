@@ -14,7 +14,9 @@ import {
   AI_ACTION_POLICY_VERSION,
   AI_CAPABILITY_REGISTRY,
   AiCapabilityError,
+  type AiActionOutcome,
   type AiActionPolicy,
+  type AiActionPreview,
   type AiActionUndoBlock,
   type AiActionUndoCheckItem,
   type AiActionUndoInput,
@@ -30,6 +32,7 @@ import { randomUUID } from 'node:crypto';
 import { AiActionsRepository } from '../infrastructure/ai-actions.repository';
 import { isJsonObject } from '../../capabilities/ai-capability-definition';
 import { aiActionArgumentDigest } from './ai-action-argument-digest';
+import { aiActionPreviewDigest, storedPreview } from './ai-action-preview';
 import type { AiActionListQuery } from './ai-action-list';
 import { AI_ACTION_ORIGIN_TYPE } from './ai-action-origin';
 import type { AiActionEmailSource } from './ai-action-source';
@@ -64,11 +67,22 @@ type UndoBatchRequest = {
   items: readonly AiActionUndoCheckItem[];
 };
 
-function undoContext(userId: string): AiExecutionContext {
+/** Contexto interno para una lectura del módulo sin turno: deshacer y vista previa. */
+function capabilityContext(userId: string): AiExecutionContext {
   return {
     userId,
     invocationId: randomUUID(),
     correlationId: 'action-undo',
+  };
+}
+
+/** La vista previa tal como se guarda: el mismo objeto que verá el cliente. */
+function previewForStorage(preview: AiActionPreview): JsonObject {
+  return {
+    summary: preview.summary,
+    total: preview.total,
+    examples: preview.examples.map((example) => ({ ...example })),
+    warnings: [...preview.warnings],
   };
 }
 
@@ -129,16 +143,7 @@ export type AiActionGroupStep = {
 };
 
 export type AiActionResult = {
-  outcome:
-    | 'PENDING_CONFIRMATION'
-    | 'EXECUTED'
-    | 'ALREADY_EXECUTED'
-    | 'ALREADY_CLAIMED'
-    | 'FORBIDDEN'
-    | 'FAILED'
-    | 'CANCELLED'
-    | 'UNDONE'
-    | 'ALREADY_UNDONE';
+  outcome: AiActionOutcome;
   action: StoredAiAction;
 };
 
@@ -334,6 +339,30 @@ export class AiActionsService {
       return { outcome: 'FORBIDDEN', action };
     }
 
+    let preview: AiActionPreview | null;
+    try {
+      preview = await this.capabilities.preview(ctx, capability.id, payload);
+    } catch (error) {
+      const action = await this.actions.create({
+        originType: origin.type,
+        originReference: origin.reference,
+        conversationId: origin.conversationId,
+        userId: ctx.userId,
+        actionType: capability.id,
+        targetModule: capability.moduleSlug,
+        actionVersion: capability.version,
+        groupId,
+        payload,
+        policy: decision,
+        policyVersion: AI_ACTION_POLICY_VERSION,
+        argumentDigest,
+        status: 'FAILED',
+        result: { ok: false, error: this.errorCode(error) },
+      });
+      await this.cancelPendingStepsOfGroup(action);
+      return { outcome: 'FAILED', action };
+    }
+
     const action = await this.actions.create({
       originType: origin.type,
       originReference: origin.reference,
@@ -344,6 +373,7 @@ export class AiActionsService {
       actionVersion: capability.version,
       groupId,
       payload,
+      preview: preview ? previewForStorage(preview) : undefined,
       policy: decision,
       policyVersion: AI_ACTION_POLICY_VERSION,
       argumentDigest,
@@ -465,6 +495,10 @@ export class AiActionsService {
     if (action.policy !== 'CONFIRM_REQUIRED') {
       throw new ConflictException('La acción no requiere confirmación');
     }
+    const refreshed = await this.refreshPreviewIfChanged(userId, action);
+    if (refreshed) {
+      return refreshed;
+    }
     const claimed = await this.actions.claimForExecution(actionId, userId);
     if (!claimed) {
       const latest = await this.actions.findById(actionId, userId);
@@ -535,6 +569,64 @@ export class AiActionsService {
     return this.outcomeView(userId, await this.undoApplied(userId, actionId));
   }
 
+  /**
+   * Recalcula lo que la acción va a afectar justo antes de aplicarla. Si cambió
+   * desde que el usuario la vio, no se aplica: la propuesta queda pendiente con
+   * la vista previa nueva y el cliente avisa. Devuelve `null` cuando nada cambió.
+   */
+  private async refreshPreviewIfChanged(
+    userId: string,
+    action: StoredAiAction,
+  ): Promise<AiActionResult | null> {
+    const payload = isJsonObject(action.payload) ? action.payload : {};
+    let current: AiActionPreview | null;
+    try {
+      current = await this.capabilities.preview(
+        capabilityContext(userId),
+        action.actionType,
+        payload,
+      );
+    } catch (error) {
+      return this.failPending(action, this.errorCode(error));
+    }
+    if (!current) {
+      return null;
+    }
+    const previous = storedPreview(action.preview);
+    if (
+      previous &&
+      aiActionPreviewDigest(previous) === aiActionPreviewDigest(current)
+    ) {
+      return null;
+    }
+    const updated = await this.actions.replacePreview({
+      id: action.id,
+      userId,
+      preview: previewForStorage(current),
+    });
+    if (!updated) {
+      throw new ConflictException(`La acción está ${action.status}`);
+    }
+    return { outcome: 'PREVIEW_CHANGED', action: updated };
+  }
+
+  /** Una propuesta que ya no se puede aplicar no queda colgada: se cierra. */
+  private async failPending(
+    action: StoredAiAction,
+    code: string,
+  ): Promise<AiActionResult> {
+    const failed = await this.actions.failPending({
+      id: action.id,
+      userId: action.userId,
+      error: code,
+    });
+    if (!failed) {
+      throw new ConflictException(`La acción está ${action.status}`);
+    }
+    await this.cancelPendingStepsOfGroup(failed);
+    return { outcome: 'FAILED', action: failed };
+  }
+
   private async undoApplied(
     userId: string,
     actionId: string,
@@ -551,7 +643,7 @@ export class AiActionsService {
       throw actionNotUndoable(assessment);
     }
     const undone = await this.capabilities.undo(
-      undoContext(userId),
+      capabilityContext(userId),
       descriptor.id,
       actionUndoInput(action),
     );
@@ -667,7 +759,7 @@ export class AiActionsService {
   }: UndoBatchRequest): Promise<ReadonlyMap<string, AiActionUndoBlock | null>> {
     try {
       return await this.capabilities.undoCheckBatch(
-        undoContext(userId),
+        capabilityContext(userId),
         capabilityId,
         items,
       );

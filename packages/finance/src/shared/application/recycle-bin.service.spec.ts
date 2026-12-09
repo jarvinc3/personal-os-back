@@ -33,6 +33,7 @@ describe('RecycleBinService', () => {
   const listArchivedLoans = jest.fn();
   const listInstitutionLogos = jest.fn();
   const listPendingPage = jest.fn();
+  const listPendingFor = jest.fn();
 
   const repo = {
     listArchivedInstitutions,
@@ -41,7 +42,10 @@ describe('RecycleBinService', () => {
     listArchivedLoans,
     listInstitutionLogos,
   } as unknown as RecycleBinRepository;
-  const journal = { listPendingPage } as unknown as DeletionJournalRepository;
+  const journal = {
+    listPendingPage,
+    listPendingFor,
+  } as unknown as DeletionJournalRepository;
   const service = new RecycleBinService(repo, journal, logoServiceMock());
 
   beforeEach(() => {
@@ -51,6 +55,7 @@ describe('RecycleBinService', () => {
     listArchivedLoans.mockResolvedValue([]);
     listInstitutionLogos.mockResolvedValue([]);
     listPendingPage.mockResolvedValue([]);
+    listPendingFor.mockResolvedValue([]);
   });
 
   it('resolves the institution logo for institutions and their accounts', async () => {
@@ -163,5 +168,42 @@ describe('RecycleBinService', () => {
 
     expect(listInstitutionLogos).toHaveBeenCalledWith('user-1', ['inst-1']);
     expect(view.items[0].logoUrl).toBe('logos/popular.png');
+  });
+
+  it('answer the pending deletions of a page in one read', async () => {
+    listPendingFor.mockResolvedValue([
+      {
+        entityType: 'account',
+        entityId: 'account-1',
+        sizeBytes: 120,
+        deletedAt: new Date('2026-12-08T12:00:00.000Z'),
+      },
+      {
+        entityType: 'account',
+        entityId: 'account-1',
+        sizeBytes: 120,
+        deletedAt: new Date('2026-12-08T12:00:00.000Z'),
+      },
+    ]);
+
+    const pending = await service.pendingDeletions('user-1', [
+      { kind: 'account', id: 'account-1' },
+    ]);
+
+    expect(pending.get('account:account-1')).toEqual({
+      type: 'account',
+      id: 'account-1',
+      deletedAt: '2026-12-08T12:00:00.000Z',
+      sizeBytes: 120,
+    });
+    expect(pending.size).toBe(1);
+  });
+
+  it('leaves the page without pending deletions when nothing is in the trash', async () => {
+    const pending = await service.pendingDeletions('user-1', [
+      { kind: 'transaction', id: 'transaction-1' },
+    ]);
+
+    expect(pending.size).toBe(0);
   });
 });

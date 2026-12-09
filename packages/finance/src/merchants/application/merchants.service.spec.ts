@@ -1111,3 +1111,46 @@ describe('MerchantsService logo', () => {
     expect(logos.resolveUrl).toHaveBeenCalledWith(expect.anything());
   });
 });
+
+describe('MerchantsService.mergeImpact', () => {
+  it('reads both merchants and how many movements the merge moves', async () => {
+    const findMerchantById = jest
+      .fn()
+      .mockResolvedValueOnce(merchantRow({ name: 'Uber' }))
+      .mockResolvedValueOnce(
+        merchantRow({ id: 'merchant-2', name: 'Uber Trip' }),
+      );
+    const countTransactions = jest.fn().mockResolvedValue(12);
+    const { service } = build({ findMerchantById, countTransactions });
+
+    const impact = await service.mergeImpact(
+      'user-1',
+      'merchant-1',
+      'merchant-2',
+    );
+
+    expect(impact).toEqual({
+      sourceId: 'merchant-1',
+      sourceName: 'Uber',
+      targetId: 'merchant-2',
+      targetName: 'Uber Trip',
+      movements: 12,
+    });
+    expect(countTransactions).toHaveBeenCalledWith('user-1', 'merchant-1');
+  });
+
+  it("responds null when one of the merchants is not the user's", async () => {
+    const findMerchantById = jest
+      .fn()
+      .mockResolvedValueOnce(merchantRow())
+      .mockResolvedValueOnce(null);
+    const { service } = build({
+      findMerchantById,
+      countTransactions: jest.fn().mockResolvedValue(0),
+    });
+
+    await expect(
+      service.mergeImpact('user-1', 'merchant-1', 'merchant-2'),
+    ).resolves.toBeNull();
+  });
+});

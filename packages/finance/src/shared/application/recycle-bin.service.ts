@@ -9,6 +9,8 @@ import {
   deletedAccountInstitutionId,
   deletedEntryLabel,
   deletedInstitutionLogo,
+  recycleBinEntryKey,
+  type PendingDeletion,
   type RecycleBinView,
   type StoredLogoRow,
 } from '../domain/recycle-bin';
@@ -92,6 +94,31 @@ export class RecycleBinService {
       nextCursor: page.nextCursor,
       hasMore: page.hasMore,
     };
+  }
+
+  /**
+   * Las entradas pendientes de estas referencias, para que el historial de
+   * acciones sepa si su deshacer sigue en pie sin una consulta por fila.
+   */
+  async pendingDeletions(
+    userId: string,
+    refs: readonly { kind: DeletionEntity; id: string }[],
+  ): Promise<ReadonlyMap<string, PendingDeletion>> {
+    const rows = await this.journal.listPendingFor(userId, refs);
+    const pending = new Map<string, PendingDeletion>();
+    for (const row of rows) {
+      const type = row.entityType as DeletionEntity;
+      const key = recycleBinEntryKey(type, row.entityId);
+      if (!pending.has(key)) {
+        pending.set(key, {
+          type,
+          id: row.entityId,
+          deletedAt: row.deletedAt.toISOString(),
+          sizeBytes: row.sizeBytes,
+        });
+      }
+    }
+    return pending;
   }
 
   private async listDeletedAccountLogos(

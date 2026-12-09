@@ -50,6 +50,11 @@ export interface AiCapabilityDefinition {
   undoCheck?: AiActionUndoCheck;
   /** La misma comprobación para una página de acciones de esta capacidad. */
   undoCheckBatch?: AiActionUndoCheckBatch;
+  /**
+   * Lo que la acción va a afectar, para las acciones masivas o destructivas.
+   * Se calcula al proponer y se recalcula al confirmar.
+   */
+  preview?: AiActionPreviewHandler;
 }
 
 /** Si una escritura aplicada puede volver al valor que tenía. */
@@ -70,6 +75,37 @@ export type AiActionHandler = (
   ctx: AiExecutionContext,
   args: JsonObject,
 ) => Promise<JsonValue>;
+
+/** Tope de ejemplos de una vista previa: más es una lista que nadie lee. */
+export const AI_ACTION_PREVIEW_EXAMPLE_LIMIT = 10;
+
+/** Un registro que la acción va a tocar, con su texto ya armado. */
+export type AiActionPreviewExample = {
+  label: string;
+  detail?: string;
+};
+
+/**
+ * Lo que una acción masiva o destructiva va a afectar, calculado por el back
+ * antes de proponerla. La confirmación del usuario es sobre esta vista previa:
+ * al confirmar se recalcula y, si cambió, la acción no se aplica.
+ */
+export type AiActionPreview = {
+  /** Qué se toca, en una línea y en español. */
+  summary: string;
+  /** Cuántos registros afecta en total. */
+  total: number;
+  /** Los primeros registros afectados, hasta diez. */
+  examples: readonly AiActionPreviewExample[];
+  /** Avisos que el usuario debe leer antes de confirmar. */
+  warnings: readonly string[];
+};
+
+/** Calcula lo que la acción tocaría hoy; el registry valida la forma. */
+export type AiActionPreviewHandler = (
+  ctx: AiExecutionContext,
+  args: JsonObject,
+) => Promise<AiActionPreview>;
 /**
  * Opciones que un módulo ofrece para una pregunta del agente: solo el valor que
  * vuelve al elegir y su texto visible, nunca números de cuenta ni datos ajenos.
@@ -184,7 +220,12 @@ export interface AiCapabilityProvider {
 
 export type AiCapabilityDescriptor = Omit<
   AiCapabilityDefinition,
-  'validateInput' | 'validateOutput' | 'handler' | 'undo' | 'undoCheck'
+  | 'validateInput'
+  | 'validateOutput'
+  | 'handler'
+  | 'undo'
+  | 'undoCheck'
+  | 'preview'
 > & {
   /** La definición declara cómo deshacerla; lo irreversible queda en `false`. */
   undoable: boolean;
@@ -220,7 +261,34 @@ export type AiDomainErrorCode =
   | 'NOTIFICATION_BATCH_TOO_LARGE'
   | 'TRANSACTION_LINKED'
   | 'TRANSACTION_LINK_INVALID'
-  | 'TRANSACTION_LINK_TARGET_NOT_FOUND';
+  | 'TRANSACTION_LINK_TARGET_NOT_FOUND'
+  | 'TRANSACTION_NOT_LINKED'
+  | 'TRANSACTION_NOT_REVERSIBLE'
+  | 'TRANSACTION_NOT_DELETABLE'
+  | 'TRANSFER_NOT_REVERSIBLE'
+  | 'MERCHANT_MERGE_INVALID'
+  | 'TRANSACTION_MERGE_INVALID'
+  | 'INSTITUTION_NOT_FOUND'
+  | 'DELETION_TARGET_NOT_FOUND'
+  | 'DELETION_TARGET_NOT_IN_TRASH'
+  | 'RECONCILIATION_TARGET_NOT_FOUND'
+  | 'STATEMENT_IMPORT_NOT_FOUND'
+  | 'STATEMENT_IMPORT_NOT_APPLICABLE'
+  | 'RECEIVABLE_WRITE_OFF_INVALID'
+  | 'KNOWLEDGE_DELETE_FAILED';
+
+/** Lo que devuelve una propuesta y su confirmación, cancelación o deshacer. */
+export type AiActionOutcome =
+  | 'PENDING_CONFIRMATION'
+  | 'PREVIEW_CHANGED'
+  | 'EXECUTED'
+  | 'ALREADY_EXECUTED'
+  | 'ALREADY_CLAIMED'
+  | 'FORBIDDEN'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'UNDONE'
+  | 'ALREADY_UNDONE';
 
 export type AiCapabilityErrorCode =
   | 'CAPABILITY_CONFLICT'
@@ -233,6 +301,7 @@ export type AiCapabilityErrorCode =
   | 'CAPABILITY_INVALID_DEFINITION'
   | 'CAPABILITY_MUTATION_POLICY_REQUIRED'
   | 'CAPABILITY_UNDO_NOT_DECLARED'
+  | 'CAPABILITY_INVALID_PREVIEW'
   | AiDomainErrorCode;
 
 export class AiCapabilityError extends Error {
@@ -276,6 +345,15 @@ export interface AiCapabilityRegistryPort {
     capabilityId: string,
     input: AiActionUndoInput,
   ): Promise<AiActionUndoResult>;
+  /**
+   * Lo que la acción tocaría con estos argumentos. `null` cuando la definición
+   * no declara vista previa.
+   */
+  preview(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    args: JsonObject,
+  ): Promise<AiActionPreview | null>;
   readContext(ctx: AiExecutionContext, moduleSlug: string): Promise<JsonObject>;
   resolveEntity?(
     ctx: AiExecutionContext,

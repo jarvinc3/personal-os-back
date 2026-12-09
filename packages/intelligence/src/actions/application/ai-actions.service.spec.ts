@@ -17,6 +17,7 @@ type MemoryAction = {
   originType: string;
   originReference: string | null;
   payload: Record<string, unknown>;
+  preview: Record<string, unknown> | null;
   policy: 'AUTO_ALLOWED' | 'CONFIRM_REQUIRED' | 'FORBIDDEN';
   policyVersion: string;
   argumentDigest: string;
@@ -55,6 +56,7 @@ function setup(
         originType: (input.originType as string | undefined) ?? 'AGENT',
         originReference: input.originReference as string,
         payload: input.payload as Record<string, unknown>,
+        preview: (input.preview as Record<string, unknown> | undefined) ?? null,
         policy: input.policy as MemoryAction['policy'],
         policyVersion: input.policyVersion as string,
         argumentDigest: input.argumentDigest as string,
@@ -153,6 +155,53 @@ function setup(
         return { count: 1 };
       },
     ),
+    replacePreview: jest.fn(
+      async ({
+        id: actionId,
+        userId,
+        preview,
+      }: {
+        id: string;
+        userId: string;
+        preview: Record<string, unknown>;
+      }) => {
+        await Promise.resolve();
+        const action = rows.get(actionId);
+        if (
+          !action ||
+          action.userId !== userId ||
+          action.status !== 'PENDING'
+        ) {
+          return null;
+        }
+        action.preview = preview;
+        return action;
+      },
+    ),
+    failPending: jest.fn(
+      async ({
+        id: actionId,
+        userId,
+        error,
+      }: {
+        id: string;
+        userId: string;
+        error: string;
+      }) => {
+        await Promise.resolve();
+        const action = rows.get(actionId);
+        if (
+          !action ||
+          action.userId !== userId ||
+          action.status !== 'PENDING'
+        ) {
+          return null;
+        }
+        action.status = 'FAILED';
+        action.result = { ok: false, error };
+        return action;
+      },
+    ),
     markUndone: jest.fn(
       async ({
         id: actionId,
@@ -212,6 +261,7 @@ function setup(
         ) => new Map(items.map((item) => [item.actionId, null] as const)),
       ),
     undo: jest.fn().mockResolvedValue({ undone: { budgetId: 'budget-1' } }),
+    preview: jest.fn().mockResolvedValue(null),
     readContext: jest.fn(),
     listEntityOptions: jest.fn().mockResolvedValue(null),
   };
@@ -1107,5 +1157,143 @@ describe('AiActionsService: pasos entre módulos', () => {
     expect(undone.outcome).toBe('UNDONE');
     expect(rows.get(results[1].action.id)?.status).toBe('SUCCESS');
     expect(rows.get(results[1].action.id)?.undoneAt).toBeNull();
+  });
+
+  it('guarda la vista previa de lo que la acción va a afectar', async () => {
+    const { service, capabilities, ctx, descriptor } = setup(
+      'CONFIRM_REQUIRED',
+      { confirmation: 'ALWAYS' },
+    );
+    capabilities.preview.mockResolvedValue({
+      summary: 'Se borra la cuenta Ahorro',
+      total: 3,
+      examples: [{ label: 'Ahorro' }],
+      warnings: ['No se puede deshacer.'],
+    });
+
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: ORIGIN,
+    });
+
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(proposal.action.preview).toEqual({
+      summary: 'Se borra la cuenta Ahorro',
+      total: 3,
+      examples: [{ label: 'Ahorro' }],
+      warnings: ['No se puede deshacer.'],
+    });
+  });
+
+  it('no aplica una propuesta cuya vista previa cambió y la vuelve a proponer', async () => {
+    const { service, capabilities, ctx, descriptor, rows } = setup(
+      'CONFIRM_REQUIRED',
+      { confirmation: 'ALWAYS' },
+    );
+    capabilities.preview.mockResolvedValue({
+      summary: 'Se borra la cuenta Ahorro',
+      total: 1,
+      examples: [{ label: 'Ahorro' }],
+      warnings: [],
+    });
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: ORIGIN,
+    });
+
+    capabilities.preview.mockResolvedValue({
+      summary: 'Se borra la cuenta Ahorro',
+      total: 4,
+      examples: [{ label: 'Ahorro' }],
+      warnings: [],
+    });
+    const confirmed = await service.confirm(ctx.userId, proposal.action.id);
+
+    expect(confirmed.outcome).toBe('PREVIEW_CHANGED');
+    expect(capabilities.execute.mock.calls).toHaveLength(0);
+    expect(rows.get(proposal.action.id)?.status).toBe('PENDING');
+    expect(rows.get(proposal.action.id)?.preview).toMatchObject({ total: 4 });
+  });
+
+  it('aplica la propuesta confirmada cuando la vista previa no cambió', async () => {
+    const { service, capabilities, ctx, descriptor } = setup(
+      'CONFIRM_REQUIRED',
+      { confirmation: 'ALWAYS' },
+    );
+    capabilities.preview.mockResolvedValue({
+      summary: 'Se borra la cuenta Ahorro',
+      total: 1,
+      examples: [{ label: 'Ahorro' }],
+      warnings: [],
+    });
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: ORIGIN,
+    });
+
+    const confirmed = await service.confirm(ctx.userId, proposal.action.id);
+
+    expect(confirmed.outcome).toBe('EXECUTED');
+    expect(capabilities.execute.mock.calls).toHaveLength(1);
+  });
+
+  it('cierra la propuesta como fallida si la vista previa ya no se puede calcular', async () => {
+    const { service, capabilities, ctx, descriptor, rows } = setup(
+      'CONFIRM_REQUIRED',
+      { confirmation: 'ALWAYS' },
+    );
+    capabilities.preview.mockResolvedValue({
+      summary: 'Se borra la cuenta Ahorro',
+      total: 1,
+      examples: [],
+      warnings: [],
+    });
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: ORIGIN,
+    });
+
+    capabilities.preview.mockRejectedValue(
+      new AiCapabilityError('ACCOUNT_OR_CARD_NOT_FOUND', 'not found'),
+    );
+    const confirmed = await service.confirm(ctx.userId, proposal.action.id);
+
+    expect(confirmed.outcome).toBe('FAILED');
+    expect(rows.get(proposal.action.id)?.result).toEqual({
+      ok: false,
+      error: 'ACCOUNT_OR_CARD_NOT_FOUND',
+    });
+    expect(capabilities.execute.mock.calls).toHaveLength(0);
+  });
+
+  it('no propone una acción cuya vista previa no se puede calcular', async () => {
+    const { service, capabilities, ctx, descriptor } = setup(
+      'CONFIRM_REQUIRED',
+      { confirmation: 'ALWAYS' },
+    );
+    capabilities.preview.mockRejectedValue(
+      new AiCapabilityError('ACCOUNT_OR_CARD_NOT_FOUND', 'not found'),
+    );
+
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: ORIGIN,
+    });
+
+    expect(proposal.outcome).toBe('FAILED');
+    expect(proposal.action.result).toEqual({
+      ok: false,
+      error: 'ACCOUNT_OR_CARD_NOT_FOUND',
+    });
   });
 });

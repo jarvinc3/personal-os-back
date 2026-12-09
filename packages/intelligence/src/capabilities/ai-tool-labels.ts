@@ -128,6 +128,19 @@ function movementKind(value: unknown): string {
  * de arquitectura compara este registro con el de capacidades: una capacidad
  * sin etiqueta rompe la suite.
  */
+/** La etiqueta de un borrado: dice qué entidad se fue a la papelera. */
+function deletionLabel(subject: string, applied: string): ToolLabelBuilder {
+  return {
+    effect: 'WRITE',
+    subject: () => subject,
+    summary: 'Borrar',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `${applied}: ${name}` : applied;
+    },
+  };
+}
+
 const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
   finance_monthly_summary: {
     effect: 'READ',
@@ -619,6 +632,120 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
         ? `Notificaciones leídas: ${updated}`
         : 'Notificaciones leídas';
     },
+  },
+  finance_account_delete: deletionLabel('la cuenta', 'Cuenta borrada'),
+  finance_card_delete: deletionLabel('la tarjeta', 'Tarjeta borrada'),
+  finance_institution_delete: deletionLabel(
+    'la institución',
+    'Institución borrada',
+  ),
+  finance_loan_delete: deletionLabel('el préstamo', 'Préstamo borrado'),
+  finance_transaction_delete: deletionLabel(
+    'el movimiento',
+    'Movimiento borrado',
+  ),
+  finance_recycle_bin_list: {
+    effect: 'READ',
+    subject: () => 'la papelera',
+    summary: 'Papelera',
+    applied: () => 'Papelera',
+  },
+  finance_recycle_bin_restore: {
+    effect: 'WRITE',
+    subject: () => 'el registro de la papelera',
+    summary: 'Restaurar',
+    applied: (_payload, appliedResult) => {
+      const label = categoryName(appliedResult?.label);
+      return label ? `Restaurado ${label}` : 'Restaurado desde la papelera';
+    },
+  },
+  finance_transaction_reverse: {
+    effect: 'WRITE',
+    subject: () => 'la reversión del movimiento',
+    summary: 'Reversión',
+    applied: () => 'Movimiento reversado',
+  },
+  finance_transfer_reverse: {
+    effect: 'WRITE',
+    subject: () => 'la reversión de la transferencia',
+    summary: 'Reversión',
+    applied: () => 'Transferencia reversada',
+  },
+  finance_transaction_merge: {
+    effect: 'WRITE',
+    subject: () => 'la unión de los movimientos',
+    summary: 'Unir duplicados',
+    applied: () => 'Duplicado unido',
+  },
+  finance_transaction_unlink: {
+    effect: 'WRITE',
+    subject: () => 'el vínculo del movimiento',
+    summary: 'Desvincular',
+    applied: (_payload, appliedResult) => {
+      const label = categoryName(appliedResult?.label);
+      return label
+        ? `Movimiento desvinculado de ${label}`
+        : 'Movimiento desvinculado';
+    },
+  },
+  finance_statement_import_apply: {
+    effect: 'WRITE',
+    subject: () => 'el estado de cuenta',
+    summary: 'Estado de cuenta',
+    applied: (_payload, appliedResult) => {
+      const created = appliedResult?.created;
+      return typeof created === 'number'
+        ? `Estado de cuenta aplicado: ${created} movimientos`
+        : 'Estado de cuenta aplicado';
+    },
+  },
+  finance_merchant_merge: {
+    effect: 'WRITE',
+    subject: () => 'la fusión de comercios',
+    summary: 'Fusionar comercios',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.targetName);
+      return name ? `Comercios fusionados en ${name}` : 'Comercios fusionados';
+    },
+  },
+  finance_subscription_cancel: {
+    effect: 'WRITE',
+    subject: () => 'la cancelación',
+    summary: 'Cancelar suscripción',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `Suscripción ${name} cancelada` : 'Suscripción cancelada';
+    },
+  },
+  finance_receivable_write_off: {
+    effect: 'WRITE',
+    subject: () => 'el castigo del cobro',
+    summary: 'Castigar cobro',
+    applied: (_payload, appliedResult) => {
+      const amount = moneyLabel(appliedResult?.writtenOffAmount);
+      return amount ? `Cobro castigado: ${amount}` : 'Cobro castigado';
+    },
+  },
+  finance_reconciliation_preview: {
+    effect: 'READ',
+    subject: () => 'la conciliación',
+    summary: 'Conciliación',
+    applied: () => 'Conciliación',
+  },
+  finance_reconciliation_apply: {
+    effect: 'WRITE',
+    subject: () => 'la conciliación',
+    summary: 'Conciliar',
+    applied: (_payload, appliedResult) => {
+      const difference = moneyLabel(appliedResult?.difference);
+      return difference ? `Conciliado: ${difference}` : 'Conciliado';
+    },
+  },
+  ai_knowledge_delete: {
+    effect: 'WRITE',
+    subject: () => 'tus datos de IA',
+    summary: 'Datos de IA',
+    applied: () => 'Datos de IA borrados',
   },
 };
 

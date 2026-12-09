@@ -20,8 +20,10 @@ El registry también delega la lectura de contexto al proveedor del módulo y la
 | Presupuesto de IA agotado                      | Solo lecturas; sin `request_write_tools` ni `remember_user_data`                 |
 | Módulo inactivo, inexistente o sin capacidades | Se lee como chat general                                                         |
 | Capacidades de la cuenta                       | Siempre disponibles; sus escrituras se piden igual que las de un módulo          |
+| Módulo `ai` activo                             | `ai_knowledge_delete`, la única acción del agente sobre sus propios datos        |
 
 - **El alcance de la cuenta** (`ACCOUNT_SCOPE_MODULE_SLUG`) es para las capacidades que no pertenecen a un módulo de features: el perfil, el inicio de semana, los módulos y las notificaciones. No tienen fila en `modules`, así que ningún interruptor las apaga; se comportan como un módulo siempre activo y sus escrituras se conceden con `request_write_tools({ moduleSlug: "account" })`. Detalle en [herramientas de la cuenta](../../users/capabilities/agent.md).
+- **El módulo `ai`** es el de Inteligencia: hoy solo declara `ai_knowledge_delete`, que borra los datos de IA del dueño con confirmación obligatoria. Su interruptor es el de `modules` y la capacidad responde `CAPABILITY_UNAVAILABLE` cuando está apagado. Vaciar los datos de la cuenta y resetear el correo no se declaran (#641).
 - **El módulo de la vista** es el primer segmento de `route` (`/finance/planes` → `finance`). Solo cuenta si está activo en `user_modules` y si hay capacidades registradas para él; una vista como `/settings` o `/home` es chat general.
 - **Módulo activo** significa una fila de `user_modules` con `isEnabled: true`, la misma regla que usa el proveedor de Finanzas para decir si está disponible. Un usuario sin la fila no tiene el módulo activo.
 - **`request_write_tools({ moduleSlug })`** es una herramienta incorporada del chat general: carga las escrituras de un módulo activo para la siguiente iteración del turno, dentro del tope de cuatro llamadas al modelo por mensaje. Una negativa llega al modelo con un motivo en español y no suma herramientas: `MODULE_REQUIRED`, `MODULE_NOT_FOUND`, `MODULE_NOT_ACTIVE` o `MODULE_WITHOUT_WRITE_TOOLS`.
@@ -33,6 +35,8 @@ El registry también delega la lectura de contexto al proveedor del módulo y la
 - **El contexto se rearma** con el módulo recién cargado, para que el modelo vea también sus datos cortos (mes actual, moneda base) y no tenga que leerlos aparte.
 - **Sin perfil disponible** (el orquestador no recibe `UsersService`) no se filtra por módulo y las escrituras se siguen pidiendo. En la aplicación real `UsersModule` es global, así que ese caso solo aparece en pruebas.
 - La llamada a `request_write_tools` emite sus propios eventos `tool_start` y `tool_end`, y queda en el historial como cualquier otra herramienta; ese resultado es el que se lee en los mensajes siguientes.
+
+Una capacidad puede declarar además una vista previa de lo que va a afectar ([acciones](actions.md#vista-previa-de-lo-afectado-641)); el registry la valida y el servicio de acciones la guarda con la propuesta.
 
 Las herramientas incorporadas de la conversación (`remember_user_data`, `request_write_tools` y `ask_user`) no son capacidades de módulo: las suma el orquestador y no pasan por el registry. `ask_user` se suma siempre, porque preguntar un dato no escribe nada; con el presupuesto de IA agotado el chat sigue pudiendo preguntar y recibir respuestas, aunque no proponga escrituras.
 

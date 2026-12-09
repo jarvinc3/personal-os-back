@@ -2,10 +2,12 @@ import {
   AiCapabilityError,
   defineAiAction,
   type AiActionHandler,
+  type AiActionPreview,
   type AiActionUndoCheck,
   type AiActionUndoHandler,
   type AiActionUndoInput,
   type AiCapabilityDefinition,
+  type AiExecutionContext,
   type JsonObject,
 } from '@personal-os/contracts';
 import { z } from 'zod';
@@ -15,6 +17,11 @@ import {
   ALWAYS_CONFIRM,
   REVERSIBLE_WRITE_CONFIRMATION,
 } from './finance-ai-confirmation';
+import {
+  financePreview,
+  IRREVERSIBLE_WARNING,
+  previewMoney,
+} from './finance-ai-preview';
 import {
   findSubscription,
   requireOwnedSubscription,
@@ -433,4 +440,83 @@ export function subscriptionResumeUndoCheck({
   facade: FinanceFacade;
 }): AiActionUndoCheck {
   return subscriptionUndoCheck({ facade, expectedStatus: ACTIVE });
+}
+
+/** Cancela una suscripción: deja de contar como gasto activo y no se reanuda. */
+export function subscriptionCancelDefinition({
+  facade,
+}: {
+  facade: FinanceFacade;
+}): AiCapabilityDefinition {
+  return defineAiAction({
+    id: 'finance_subscription_cancel',
+    moduleSlug: 'finance',
+    title: 'Cancelar una suscripción',
+    version: 1,
+    description:
+      'Cancela una suscripción y deja de contarla como gasto activo. No es lo mismo que pausarla: una cancelada no se reanuda. No se puede deshacer, así que siempre pide confirmación.',
+    input: financeActionInput(TARGET_INPUT),
+    outputSchema: {
+      type: 'object',
+      properties: { ...SUBSCRIPTION_RESULT_PROPERTIES },
+      required: Object.keys(SUBSCRIPTION_RESULT_PROPERTIES),
+      additionalProperties: false,
+    },
+    effect: 'WRITE',
+    actionPolicy: 'CONFIRM_REQUIRED',
+    reversibility: 'IRREVERSIBLE',
+    confirmation: ALWAYS_CONFIRM,
+    handler: (ctx, args) => executeSubscriptionCancel({ facade, ctx, args }),
+    preview: (ctx, args) => previewSubscriptionCancel({ facade, ctx, args }),
+  });
+}
+
+async function executeSubscriptionCancel({
+  facade,
+  ctx,
+  args,
+}: {
+  facade: FinanceFacade;
+  ctx: AiExecutionContext;
+  args: unknown;
+}): Promise<JsonObject> {
+  const input = TARGET_INPUT.parse(args);
+  const subscription = await requireOwnedSubscription({
+    facade,
+    userId: ctx.userId,
+    subscriptionId: input.subscriptionId,
+  });
+  const cancelled = await facade.cancelSubscription(
+    ctx.userId,
+    subscription.id,
+  );
+  return subscriptionResult(cancelled);
+}
+
+async function previewSubscriptionCancel({
+  facade,
+  ctx,
+  args,
+}: {
+  facade: FinanceFacade;
+  ctx: AiExecutionContext;
+  args: unknown;
+}): Promise<AiActionPreview> {
+  const input = TARGET_INPUT.parse(args);
+  const subscription = await requireOwnedSubscription({
+    facade,
+    userId: ctx.userId,
+    subscriptionId: input.subscriptionId,
+  });
+  return financePreview({
+    summary: `Se cancela la suscripción ${subscription.name}: deja de contar como gasto y no se puede reanudar`,
+    total: 1,
+    examples: [
+      {
+        label: subscription.name,
+        detail: `${previewMoney(subscription.amount, subscription.currency)} al mes`,
+      },
+    ],
+    warnings: [IRREVERSIBLE_WARNING],
+  });
 }

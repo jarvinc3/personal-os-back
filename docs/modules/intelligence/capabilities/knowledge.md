@@ -25,6 +25,8 @@ Promover una fila GLOBAL reclasifica el historial del ADMIN que promueve con la 
 - `scripts/seed-knowledge-dev.ts` y `scripts/seed-qa-user-dev.ts`: verifican en DEV que la evidencia produce los estados y que un rebuild conserva las filas sin contadores en cero.
 - `test/intelligence.e2e-spec.ts`: JWT, aislamiento de rutas, confirmación de borrado y acceso ADMIN.
 
+**Desde el agente:** `ai_knowledge_delete` (módulo `ai`) borra los datos de IA del dueño con confirmación obligatoria y ofrece exportar antes; la exportación es opcional y el borrado sigue igual si el usuario la salta. Conserva la fila de su propia acción: es el registro de la operación y, sin ella, el borrado se llevaría su rastro. Vaciar los datos de la cuenta y resetear el corpus del correo quedan fuera del agente (decisión de Jarvin del 9 dic 2026, #641). Detalle en [acciones](actions.md#vista-previa-de-lo-afectado-641).
+
 Contrato HTTP: [http.md](../contracts/http.md#ai-4-knowledge).
 
 ## Datos de QA en DEV

@@ -2,6 +2,30 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.127.0] - 2026-12-09
+
+### Agregado
+
+- El agente ejecuta acciones masivas o destructivas solo tras mostrar qué afectan y confirmarlas: lote 5, el último, de la paridad de #619 (#641). Finanzas suma diecisiete capacidades declaradas con `defineAiAction` y el módulo `ai` una más, cada una con título en español, reversibilidad, nivel de confirmación y vista previa:
+  - Borrados que van a la papelera: `finance_account_delete`, `finance_card_delete`, `finance_institution_delete`, `finance_loan_delete` y `finance_transaction_delete`. Llaman al mismo `DELETE` de la ruta REST, con su cascada y sus validaciones, y se deshacen restaurando.
+  - Papelera: `finance_recycle_bin_list` (lectura) y `finance_recycle_bin_restore`, que cubre los diez tipos del diario de borrados y se deshace borrando otra vez.
+  - Reversiones y fusiones irreversibles: `finance_transaction_reverse`, `finance_transfer_reverse`, `finance_transaction_merge`, `finance_statement_import_apply`, `finance_merchant_merge`, `finance_subscription_cancel`, `finance_receivable_write_off` y `finance_reconciliation_apply`, más la lectura `finance_reconciliation_preview`.
+  - Desvincular un movimiento: `finance_transaction_unlink`, con la inversa en `finance_transaction_link` y sin botón de deshacer en el historial.
+  - Borrar el conocimiento de IA: `ai_knowledge_delete`, del módulo `ai`, con la oferta de exportar antes y sin bloquear el borrado si el usuario la salta.
+- **Vista previa de lo afectado (#641):** una acción puede declarar `preview` y el back la calcula al proponer, con un `summary` en español, el `total` de registros y hasta diez ejemplos. Se guarda en la columna nueva `ai_actions.preview`, se publica en el detalle y en el resultado de la herramienta, y se recalcula al confirmar: si lo afectado cambió, la acción no se aplica, la propuesta sigue pendiente con los números nuevos y la confirmación responde `PREVIEW_CHANGED`.
+- **Todo el lote 5 confirma siempre:** las quince escrituras declaran `ALWAYS`, también las reversibles, así que quedan pendientes aunque `ai.confirmBeforeActions` sea `false` (decisión de Jarvin del 9 dic 2026).
+- `DeletionImpactService` cuenta lo que un borrado se lleva antes de borrarlo y `DeletionLifecycleService` despacha al `delete` y al `restore` de cada dominio. `FinanceFacade` expone `getRecycleBin`, `pendingDeletions`, `describeDeletion`, `deleteEntity`, `restoreEntity`, `mergeTransaction`, `mergeMerchants`, `merchantMergeImpact`, `cancelSubscription`, `writeOffReceivable`, `getStatementImport` y `applyStatementImport`.
+- Códigos de dominio nuevos: `TRANSACTION_NOT_LINKED`, `TRANSACTION_NOT_REVERSIBLE`, `TRANSFER_NOT_REVERSIBLE`, `MERCHANT_MERGE_INVALID`, `TRANSACTION_MERGE_INVALID`, `INSTITUTION_NOT_FOUND`, `DELETION_TARGET_NOT_FOUND`, `DELETION_TARGET_NOT_IN_TRASH`, `RECONCILIATION_TARGET_NOT_FOUND`, `STATEMENT_IMPORT_NOT_FOUND`, `STATEMENT_IMPORT_NOT_APPLICABLE`, `RECEIVABLE_WRITE_OFF_INVALID`, `KNOWLEDGE_DELETE_FAILED` y `CAPABILITY_INVALID_PREVIEW`.
+- Pruebas: tabla de niveles que comprueba que ninguna acción del lote se aplica sin confirmación, ni con `confirmBeforeActions: false`; la vista previa de cada acción con su total y sus ejemplos acotados; el recálculo al confirmar y la propuesta que se vuelve a plantear cuando lo afectado cambió; borrar y restaurar con la papelera; la oferta de exportar antes de borrar el conocimiento; paridad de cada capacidad con su ruta REST y la misma entrada inválida por las dos vías, aislamiento entre usuarios, y una prueba que falla si aparece una capacidad de vaciar datos o resetear el correo.
+
+### Documentado
+
+- `docs/modules/intelligence/capabilities/tool-parity.md`: el lote 5 queda implementado con su capacidad declarada por fila, y vaciar los datos de la cuenta y resetear el correo figuran como fuera del agente.
+- `docs/modules/finance/contracts/finance-tools.md`: el contrato del lote 5, con entradas, salidas, la vista previa y lo que cada borrado se lleva.
+- `docs/modules/intelligence/capabilities/actions.md`: la vista previa de lo afectado, `PREVIEW_CHANGED` y el nivel `ALWAYS` del lote 5.
+- `docs/modules/intelligence/capabilities/tools.md` y `datos-enviados-al-modelo.md`: el módulo `ai` en el alcance de herramientas y lo que la vista previa manda al modelo.
+- `docs/modules/intelligence/capabilities/knowledge.md`: el borrado de datos de IA desde el agente.
+
 ## [0.126.0] - 2026-12-09
 
 ### Agregado

@@ -15,5 +15,10 @@ function canonicalJson(value: unknown): string {
 }
 
 export function aiActionArgumentDigest(value: JsonObject): string {
+  return digestOf(value);
+}
+
+/** El mismo hash para cualquier valor JSON: el canonicalizador ya ordena. */
+export function digestOf(value: unknown): string {
   return createHash('sha256').update(canonicalJson(value)).digest('hex');
 }

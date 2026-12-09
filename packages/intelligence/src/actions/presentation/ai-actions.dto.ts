@@ -27,6 +27,7 @@ const ACTION_STATUSES = [
 
 const ACTION_OUTCOMES = [
   'PENDING_CONFIRMATION',
+  'PREVIEW_CHANGED',
   'EXECUTED',
   'ALREADY_EXECUTED',
   'ALREADY_CLAIMED',
@@ -115,6 +116,39 @@ export class AiActionEmailSourceDto {
   link!: string | null;
 }
 
+export class AiActionPreviewExampleDto {
+  @ApiProperty({ description: 'Texto del registro afectado' })
+  label!: string;
+
+  @ApiPropertyOptional({
+    description: 'El dato que lo acompaña: monto, cuenta o fecha',
+  })
+  detail?: string;
+}
+
+export class AiActionPreviewDto {
+  @ApiProperty({
+    description: 'Qué se va a tocar, en una línea y en español',
+    example: 'Se borra la cuenta Ahorro y sus 142 movimientos',
+  })
+  summary!: string;
+
+  @ApiProperty({ description: 'Cuántos registros afecta en total' })
+  total!: number;
+
+  @ApiProperty({
+    type: () => [AiActionPreviewExampleDto],
+    description: 'Los primeros registros afectados, hasta diez',
+  })
+  examples!: readonly AiActionPreviewExampleDto[];
+
+  @ApiProperty({
+    type: [String],
+    description: 'Avisos que el usuario debe leer antes de confirmar',
+  })
+  warnings!: readonly string[];
+}
+
 export class AiActionDto {
   @ApiProperty()
   id!: string;
@@ -158,6 +192,14 @@ export class AiActionDto {
 
   @ApiProperty({ type: 'object', additionalProperties: true })
   payload!: Record<string, unknown>;
+
+  @ApiProperty({
+    type: () => AiActionPreviewDto,
+    nullable: true,
+    description:
+      'Lo que la acción va a afectar, calculado al proponerla y recalculado al confirmar; `null` si la acción no declara vista previa',
+  })
+  preview!: AiActionPreviewDto | null;
 
   @ApiProperty({ type: 'object', additionalProperties: true, nullable: true })
   result!: Record<string, unknown> | null;
@@ -301,6 +343,7 @@ export class AiActionResultDto {
   @ApiProperty({
     enum: [
       'PENDING_CONFIRMATION',
+      'PREVIEW_CHANGED',
       'EXECUTED',
       'ALREADY_EXECUTED',
       'ALREADY_CLAIMED',

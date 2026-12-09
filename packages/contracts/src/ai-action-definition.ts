@@ -1,13 +1,17 @@
 import { AiCapabilityError } from './ai-capabilities';
-import type {
-  AiActionConfirmation,
-  AiActionHandler,
-  AiActionReversibility,
-  AiActionUndoCheck,
-  AiActionUndoCheckBatch,
-  AiActionUndoHandler,
-  AiCapabilityDefinition,
-  AiExecutionContext,
+import {
+  AI_ACTION_PREVIEW_EXAMPLE_LIMIT,
+  type AiActionConfirmation,
+  type AiActionHandler,
+  type AiActionPreview,
+  type AiActionPreviewExample,
+  type AiActionPreviewHandler,
+  type AiActionReversibility,
+  type AiActionUndoCheck,
+  type AiActionUndoCheckBatch,
+  type AiActionUndoHandler,
+  type AiCapabilityDefinition,
+  type AiExecutionContext,
 } from './ai-capabilities';
 import type { AiActionPolicy } from './ai-conversation';
 import type { JsonObject, JsonValue } from './primitives';
@@ -50,6 +54,8 @@ export type AiActionSpec = {
   undoCheck?: AiActionUndoCheck;
   /** La misma comprobación para una página; solo cambia cuántas lecturas hace. */
   undoCheckBatch?: AiActionUndoCheckBatch;
+  /** Lo que la acción va a afectar; obligatorio en las acciones masivas. */
+  preview?: AiActionPreviewHandler;
 };
 
 /**
@@ -72,6 +78,73 @@ export function defineAiAction(spec: AiActionSpec): AiCapabilityDefinition {
  * Ejecuta una capacidad declarada por su id, con la misma validación que el
  * registry: el proveedor la usa para quien llame al proveedor directamente.
  */
+/**
+ * Lee una vista previa y rechaza la que no publica el total, los ejemplos
+ * acotados o un aviso legible. El registro la usa al proponer: una vista previa
+ * mal armada no llega al usuario.
+ */
+export function readAiActionPreview(value: unknown): AiActionPreview {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new AiCapabilityError(
+      'CAPABILITY_INVALID_PREVIEW',
+      'The action preview must be an object',
+      {},
+    );
+  }
+  const preview = value as Record<string, unknown>;
+  return {
+    summary: textOrFail(preview.summary, 'summary'),
+    total: totalOrFail(preview.total),
+    examples: readExamples(preview.examples),
+    warnings: readTextList(preview.warnings),
+  };
+}
+
+function invalidPreview(field: string): AiCapabilityError {
+  return new AiCapabilityError(
+    'CAPABILITY_INVALID_PREVIEW',
+    `The action preview has an invalid ${field}`,
+    { field },
+  );
+}
+
+function textOrFail(value: unknown, field: string): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw invalidPreview(field);
+  }
+  return value.trim();
+}
+
+function totalOrFail(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw invalidPreview('total');
+  }
+  return value;
+}
+
+function readExamples(value: unknown): readonly AiActionPreviewExample[] {
+  if (!Array.isArray(value) || value.length > AI_ACTION_PREVIEW_EXAMPLE_LIMIT) {
+    throw invalidPreview('examples');
+  }
+  return value.map((entry: unknown) => {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw invalidPreview('examples');
+    }
+    const example = entry as Record<string, unknown>;
+    const label = textOrFail(example.label, 'examples');
+    return example.detail === undefined
+      ? { label }
+      : { label, detail: textOrFail(example.detail, 'examples') };
+  });
+}
+
+function readTextList(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) {
+    throw invalidPreview('warnings');
+  }
+  return value.map((entry: unknown) => textOrFail(entry, 'warnings'));
+}
+
 export async function executeDeclaredCapability({
   definitions,
   ctx,

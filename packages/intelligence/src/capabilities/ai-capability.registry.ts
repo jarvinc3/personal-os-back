@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import {
   AI_ACTION_POLICY_VERSION,
   AiCapabilityError,
+  readAiActionPreview,
+  type AiActionPreview,
   type AiActionUndoBlock,
   type AiActionUndoCheck,
   type AiActionUndoCheckBatch,
@@ -250,6 +252,45 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
       );
     }
     return { undo, undoCheck, undoCheckBatch };
+  }
+
+  /**
+   * Lo que la acción tocaría hoy, con el esquema ya validado. Una definición
+   * sin vista previa responde `null`; una que la declara y no cumple la forma
+   * del contrato se rechaza aquí y no llega al usuario.
+   */
+  async preview(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    args: JsonObject,
+  ): Promise<AiActionPreview | null> {
+    const registered = this.capabilities.get(capabilityId);
+    if (!registered) {
+      throw new AiCapabilityError(
+        'CAPABILITY_NOT_FOUND',
+        `Capability ${capabilityId} is not registered`,
+        { capabilityId },
+      );
+    }
+    const handler = registered.definition.preview;
+    if (!handler) {
+      return null;
+    }
+    await this.assertAvailable(registered.provider, ctx);
+    try {
+      return readAiActionPreview(
+        await handler(ctx, this.validateInput(capabilityId, args)),
+      );
+    } catch (error) {
+      if (error instanceof AiCapabilityError) {
+        throw error;
+      }
+      throw new AiCapabilityError(
+        'CAPABILITY_EXECUTION_FAILED',
+        `Preview for ${capabilityId} failed: ${errorMessage(error)}`,
+        { capabilityId },
+      );
+    }
   }
 
   async readContext(

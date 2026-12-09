@@ -10,6 +10,7 @@ import type {
 } from '@personal-os/contracts';
 import { AI_ACTION_POLICY_VERSION } from '@personal-os/contracts';
 import { FinanceAiCapabilities } from '@personal-os/finance';
+import { AiKnowledgeAiCapabilities } from '@personal-os/intelligence';
 import {
   AiActionPolicyService,
   AiActionsRepository,
@@ -38,11 +39,15 @@ const SUBSCRIPTION_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const MERCHANT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const OTHER_MERCHANT_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 const STATEMENT_ID = 'statement-1';
+const INSTITUTION_UUID = '12121212-1212-4212-8212-121212121212';
+const OTHER_TRANSACTION_ID = '56565656-5656-4656-8656-565656565656';
+const STATEMENT_IMPORT_ID = '34343434-3434-4434-8434-343434343434';
 
 type ParityCase = {
   capabilityId: string;
   method: 'get' | 'post' | 'patch' | 'delete';
-  path: string;
+  /** Una ruta o todas las del recurso cuando la capacidad elige por tipo. */
+  path: string | readonly string[];
   valid: JsonObject;
   invalid: JsonObject;
 };
@@ -427,6 +432,140 @@ const PARITY: readonly ParityCase[] = [
     valid: { limit: 20 },
     invalid: { limit: 500 },
   },
+  {
+    capabilityId: 'finance_account_delete',
+    method: 'delete',
+    path: '/api/finance/accounts/{id}',
+    valid: { accountId: ACCOUNT_ID },
+    invalid: { accountId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_card_delete',
+    method: 'delete',
+    path: '/api/finance/cards/{id}',
+    valid: { cardId: CARD_ID },
+    invalid: { cardId: 3 },
+  },
+  {
+    capabilityId: 'finance_institution_delete',
+    method: 'delete',
+    path: '/api/finance/institutions/{id}',
+    valid: { institutionId: INSTITUTION_UUID },
+    invalid: { institutionId: '' },
+  },
+  {
+    capabilityId: 'finance_loan_delete',
+    method: 'delete',
+    path: '/api/finance/loans/{id}',
+    valid: { loanId: LOAN_ID },
+    invalid: { loanId: 'el-prestamo' },
+  },
+  {
+    capabilityId: 'finance_transaction_delete',
+    method: 'delete',
+    path: '/api/finance/transactions/{id}',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 'el-movimiento' },
+  },
+  {
+    capabilityId: 'finance_recycle_bin_list',
+    method: 'get',
+    path: '/api/finance/recycle-bin',
+    valid: { limit: 10 },
+    invalid: { limit: 0 },
+  },
+  {
+    capabilityId: 'finance_recycle_bin_restore',
+    method: 'post',
+    path: [
+      '/api/finance/accounts/{id}/restore',
+      '/api/finance/cards/{id}/restore',
+      '/api/finance/institutions/{id}/restore',
+      '/api/finance/loans/{id}/restore',
+      '/api/finance/transactions/{id}/restore',
+      '/api/finance/categories/{id}/restore',
+      '/api/finance/budgets/{id}/restore',
+      '/api/finance/savings-goals/{id}/restore',
+      '/api/finance/receivables/{id}/restore',
+      '/api/finance/reconciliations/{id}/restore',
+    ],
+    valid: { kind: 'account', id: ACCOUNT_ID },
+    invalid: { kind: 'account' },
+  },
+  {
+    capabilityId: 'finance_transaction_reverse',
+    method: 'post',
+    path: '/api/finance/transactions/{id}/reverse',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 'reviértelo' },
+  },
+  {
+    capabilityId: 'finance_transfer_reverse',
+    method: 'post',
+    path: '/api/finance/transfers/{id}/reverse',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 42 },
+  },
+  {
+    capabilityId: 'finance_transaction_merge',
+    method: 'post',
+    path: '/api/finance/transactions/{id}/merge',
+    valid: { transactionId: TRANSACTION_ID, intoId: OTHER_TRANSACTION_ID },
+    invalid: { transactionId: TRANSACTION_ID },
+  },
+  {
+    capabilityId: 'finance_transaction_unlink',
+    method: 'delete',
+    path: '/api/finance/transactions/{id}/link',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 'desvincúlalo' },
+  },
+  {
+    capabilityId: 'finance_statement_import_apply',
+    method: 'post',
+    path: '/api/finance/statement-imports/{id}/apply',
+    valid: { importId: STATEMENT_IMPORT_ID },
+    invalid: { importId: 'el-estado' },
+  },
+  {
+    capabilityId: 'finance_merchant_merge',
+    method: 'post',
+    path: '/api/finance/merchants/{id}/merge',
+    valid: { merchantId: MERCHANT_ID, targetId: OTHER_MERCHANT_ID },
+    invalid: { merchantId: MERCHANT_ID, targetId: MERCHANT_ID },
+  },
+  {
+    capabilityId: 'finance_subscription_cancel',
+    method: 'post',
+    path: '/api/finance/subscriptions/{id}/cancel',
+    valid: { subscriptionId: SUBSCRIPTION_ID },
+    invalid: { subscriptionId: 'cancélala' },
+  },
+  {
+    capabilityId: 'finance_receivable_write_off',
+    method: 'post',
+    path: '/api/finance/receivables/{id}/write-off',
+    valid: { receivableId: RECEIVABLE_ID },
+    invalid: { receivableId: RECEIVABLE_ID, amount: '0' },
+  },
+  {
+    capabilityId: 'finance_reconciliation_preview',
+    method: 'post',
+    path: '/api/finance/reconciliations/preview',
+    valid: { accountId: ACCOUNT_ID, realBalance: '1200.00' },
+    invalid: { accountId: ACCOUNT_ID, cardId: CARD_ID, realBalance: '1200.00' },
+  },
+  {
+    capabilityId: 'finance_reconciliation_apply',
+    method: 'post',
+    path: '/api/finance/reconciliations',
+    valid: {
+      accountId: ACCOUNT_ID,
+      realBalance: '1200.00',
+      adjustments: [{ kind: 'COMISION', amount: '-200.00' }],
+    },
+    invalid: { accountId: ACCOUNT_ID, cardId: CARD_ID, realBalance: '1200.00' },
+  },
 ];
 
 const REVERSIBLE_CONFIRMATIONS = [
@@ -455,6 +594,7 @@ const REVERSIBLE_CONFIRMATIONS = [
 const REVERSIBLE_WITHOUT_UNDO = [
   'finance_subscription_alert_dismiss',
   'finance_merchant_create',
+  'finance_transaction_unlink',
 ];
 
 const IRREVERSIBLE_CAPABILITIES = [
@@ -462,10 +602,52 @@ const IRREVERSIBLE_CAPABILITIES = [
   'finance_loan_prepay',
   'finance_receivable_payment_record',
   'finance_subscription_payment_record',
+  'finance_transaction_reverse',
+  'finance_transfer_reverse',
+  'finance_transaction_merge',
+  'finance_statement_import_apply',
+  'finance_merchant_merge',
+  'finance_subscription_cancel',
+  'finance_receivable_write_off',
+  'finance_reconciliation_apply',
 ];
 
-function createFakeFacade() {
-  const transaction = {
+/**
+ * Acciones del lote 5 (#641): todas confirman aunque el dueño apague la
+ * preferencia, porque son masivas o destructivas.
+ */
+const ALWAYS_CONFIRMING_REVERSIBLE = [
+  'finance_account_delete',
+  'finance_card_delete',
+  'finance_institution_delete',
+  'finance_loan_delete',
+  'finance_transaction_delete',
+  'finance_recycle_bin_restore',
+  'finance_transaction_unlink',
+];
+
+/** Las que la autoridad declara con vista previa de lo afectado. */
+const PREVIEWED_CAPABILITIES = [
+  'finance_account_delete',
+  'finance_card_delete',
+  'finance_institution_delete',
+  'finance_loan_delete',
+  'finance_transaction_delete',
+  'finance_recycle_bin_restore',
+  'finance_transaction_reverse',
+  'finance_transfer_reverse',
+  'finance_transaction_merge',
+  'finance_transaction_unlink',
+  'finance_statement_import_apply',
+  'finance_merchant_merge',
+  'finance_subscription_cancel',
+  'finance_receivable_write_off',
+  'finance_reconciliation_apply',
+];
+
+/** El movimiento doble del arnés, con lo que leen las capacidades. */
+function transactionFixture(): Record<string, unknown> {
+  return {
     id: TRANSACTION_ID,
     accountId: ACCOUNT_ID,
     accountName: 'Ahorro',
@@ -485,6 +667,10 @@ function createFakeFacade() {
     transferGroupId: null,
     planningLink: null,
   };
+}
+
+function createFakeFacade() {
+  const transaction = transactionFixture();
   const savingsGoal = {
     id: SAVINGS_GOAL_ID,
     userId: USER_ID,
@@ -839,6 +1025,124 @@ function createFakeFacade() {
     listInstitutions: jest
       .fn()
       .mockResolvedValue({ items: [], nextCursor: null, hasMore: false }),
+    getRecycleBin: jest.fn().mockResolvedValue({
+      archived: [],
+      items: [
+        {
+          type: 'account',
+          id: ACCOUNT_ID,
+          label: 'Ahorro',
+          logoUrl: null,
+          deletedAt: '2026-12-08T12:00:00.000Z',
+          sizeBytes: 2048,
+        },
+        {
+          type: 'transaction',
+          id: TRANSACTION_ID,
+          label: 'Súper',
+          logoUrl: null,
+          deletedAt: '2026-12-08T12:00:00.000Z',
+          sizeBytes: 512,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    pendingDeletions: jest
+      .fn()
+      .mockImplementation(
+        (_userId: string, refs: readonly { kind: string; id: string }[]) =>
+          Promise.resolve(
+            new Map(
+              refs.map((ref) => [
+                `${ref.kind}:${ref.id}`,
+                {
+                  type: ref.kind,
+                  id: ref.id,
+                  deletedAt: '2026-12-08T12:00:00.000Z',
+                  sizeBytes: 1024,
+                },
+              ]),
+            ),
+          ),
+      ),
+    describeDeletion: jest
+      .fn()
+      .mockImplementation(
+        (_userId: string, ref: { kind: string; id: string }) =>
+          Promise.resolve({
+            kind: ref.kind,
+            id: ref.id,
+            name: 'Ahorro',
+            counts: {
+              accounts: 0,
+              cards: 1,
+              loans: 0,
+              transactions: 2,
+              installments: 0,
+            },
+            samples: [{ label: 'Súper', detail: 'DOP 450.00 · 2026-12-05' }],
+          }),
+      ),
+    deleteEntity: jest.fn().mockResolvedValue({ success: true }),
+    restoreEntity: jest.fn().mockResolvedValue({ success: true }),
+    mergeTransaction: jest.fn().mockResolvedValue({ success: true }),
+    mergeMerchants: jest.fn().mockResolvedValue({ id: MERCHANT_ID }),
+    merchantMergeImpact: jest.fn().mockResolvedValue({
+      sourceId: MERCHANT_ID,
+      sourceName: 'Súper Nacional',
+      targetId: OTHER_MERCHANT_ID,
+      targetName: 'Súper Nacional SA',
+      movements: 4,
+    }),
+    cancelSubscription: jest.fn().mockResolvedValue({
+      id: SUBSCRIPTION_ID,
+      name: 'Netflix',
+      amount: '900.00',
+      currency: 'DOP',
+      nextBillingDate: '2026-12-15',
+      status: 'CANCELLED',
+    }),
+    writeOffReceivable: jest.fn().mockResolvedValue(undefined),
+    getStatementImport: jest.fn().mockResolvedValue({
+      id: STATEMENT_IMPORT_ID,
+      status: 'READY',
+      target: { kind: 'CARD', id: CARD_ID, name: 'Visa Oro', currency: 'DOP' },
+      lines: [
+        {
+          id: 'line-1',
+          date: '2026-11-05',
+          description: 'Súper Nacional',
+          amount: '450.00',
+          currency: 'DOP',
+          decision: 'CREATE',
+        },
+      ],
+      difference: '1200.00',
+    }),
+    applyStatementImport: jest.fn().mockResolvedValue({
+      id: STATEMENT_IMPORT_ID,
+      status: 'APPLIED',
+      lines: [],
+    }),
+    previewReconciliation: jest.fn().mockResolvedValue({
+      accountId: ACCOUNT_ID,
+      cardId: null,
+      currency: 'DOP',
+      name: 'Ahorro',
+      appBalance: '1000.00',
+      realBalance: '1200.00',
+      difference: '-200.00',
+      suggestedAdjustments: [{ kind: 'COMISION', amount: '-200.00' }],
+    }),
+    createReconciliation: jest.fn().mockResolvedValue({
+      id: 'reconciliation-1',
+      currency: 'DOP',
+      difference: '-200.00',
+      adjustments: [
+        { id: 'adjustment-1', kind: 'COMISION', amount: '-200.00' },
+      ],
+    }),
   };
 }
 
@@ -866,6 +1170,7 @@ function createFakeActionsRepository(): FakeRepository {
         actionVersion: (input.actionVersion as number | undefined) ?? null,
         groupId: (input.groupId as string | null) ?? null,
         payload: input.payload as Record<string, unknown>,
+        preview: (input.preview as Record<string, unknown> | undefined) ?? null,
         policy: input.policy as AiActionPolicy,
         policyVersion: input.policyVersion as string,
         argumentDigest: input.argumentDigest as string,
@@ -912,6 +1217,40 @@ function createFakeActionsRepository(): FakeRepository {
         result: result ?? null,
       } as unknown as StoredAiAction);
       return Promise.resolve({ count: 1 });
+    },
+    replacePreview(input: {
+      id: string;
+      userId: string;
+      preview: Record<string, unknown>;
+    }) {
+      const action = rows.get(input.id);
+      if (
+        !action ||
+        action.userId !== input.userId ||
+        action.status !== 'PENDING'
+      ) {
+        return Promise.resolve(null);
+      }
+      const refreshed = { ...action, preview: input.preview };
+      rows.set(input.id, refreshed as unknown as StoredAiAction);
+      return Promise.resolve(refreshed as unknown as StoredAiAction);
+    },
+    failPending(input: { id: string; userId: string; error: string }) {
+      const action = rows.get(input.id);
+      if (
+        !action ||
+        action.userId !== input.userId ||
+        action.status !== 'PENDING'
+      ) {
+        return Promise.resolve(null);
+      }
+      const failed = {
+        ...action,
+        status: 'FAILED',
+        result: { ok: false, error: input.error },
+      } as unknown as StoredAiAction;
+      rows.set(input.id, failed);
+      return Promise.resolve(failed);
     },
     markUndone(input: {
       id: string;
@@ -960,6 +1299,88 @@ function createFakeActionsRepository(): FakeRepository {
   }
 
   return { repository: repository as unknown as AiActionsRepository, rows };
+}
+
+type LoteFiveAction = {
+  capabilityId: string;
+  args: JsonObject;
+  prepare?: (facade: ReturnType<typeof createFakeFacade>) => void;
+};
+
+/** Una entrada válida por acción del lote 5 y lo que su vista previa lee. */
+function loteFiveActions(): readonly LoteFiveAction[] {
+  return [
+    { capabilityId: 'finance_account_delete', args: { accountId: ACCOUNT_ID } },
+    { capabilityId: 'finance_card_delete', args: { cardId: CARD_ID } },
+    {
+      capabilityId: 'finance_institution_delete',
+      args: { institutionId: INSTITUTION_UUID },
+    },
+    { capabilityId: 'finance_loan_delete', args: { loanId: LOAN_ID } },
+    {
+      capabilityId: 'finance_transaction_delete',
+      args: { transactionId: TRANSACTION_ID },
+    },
+    {
+      capabilityId: 'finance_recycle_bin_restore',
+      args: { kind: 'account', id: ACCOUNT_ID },
+    },
+    {
+      capabilityId: 'finance_transaction_reverse',
+      args: { transactionId: TRANSACTION_ID },
+    },
+    {
+      capabilityId: 'finance_transfer_reverse',
+      args: { transactionId: TRANSACTION_ID },
+      prepare: (facade) =>
+        facade.getTransaction.mockResolvedValue({
+          ...transactionFixture(),
+          transferGroupId: 'group-1',
+          transferToAccountName: 'Corriente',
+        }),
+    },
+    {
+      capabilityId: 'finance_transaction_merge',
+      args: { transactionId: TRANSACTION_ID, intoId: OTHER_TRANSACTION_ID },
+    },
+    {
+      capabilityId: 'finance_transaction_unlink',
+      args: { transactionId: TRANSACTION_ID },
+      prepare: (facade) =>
+        facade.getTransaction.mockResolvedValue({
+          ...transactionFixture(),
+          planningLink: {
+            kind: 'LOAN_INSTALLMENT',
+            targetId: INSTALLMENT_ID,
+            label: 'Cuota 6: Banco Uno',
+          },
+        }),
+    },
+    {
+      capabilityId: 'finance_statement_import_apply',
+      args: { importId: STATEMENT_IMPORT_ID },
+    },
+    {
+      capabilityId: 'finance_merchant_merge',
+      args: { merchantId: MERCHANT_ID, targetId: OTHER_MERCHANT_ID },
+    },
+    {
+      capabilityId: 'finance_subscription_cancel',
+      args: { subscriptionId: SUBSCRIPTION_ID },
+    },
+    {
+      capabilityId: 'finance_receivable_write_off',
+      args: { receivableId: RECEIVABLE_ID },
+    },
+    {
+      capabilityId: 'finance_reconciliation_apply',
+      args: {
+        accountId: ACCOUNT_ID,
+        realBalance: '1200.00',
+        adjustments: [{ kind: 'COMISION', amount: '-200.00' }],
+      },
+    },
+  ];
 }
 
 function createHarness({
@@ -1083,13 +1504,14 @@ describe('paridad de las capacidades de Finanzas entre el agente y la API', () =
     ) as { paths: Record<string, Record<string, unknown>> };
 
     for (const parity of PARITY) {
-      expect({
-        path: parity.path,
-        hasMethod: Boolean(spec.paths[parity.path]?.[parity.method]),
-      }).toEqual({
-        path: parity.path,
-        hasMethod: true,
-      });
+      const paths =
+        typeof parity.path === 'string' ? [parity.path] : parity.path;
+      for (const path of paths) {
+        expect({
+          path,
+          hasMethod: Boolean(spec.paths[path]?.[parity.method]),
+        }).toEqual({ path, hasMethod: true });
+      }
     }
   });
 
@@ -1244,6 +1666,197 @@ describe('paridad de las capacidades de Finanzas entre el agente y la API', () =
         confirmed: proposal.action.result,
       });
     }
+  });
+
+  it('deja pendientes las acciones reversibles del lote 5 con la preferencia apagada', () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+
+    for (const capabilityId of ALWAYS_CONFIRMING_REVERSIBLE) {
+      expect({
+        capabilityId,
+        decision: harness.policy.decide({
+          capability: harness.descriptor(capabilityId),
+          confirmBeforeActions: false,
+        }),
+      }).toEqual({ capabilityId, decision: 'CONFIRM_REQUIRED' });
+    }
+  });
+
+  it('calcula la vista previa de cada acción del lote 5 al proponerla', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+
+    expect(loteFiveActions().map((entry) => entry.capabilityId)).toEqual(
+      PREVIEWED_CAPABILITIES,
+    );
+    for (const entry of loteFiveActions()) {
+      entry.prepare?.(harness.facade);
+      const capability = harness.descriptor(entry.capabilityId);
+      const proposal = await harness.actions.propose({
+        ctx: CONTEXT,
+        capability,
+        rawArguments: entry.args,
+        origin: {
+          type: 'AGENT_CONVERSATION',
+          reference: 'conversation-1:invocation-1:call-1',
+          conversationId: 'conversation-1',
+        },
+      });
+
+      expect({
+        capabilityId: entry.capabilityId,
+        outcome: proposal.outcome,
+      }).toEqual({
+        capabilityId: entry.capabilityId,
+        outcome: 'PENDING_CONFIRMATION',
+      });
+      const preview = proposal.action.preview as {
+        summary: string;
+        total: number;
+        examples: readonly unknown[];
+        warnings: readonly string[];
+      };
+      expect({
+        capabilityId: entry.capabilityId,
+        hasSummary: preview.summary.trim().length > 0,
+        boundedExamples: preview.examples.length <= 10,
+        total: preview.total >= 0,
+      }).toEqual({
+        capabilityId: entry.capabilityId,
+        hasSummary: true,
+        boundedExamples: true,
+        total: true,
+      });
+      if (IRREVERSIBLE_CAPABILITIES.includes(entry.capabilityId)) {
+        expect({
+          capabilityId: entry.capabilityId,
+          warnsIrreversible: preview.warnings.some((warning) =>
+            warning.includes('no se puede deshacer'),
+          ),
+        }).toEqual({
+          capabilityId: entry.capabilityId,
+          warnsIrreversible: true,
+        });
+      }
+    }
+  });
+
+  it('no aplica un borrado si lo afectado cambió desde que se propuso', async () => {
+    const harness = createHarness();
+    const capability = harness.descriptor('finance_account_delete');
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability,
+      rawArguments: { accountId: ACCOUNT_ID },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(proposal.action.preview).toMatchObject({ total: 4 });
+
+    harness.facade.describeDeletion.mockResolvedValue({
+      kind: 'account',
+      id: ACCOUNT_ID,
+      name: 'Ahorro',
+      counts: {
+        accounts: 0,
+        cards: 1,
+        loans: 0,
+        transactions: 5,
+        installments: 0,
+      },
+      samples: [],
+    });
+    const confirmed = await harness.actions.confirm(
+      USER_ID,
+      proposal.action.id,
+    );
+
+    expect(confirmed.outcome).toBe('PREVIEW_CHANGED');
+    expect(confirmed.action.status).toBe('PENDING');
+    expect(confirmed.action.preview).toMatchObject({ total: 7 });
+    expect(harness.facade.deleteEntity).not.toHaveBeenCalled();
+  });
+
+  it('borra la cuenta confirmada y la restaura al deshacer', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    const capability = harness.descriptor('finance_account_delete');
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability,
+      rawArguments: { accountId: ACCOUNT_ID },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(harness.facade.deleteEntity).not.toHaveBeenCalled();
+
+    const confirmed = await harness.actions.confirm(
+      USER_ID,
+      proposal.action.id,
+    );
+    expect(confirmed.outcome).toBe('EXECUTED');
+    expect(harness.facade.deleteEntity).toHaveBeenCalledWith(USER_ID, {
+      kind: 'account',
+      id: ACCOUNT_ID,
+    });
+
+    const undone = await harness.actions.undo(USER_ID, proposal.action.id);
+    expect(undone.outcome).toBe('UNDONE');
+    expect(harness.facade.restoreEntity).toHaveBeenCalledWith(USER_ID, {
+      kind: 'account',
+      id: ACCOUNT_ID,
+    });
+  });
+
+  it('no declara ninguna capacidad que vacíe los datos o resetee el correo', () => {
+    const harness = createHarness();
+    const declared = [
+      ...harness.registry.discover(),
+      ...new AiKnowledgeAiCapabilities({} as never, {} as never)
+        .describe()
+        .map((definition) => definition.id),
+    ];
+
+    expect(
+      declared.filter((capability) =>
+        /(wipe|reset)/.test(
+          typeof capability === 'string' ? capability : capability.id,
+        ),
+      ),
+    ).toEqual([]);
+    expect(declared).toContain('ai_knowledge_delete');
+    return expect(
+      harness.registry.execute(CONTEXT, 'finance_data_wipe', {}),
+    ).rejects.toMatchObject({ code: 'CAPABILITY_NOT_FOUND' });
+  });
+
+  it('marca en el historial una acción irreversible como no deshacible', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    const capability = harness.descriptor('finance_transaction_reverse');
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability,
+      rawArguments: { transactionId: TRANSACTION_ID },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    await harness.actions.confirm(USER_ID, proposal.action.id);
+
+    const undoError: unknown = await harness.actions
+      .undo(USER_ID, proposal.action.id)
+      .catch((error: unknown) => error);
+    expect(
+      (undoError as { getResponse(): unknown }).getResponse(),
+    ).toMatchObject({ reason: 'UNDO_IRREVERSIBLE' });
   });
 
   it('propone, confirma y deshace un gasto sin borrar el original', async () => {
