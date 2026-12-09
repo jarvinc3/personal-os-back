@@ -501,16 +501,12 @@ export class AiOrchestrator {
     }
     if (descriptor.effect === 'WRITE') {
       try {
-        const action = await this.actions.propose({
+        const action = await this.actions.propose(
           ctx,
-          capability: descriptor,
-          rawArguments: call.arguments,
-          origin: {
-            type: 'AGENT_CONVERSATION',
-            reference: `${ctx.correlationId}:${ctx.invocationId}:${call.id}`,
-            conversationId: ctx.correlationId,
-          },
-        });
+          descriptor,
+          call.arguments,
+          `${ctx.correlationId}:${ctx.invocationId}:${call.id}`,
+        );
         proposedActions.push(action);
         const ok = !['FORBIDDEN', 'FAILED'].includes(action.outcome);
         return {
