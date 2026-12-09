@@ -20,13 +20,14 @@ Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente a
 
 ## Finanzas — lo que el agente ya hace
 
-| Acción                                        | Tipo  | Reversibilidad | Capacidad                     |
-| --------------------------------------------- | ----- | -------------- | ----------------------------- |
-| Resumen de ingresos, gastos y flujo de un mes | READ  | —              | `finance_monthly_summary`     |
-| Presupuestos del mes con gasto y porcentaje   | READ  | —              | `finance_budget_overview`     |
-| Cambiar el tope de un presupuesto             | WRITE | REVERSIBLE     | `finance_budget_update_limit` |
+| Acción                                        | Tipo         | Reversibilidad | Capacidad                     |
+| --------------------------------------------- | ------------ | -------------- | ----------------------------- |
+| Resumen de ingresos, gastos y flujo de un mes | READ         | —              | `finance_monthly_summary`     |
+| Presupuestos del mes con gasto y porcentaje   | READ         | —              | `finance_budget_overview`     |
+| Cambiar el tope de un presupuesto             | WRITE        | REVERSIBLE     | `finance_budget_update_limit` |
+| Movimientos del día a día                     | READ y WRITE | REVERSIBLE     | lote 1, ver abajo             |
 
-El resto del módulo son brechas. La fachada (`FinanceFacade`) ya expone casi todas las escrituras; lo que falta es la capacidad declarada, no el caso de uso.
+El lote 1 está implementado (#637). El contrato de cada herramienta, sus parámetros y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue son las brechas de los lotes 2 a 5.
 
 ## Orden de las brechas
 
@@ -39,23 +40,25 @@ Por eso van primero los movimientos, después la planificación y las consultas,
 
 ## Lote 1 — Movimientos del día a día
 
-El lote que más valor entrega: es lo que se hace todos los días. Las lecturas van primero porque una escritura necesita los ids de cuenta, tarjeta y categoría.
+**Implementado en #637.** El lote que más valor entrega: es lo que se hace todos los días. Las lecturas van primero porque una escritura necesita los ids de cuenta, tarjeta y categoría.
 
-| Acción                                   | Tipo  | Reversibilidad | Web                                               | Agente hoy | Observaciones                                                                                        |
-| ---------------------------------------- | ----- | -------------- | ------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
-| Listar y buscar movimientos              | READ  | —              | `GET /api/finance/transactions`                   | falta      | `listTransactions` ya existe, con filtros de cuenta, tarjeta, categoría, tipo, estado, fecha y texto |
-| Ver un movimiento                        | READ  | —              | `GET /api/finance/transactions/:id`               | falta      | `getTransaction`                                                                                     |
-| Listar cuentas y tarjetas                | READ  | —              | `GET /api/finance/accounts`, `/cards`             | falta      | Sin estos ids el agente no puede elegir origen ni destino                                            |
-| Listar categorías                        | READ  | —              | `GET /api/finance/categories`                     | falta      | `listCategories`, con tipo `EXPENSE` o `INCOME`                                                      |
-| Gasto por categoría del mes              | READ  | —              | `GET /api/finance/analytics/spending-by-category` | falta      | `getSpendingByCategory`; responde «¿en qué se me fue?»                                               |
-| Registrar un gasto o ingreso             | WRITE | REVERSIBLE     | `POST /api/finance/transactions`                  | falta      | `createTransaction` con `source=AI`; se deshace reversando o desde la papelera                       |
-| Categorizar o completar un movimiento    | WRITE | REVERSIBLE     | `PATCH /api/finance/transactions/:id`             | falta      | `updateTransaction`: categoría, comercio, descripción y notas                                        |
-| Confirmar un movimiento pendiente        | WRITE | REVERSIBLE     | `POST /api/finance/transactions/:id/confirm`      | falta      | `confirmTransaction`; se deshace con `unconfirm`                                                     |
-| Transferir entre cuentas                 | WRITE | REVERSIBLE     | `POST /api/finance/transfers`                     | falta      | `createTransferTransaction`; reversible con `reverse`                                                |
-| Pagar la tarjeta desde una cuenta        | WRITE | REVERSIBLE     | `POST /api/finance/card-payments`                 | falta      | `createCardPayment`; mueve saldo y no es gasto                                                       |
-| Ajustar el saldo de una cuenta o tarjeta | WRITE | REVERSIBLE     | `POST /api/finance/balance-adjustments`           | falta      | `adjustBalance`; mueve saldo, así que confirma siempre                                               |
-| Crear una categoría                      | WRITE | REVERSIBLE     | `POST /api/finance/categories`                    | falta      | No está en la fachada; sale del catálogo. Se deshace desde la papelera                               |
-| Crear un presupuesto del mes             | WRITE | REVERSIBLE     | `POST /api/finance/budgets`                       | falta      | `createBudget`; con el cambio de tope ya implementado, cierra el bloque «presupuestos»               |
+Jarvin confirmó el 9 dic 2026 que registrar un gasto o ingreso, transferir y pagar la tarjeta siguen `ai.confirmBeforeActions` —son reversibles— y que ajustar el saldo siempre confirma. El nivel de las tres acciones que mueven saldo vive en una sola constante (`REVERSIBLE_WRITE_CONFIRMATION`).
+
+| Acción                                   | Tipo  | Reversibilidad | Web                                               | Capacidad declarada                         | Observaciones                                                                                 |
+| ---------------------------------------- | ----- | -------------- | ------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Listar y buscar movimientos              | READ  | —              | `GET /api/finance/transactions`                   | `finance_transaction_list`                  | `listTransactions` con sus filtros; 20 por página y 50 como máximo                            |
+| Ver un movimiento                        | READ  | —              | `GET /api/finance/transactions/:id`               | `finance_transaction_get`                   | Un id ajeno responde `TRANSACTION_NOT_FOUND`                                                  |
+| Listar cuentas y tarjetas                | READ  | —              | `GET /api/finance/accounts`, `/cards`             | `finance_account_list`, `finance_card_list` | Sin estos ids el agente no puede elegir origen ni destino                                     |
+| Listar categorías                        | READ  | —              | `GET /api/finance/categories`                     | `finance_category_list`                     | Con tipo `EXPENSE` o `INCOME`                                                                 |
+| Gasto por categoría del mes              | READ  | —              | `GET /api/finance/analytics/spending-by-category` | `finance_spending_by_category`              | Responde «¿en qué se me fue?» con la parte de cada categoría                                  |
+| Registrar un gasto o ingreso             | WRITE | REVERSIBLE     | `POST /api/finance/transactions`                  | `finance_transaction_create`                | `createTransaction` con `source=AI`; se deshace con la reversión del movimiento               |
+| Categorizar o completar un movimiento    | WRITE | REVERSIBLE     | `PATCH /api/finance/transactions/:id`             | `finance_transaction_update`                | `updateTransaction`: categoría, comercio, descripción y notas                                 |
+| Confirmar un movimiento pendiente        | WRITE | REVERSIBLE     | `POST /api/finance/transactions/:id/confirm`      | `finance_transaction_confirm`               | `confirmTransaction`; se deshace con `unconfirm`                                              |
+| Transferir entre cuentas                 | WRITE | REVERSIBLE     | `POST /api/finance/transfers`                     | `finance_transfer_create`                   | `createTransferTransaction`; se deshace con la reversión de sus dos patas                     |
+| Pagar la tarjeta desde una cuenta        | WRITE | REVERSIBLE     | `POST /api/finance/card-payments`                 | `finance_card_payment_create`               | `createCardPayment`; mueve saldo, no es gasto, y se deshace con la reversión de sus dos patas |
+| Ajustar el saldo de una cuenta o tarjeta | WRITE | REVERSIBLE     | `POST /api/finance/balance-adjustments`           | `finance_balance_adjust`                    | `adjustBalance`; mueve saldo, así que confirma siempre                                        |
+| Crear una categoría                      | WRITE | REVERSIBLE     | `POST /api/finance/categories`                    | `finance_category_create`                   | Se deshace desde la papelera                                                                  |
+| Crear un presupuesto del mes             | WRITE | REVERSIBLE     | `POST /api/finance/budgets`                       | `finance_budget_create`                     | `createBudget`; con el cambio de tope ya implementado, cierra el bloque «presupuestos»        |
 
 ## Lote 2 — Planificación
 

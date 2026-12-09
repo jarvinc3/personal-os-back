@@ -2,6 +2,24 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.123.0] - 2026-12-09
+
+### Agregado
+
+- El agente registra, categoriza, transfiere y presupuesta las operaciones del día a día: lote 1 de la paridad de #619 (#637). Finanzas suma catorce capacidades declaradas con `defineAiAction`, cada una con título en español, reversibilidad y forma de deshacer:
+  - Lecturas, nunca piden confirmación ni crean acciones: `finance_transaction_list` (con los filtros de la web y página de 20, máximo 50), `finance_transaction_get`, `finance_account_list`, `finance_card_list`, `finance_category_list` y `finance_spending_by_category`.
+  - Escrituras: `finance_transaction_create` (gasto o ingreso con origen `AI`), `finance_transaction_update` (categoría, comercio, descripción y notas), `finance_transaction_confirm`, `finance_transfer_create`, `finance_card_payment_create`, `finance_balance_adjust`, `finance_category_create` y `finance_budget_create`.
+- Deshacer de cada escritura nueva desde `POST /api/intelligence/actions/:actionId/undo`. Registrar un gasto, transferir y pagar la tarjeta se deshacen con la reversión del dominio, que deja los movimientos originales y devuelve el saldo; clasificar y confirmar restauran el valor anterior; crear una categoría o un presupuesto los manda a la papelera. Cada inversa comprueba antes que el registro siga como lo dejó la acción y responde `UNDO_TARGET_CHANGED` o `UNDO_TARGET_MISSING` cuando no.
+- `FinanceFacade` expone `createCategory`, `deleteCategory`, `deleteBudget` y `reverseTransfer`, que las capacidades necesitan y no estaban en la superficie pública del módulo.
+- Niveles de confirmación decididos por Jarvin el 9 dic 2026: registrar un gasto o ingreso, transferir y pagar la tarjeta siguen `ai.confirmBeforeActions` porque son reversibles; ajustar el saldo siempre confirma. El nivel de las tres acciones que mueven saldo vive en una sola constante, `REVERSIBLE_WRITE_CONFIRMATION`.
+- Códigos de dominio nuevos para los ids que no son del usuario: `TRANSACTION_NOT_FOUND`, `TRANSACTION_NOT_PENDING`, `ACCOUNT_OR_CARD_NOT_FOUND`, `CATEGORY_NOT_FOUND` y `TRANSFER_NOT_FOUND`. Un id ajeno responde como no encontrado y nunca llega al caso de uso.
+- Pruebas: tabla de niveles de confirmación por acción, paridad de cada capacidad con su ruta REST (`apps/api/src/architecture/finance-ai-parity.architecture.spec.ts`), deshacer de cada inversa y el flujo proponer, confirmar y deshacer de un gasto.
+
+### Cambiado
+
+- El contrato HTTP no cambia: las rutas son las mismas y las capacidades las reutilizan. Un movimiento que el agente ve trae solo lo necesario para decidir —id, fecha, tipo, importe, estado, comercio, categoría, cuenta y tarjeta—, no el DTO completo.
+- La documentación de las herramientas de Finanzas queda al día en `docs/modules/finance/contracts/finance-tools.md` y `docs/modules/finance/capabilities/intelligence.md`, y el informe de paridad marca el lote 1 como implementado.
+
 ## [0.122.0] - 2026-12-09
 
 ### Cambiado

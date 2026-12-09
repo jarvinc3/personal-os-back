@@ -9,6 +9,7 @@ import type { FinanceFacade } from '../finance.facade';
 import { isoDay } from '../shared/domain/local-day';
 import { toMoney } from '../shared/domain/money';
 import { financeActionInput } from './finance-action-input';
+import { currentMonth } from './finance-ai-dates';
 
 const OVERVIEW_INPUT = z
   .object({
@@ -69,14 +70,6 @@ const OVERVIEW_ROW_PROPERTIES = {
   periodStart: { type: 'string' },
   periodEnd: { type: 'string' },
 } as const;
-
-export function currentMonth(timeZone: string, now: Date): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-  }).format(now);
-}
 
 /**
  * Filas del mes pedido, ya recortadas a lo que pinta la web y ordenadas por uso
