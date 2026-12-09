@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.120.0] - 2026-12-09
+
+### Agregado
+
+- Una acción del agente que toca varios módulos se registra como **pasos separados**: `ai_actions.group_id` une las filas, cada paso conserva su módulo, estado, política y deshacer, y el historial y el detalle publican `groupId`. La migración agrega la columna y su índice `(user_id, group_id, created_at)`.
+- `AiActionsService.proposeGroup` genera el grupo y registra un paso por capacidad con el flujo normal de propuestas (política, digest y versión por paso). Deshacer un paso no toca los demás y un paso irreversible sigue sin poder deshacerse.
+- Si un paso falla, el grupo se detiene: los pasos pendientes quedan `CANCELLED`, los ya aplicados conservan `SUCCESS` y no se registran los que faltaban. Es la propuesta del issue #626.
+- `swagger-spec.json` publica `groupId` en el historial y en el detalle; el cambio es aditivo.
+
 ## [0.119.1] - 2026-12-09
 
 ### Corregido
