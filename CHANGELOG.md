@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.106.0] - 2026-12-08
+
+### Agregado
+
+- El stream del chat emite `tool_start` y `tool_end` por cada herramienta que usa el agente, en orden y con el mismo `callId`: el arranque lleva `capabilityId`, `moduleSlug`, `effect` y una etiqueta en gerundio («Consultando los presupuestos de diciembre…»); el cierre lleva `ok`, la etiqueta en pasado o el fallo en español, un `summary` corto y `actionId` si propuso una acción. La etiqueta solo se arma con el mes y el nombre de la categoría; ni argumentos ni resultados crudos viajan al cliente. El evento `status` se mantiene para los clientes anteriores.
+- `GET /api/intelligence/conversations/:conversationId` y `/latest` devuelven en cada mensaje del asistente `toolCalls[]` ya redactadas (`callId`, `capabilityId`, `effect`, `label`, `ok` y `actionId` opcional); una llamada sin resultado guardado se lee como fallida.
+- Toda capacidad registrada declara su etiqueta en español y su efecto; una prueba de arquitectura falla si una capacidad de Finanzas queda sin etiqueta o con otro efecto.
+
 ## [0.105.1] - 2026-12-08
 
 ### Cambiado
