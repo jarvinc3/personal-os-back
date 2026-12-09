@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { FinanceOwnershipService } from './finance-ownership.service';
 
 function prismaMock() {
@@ -19,11 +19,48 @@ describe('FinanceOwnershipService', () => {
     jest.clearAllMocks();
   });
 
-  it('rejects a category owned by another user', async () => {
+  it('answers 404 for a category owned by another user', async () => {
     prisma.finCategory.findFirst.mockResolvedValue(null);
     await expect(
       service.assertCategoryVisible('user-1', 'cat-other'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('answers 404 for an institution owned by another user', async () => {
+    prisma.finInstitution.findFirst.mockResolvedValue(null);
+    await expect(
+      service.assertInstitutionOwned('user-1', 'inst-other'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('answers 404 for an account owned by another user', async () => {
+    prisma.finAccount.findFirst.mockResolvedValue(null);
+    await expect(
+      service.assertAccountOwned('user-1', 'acc-other'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('answers 404 for a card owned by another user', async () => {
+    prisma.finCard.findFirst.mockResolvedValue(null);
+    await expect(
+      service.assertCardOwned('user-1', 'card-other'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('keeps the same answer for a missing resource and a foreign one', async () => {
+    prisma.finCategory.findFirst.mockResolvedValue(null);
+    const missing = await service
+      .assertCategoryVisible('user-1', 'cat-missing')
+      .catch((error: unknown) => error);
+    const foreign = await service
+      .assertCategoryVisible('user-1', 'cat-other')
+      .catch((error: unknown) => error);
+
+    expect(missing).toBeInstanceOf(NotFoundException);
+    expect(foreign).toBeInstanceOf(NotFoundException);
+    expect((missing as NotFoundException).message).toBe(
+      (foreign as NotFoundException).message,
+    );
   });
 
   it('rejects a parent that would create a cycle', async () => {

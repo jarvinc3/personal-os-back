@@ -36,7 +36,11 @@ import type { FinanceOwnershipService } from '../../shared/application/finance-o
 import type { PurgeInstrumentLedgerUseCase } from '../../ledger/application/purge-instrument-ledger.use-case';
 import type { EnsureCashInstitutionUseCase } from './ensure-cash-institution.use-case';
 import type { ResolveUserBaseCurrencyUseCase } from '../../fx/application/resolve-user-base-currency';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
 import type { EmailProductProposalDraft } from '@personal-os/contracts';
@@ -62,9 +66,7 @@ function ownershipMock(
       if (id === 'inst-1') {
         return Promise.resolve({ id, name: 'Banco' });
       }
-      return Promise.reject(
-        new BadRequestException('Institución no encontrada'),
-      );
+      return Promise.reject(new NotFoundException('Institución no encontrada'));
     }),
     assertInstitutionAcceptsBankProducts: jest.fn(
       (_userId: string, id: string) => {
@@ -72,7 +74,7 @@ function ownershipMock(
           return Promise.resolve({ id, name: 'Banco', type: 'bank' });
         }
         return Promise.reject(
-          new BadRequestException('Institución no encontrada'),
+          new NotFoundException('Institución no encontrada'),
         );
       },
     ),
@@ -910,6 +912,17 @@ describe('CatalogService categories', () => {
     await expect(
       service.updateCategory('user-1', 'cat-1', { type: 'INCOME' }),
     ).rejects.toBeInstanceOf(BadRequestException);
+    expect(updateCategory).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 when the category belongs to another user', async () => {
+    assertCategoryVisible.mockRejectedValue(
+      new NotFoundException('Categoría no encontrada'),
+    );
+
+    await expect(
+      service.updateCategory('user-1', 'cat-other', { name: 'Mercado' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(updateCategory).not.toHaveBeenCalled();
   });
 

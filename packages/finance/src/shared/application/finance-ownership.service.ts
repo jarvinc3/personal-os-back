@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '@personal-os/database';
 import { isCashInstitution } from '../domain/cash';
@@ -23,7 +24,7 @@ export class FinanceOwnershipService {
       where: { id: institutionId, userId },
     });
     if (!institution) {
-      throw new BadRequestException('Institución no encontrada');
+      throw new NotFoundException('Institución no encontrada');
     }
     return institution;
   }
@@ -53,7 +54,7 @@ export class FinanceOwnershipService {
       where: { id: accountId, userId },
     });
     if (!account) {
-      throw new BadRequestException('Cuenta no encontrada');
+      throw new NotFoundException('Cuenta no encontrada');
     }
     return account;
   }
@@ -63,7 +64,7 @@ export class FinanceOwnershipService {
       where: { id: cardId, userId },
     });
     if (!card) {
-      throw new BadRequestException('Tarjeta no encontrada');
+      throw new NotFoundException('Tarjeta no encontrada');
     }
     return card;
   }
@@ -73,7 +74,7 @@ export class FinanceOwnershipService {
       where: { id: categoryId, ...VISIBLE_CATEGORY(userId) },
     });
     if (!category) {
-      throw new BadRequestException('Categoría no encontrada');
+      throw new NotFoundException('Categoría no encontrada');
     }
     return category;
   }

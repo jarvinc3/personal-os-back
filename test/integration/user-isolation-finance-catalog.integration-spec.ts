@@ -153,6 +153,11 @@ describe('Aislamiento entre usuarios: catálogo de finanzas', () => {
         body: resource.updateBody,
       });
       expectNoAccess({ label, step: 'editar', response: updatedByBob });
+      expect({ label, step: 'editar', status: updatedByBob.status }).toEqual({
+        label,
+        step: 'editar',
+        status: 404,
+      });
 
       const deletedByBob = await isolation.remove({
         token: isolation.bob.token,
