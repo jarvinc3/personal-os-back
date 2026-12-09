@@ -8,6 +8,13 @@ export const AI_CAPABILITY_PROVIDERS = Symbol.for(
   'personal-os.contracts.ai-capability-providers',
 );
 
+/**
+ * Alcance de las capacidades que pertenecen a la cuenta y no a un módulo de
+ * features: perfil, inicio de semana, módulos y notificaciones. No tienen fila
+ * en `modules`, así que el alcance de herramientas las trata como activas.
+ */
+export const ACCOUNT_SCOPE_MODULE_SLUG = 'account';
+
 export interface AiCapabilityDefinition {
   id: string;
   moduleSlug: string;
@@ -206,6 +213,11 @@ export type AiDomainErrorCode =
   | 'MERCHANT_NOT_FOUND'
   | 'MERCHANT_DUPLICATE_NOT_FOUND'
   | 'CARD_STATEMENT_NOT_FOUND'
+  | 'USER_NOT_FOUND'
+  | 'MODULE_NOT_FOUND'
+  | 'MODULE_SETTINGS_REQUIRES_DEDICATED_ACTION'
+  | 'NOTIFICATION_NOT_FOUND'
+  | 'NOTIFICATION_BATCH_TOO_LARGE'
   | 'TRANSACTION_LINKED'
   | 'TRANSACTION_LINK_INVALID'
   | 'TRANSACTION_LINK_TARGET_NOT_FOUND';

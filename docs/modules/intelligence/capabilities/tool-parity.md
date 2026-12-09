@@ -28,7 +28,7 @@ Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente a
 | Movimientos del día a día                     | READ y WRITE | REVERSIBLE     | lote 1, ver abajo             |
 | Planificación: metas, préstamos y cobros      | READ y WRITE | Mixta          | lote 2, ver abajo             |
 
-El lote 1 está implementado (#637), el lote 2 (#638) y el lote 3 (#639). El contrato de cada herramienta, sus parámetros y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue son las brechas de los lotes 4 y 5.
+El lote 1 está implementado (#637), el lote 2 (#638), el lote 3 (#639) y el lote 4 (#640). El contrato de cada herramienta, sus parámetros y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue es la brecha del lote 5.
 
 ## Orden de las brechas
 
@@ -110,17 +110,23 @@ El tope de filas y los campos que se mandan al modelo de las tres lecturas pesad
 
 ## Lote 4 — Configuración
 
-| Acción                                      | Tipo  | Reversibilidad | Web                                                      | Agente hoy | Observaciones                                                        |
-| ------------------------------------------- | ----- | -------------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------- |
-| Ver y editar el perfil                      | WRITE | REVERSIBLE     | `PATCH /api/users/me`                                    | falta      | Nombre, avatar, zona e idioma; es lo que el agente ya lee por dentro |
-| Elegir el inicio de semana                  | WRITE | REVERSIBLE     | `PATCH /api/users/me`                                    | falta      | `preferences.regional.weekStartsOn`                                  |
-| Activar o apagar un módulo                  | WRITE | REVERSIBLE     | `PATCH /api/users/me/modules/:slug`                      | falta      | Mismo interruptor que decide el alcance de herramientas              |
-| Ajustes de un módulo                        | WRITE | REVERSIBLE     | `PATCH /api/users/me/modules/:slug`                      | falta      | Finanzas: moneda base, alertas. El esquema lo valida cada descriptor |
-| Elegir la moneda base y ver tipos de cambio | WRITE | REVERSIBLE     | `GET/POST /api/finance/base-currency`, `/exchange-rates` | falta      | Cambiarla afecta todos los totales del módulo                        |
-| Preferencias de notificaciones              | WRITE | REVERSIBLE     | Ajustes del módulo de notificaciones                     | falta      |                                                                      |
-| Marcar notificaciones como leídas           | WRITE | REVERSIBLE     | `PATCH /api/notifications/read-all`, `/:id/read`         | falta      |                                                                      |
-| Ajustes de IA                               | WRITE | REVERSIBLE     | Ajustes del perfil                                       | falta      | Tono, proveedor, confirmar antes, ayuda proactiva                    |
-| Consentimiento del correo                   | WRITE | REVERSIBLE     | `PATCH /api/intelligence/preferences/consent`            | falta      | Habilita el procesamiento de correo                                  |
+**Implementado en #640.** Es el lote que toca los ajustes que gobiernan al propio agente, así que Jarvin fijó el 9 dic 2026 dos exclusiones y un nivel: los ajustes de IA —incluido `ai.confirmBeforeActions`— y el consentimiento del correo quedan fuera del alcance del agente; y cambiar la moneda base siempre pide confirmación.
+
+| Acción                            | Tipo  | Reversibilidad | Web                                              | Capacidad declarada                       | Observaciones                                                                           |
+| --------------------------------- | ----- | -------------- | ------------------------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| Ver y editar el perfil            | WRITE | REVERSIBLE     | `PATCH /api/users/me`                            | `user_profile_update`                     | Nombre, avatar, zona e idioma; devuelve los valores anteriores al deshacer              |
+| Elegir el inicio de semana        | WRITE | REVERSIBLE     | `PATCH /api/users/me`                            | `user_week_start_update`                  | `preferences.regional.weekStartsOn` en 0, 1 o 6                                         |
+| Activar o apagar un módulo        | WRITE | REVERSIBLE     | `PATCH /api/users/me/modules/:slug`              | `user_module_toggle`                      | Mismo interruptor que decide el alcance de herramientas                                 |
+| Ajustes de un módulo              | WRITE | REVERSIBLE     | `PATCH /api/users/me/modules/:slug`              | `user_module_settings_update`             | El esquema lo valida cada descriptor; la moneda base no pasa por aquí                   |
+| Elegir la moneda base             | WRITE | REVERSIBLE     | `POST /api/finance/base-currency`                | `finance_base_currency_update`            | `ALWAYS`: siempre confirma y se deshace volviendo a la moneda anterior                  |
+| Ver los tipos de cambio           | READ  | —              | `GET /api/finance/exchange-rates`                | `finance_exchange_rate_list`              | Hasta 20 monedas por lectura; una moneda sin cotización devuelve `null`                 |
+| Preferencias de notificaciones    | WRITE | REVERSIBLE     | `PATCH /api/users/me`                            | `notification_preferences_update`         | Canales y horario de silencio; las alertas por módulo van por su módulo                 |
+| Avisos de Finanzas                | WRITE | REVERSIBLE     | `PATCH /api/users/me/modules/finance`            | `finance_notification_preferences_update` | Los once interruptores con nombre propio; decisión de Jarvin del 10 dic 2026            |
+| Marcar notificaciones como leídas | WRITE | REVERSIBLE     | `PATCH /api/notifications/read-all`, `/:id/read` | `notification_mark_read`                  | Una o todas, hasta 200 por acción; se deshace devolviéndolas a no leídas                |
+| Ajustes de IA                     | —     | —              | Ajustes del perfil                               | fuera de alcance                          | Tono, proveedor, confirmar antes y ayuda proactiva: los decide el usuario, no el agente |
+| Consentimiento del correo         | —     | —              | `PATCH /api/intelligence/preferences/consent`    | fuera de alcance                          | El agente no habilita el procesamiento de correo                                        |
+
+Las cuatro primeras y las de notificaciones declaran el alcance de la cuenta (`account`), no un módulo: no tienen fila en `modules` y ningún interruptor las apaga. La moneda base, los tipos de cambio y los avisos de Finanzas declaran `finance` y siguen su interruptor.
 
 ## Lote 5 — Acciones masivas o destructivas
 

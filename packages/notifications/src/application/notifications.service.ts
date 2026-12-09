@@ -196,6 +196,42 @@ export class NotificationsService {
     return { updated: result.count };
   }
 
+  /**
+   * Ids sin leer de la bandeja, acotados: el agente marca solo esos y guarda la
+   * lista para poder deshacer exactamente lo que cambió.
+   */
+  async listUnreadNotificationIds(userId: string, limit: number) {
+    const ids = await this.notificationsRepo.listUnreadIds(
+      userId,
+      'IN_APP',
+      limit + 1,
+    );
+    return { ids: ids.slice(0, limit), hasMore: ids.length > limit };
+  }
+
+  async markNotificationsRead(userId: string, ids: readonly string[]) {
+    if (ids.length === 0) {
+      return { updated: 0 };
+    }
+    const marked = await this.notificationsRepo.markManyAsRead(userId, ids);
+    return { updated: marked.count };
+  }
+
+  async markNotificationsUnread(userId: string, ids: readonly string[]) {
+    if (ids.length === 0) {
+      return { updated: 0 };
+    }
+    const restored = await this.notificationsRepo.markManyAsUnread(userId, ids);
+    return { updated: restored.count };
+  }
+
+  notificationReadState(userId: string, ids: readonly string[]) {
+    if (ids.length === 0) {
+      return Promise.resolve([]);
+    }
+    return this.notificationsRepo.readStateByIds(userId, ids);
+  }
+
   /** Deletes the requested branches only; each one counts its own rows. */
   async wipeAllForUser(
     userId: string,

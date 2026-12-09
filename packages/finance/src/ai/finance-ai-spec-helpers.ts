@@ -378,6 +378,20 @@ export function fakeBalanceSheet(
 export function createFakeFacade() {
   return {
     getBaseCurrency: jest.fn().mockResolvedValue('DOP'),
+    changeBaseCurrency: jest.fn().mockResolvedValue({
+      baseCurrency: 'USD',
+      previousBaseCurrency: 'DOP',
+      rebasedTransactions: 3,
+      rebasedBudgets: 1,
+    }),
+    getExchangeRates: jest.fn().mockResolvedValue({
+      baseCurrency: 'DOP',
+      date: '2026-12-09',
+      rates: [
+        { currency: 'USD', rate: '58.50' },
+        { currency: 'EUR', rate: null },
+      ],
+    }),
     listInstitutions: jest.fn().mockResolvedValue({
       items: [
         {

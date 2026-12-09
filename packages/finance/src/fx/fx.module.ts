@@ -24,6 +24,8 @@ import { CurrenciesController } from './presentation/currencies.controller';
     EXCHANGE_RATE_PORT,
     ResolveAmountsUseCase,
     ResolveUserBaseCurrencyUseCase,
+    GetExchangeRatesUseCase,
+    ChangeBaseCurrencyUseCase,
   ],
 })
 export class FinanceFxModule {}

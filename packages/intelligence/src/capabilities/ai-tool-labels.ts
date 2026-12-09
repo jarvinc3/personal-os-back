@@ -79,6 +79,38 @@ function categoryName(value: unknown): string | null {
     : null;
 }
 
+/** La moneda como texto legible: ISO en mayúsculas o nada. */
+function currencyName(value: unknown): string | null {
+  return typeof value === 'string' && /^[A-Z]{3}$/.test(value) ? value : null;
+}
+
+const WEEKDAY_NAMES = [
+  'domingo',
+  'lunes',
+  'martes',
+  'miércoles',
+  'jueves',
+  'viernes',
+  'sábado',
+] as const;
+
+function weekdayName(value: unknown): string {
+  return typeof value === 'number' && WEEKDAY_NAMES[value]
+    ? WEEKDAY_NAMES[value]
+    : 'el día elegido';
+}
+
+/** El slug de un módulo, solo si es un texto corto y presentable. */
+function moduleSlugName(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 && trimmed.length <= CATEGORY_MAX_CHARS
+    ? trimmed
+    : null;
+}
+
 function movementAmountLabel(
   payload: JsonObject,
   appliedResult: JsonObject | null,
@@ -505,6 +537,88 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     subject: () => 'tus instituciones',
     summary: 'Instituciones',
     applied: () => 'Instituciones',
+  },
+  finance_base_currency_update: {
+    effect: 'WRITE',
+    subject: () => 'la moneda base',
+    summary: 'Moneda base',
+    applied: (_payload, appliedResult) => {
+      const next = currencyName(appliedResult?.baseCurrency);
+      return next ? `Moneda base ${next}` : 'Moneda base cambiada';
+    },
+  },
+  finance_exchange_rate_list: {
+    effect: 'READ',
+    subject: () => 'los tipos de cambio',
+    summary: 'Tipos de cambio',
+    applied: () => 'Tipos de cambio',
+  },
+  finance_notification_preferences_update: {
+    effect: 'WRITE',
+    subject: () => 'los avisos de Finanzas',
+    summary: 'Avisos de Finanzas',
+    applied: () => 'Avisos de Finanzas',
+  },
+  user_profile_update: {
+    effect: 'WRITE',
+    subject: () => 'tu perfil',
+    summary: 'Perfil',
+    applied: (_payload, appliedResult) => {
+      const locale = categoryName(appliedResult?.locale);
+      return locale ? `Perfil (${locale})` : 'Perfil actualizado';
+    },
+  },
+  user_week_start_update: {
+    effect: 'WRITE',
+    subject: () => 'el inicio de semana',
+    summary: 'Inicio de semana',
+    applied: (_payload, appliedResult) =>
+      appliedResult?.weekStartsOn === undefined
+        ? 'Inicio de semana'
+        : `Semana desde ${weekdayName(appliedResult.weekStartsOn)}`,
+  },
+  user_module_toggle: {
+    effect: 'WRITE',
+    subject: (args) => {
+      const slug = moduleSlugName(args.slug);
+      return slug ? `el módulo ${slug}` : 'un módulo';
+    },
+    summary: 'Módulo',
+    applied: (payload, appliedResult) => {
+      const slug = moduleSlugName(appliedResult?.slug ?? payload.slug);
+      const state =
+        appliedResult?.isEnabled === false ? 'apagado' : 'encendido';
+      return slug ? `Módulo ${slug} ${state}` : `Módulo ${state}`;
+    },
+  },
+  user_module_settings_update: {
+    effect: 'WRITE',
+    subject: (args) => {
+      const slug = moduleSlugName(args.slug);
+      return slug ? `los ajustes de ${slug}` : 'los ajustes del módulo';
+    },
+    summary: 'Ajustes del módulo',
+    applied: (payload, appliedResult) => {
+      const slug = moduleSlugName(appliedResult?.slug ?? payload.slug);
+      return slug ? `Ajustes de ${slug}` : 'Ajustes del módulo';
+    },
+  },
+  notification_preferences_update: {
+    effect: 'WRITE',
+    subject: () => 'tus preferencias de notificaciones',
+    summary: 'Notificaciones',
+    applied: () => 'Preferencias de notificaciones',
+  },
+  notification_mark_read: {
+    effect: 'WRITE',
+    subject: () => 'las notificaciones',
+    summary: 'Notificaciones leídas',
+    applied: (_payload, appliedResult) => {
+      const updated = appliedResult?.updated;
+      return typeof updated === 'number' && updated > 0
+        ? `Notificaciones leídas: ${updated}`
+        : 'Notificaciones leídas';
+    },
   },
 };
 

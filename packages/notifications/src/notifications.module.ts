@@ -11,6 +11,7 @@ import { NotificationPolicyService } from './application/notification-policy.ser
 import { NotificationsEventsListener } from './application/notifications-events.listener';
 import { NotificationsProcessor } from './application/notifications.processor';
 import { NotificationsService } from './application/notifications.service';
+import { NotificationsAiCapabilities } from './ai/notifications-ai-capabilities';
 import { PushTokensService } from './application/push-tokens.service';
 import { EMAIL_SENDER } from './application/tokens';
 import { EmailSyncProcessor } from './infrastructure/email-sync.processor';
@@ -38,6 +39,7 @@ import { NotificationsGateway } from './presentation/notifications.gateway';
       useExisting: NotificationIntentPipeline,
     },
     NotificationsService,
+    NotificationsAiCapabilities,
     NotificationsEventsListener,
     NotificationsGateway,
     PushTokensService,
@@ -53,6 +55,7 @@ import { NotificationsGateway } from './presentation/notifications.gateway';
   ],
   exports: [
     NotificationsService,
+    NotificationsAiCapabilities,
     NotificationsGateway,
     PushTokensService,
     NotificationPolicyService,

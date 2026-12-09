@@ -1,4 +1,7 @@
-import type { AiCapabilityDescriptor } from '@personal-os/contracts';
+import {
+  ACCOUNT_SCOPE_MODULE_SLUG,
+  type AiCapabilityDescriptor,
+} from '@personal-os/contracts';
 import {
   resolveToolScope,
   resolveWriteToolsRequest,
@@ -32,11 +35,17 @@ const financeWrite = capability(
 );
 const agendaRead = capability('agenda_next_event', 'agenda', 'READ');
 const agendaWrite = capability('agenda_create_event', 'agenda', 'WRITE');
+const accountWrite = capability(
+  'user_profile_update',
+  ACCOUNT_SCOPE_MODULE_SLUG,
+  'WRITE',
+);
 const capabilities: readonly AiCapabilityDescriptor[] = [
   financeRead,
   financeWrite,
   agendaRead,
   agendaWrite,
+  accountWrite,
 ];
 
 function ids(scope: {
@@ -88,7 +97,8 @@ describe('resolveToolScope', () => {
       expected: {
         ids: [financeRead.id, financeWrite.id],
         moduleSlug: null,
-        canRequestWriteTools: false,
+        // Las escrituras de la cuenta todavía no se pidieron.
+        canRequestWriteTools: true,
       },
     },
     {
@@ -123,9 +133,9 @@ describe('resolveToolScope', () => {
       },
     },
     {
-      name: 'sin módulos activos no hay herramientas de módulo',
+      name: 'sin módulos activos solo queda pedir las escrituras de la cuenta',
       input: { viewModuleSlug: null, enabledModuleSlugs: [] },
-      expected: { ids: [], moduleSlug: null, canRequestWriteTools: false },
+      expected: { ids: [], moduleSlug: null, canRequestWriteTools: true },
     },
     {
       name: 'sin perfil se conservan las lecturas y las escrituras se piden',
@@ -168,6 +178,50 @@ describe('resolveToolScope', () => {
 
     expect(ids(scope)).toEqual([financeRead.id]);
     expect(scope.canRequestWriteTools).toBe(false);
+  });
+
+  it('apagar un módulo retira sus escrituras aunque estuvieran concedidas', () => {
+    const before = resolveToolScope({
+      capabilities,
+      viewModuleSlug: null,
+      enabledModuleSlugs: ['finance'],
+      writeModuleSlugs: ['finance'],
+    });
+    const after = resolveToolScope({
+      capabilities,
+      viewModuleSlug: null,
+      enabledModuleSlugs: [],
+      writeModuleSlugs: ['finance'],
+    });
+
+    expect(ids(before)).toEqual([financeRead.id, financeWrite.id]);
+    expect(ids(after)).toEqual([]);
+    expect(after.canRequestWriteTools).toBe(true);
+  });
+
+  it('las escrituras de la cuenta no salen de la vista de un módulo', () => {
+    const scope = resolveToolScope({
+      capabilities,
+      viewModuleSlug: 'finance',
+      enabledModuleSlugs: ['finance'],
+      writeModuleSlugs: [ACCOUNT_SCOPE_MODULE_SLUG],
+    });
+
+    expect(ids(scope)).toEqual([financeRead.id, financeWrite.id]);
+  });
+
+  it('las escrituras de la cuenta se piden como cualquier módulo activo', () => {
+    const grant = resolveWriteToolsRequest({
+      capabilities,
+      enabledModuleSlugs: ['agenda'],
+      requestedModuleSlug: ACCOUNT_SCOPE_MODULE_SLUG,
+    });
+
+    expect(grant).toEqual({
+      granted: true,
+      moduleSlug: ACCOUNT_SCOPE_MODULE_SLUG,
+      writeCapabilityIds: [accountWrite.id],
+    });
   });
 
   it('con el presupuesto agotado no ofrece escrituras ni la herramienta que las pide', () => {

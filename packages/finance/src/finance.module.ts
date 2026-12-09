@@ -19,6 +19,7 @@ import { FinanceWipeModule } from './shared/wipe-finance.module';
 import { FinanceStatementsModule } from './statements/statements.module';
 import { FinanceSubscriptionsModule } from './subscriptions/subscriptions.module';
 import { FinanceAiCapabilities } from './ai/finance-ai-capabilities';
+import { FinanceSettingsAiCapabilities } from './ai/finance-settings-ai-capabilities';
 import { FinanceEmailProductHints } from './ledger/application/email-product-hints.service';
 import { ImportReviewResolutionService } from './signals/import-review-resolution.service';
 import { FinanceSignalsModule } from './signals/signals.module';
@@ -55,6 +56,7 @@ import { FinanceNotificationsListener } from './notifications/finance-notificati
   providers: [
     FinanceFacade,
     FinanceAiCapabilities,
+    FinanceSettingsAiCapabilities,
     ImportReviewResolutionService,
     FinanceEmailProductProposalCatalog,
     FinanceEmailProductHints,
@@ -64,6 +66,7 @@ import { FinanceNotificationsListener } from './notifications/finance-notificati
   exports: [
     FinanceFacade,
     FinanceAiCapabilities,
+    FinanceSettingsAiCapabilities,
     FinanceEmailProductProposalCatalog,
     FinanceEmailProductHints,
     FinanceNotificationIntents,

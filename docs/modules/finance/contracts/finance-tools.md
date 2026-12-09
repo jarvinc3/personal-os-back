@@ -179,9 +179,25 @@ Mueve dinero, así que siempre pide confirmación aunque `ai.confirmBeforeAction
 
 Otros rechazos de dominio nuevos: `SUBSCRIPTION_NOT_FOUND`, `MERCHANT_NOT_FOUND`, `MERCHANT_DUPLICATE_NOT_FOUND` y `CARD_STATEMENT_NOT_FOUND`.
 
+## Lote 4 — Ajustes de Finanzas (#640)
+
+Tres capacidades del lote de configuración, fuera del grupo de dinero: dos ajustes del módulo y una lectura de apoyo. La moneda base y los avisos declaran `finance`, así que siguen el interruptor del módulo; el resto de los ajustes del lote declara el alcance de la cuenta.
+
+| Capacidad                                 | Efecto | Entrada                            | Salida                                                                          |
+| ----------------------------------------- | ------ | ---------------------------------- | ------------------------------------------------------------------------------- |
+| `finance_exchange_rate_list`              | READ   | `quotes` (1 a 20), `base` opcional | `baseCurrency`, `date` y `rates[]` con la tasa; `null` cuando no hay cotización |
+| `finance_base_currency_update`            | WRITE  | `baseCurrency`                     | `baseCurrency`, `previousBaseCurrency`, `rebasedTransactions`, `rebasedBudgets` |
+| `finance_notification_preferences_update` | WRITE  | los once avisos como booleanos     | los once avisos y los valores anteriores de los que se tocaron                  |
+
+- **La moneda base siempre confirma.** Mueve todos los totales del módulo y reconvierte los montos base guardados, así que declara `reversibility: REVERSIBLE` con `confirmation: ALWAYS`: queda pendiente de confirmación aunque `ai.confirmBeforeActions` sea `false`, también cuando el origen es un correo. Decisión de Jarvin del 9 dic 2026.
+- **Se deshace volviendo a la moneda anterior**, y esa vuelta también reconvierte. Deshacer se bloquea con `UNDO_TARGET_CHANGED` si la moneda base ya no es la que dejó la acción.
+- **Los ajustes de un módulo no cambian la moneda base.** `user_module_settings_update` rechaza un patch de Finanzas con `baseCurrency` y responde `MODULE_SETTINGS_REQUIRES_DEDICATED_ACTION`: guardarla por el patch dejaría los montos base sin reconvertir.
+- **Los avisos van por nombre.** `finance_notification_preferences_update` nombra los once interruptores de `config.notifications` (`budgetAlerts`, `aiSuggestions`, `transactionDetected`, `monthlyReport`, `weeklySummary`, `cardDueDate`, `unusualExpense`, `recurringAlerts`, `subscriptionReminders`, `priceIncreaseAlerts`, `balanceIntegrity`), los mezcla con el descriptor del módulo y se deshace devolviendo los valores anteriores. Decisión de Jarvin del 10 dic 2026, aun cuando la vía genérica de ajustes también puede tocarlos.
+- **Los tipos de cambio son de lectura:** no piden confirmación y nunca inventan una tasa; una moneda sin cotización llega con `rate: null`.
+
 ## Lo que el agente todavía no puede hacer
 
-Lo que queda del módulo son las brechas de los lotes 4 y 5 del issue #619, con la tabla completa, el tipo, la reversibilidad y los lotes propuestos en [paridad de herramientas](../intelligence/capabilities/tool-parity.md). Ahí se ve qué método de `FinanceFacade` ya resuelve cada acción.
+Lo que queda del módulo es la brecha del lote 5 del issue #619, con la tabla completa, el tipo, la reversibilidad y los lotes propuestos en [paridad de herramientas](../intelligence/capabilities/tool-parity.md). Ahí se ve qué método de `FinanceFacade` ya resuelve cada acción.
 
 ## Related
 
