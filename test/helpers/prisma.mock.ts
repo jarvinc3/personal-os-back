@@ -18,6 +18,7 @@ export type PrismaMock = {
     count: MockFn;
     deleteMany: MockFn;
     create: MockFn;
+    aggregate: MockFn;
   };
   aiConversation: {
     findMany: MockFn;
@@ -845,6 +846,7 @@ export function createPrismaMock(): PrismaMock {
       create: jest.fn().mockResolvedValue({ id: 'ai-inference-1' }),
       count: jest.fn().mockResolvedValue(0),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      aggregate: jest.fn().mockResolvedValue({ _sum: { costUsd: null } }),
     },
     aiConversation: {
       findMany: jest.fn().mockResolvedValue([]),

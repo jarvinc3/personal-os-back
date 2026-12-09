@@ -8,10 +8,6 @@ import {
 } from '@nestjs/common';
 import { TimeoutError } from 'rxjs';
 import {
-  AI_CHAT_DAILY_LIMIT_CODE,
-  aiChatDailyLimitMessage,
-} from './ai-daily-message-limit';
-import {
   AI_DAILY_COST_LIMIT_CODE,
   aiDailyCostLimitMessage,
   isAiDailyCostLimitError,
@@ -23,7 +19,6 @@ import {
  */
 export const CONVERSATION_STREAM_ERROR_CODE = {
   TURN_TIMEOUT: 'TURN_TIMEOUT',
-  AI_CHAT_DAILY_LIMIT_REACHED: AI_CHAT_DAILY_LIMIT_CODE,
   AI_DAILY_COST_LIMIT_REACHED: AI_DAILY_COST_LIMIT_CODE,
   PROVIDER_UNAVAILABLE: 'PROVIDER_UNAVAILABLE',
   CONVERSATION_NOT_FOUND: 'CONVERSATION_NOT_FOUND',
@@ -40,7 +35,6 @@ export type ConversationStreamError = {
 };
 
 const STREAM_ERROR_MESSAGE = {
-  AI_CHAT_DAILY_LIMIT_REACHED: aiChatDailyLimitMessage(),
   AI_DAILY_COST_LIMIT_REACHED: aiDailyCostLimitMessage(),
   TURN_TIMEOUT:
     'La respuesta tardó demasiado. Tu mensaje quedó guardado: vuelve a intentarlo.',
@@ -113,7 +107,7 @@ function conversationStreamErrorCode(
   if (error instanceof HttpException && error.getStatus() === 429) {
     return isAiDailyCostLimitError(error)
       ? CONVERSATION_STREAM_ERROR_CODE.AI_DAILY_COST_LIMIT_REACHED
-      : CONVERSATION_STREAM_ERROR_CODE.AI_CHAT_DAILY_LIMIT_REACHED;
+      : CONVERSATION_STREAM_ERROR_CODE.INTERNAL;
   }
   if (error instanceof ServiceUnavailableException) {
     return CONVERSATION_STREAM_ERROR_CODE.PROVIDER_UNAVAILABLE;

@@ -52,6 +52,8 @@ function controllerWith(sendMessage: jest.Mock) {
     {} as never,
     { sendMessage } as never,
     {} as never,
+    {} as never,
+    {} as never,
   );
 }
 
@@ -141,14 +143,14 @@ describe('AiConversationController', () => {
     expect(response.end).toHaveBeenCalledTimes(1);
   });
 
-  it('devuelve el 429 del límite diario sin abrir el stream', async () => {
+  it('devuelve el 429 del freno global de gasto sin abrir el stream', async () => {
     const { response, events } = fakeResponse();
     const sendMessage: jest.Mock = jest.fn(() =>
       Promise.reject(
         new HttpException(
           {
-            code: 'AI_CHAT_DAILY_LIMIT_REACHED',
-            message: 'Alcanzaste el límite de 50 mensajes.',
+            code: 'AI_DAILY_COST_LIMIT_REACHED',
+            message: 'El asistente alcanzó el tope diario de gasto de IA.',
           },
           HttpStatus.TOO_MANY_REQUESTS,
         ),
@@ -163,6 +165,26 @@ describe('AiConversationController', () => {
     ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
     expect(events()).toEqual([]);
     expect(response.write).not.toHaveBeenCalled();
+  });
+
+  it('devuelve el uso diario del presupuesto sin importes', async () => {
+    const usage = {
+      usedPercent: 74,
+      remainingPercent: 26,
+      state: 'normal',
+      resetAt: '2026-12-09T04:00:00.000Z',
+    };
+    const getUsage = jest.fn().mockResolvedValue(usage);
+    const controller = new AiConversationController(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { getUsage } as never,
+    );
+
+    await expect(controller.usage('user-1')).resolves.toEqual(usage);
+    expect(getUsage).toHaveBeenCalledWith({ userId: 'user-1' });
   });
 
   it('anuncia TURN_TIMEOUT y cierra el stream cuando vence el plazo del turno', async () => {

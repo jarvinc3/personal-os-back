@@ -9,9 +9,9 @@ import { AiOrchestrator } from './ai.orchestrator';
 import type { AiConversationStreamEvent } from './ai.orchestrator';
 import { AiContextAssembler } from './ai-context-assembler';
 import { AiConversationStore } from './ai-conversation.store';
-import { AiDailyMessageLimit } from './ai-daily-message-limit.service';
-import { aiChatDailyLimitError } from './ai-daily-message-limit';
+import type { AiBudgetService } from './ai-budget.service';
 import { aiInvocationContextKey } from './ai-invocation-context-key';
+import { AI_BUDGET_EXHAUSTED_CODE, AI_BUDGET_USAGE_STATE } from './ai-budget';
 import { aiDailyCostLimitError } from '../../inference/application/ai-daily-cost-limit';
 import type { AiChatInferenceService } from '../../inference/application/ai-chat-inference.service';
 
@@ -110,8 +110,14 @@ function setup() {
     propose: jest.fn(),
     listForConversation: jest.fn().mockResolvedValue([]),
   };
-  const dailyLimit = {
-    assertCanSend: jest.fn().mockResolvedValue(undefined),
+  const budget = {
+    getUsage: jest.fn().mockResolvedValue({
+      usedPercent: 10,
+      remainingPercent: 90,
+      state: AI_BUDGET_USAGE_STATE.NORMAL,
+      resetAt: '2026-12-09T04:00:00.000Z',
+    }),
+    canWrite: jest.fn().mockResolvedValue(true),
   };
   const chatInference = {
     assertCanSpend: jest.fn().mockResolvedValue(undefined),
@@ -145,14 +151,14 @@ function setup() {
     inference,
     capabilities,
     actions as never,
-    dailyLimit as unknown as AiDailyMessageLimit,
+    budget as unknown as AiBudgetService,
     chatInference as unknown as AiChatInferenceService,
     memories as never,
     users as never,
   );
   return {
     service,
-    dailyLimit,
+    budget,
     chatInference,
     memories,
     store,
@@ -1147,48 +1153,6 @@ describe('AiOrchestrator', () => {
       }),
     );
   });
-  it('rechaza el mensaje cuando el usuario agotó su cupo del día', async () => {
-    const { service, store, dailyLimit, inference } = setup();
-    dailyLimit.assertCanSend.mockRejectedValue(aiChatDailyLimitError(50));
-
-    await expect(
-      service.sendMessage({
-        userId: 'user-1',
-        conversationId: 'conversation-1',
-        content: '¿Y este mes?',
-      }),
-    ).rejects.toMatchObject({
-      response: { code: 'AI_CHAT_DAILY_LIMIT_REACHED' },
-    });
-    expect(store.append).not.toHaveBeenCalled();
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    expect(inference.complete).not.toHaveBeenCalled();
-  });
-
-  it('no gasta cupo al repetir un turno que ya estaba guardado', async () => {
-    const { service, store, dailyLimit, inference } = setup();
-    inference.complete.mockResolvedValue({
-      content: 'Listo',
-      toolCalls: [],
-      provider: 'Groq',
-      model: 'model-1',
-    });
-    store.findTurn.mockResolvedValue({
-      user: { content: '¿Y este mes?', createdAt: new Date() },
-      assistant: null,
-    });
-
-    await expect(
-      service.sendMessage({
-        userId: 'user-1',
-        conversationId: 'conversation-1',
-        content: '¿Y este mes?',
-        clientMessageId: 'client-1',
-      }),
-    ).resolves.toBeDefined();
-    expect(dailyLimit.assertCanSend).not.toHaveBeenCalled();
-  });
-
   it('rechaza el turno cuando el gasto diario de IA alcanzó el freno global', async () => {
     const { service, store, chatInference, inference } = setup();
     chatInference.assertCanSpend.mockRejectedValueOnce(aiDailyCostLimitError());
@@ -1245,5 +1209,132 @@ describe('AiOrchestrator', () => {
     expect(contexts.every((context) => context.turnKey === 'turn-1')).toBe(
       true,
     );
+  });
+
+  it('con el presupuesto agotado deja solo lecturas y lo informa en el done', async () => {
+    const { service, inference, budget } = setup();
+    budget.getUsage.mockResolvedValue({
+      usedPercent: 100,
+      remainingPercent: 0,
+      state: AI_BUDGET_USAGE_STATE.EXHAUSTED,
+      resetAt: '2026-12-09T04:00:00.000Z',
+    });
+    budget.canWrite.mockResolvedValue(false);
+    inference.complete.mockResolvedValue({
+      content: 'Puedo consultar, pero no cambiar nada hasta mañana.',
+      toolCalls: [],
+      provider: 'Groq',
+      model: 'model-1',
+    });
+
+    const answer = await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: '¿Cuánto gasté?',
+    });
+
+    const request = inference.complete.mock.calls[0][0] as {
+      tools: Array<{ name: string; effect: 'READ' | 'WRITE' }>;
+    };
+    expect(request.tools.map((tool) => tool.name)).toEqual([readCapability.id]);
+    expect(request.tools.some((tool) => tool.effect === 'WRITE')).toBe(false);
+    expect(answer.usage).toMatchObject({
+      usedPercent: 100,
+      state: AI_BUDGET_USAGE_STATE.EXHAUSTED,
+    });
+  });
+
+  it('con el presupuesto agotado no propone la escritura y explica el motivo', async () => {
+    const { service, inference, budget, actions, store } = setup();
+    budget.getUsage.mockResolvedValue({
+      usedPercent: 100,
+      remainingPercent: 0,
+      state: AI_BUDGET_USAGE_STATE.EXHAUSTED,
+      resetAt: '2026-12-09T04:00:00.000Z',
+    });
+    budget.canWrite.mockResolvedValue(false);
+    inference.complete
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'write-call-1',
+            name: writeCapability.id,
+            arguments: { month: '2026-11' },
+          },
+        ],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: 'No puedo hacer cambios hasta mañana.',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'Haz el cambio',
+      context: { route: '/finance/planning' },
+    });
+
+    expect(actions.propose).not.toHaveBeenCalled();
+    expect(toolResult(store, 'write-call-1')).toMatchObject({
+      ok: false,
+      error: AI_BUDGET_EXHAUSTED_CODE,
+    });
+  });
+
+  it('con aviso del 80 % todavía propone la escritura', async () => {
+    const { service, inference, budget, actions } = setup();
+    budget.getUsage.mockResolvedValue({
+      usedPercent: 80,
+      remainingPercent: 20,
+      state: AI_BUDGET_USAGE_STATE.WARNING,
+      resetAt: '2026-12-09T04:00:00.000Z',
+    });
+    inference.complete
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'write-call-1',
+            name: writeCapability.id,
+            arguments: { month: '2026-11' },
+          },
+        ],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: 'Te propongo el cambio.',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+    actions.propose.mockResolvedValue({
+      outcome: 'PENDING_CONFIRMATION',
+      action: {
+        id: 'action-1',
+        actionType: writeCapability.id,
+        targetModule: 'finance',
+        policy: 'CONFIRM_REQUIRED',
+        status: 'PENDING',
+        payload: { month: '2026-11' },
+        result: null,
+        createdAt: new Date('2026-11-02T10:00:00Z'),
+      },
+    });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'Haz el cambio',
+      context: { route: '/finance/planning' },
+    });
+
+    expect(actions.propose).toHaveBeenCalled();
   });
 });

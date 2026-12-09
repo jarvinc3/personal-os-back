@@ -92,15 +92,15 @@ describe('conversationStreamError', () => {
     );
   });
 
-  it('traduce el límite diario del chat a su propio código', () => {
+  it('cae en INTERNAL ante un 429 que no es el freno de gasto', () => {
     const error = new HttpException(
-      { code: 'AI_CHAT_DAILY_LIMIT_REACHED' },
+      { code: 'THROTTLED' },
       HttpStatus.TOO_MANY_REQUESTS,
     );
 
-    expect(conversationStreamError(error)).toMatchObject({
-      code: CONVERSATION_STREAM_ERROR_CODE.AI_CHAT_DAILY_LIMIT_REACHED,
-    });
+    expect(conversationStreamError(error).code).toBe(
+      CONVERSATION_STREAM_ERROR_CODE.INTERNAL,
+    );
   });
 
   it('separa el freno de gasto del tope de mensajes', () => {

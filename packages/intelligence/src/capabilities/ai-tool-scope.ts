@@ -18,6 +18,11 @@ export type AiToolScopeInput = {
   enabledModuleSlugs: readonly string[] | null;
   /** Módulos cuyas escrituras ya se cargaron en este turno. */
   writeModuleSlugs?: readonly string[];
+  /**
+   * El presupuesto de IA agotado oculta las escrituras y la herramienta que
+   * las pide; las lecturas siguen disponibles. Por defecto, permitidas.
+   */
+  writesAllowed?: boolean;
 };
 
 export type AiToolScope = {
@@ -64,12 +69,17 @@ function isToolInScope({
   capability,
   enabledModuleSlugs,
   grantedModuleSlugs,
+  writesAllowed,
 }: {
   capability: AiCapabilityDescriptor;
   enabledModuleSlugs: readonly string[] | null;
   grantedModuleSlugs: ReadonlySet<string>;
+  writesAllowed: boolean;
 }): boolean {
   if (!isModuleEnabled(enabledModuleSlugs, capability.moduleSlug)) {
+    return false;
+  }
+  if (capability.effect === 'WRITE' && !writesAllowed) {
     return false;
   }
   return (
@@ -83,6 +93,7 @@ export function resolveToolScope({
   viewModuleSlug,
   enabledModuleSlugs,
   writeModuleSlugs = [],
+  writesAllowed = true,
 }: AiToolScopeInput): AiToolScope {
   const moduleSlug = activeViewModule({
     capabilities,
@@ -93,7 +104,9 @@ export function resolveToolScope({
     return {
       moduleSlug,
       descriptors: capabilities.filter(
-        (capability) => capability.moduleSlug === moduleSlug,
+        (capability) =>
+          capability.moduleSlug === moduleSlug &&
+          (writesAllowed || capability.effect === 'READ'),
       ),
       canRequestWriteTools: false,
     };
@@ -101,14 +114,21 @@ export function resolveToolScope({
 
   const grantedModuleSlugs = new Set(writeModuleSlugs);
   const descriptors = capabilities.filter((capability) =>
-    isToolInScope({ capability, enabledModuleSlugs, grantedModuleSlugs }),
+    isToolInScope({
+      capability,
+      enabledModuleSlugs,
+      grantedModuleSlugs,
+      writesAllowed,
+    }),
   );
-  const canRequestWriteTools = capabilities.some(
-    (capability) =>
-      capability.effect === 'WRITE' &&
-      isModuleEnabled(enabledModuleSlugs, capability.moduleSlug) &&
-      !grantedModuleSlugs.has(capability.moduleSlug),
-  );
+  const canRequestWriteTools =
+    writesAllowed &&
+    capabilities.some(
+      (capability) =>
+        capability.effect === 'WRITE' &&
+        isModuleEnabled(enabledModuleSlugs, capability.moduleSlug) &&
+        !grantedModuleSlugs.has(capability.moduleSlug),
+    );
   return { moduleSlug: null, descriptors, canRequestWriteTools };
 }
 

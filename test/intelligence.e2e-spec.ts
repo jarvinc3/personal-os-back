@@ -263,6 +263,12 @@ describe('Intelligence API (e2e)', () => {
     deleteOwned: jest.fn().mockResolvedValue(undefined),
     append: jest.fn().mockResolvedValue(undefined),
   };
+  const usageView = {
+    usedPercent: 0,
+    remainingPercent: 100,
+    state: 'normal',
+    resetAt: '2026-12-10T04:00:00.000Z',
+  };
   const orchestrator = {
     createConversation: jest.fn().mockResolvedValue({
       id: 'conversation-1',
@@ -275,6 +281,7 @@ describe('Intelligence API (e2e)', () => {
       answer: 'Gastaste RD$1,250.',
       provider: 'Groq',
       model: 'test-model',
+      usage: usageView,
     }),
   };
   const actionRecord = {
@@ -408,6 +415,7 @@ describe('Intelligence API (e2e)', () => {
           answer: 'Gastaste RD$1,250.',
           provider: 'Groq',
           model: 'test-model',
+          usage: usageView,
           actions: [],
         };
         input.onEvent?.({ type: 'start', conversationId: 'conversation-1' });
@@ -456,6 +464,31 @@ describe('Intelligence API (e2e)', () => {
       .get('/api/ai/sessions')
       .set('Authorization', `Bearer ${token}`)
       .expect(404);
+  });
+
+  it('expone el uso diario del presupuesto sin importes ni mensajes', async () => {
+    const prisma = app.get<{
+      aiInference: { aggregate: jest.Mock };
+    }>(PrismaService);
+    prisma.aiInference.aggregate.mockResolvedValueOnce({
+      _sum: { costUsd: 0.74 },
+    });
+
+    await request(app.getHttpServer())
+      .get('/api/intelligence/conversations/usage')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.data).toMatchObject({
+          usedPercent: 74,
+          remainingPercent: 26,
+          state: 'normal',
+        });
+        expect(body.data.resetAt).toEqual(expect.any(String));
+        expect(JSON.stringify(body)).not.toContain('USD');
+        expect(JSON.stringify(body)).not.toContain('dólares');
+        expect(JSON.stringify(body)).not.toContain('message');
+      });
   });
 
   it('pages the conversation history by cursor without repeating rows', async () => {

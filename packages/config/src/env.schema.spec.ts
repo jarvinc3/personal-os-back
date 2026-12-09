@@ -82,6 +82,25 @@ describe('envSchema AI limits', () => {
     expect(parsed.AI_DAILY_INSIGHT_QUOTA).toBe(20);
     expect(parsed.AI_EMAIL_CLASSIFICATION_BUDGET_MINUTES).toBe(5);
     expect(parsed.AI_EMAIL_SYNC_STALL_MINUTES).toBe(15);
+    expect(parsed.AI_DAILY_COST_BUDGET_USD).toBe(1);
+  });
+
+  it('reads the per-user AI budget from the environment', () => {
+    const parsed = parseEnv({
+      ...validBaseEnv,
+      AI_DAILY_COST_BUDGET_USD: '2.5',
+    });
+
+    expect(parsed.AI_DAILY_COST_BUDGET_USD).toBe(2.5);
+  });
+
+  it('uses the provisional AI budget when the variable is empty', () => {
+    const parsed = parseEnv({
+      ...validBaseEnv,
+      AI_DAILY_COST_BUDGET_USD: '  ',
+    });
+
+    expect(parsed.AI_DAILY_COST_BUDGET_USD).toBe(1);
   });
 
   it('defaults the pilot bank sender list', () => {

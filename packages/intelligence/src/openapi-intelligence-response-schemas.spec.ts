@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { AiConsentService } from './consent/ai-consent.service';
 import { AiConsentController } from './consent/ai-consent.controller';
 import { AiConversationStore } from './conversations/application/ai-conversation.store';
+import { AiBudgetService } from './conversations/application/ai-budget.service';
 import { AiOrchestrator } from './conversations/application/ai.orchestrator';
 import { AiConversationController } from './conversations/presentation/ai-conversation.controller';
 import { AiActionsService } from './actions/application/ai-actions.service';
@@ -56,6 +57,7 @@ async function buildDocument(): Promise<OpenApiDocument> {
     providers: [
       { provide: AiConsentService, useValue: {} },
       { provide: AiConversationStore, useValue: {} },
+      { provide: AiBudgetService, useValue: {} },
       { provide: AiOrchestrator, useValue: {} },
       { provide: AiActionsService, useValue: {} },
       { provide: AiMemoriesService, useValue: {} },

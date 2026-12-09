@@ -45,13 +45,9 @@ Cada conversación contextual guarda esa clave en `ai_conversations.context_key`
 
 La recuperación busca siempre por `userId` y devuelve 404 para una conversación ajena o inexistente. El borrado manual de datos incluye la rama `ai.conversations`.
 
-## Límite diario de mensajes
+## Presupuesto diario de IA
 
-Cada usuario puede enviar `AI_CHAT_DAILY_MESSAGE_LIMIT` mensajes al agente por día (default 50). El día se cuenta en la zona del perfil (`users.timezone`), de medianoche a medianoche; sin zona guardada se usa UTC.
-
-- Se cuentan los mensajes `USER` guardados en `ai_conversation_messages` dentro de ese día: las respuestas del agente, las herramientas y los reintentos del mismo `clientMessageId` no suman.
-- Al pasar el límite, el envío responde `429` con `code: AI_CHAT_DAILY_LIMIT_REACHED` y un mensaje en español; con `stream: true` el 429 llega antes de abrir el stream, así que no hay evento `error` en ese caso. Si el turno fallara por esto a mitad de stream, el evento `error` lleva el mismo código.
-- Como el conteo sale de los mensajes guardados, borrar una conversación libera el cupo de sus mensajes de hoy.
+El chat ya no se limita por cantidad de mensajes. El uso diario se mide por costo, en la zona del perfil, y suma el costo medido de todas las tareas de IA. El monto es configuración provisional (`AI_DAILY_COST_BUDGET_USD`); al 100 % el chat sigue respondiendo consultas y solo se detienen las escrituras. Estados, porcentaje y contrato en [usage-budget.md](usage-budget.md).
 
 ## HTTP
 

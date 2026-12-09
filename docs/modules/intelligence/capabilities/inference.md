@@ -65,8 +65,8 @@ comparten el correo y las sugerencias de vista. El freno se consulta antes de
 guardar el mensaje del turno y antes de cada llamada al modelo. Con 5 USD o más
 en el día, el turno responde `429` con `code: AI_DAILY_COST_LIMIT_REACHED` y no
 llama al modelo. Si el límite aparece con el flujo ya abierto, llega un evento
-`error` y el flujo cierra limpio. El tope de mensajes del chat
-(`AI_CHAT_DAILY_MESSAGE_LIMIT`, default 50) no cambia.
+`error` y el flujo cierra limpio. El tope de mensajes del chat se reemplazó por
+el presupuesto diario por usuario; ver [usage-budget.md](usage-budget.md).
 
 La pareja `turnKey`/`callKey` hace idempotente la medición. `turnKey` es el
 `clientMessageId` del turno, o el id de invocación si el cliente no lo envía;

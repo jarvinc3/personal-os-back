@@ -55,12 +55,14 @@ import {
   type ConversationTurnOutcome,
 } from '../application/ai-conversation-stream';
 import { ConversationEventStream } from './conversation-event-stream';
+import { AiBudgetService } from '../application/ai-budget.service';
 import {
   AiConversationStore,
   type ConversationCursorPoint,
   type ListedConversation,
 } from '../application/ai-conversation.store';
 import {
+  AiBudgetUsageDto,
   AiConversationAnswerDto,
   AiConversationCreatedDto,
   AiConversationDetailDto,
@@ -86,8 +88,8 @@ const AGENT_TIMEOUT_MS = 30_000;
  */
 const STREAM_TURN_DEADLINE_MS = 45_000;
 
-/** El tope diario del chat responde 429 antes de abrir el flujo. */
-const DAILY_LIMIT_STATUS: number = HttpStatus.TOO_MANY_REQUESTS;
+/** El freno global de gasto del chat responde 429 antes de abrir el flujo. */
+const COST_LIMIT_STATUS: number = HttpStatus.TOO_MANY_REQUESTS;
 
 /**
  * Tope de la ruta, por encima del plazo del turno: el interceptor general no
@@ -189,6 +191,7 @@ export class AiConversationController {
     private readonly orchestrator: AiOrchestrator,
     private readonly actions: AiActionsService,
     private readonly memories: AiMemoriesService,
+    private readonly budget: AiBudgetService,
   ) {}
 
   @Post()
@@ -277,6 +280,13 @@ export class AiConversationController {
     };
   }
 
+  @Get('usage')
+  @ApiOperation({ summary: 'Uso diario del presupuesto de IA del usuario' })
+  @ApiOkResponse({ type: AiBudgetUsageDto })
+  async usage(@CurrentUser('sub') userId: string): Promise<AiBudgetUsageDto> {
+    return this.budget.getUsage({ userId });
+  }
+
   @Get(':conversationId')
   @ApiOperation({ summary: 'Recuperar una conversación propia' })
   @ApiOkResponse({ type: AiConversationDetailDto })
@@ -313,7 +323,7 @@ export class AiConversationController {
   @ApiBadRequestResponse({ description: 'Mensaje vacío o demasiado largo' })
   @ApiNotFoundResponse({ description: 'Conversación no encontrada' })
   @ApiTooManyRequestsResponse({
-    description: 'Límite diario de mensajes del agente alcanzado',
+    description: 'Freno global de gasto de IA alcanzado',
   })
   @ApiServiceUnavailableResponse({ description: 'Inferencia no disponible' })
   async sendMessage(
@@ -370,13 +380,13 @@ export class AiConversationController {
         }),
         STREAM_TURN_DEADLINE_MS,
       );
-      // El límite diario conserva su 429 antes de abrir el flujo; el resto de
-      // los fallos siguen cerrando con un evento `error`.
+      // El freno global de gasto conserva su 429 antes de abrir el flujo; el
+      // resto de los fallos siguen cerrando con un evento `error`.
       if (
         outcome.kind === 'failed' &&
         !stream.hasStarted() &&
         outcome.error instanceof HttpException &&
-        outcome.error.getStatus() === DAILY_LIMIT_STATUS
+        outcome.error.getStatus() === COST_LIMIT_STATUS
       ) {
         throw outcome.error;
       }

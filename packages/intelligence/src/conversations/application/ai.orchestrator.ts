@@ -38,7 +38,13 @@ import {
   toolStartLabel,
   toolSummary,
 } from '../../capabilities/ai-tool-labels';
-import { AiDailyMessageLimit } from './ai-daily-message-limit.service';
+import { AiBudgetService } from './ai-budget.service';
+import {
+  AI_BUDGET_EXHAUSTED_CODE,
+  AI_BUDGET_EXHAUSTED_MESSAGE,
+  AI_BUDGET_USAGE_STATE,
+  type AiBudgetUsage,
+} from './ai-budget';
 import { AiChatInferenceService } from '../../inference/application/ai-chat-inference.service';
 import { AiMemoriesService } from '../../memories/ai-memories.service';
 import {
@@ -111,6 +117,8 @@ type TurnTools = {
   enabledModuleSlugs: readonly string[] | null;
   scope: AiToolScope;
   writeModuleSlugs: string[];
+  /** El presupuesto del turno permite proponer y ejecutar escrituras. */
+  writesAllowed: boolean;
 };
 
 /** Lo que arma el mensaje de sistema del turno, sin las herramientas. */
@@ -145,6 +153,7 @@ export type AiConversationAnswer = {
   answer: string;
   provider: string;
   model: string;
+  usage: AiBudgetUsage;
   actions: AiConversationActionView[];
   memoryProposal?: MemoryProposalView;
 };
@@ -232,7 +241,7 @@ export class AiOrchestrator {
     @Inject(AI_CAPABILITY_REGISTRY)
     private readonly capabilities: AiCapabilityRegistryPort,
     private readonly actions: AiActionsService,
-    private readonly dailyLimit: AiDailyMessageLimit,
+    private readonly budget: AiBudgetService,
     private readonly chatInference: AiChatInferenceService,
     private readonly memories: AiMemoriesService,
     @Optional()
@@ -314,12 +323,8 @@ export class AiOrchestrator {
       });
     }
 
-    // El reintento del mismo turno no gasta cuota: su mensaje ya está guardado.
-    if (!previousTurn.user) {
-      await this.dailyLimit.assertCanSend({ userId });
-    }
     // El freno global de gasto corre antes de guardar el mensaje: un día sin
-    // presupuesto no consume la cuota de mensajes ni llama al modelo.
+    // presupuesto no consume el turno ni llama al modelo.
     await this.chatInference.assertCanSpend();
 
     const resolvedContext = previousTurn.user
@@ -411,6 +416,7 @@ export class AiOrchestrator {
       answer: assistant.content,
       provider: assistant.provider ?? 'saved',
       model: assistant.model ?? 'saved',
+      usage: await this.budget.getUsage({ userId }),
       actions,
     };
     onEvent?.({ type: 'start', conversationId });
@@ -480,16 +486,21 @@ export class AiOrchestrator {
     );
     const memoryViews = await this.memories.contextFor({ userId, moduleSlug });
     const profile = await this.turnProfile(userId);
+    const initialUsage = await this.budget.getUsage({ userId });
+    const writesAllowed =
+      initialUsage.state !== AI_BUDGET_USAGE_STATE.EXHAUSTED;
     const capabilities = this.availableCapabilities();
     const tools: TurnTools = {
       capabilities,
       viewModuleSlug: moduleSlug,
       enabledModuleSlugs: profile.enabledModuleSlugs,
       writeModuleSlugs: [],
+      writesAllowed,
       scope: resolveToolScope({
         capabilities,
         viewModuleSlug: moduleSlug,
         enabledModuleSlugs: profile.enabledModuleSlugs,
+        writesAllowed,
       }),
     };
     const assembleInput: TurnContextInput = {
@@ -501,6 +512,7 @@ export class AiOrchestrator {
       entity,
       tone: profile.tone,
       userDefaults: profile.defaults,
+      budgetExhausted: !writesAllowed,
     };
     const messages = await this.contextAssembler.assemble({
       ...assembleInput,
@@ -511,7 +523,7 @@ export class AiOrchestrator {
     const pendingMessages: AiConversationMessage[] = [];
     let completion = await this.requestCompletion({
       messages,
-      definitions: this.buildDefinitions(tools.scope),
+      definitions: this.buildDefinitions(tools.scope, tools.writesAllowed),
       preferredProvider: profile.defaultProvider,
       inference: nextChatInferenceContext(),
       onEvent,
@@ -554,7 +566,7 @@ export class AiOrchestrator {
         messages,
         definitions:
           round + 1 < MAX_TOOL_ROUNDS
-            ? this.buildDefinitions(tools.scope)
+            ? this.buildDefinitions(tools.scope, tools.writesAllowed)
             : undefined,
         preferredProvider: profile.defaultProvider,
         inference: nextChatInferenceContext(),
@@ -589,6 +601,7 @@ export class AiOrchestrator {
       answer: answerText,
       provider: completion.provider,
       model: completion.model,
+      usage: await this.budget.getUsage({ userId }),
       ...(memoryProposals[0] ? { memoryProposal: memoryProposals[0] } : {}),
       actions: proposedActions.map(({ outcome, action }) => ({
         id: action.id,
@@ -624,6 +637,7 @@ export class AiOrchestrator {
       viewModuleSlug: tools.viewModuleSlug,
       enabledModuleSlugs: tools.enabledModuleSlugs,
       writeModuleSlugs: tools.writeModuleSlugs,
+      writesAllowed: tools.writesAllowed,
     });
     if (toolScopeKey(tools.scope) === previousKey) {
       return;
@@ -719,6 +733,9 @@ export class AiOrchestrator {
     call: AiToolCall;
   }): Promise<{ content: string; ok: boolean; actionId?: string }> {
     if (call.name === MEMORY_TOOL_ID) {
+      if (await this.writesBlocked({ userId: ctx.userId, tools })) {
+        return this.budgetExhaustedToolResult();
+      }
       return this.proposeMemory({
         ctx,
         memoryProposals,
@@ -726,24 +743,39 @@ export class AiOrchestrator {
         call,
       });
     }
-    if (
-      call.name === REQUEST_WRITE_TOOLS_ID &&
-      tools.scope.canRequestWriteTools
-    ) {
-      return this.loadWriteTools({
-        tools,
-        requestedModuleSlug: call.arguments.moduleSlug,
-      });
+    if (call.name === REQUEST_WRITE_TOOLS_ID) {
+      if (await this.writesBlocked({ userId: ctx.userId, tools })) {
+        return this.budgetExhaustedToolResult();
+      }
+      if (tools.scope.canRequestWriteTools) {
+        return this.loadWriteTools({
+          tools,
+          requestedModuleSlug: call.arguments.moduleSlug,
+        });
+      }
     }
     // Fuera del chat general la herramienta no está en la lista: cae como
     // capacidad desconocida y no puede cargar otro módulo.
     if (!descriptor) {
+      const knownWrite = tools.capabilities.some(
+        (capability) =>
+          capability.id === call.name && capability.effect === 'WRITE',
+      );
+      if (
+        knownWrite &&
+        (await this.writesBlocked({ userId: ctx.userId, tools }))
+      ) {
+        return this.budgetExhaustedToolResult();
+      }
       return {
         content: JSON.stringify({ ok: false, error: 'CAPABILITY_NOT_FOUND' }),
         ok: false,
       };
     }
     if (descriptor.effect === 'WRITE') {
+      if (await this.writesBlocked({ userId: ctx.userId, tools })) {
+        return this.budgetExhaustedToolResult();
+      }
       try {
         const action = await this.actions.propose({
           ctx,
@@ -837,8 +869,35 @@ export class AiOrchestrator {
     };
   }
 
-  /** La propuesta de memoria no toca el modelo: solo deja el dato pendiente. */
-  private async proposeMemory({
+  /**
+   * El presupuesto puede agotarse a mitad de una ronda de herramientas: se
+   * consulta de nuevo antes de cada escritura, no solo al abrir el turno.
+   */
+  private async writesBlocked({
+    userId,
+    tools,
+  }: {
+    userId: string;
+    tools: TurnTools;
+  }): Promise<boolean> {
+    if (!tools.writesAllowed) {
+      return true;
+    }
+    return !(await this.budget.canWrite({ userId }));
+  }
+
+  private budgetExhaustedToolResult(): { content: string; ok: boolean } {
+    return {
+      content: JSON.stringify({
+        ok: false,
+        error: AI_BUDGET_EXHAUSTED_CODE,
+        message: AI_BUDGET_EXHAUSTED_MESSAGE,
+      }),
+      ok: false,
+    };
+  }
+
+  /** La propuesta de memoria no toca el modelo: solo deja el dato pendiente. */ private async proposeMemory({
     ctx,
     memoryProposals,
     moduleSlug,
@@ -910,7 +969,10 @@ export class AiOrchestrator {
     });
   }
 
-  private buildDefinitions(scope: AiToolScope): AiToolSpec[] {
+  private buildDefinitions(
+    scope: AiToolScope,
+    writesAllowed: boolean,
+  ): AiToolSpec[] {
     const capabilityTools = scope.descriptors.map((descriptor) => ({
       name: descriptor.id,
       description:
@@ -926,8 +988,10 @@ export class AiOrchestrator {
     }));
     return [
       ...capabilityTools,
-      MEMORY_TOOL,
-      ...(scope.canRequestWriteTools ? [REQUEST_WRITE_TOOLS_TOOL] : []),
+      ...(writesAllowed ? [MEMORY_TOOL] : []),
+      ...(writesAllowed && scope.canRequestWriteTools
+        ? [REQUEST_WRITE_TOOLS_TOOL]
+        : []),
     ];
   }
 

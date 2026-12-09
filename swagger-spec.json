@@ -2101,6 +2101,33 @@
         ]
       }
     },
+    "/api/intelligence/conversations/usage": {
+      "get": {
+        "operationId": "AiConversationController_usage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiBudgetUsageDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Uso diario del presupuesto de IA del usuario",
+        "tags": [
+          "intelligence-conversations"
+        ]
+      }
+    },
     "/api/intelligence/conversations/{conversationId}": {
       "get": {
         "operationId": "AiConversationController_get",
@@ -13561,13 +13588,22 @@
                 "$ref": "#/components/schemas/AiMemoryProposalDto"
               }
             ]
+          },
+          "usage": {
+            "description": "Uso del presupuesto diario de IA después del turno",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiBudgetUsageDto"
+              }
+            ]
           }
         },
         "required": [
           "conversationId",
           "answer",
           "provider",
-          "model"
+          "model",
+          "usage"
         ]
       },
       "AiActionDto": {
@@ -21755,6 +21791,43 @@
         },
         "required": [
           "success"
+        ]
+      },
+      "AiBudgetUsageDto": {
+        "type": "object",
+        "properties": {
+          "usedPercent": {
+            "type": "number",
+            "description": "Porcentaje usado del presupuesto diario, de 0 a 100",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "remainingPercent": {
+            "type": "number",
+            "description": "Porcentaje restante del presupuesto diario, de 0 a 100",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "warning",
+              "exhausted"
+            ],
+            "description": "Estado del uso diario del presupuesto"
+          },
+          "resetAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Inicio del siguiente día en la zona del perfil"
+          }
+        },
+        "required": [
+          "usedPercent",
+          "remainingPercent",
+          "state",
+          "resetAt"
         ]
       }
     }

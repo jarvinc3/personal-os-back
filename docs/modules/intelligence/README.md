@@ -9,6 +9,7 @@
 | [capabilities/knowledge.md](./capabilities/knowledge.md)                   | Proyección, privacidad y lápidas (AI-4)                                                   |
 | [capabilities/signals.md](./capabilities/signals.md)                       | Señales y evidencia durable (AI-7)                                                        |
 | [capabilities/chat.md](./capabilities/chat.md)                             | Runtime backend de conversaciones (AI-9)                                                  |
+| [capabilities/usage-budget.md](./capabilities/usage-budget.md)             | Presupuesto diario de IA por usuario (#616)                                               |
 | [capabilities/view-suggestions.md](./capabilities/view-suggestions.md)     | Sugerencias del agente por vista (#358)                                                   |
 | [capabilities/proactive.md](./capabilities/proactive.md)                   | Ayuda proactiva por señal y acciones propuestas (AI-12)                                   |
 | [capabilities/actions.md](./capabilities/actions.md)                       | Política, confirmación, auditoría y deshacer de acciones AI-10/AI-13                      |

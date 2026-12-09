@@ -387,23 +387,4 @@ export class AiConversationStore {
       throw new NotFoundException('Conversación no encontrada');
     }
   }
-
-  /** Mensajes del propio usuario dentro del rango; las respuestas no cuentan. */
-  async countUserMessages({
-    userId,
-    from,
-    to,
-  }: {
-    userId: string;
-    from: Date;
-    to: Date;
-  }): Promise<number> {
-    return this.prisma.aiConversationMessage.count({
-      where: {
-        userId,
-        role: toStoredRole('user'),
-        createdAt: { gte: from, lt: to },
-      },
-    });
-  }
 }

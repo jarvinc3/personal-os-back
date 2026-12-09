@@ -126,4 +126,31 @@ describe('AiContextAssembler', () => {
     expect(messages[0].content).toContain('America/Santo_Domingo');
     expect(messages[0].content).toContain('"weekStartsOn":1');
   });
+
+  it('con el presupuesto agotado pide lecturas y ninguna escritura', async () => {
+    const assembler = new AiContextAssembler({} as AiCapabilityRegistryPort);
+    const ctx = {
+      userId: 'user-1',
+      invocationId: 'invocation-1',
+      correlationId: 'conversation-1',
+    };
+
+    const exhausted = await assembler.assemble({
+      ctx,
+      descriptors: [descriptor],
+      history: [{ role: 'user', content: 'Cambia el tope' }],
+      budgetExhausted: true,
+    });
+    const normal = await assembler.assemble({
+      ctx,
+      descriptors: [descriptor],
+      history: [{ role: 'user', content: 'Cambia el tope' }],
+    });
+
+    expect(exhausted[0].content).toContain(
+      'presupuesto diario de IA del usuario está agotado',
+    );
+    expect(exhausted[0].content).toContain('no propongas ni ejecutes cambios');
+    expect(normal[0].content).not.toContain('presupuesto diario de IA');
+  });
 });

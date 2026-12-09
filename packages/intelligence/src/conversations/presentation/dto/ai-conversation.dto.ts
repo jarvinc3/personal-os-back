@@ -14,6 +14,10 @@ import { Type } from 'class-transformer';
 import type { AiActionPolicy } from '@personal-os/contracts';
 import { AI_INVOCATION_ENTITY_TYPES } from '@personal-os/core';
 import type { AiInvocationEntityRefType } from '@personal-os/core';
+import {
+  AI_BUDGET_USAGE_STATE,
+  type AiBudgetUsageState,
+} from '../../application/ai-budget';
 
 export class AiInvocationEntityRefDto {
   @ApiProperty({ enum: AI_INVOCATION_ENTITY_TYPES })
@@ -215,6 +219,34 @@ export class AiConversationLatestDto {
   conversation!: AiConversationDetailDto | null;
 }
 
+export class AiBudgetUsageDto {
+  @ApiProperty({
+    description: 'Porcentaje usado del presupuesto diario, de 0 a 100',
+    minimum: 0,
+    maximum: 100,
+  })
+  usedPercent!: number;
+
+  @ApiProperty({
+    description: 'Porcentaje restante del presupuesto diario, de 0 a 100',
+    minimum: 0,
+    maximum: 100,
+  })
+  remainingPercent!: number;
+
+  @ApiProperty({
+    enum: Object.values(AI_BUDGET_USAGE_STATE),
+    description: 'Estado del uso diario del presupuesto',
+  })
+  state!: AiBudgetUsageState;
+
+  @ApiProperty({
+    format: 'date-time',
+    description: 'Inicio del siguiente día en la zona del perfil',
+  })
+  resetAt!: string;
+}
+
 export class AiConversationAnswerDto {
   @ApiProperty()
   conversationId!: string;
@@ -227,6 +259,12 @@ export class AiConversationAnswerDto {
 
   @ApiProperty()
   model!: string;
+
+  @ApiProperty({
+    type: () => AiBudgetUsageDto,
+    description: 'Uso del presupuesto diario de IA después del turno',
+  })
+  usage!: AiBudgetUsageDto;
 
   @ApiPropertyOptional({ type: () => [AiConversationActionDto] })
   actions?: AiConversationActionDto[];

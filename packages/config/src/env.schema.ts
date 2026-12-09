@@ -36,8 +36,16 @@ export const envSchema = z
     // ── IA providers ───────────────────────────
     GROQ_API_KEY: optionalApiKey,
     OPENROUTER_API_KEY: optionalApiKey,
-    /** Peticiones por minuto del plan contratado; el piloto usa el 80 %. */
-    AI_CHAT_DAILY_MESSAGE_LIMIT: defaultedPositiveInt(50),
+    /**
+     * Presupuesto diario de IA por usuario, en USD. Provisional: el owner lo
+     * fija después de medir el costo real del chat (#621). Cambiarlo no exige
+     * tocar código.
+     */
+    AI_DAILY_COST_BUDGET_USD: z.preprocess(
+      (value) =>
+        typeof value === 'string' && value.trim() === '' ? undefined : value,
+      z.coerce.number().positive().default(1),
+    ),
     /** Días para deshacer una acción reversible del agente. */
     AI_ACTION_UNDO_WINDOW_DAYS: defaultedPositiveInt(3),
     AI_PROVIDER_RPM_GROQ: defaultedPositiveInt(30),

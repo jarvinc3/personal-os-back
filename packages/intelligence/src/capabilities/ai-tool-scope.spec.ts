@@ -157,6 +157,31 @@ describe('resolveToolScope', () => {
     expect(scope.canRequestWriteTools).toBe(false);
     expect(ids(scope)).not.toContain(agendaWrite.id);
   });
+
+  it('con el presupuesto agotado deja solo las lecturas del módulo', () => {
+    const scope = resolveToolScope({
+      capabilities,
+      viewModuleSlug: 'finance',
+      enabledModuleSlugs: ['finance'],
+      writesAllowed: false,
+    });
+
+    expect(ids(scope)).toEqual([financeRead.id]);
+    expect(scope.canRequestWriteTools).toBe(false);
+  });
+
+  it('con el presupuesto agotado no ofrece escrituras ni la herramienta que las pide', () => {
+    const scope = resolveToolScope({
+      capabilities,
+      viewModuleSlug: null,
+      enabledModuleSlugs: ['finance', 'agenda'],
+      writeModuleSlugs: ['finance'],
+      writesAllowed: false,
+    });
+
+    expect(ids(scope)).toEqual([financeRead.id, agendaRead.id]);
+    expect(scope.canRequestWriteTools).toBe(false);
+  });
 });
 
 describe('resolveWriteToolsRequest', () => {

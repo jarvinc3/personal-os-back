@@ -12,17 +12,19 @@ El registry también delega la lectura de contexto al proveedor del módulo. La 
 
 `resolveToolScope` (`packages/intelligence/src/capabilities/ai-tool-scope.ts`) es una función pura: recibe las capacidades registradas, el módulo de la vista y los módulos activos del usuario, y devuelve las capacidades del turno más si puede pedir escrituras. No toca la base ni el modelo.
 
-| Vista del chat                                 | Herramientas del turno                              |
-| ---------------------------------------------- | --------------------------------------------------- |
-| Módulo activo con capacidades                  | Todas las de ese módulo, lecturas y escrituras      |
-| Chat general                                   | Lecturas de todos los módulos activos               |
-| Chat general, después de `request_write_tools` | Lo anterior más las escrituras del módulo concedido |
-| Módulo inactivo, inexistente o sin capacidades | Se lee como chat general                            |
+| Vista del chat                                 | Herramientas del turno                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------- |
+| Módulo activo con capacidades                  | Todas las de ese módulo, lecturas y escrituras                   |
+| Chat general                                   | Lecturas de todos los módulos activos                            |
+| Chat general, después de `request_write_tools` | Lo anterior más las escrituras del módulo concedido              |
+| Presupuesto de IA agotado                      | Solo lecturas; sin `request_write_tools` ni `remember_user_data` |
+| Módulo inactivo, inexistente o sin capacidades | Se lee como chat general                                         |
 
 - **El módulo de la vista** es el primer segmento de `route` (`/finance/planes` → `finance`). Solo cuenta si está activo en `user_modules` y si hay capacidades registradas para él; una vista como `/settings` o `/home` es chat general.
 - **Módulo activo** significa una fila de `user_modules` con `isEnabled: true`, la misma regla que usa el proveedor de Finanzas para decir si está disponible. Un usuario sin la fila no tiene el módulo activo.
 - **`request_write_tools({ moduleSlug })`** es una herramienta incorporada del chat general: carga las escrituras de un módulo activo para la siguiente iteración del turno, dentro del tope de cuatro llamadas al modelo por mensaje. Una negativa llega al modelo con un motivo en español y no suma herramientas: `MODULE_REQUIRED`, `MODULE_NOT_FOUND`, `MODULE_NOT_ACTIVE` o `MODULE_WITHOUT_WRITE_TOOLS`.
 - **La carga es por turno**, no por conversación: el mensaje siguiente vuelve a pedir las escrituras que necesite. Así el alcance de cada mensaje se puede leer en el propio turno.
+- **Presupuesto agotado**: con `writesAllowed: false`, el alcance deja solo lecturas y el orquestador bloquea cualquier escritura que el modelo intente, sin `429`. Ver [usage-budget.md](usage-budget.md).
 - **El contexto se rearma** con el módulo recién cargado, para que el modelo vea también sus datos cortos (mes actual, moneda base) y no tenga que leerlos aparte.
 - **Sin perfil disponible** (el orquestador no recibe `UsersService`) no se filtra por módulo y las escrituras se siguen pidiendo. En la aplicación real `UsersModule` es global, así que ese caso solo aparece en pruebas.
 - La llamada a `request_write_tools` emite sus propios eventos `tool_start` y `tool_end`, y queda en el historial como cualquier otra herramienta.
