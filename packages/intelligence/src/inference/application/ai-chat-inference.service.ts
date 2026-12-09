@@ -7,7 +7,7 @@ import { createHmac } from 'node:crypto';
 import { globalCostStatus, startOfUtcDay, utcDayKey } from '../inference-cost';
 import {
   inferenceCostUsd,
-  shouldWarnUnknownModelPrice,
+  markUnknownModelPriceWarned,
   unknownModelPriceMessage,
 } from '../inference-pricing';
 import { aiDailyCostLimitError } from './ai-daily-cost-limit';
@@ -212,7 +212,7 @@ export class AiChatInferenceService {
       outputTokens: usage.outputTokens,
     });
     if (costUsd === null) {
-      if (shouldWarnUnknownModelPrice(model)) {
+      if (markUnknownModelPriceWarned(model)) {
         this.logger.warn(unknownModelPriceMessage(model));
       }
       return undefined;

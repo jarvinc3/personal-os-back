@@ -78,10 +78,10 @@ export function unknownModelPriceMessage(model: string): string {
 const warnedUnknownModels = new Set<string>();
 
 /**
- * true la primera vez que este proceso ve un modelo sin tarifa, para avisar una
- * vez por modelo y no en cada inferencia.
+ * Marca el modelo como avisado y devuelve true la primera vez que este proceso
+ * lo ve sin tarifa, para avisar una vez por modelo y no en cada inferencia.
  */
-export function shouldWarnUnknownModelPrice(model: string): boolean {
+export function markUnknownModelPriceWarned(model: string): boolean {
   if (warnedUnknownModels.has(model)) {
     return false;
   }

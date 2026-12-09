@@ -1,8 +1,8 @@
 import {
   inferenceCostUsd,
   highestKnownModelPriceUsd,
+  markUnknownModelPriceWarned,
   modelPriceUsdPerMillionTokens,
-  shouldWarnUnknownModelPrice,
 } from './inference-pricing';
 
 describe('inferenceCostUsd', () => {
@@ -42,10 +42,10 @@ describe('inferenceCostUsd', () => {
     expect(highestKnownModelPriceUsd()).toEqual({ input: 0.2, output: 0.6 });
   });
 
-  it('avisa una sola vez por modelo sin tarifa', () => {
+  it('marca una sola vez cada modelo sin tarifa', () => {
     // Modelos propios para no depender del orden de otras pruebas.
-    expect(shouldWarnUnknownModelPrice('proveedor/primero')).toBe(true);
-    expect(shouldWarnUnknownModelPrice('proveedor/primero')).toBe(false);
-    expect(shouldWarnUnknownModelPrice('proveedor/segundo')).toBe(true);
+    expect(markUnknownModelPriceWarned('proveedor/primero')).toBe(true);
+    expect(markUnknownModelPriceWarned('proveedor/primero')).toBe(false);
+    expect(markUnknownModelPriceWarned('proveedor/segundo')).toBe(true);
   });
 });

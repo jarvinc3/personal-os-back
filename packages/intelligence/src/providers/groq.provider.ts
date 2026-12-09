@@ -24,11 +24,11 @@ export function createGroqProvider({
   models,
 }: GroqProviderOptions): AIService {
   const groq = new Groq({ apiKey });
-  const modelFor = taskModelResolver({ provider: 'groq', models });
+  const modelForTask = taskModelResolver({ provider: 'groq', models });
 
   return {
     name: 'Groq',
-    modelForTask: modelFor,
+    modelForTask,
     async chatComplete({
       messages,
       tools,
@@ -36,7 +36,7 @@ export function createGroqProvider({
     }: ChatCompleteInput): Promise<ChatCompletionResult> {
       const response = await groq.chat.completions.create({
         messages: mapMessagesToOpenAi(messages),
-        model: modelFor(task),
+        model: modelForTask(task),
         temperature: 0.6,
         max_completion_tokens: 4096,
         tools: tools?.length ? toolsToOpenAiFormat(tools) : undefined,
@@ -72,7 +72,7 @@ export function createGroqProvider({
       const stream = await groq.chat.completions.create(
         {
           messages: mapMessagesToOpenAi(messages),
-          model: modelFor(task),
+          model: modelForTask(task),
           temperature: 0.6,
           max_completion_tokens: 4096,
           tools: tools?.length ? toolsToOpenAiFormat(tools) : undefined,

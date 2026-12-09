@@ -15,7 +15,7 @@ import { createHmac } from 'node:crypto';
 import { AI_PROVIDER } from '../../shared/ai-provider.token';
 import {
   inferenceCostUsd,
-  shouldWarnUnknownModelPrice,
+  markUnknownModelPriceWarned,
   unknownModelPriceMessage,
 } from '../inference-pricing';
 import type {
@@ -412,7 +412,7 @@ export class AiInferenceGateway {
 
   /** Avisa una vez por modelo: sin tarifa el costo queda vacío, no inventado. */
   private warnUnknownModelPrice(model: string): void {
-    if (!shouldWarnUnknownModelPrice(model)) {
+    if (!markUnknownModelPriceWarned(model)) {
       return;
     }
     this.logger.warn(unknownModelPriceMessage(model));

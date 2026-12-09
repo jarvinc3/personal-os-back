@@ -1,4 +1,4 @@
-import { HttpException } from '@nestjs/common';
+import { HttpException, Logger } from '@nestjs/common';
 import type { AiConversationInferenceContext } from '@personal-os/contracts';
 import {
   AI_CHAT_INFERENCE_ERROR,
@@ -58,6 +58,10 @@ function dailyCostCharges(
 }
 
 describe('AiChatInferenceService', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('deja pasar el turno mientras el gasto del día no alcanza el tope', async () => {
     const { service } = setup({ dailyCostUsd: 4.99 });
 
@@ -127,7 +131,9 @@ describe('AiChatInferenceService', () => {
 
   it('deja el costo vacío y avisa cuando el modelo no tiene tarifa', async () => {
     const { service, prisma } = setup();
-    const warn = jest.spyOn(service['logger'], 'warn');
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
 
     await service.recordSuccess({
       context: { ...context, callKey: 'tarifa-desconocida' },

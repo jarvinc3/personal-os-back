@@ -47,11 +47,11 @@ export function createOpenRouterProvider({
   models,
 }: OpenRouterProviderOptions): AIService {
   const openrouter = new OpenRouter({ apiKey });
-  const modelFor = taskModelResolver({ provider: 'openRouter', models });
+  const modelForTask = taskModelResolver({ provider: 'openRouter', models });
 
   return {
     name: 'OpenRouter',
-    modelForTask: modelFor,
+    modelForTask,
     async chatComplete({
       messages,
       tools,
@@ -59,7 +59,7 @@ export function createOpenRouterProvider({
     }: ChatCompleteInput): Promise<ChatCompletionResult> {
       const response = await openrouter.chat.send({
         chatRequest: {
-          model: modelFor(task),
+          model: modelForTask(task),
           messages: mapMessagesToOpenRouter(messages),
           stream: false,
           tools: tools?.length ? toolsToOpenAiFormat(tools) : undefined,
@@ -103,7 +103,7 @@ export function createOpenRouterProvider({
       const stream = await openrouter.chat.send(
         {
           chatRequest: {
-            model: modelFor(task),
+            model: modelForTask(task),
             messages: mapMessagesToOpenRouter(messages),
             stream: true,
             tools: tools?.length ? toolsToOpenAiFormat(tools) : undefined,
