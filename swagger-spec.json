@@ -9268,6 +9268,7 @@
     },
     "/api/notifications/push-tokens": {
       "post": {
+        "description": "Un token activo de otra cuenta responde 409 PUSH_TOKEN_IN_USE; solo se reasigna si su dueño lo desactivó (logout).",
         "operationId": "NotificationsController_registerPushToken",
         "parameters": [],
         "requestBody": {
@@ -9290,6 +9291,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "El token pertenece a otra cuenta y sigue activo (PUSH_TOKEN_IN_USE)"
           }
         },
         "security": [
@@ -9380,7 +9384,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.103.0",
+    "version": "0.104.0",
     "contact": {}
   },
   "tags": [

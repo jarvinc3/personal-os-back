@@ -9,6 +9,7 @@ import {
 const NOTIFICATIONS = '/api/notifications';
 const USERS = '/api/users';
 const ALICE_PUSH_TOKEN = 'alice-device-token';
+const ALICE_SECOND_PUSH_TOKEN = 'alice-second-device-token';
 const BOB_PUSH_TOKEN = 'bob-device-token';
 
 describe('Aislamiento entre usuarios: notificaciones y ajustes', () => {
@@ -85,21 +86,89 @@ describe('Aislamiento entre usuarios: notificaciones y ajustes', () => {
     expect(aliceToken).toEqual({ userId: isolation.alice.id, isActive: true });
   }, 60_000);
 
-  it('el token de B se guarda en B sin tocar el de A', async () => {
+  it('B no puede quedarse con el token push activo de A', async () => {
+    const registeredByAlice = await isolation.post({
+      token: isolation.alice.token,
+      path: `${NOTIFICATIONS}/push-tokens`,
+      body: { platform: 'web', token: ALICE_PUSH_TOKEN },
+    });
+    expect(registeredByAlice.status).toBe(201);
+
+    const registeredByBob = await isolation.post({
+      token: isolation.bob.token,
+      path: `${NOTIFICATIONS}/push-tokens`,
+      body: { platform: 'web', token: ALICE_PUSH_TOKEN },
+    });
+    expect(registeredByBob.status).toBe(409);
+    expect(registeredByBob.body).toMatchObject({
+      details: { code: 'PUSH_TOKEN_IN_USE' },
+    });
+
+    const aliceToken = await isolation.prisma.pushToken.findFirst({
+      where: { token: ALICE_PUSH_TOKEN },
+      select: { userId: true, isActive: true },
+    });
+    expect(aliceToken).toEqual({ userId: isolation.alice.id, isActive: true });
+  }, 60_000);
+
+  it('A registra su propio token dos veces sin conflicto', async () => {
     const registered = await isolation.post({
+      token: isolation.alice.token,
+      path: `${NOTIFICATIONS}/push-tokens`,
+      body: { platform: 'web', token: ALICE_PUSH_TOKEN },
+    });
+    expect(registered.status).toBe(201);
+
+    const aliceToken = await isolation.prisma.pushToken.findFirst({
+      where: { token: ALICE_PUSH_TOKEN },
+      select: { userId: true, isActive: true },
+    });
+    expect(aliceToken).toEqual({ userId: isolation.alice.id, isActive: true });
+  }, 60_000);
+
+  it('B reclama el token que A liberó al cerrar sesión', async () => {
+    const deactivatedByAlice = await isolation.remove({
+      token: isolation.alice.token,
+      path: `${NOTIFICATIONS}/push-tokens/${ALICE_PUSH_TOKEN}`,
+    });
+    expect(deactivatedByAlice.status).toBe(200);
+
+    const registeredByBob = await isolation.post({
+      token: isolation.bob.token,
+      path: `${NOTIFICATIONS}/push-tokens`,
+      body: { platform: 'web', token: ALICE_PUSH_TOKEN },
+    });
+    expect(registeredByBob.status).toBe(201);
+
+    const claimedToken = await isolation.prisma.pushToken.findFirst({
+      where: { token: ALICE_PUSH_TOKEN },
+      select: { userId: true, isActive: true },
+    });
+    expect(claimedToken).toEqual({ userId: isolation.bob.id, isActive: true });
+  }, 60_000);
+
+  it('el token de B se guarda en B sin tocar el otro token de A', async () => {
+    const registeredByAlice = await isolation.post({
+      token: isolation.alice.token,
+      path: `${NOTIFICATIONS}/push-tokens`,
+      body: { platform: 'ios', token: ALICE_SECOND_PUSH_TOKEN },
+    });
+    expect(registeredByAlice.status).toBe(201);
+
+    const registeredByBob = await isolation.post({
       token: isolation.bob.token,
       path: `${NOTIFICATIONS}/push-tokens`,
       body: { platform: 'web', token: BOB_PUSH_TOKEN },
     });
-    expect(registered.status).toBe(201);
+    expect(registeredByBob.status).toBe(201);
 
     const tokens = await isolation.prisma.pushToken.findMany({
-      where: { token: { in: [ALICE_PUSH_TOKEN, BOB_PUSH_TOKEN] } },
+      where: { token: { in: [ALICE_SECOND_PUSH_TOKEN, BOB_PUSH_TOKEN] } },
       select: { token: true, userId: true },
       orderBy: { token: 'asc' },
     });
     expect(tokens).toEqual([
-      { token: ALICE_PUSH_TOKEN, userId: isolation.alice.id },
+      { token: ALICE_SECOND_PUSH_TOKEN, userId: isolation.alice.id },
       { token: BOB_PUSH_TOKEN, userId: isolation.bob.id },
     ]);
   }, 60_000);

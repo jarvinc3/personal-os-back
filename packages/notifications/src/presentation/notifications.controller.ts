@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -81,8 +82,16 @@ export class NotificationsController {
   }
 
   @Post('push-tokens')
-  @ApiOperation({ summary: 'Registra un token push del usuario' })
+  @ApiOperation({
+    summary: 'Registra un token push del usuario',
+    description:
+      'Un token activo de otra cuenta responde 409 PUSH_TOKEN_IN_USE; solo se reasigna si su dueño lo desactivó (logout).',
+  })
   @ApiCreatedResponse({ type: PushTokenResponseDto })
+  @ApiConflictResponse({
+    description:
+      'El token pertenece a otra cuenta y sigue activo (PUSH_TOKEN_IN_USE)',
+  })
   registerPushToken(
     @CurrentUser('sub') userId: string,
     @Body() dto: RegisterPushTokenDto,

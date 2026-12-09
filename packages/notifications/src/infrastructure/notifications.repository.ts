@@ -1,8 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { clampPageLimit, decodeCursor } from '@personal-os/core';
-import type { NotificationChannel, Prisma } from '@personal-os/database';
+import type {
+  NotificationChannel,
+  Prisma,
+  PushToken,
+} from '@personal-os/database';
 import { PrismaService } from '@personal-os/database';
 import type { ListNotificationsQueryDto } from '../presentation/dto/list-notifications-query.dto';
+
+/** Prisma P2002: another request inserted the same `push_tokens.token`. */
+const PUSH_TOKEN_UNIQUE_VIOLATION = 'P2002';
+
+export type PushTokenRegistration =
+  | { kind: 'registered'; pushToken: PushToken }
+  | { kind: 'owned-by-another-user' };
+
+type PushTokenRegistrationInput = {
+  userId: string;
+  token: string;
+  platform: string;
+};
 
 @Injectable()
 export class NotificationsRepository {
@@ -88,20 +105,54 @@ export class NotificationsRepository {
     });
   }
 
-  upsertPushToken(data: { userId: string; token: string; platform: string }) {
-    return this.prisma.pushToken.upsert({
-      where: { token: data.token },
-      update: {
-        isActive: true,
-        userId: data.userId,
-        platform: data.platform,
-      },
-      create: {
-        token: data.token,
-        userId: data.userId,
-        platform: data.platform,
-      },
+  /**
+   * A token is claimed only by its owner or by whoever takes a device its owner
+   * released (logout deactivates the token). An active token of another user is
+   * never reassigned: its pushes would land on that user's device under the
+   * new session.
+   */
+  async registerPushToken({
+    userId,
+    token,
+    platform,
+  }: PushTokenRegistrationInput): Promise<PushTokenRegistration> {
+    const claimed = await this.claimPushToken({ userId, token, platform });
+    if (claimed) {
+      return { kind: 'registered', pushToken: claimed };
+    }
+
+    try {
+      const created = await this.prisma.pushToken.create({
+        data: { userId, token, platform },
+      });
+      return { kind: 'registered', pushToken: created };
+    } catch (error) {
+      if (!isUniqueViolation(error)) {
+        throw error;
+      }
+      // Another request inserted the same token between the claim and the
+      // create; a second claim decides whether it is ours or someone else's.
+      const retried = await this.claimPushToken({ userId, token, platform });
+      if (!retried) {
+        return { kind: 'owned-by-another-user' };
+      }
+      return { kind: 'registered', pushToken: retried };
+    }
+  }
+
+  private async claimPushToken({
+    userId,
+    token,
+    platform,
+  }: PushTokenRegistrationInput): Promise<PushToken | null> {
+    const { count } = await this.prisma.pushToken.updateMany({
+      where: { token, OR: [{ userId }, { isActive: false }] },
+      data: { userId, platform, isActive: true },
     });
+    if (count === 0) {
+      return null;
+    }
+    return this.prisma.pushToken.findUnique({ where: { token } });
   }
 
   deactivatePushToken(token: string, userId: string) {
@@ -149,4 +200,8 @@ export class NotificationsRepository {
   deleteAllPushTokensForUser(userId: string) {
     return this.prisma.pushToken.deleteMany({ where: { userId } });
   }
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (error as { code?: unknown }).code === PUSH_TOKEN_UNIQUE_VIOLATION;
 }

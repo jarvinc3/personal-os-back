@@ -7,7 +7,7 @@ Orquestar notificaciones in-app, push y email; tokens push; gateway Socket.IO.
 ## Alcance
 
 - CRUD lista/unread/read para el usuario autenticado
-- Registro/desactivación de push tokens (`platform`: ios | android | web)
+- Registro/desactivación de push tokens (`platform`: ios | android | web). Un token activo pertenece a una sola cuenta: registrarlo desde otra responde `409 PUSH_TOKEN_IN_USE`; solo pasa a otra cuenta cuando su dueño lo desactivó al cerrar sesión.
 - Policy: channels, quiet hours (suprime PUSH/EMAIL, no IN_APP) y preferencia del módulo mediante `MODULE_SETTINGS_READER` a partir del `sourceDomain` y `preferenceKey` del intent
 - Processor cola `notifications`; EMAIL vía cola `email-sync` + Resend
 - Listener de eventos de plataforma; los dominios envían intents al `NOTIFICATION_INTENT_SINK` (Finance usa su propio listener)
