@@ -1,6 +1,7 @@
 # Evaluación del agente
 
-Refs: back #632 · relacionado con #630 (modelos por tarea) y #622 (acciones).
+Refs: back #632 · relacionado con #630 (modelos por tarea), #637 (lote 1 de
+paridad) y #622 (acciones).
 
 Mide, sin intervención humana, si el agente elige la herramienta correcta y si
 le pone los argumentos correctos ante pedidos reales en español. Sirve para
@@ -12,10 +13,10 @@ Un conjunto de pedidos escritos en español, cada uno con la herramienta
 esperada y, cuando corresponde, sus argumentos esperados. La ejecución devuelve
 dos precisiones separadas:
 
-| Precisión   | Qué responde                                                     |
-| ----------- | ---------------------------------------------------------------- |
-| Herramienta | ¿Llamó a la herramienta que resuelve el pedido?                  |
-| Argumentos  | ¿Le puso el mes, el tope, el presupuesto o el importe correctos? |
+| Precisión   | Qué responde                                                |
+| ----------- | ----------------------------------------------------------- |
+| Herramienta | ¿Llamó a la herramienta que resuelve el pedido?             |
+| Argumentos  | ¿Le puso el mes, el tope, la cuenta o el importe correctos? |
 
 El informe también corta por módulo, por modelo, por tipo de pedido (lectura,
 escritura, dato faltante, pedido sin herramienta) y por forma de escribir
@@ -23,21 +24,27 @@ escritura, dato faltante, pedido sin herramienta) y por forma de escribir
 
 `VERIFICADO` (código y pruebas):
 
-- Conjunto: `packages/intelligence/src/evaluation/agent-evaluation-cases-finance.ts`, 53 casos de Finanzas.
+- Conjunto: `packages/intelligence/src/evaluation/agent-evaluation-cases-finance.ts`, **92 casos** de Finanzas que cubren las **17 capacidades registradas** hoy: el resumen del mes, los presupuestos y su tope, la lista y el detalle de movimientos, las cuentas, las tarjetas, las categorías, el gasto por categoría, registrar y clasificar un movimiento, confirmarlo, transferir, pagar la tarjeta, ajustar un saldo y crear una categoría o un presupuesto.
 - Reglas de comparación: `agent-evaluation-matcher.ts`.
-- Ejecutor y alcance de herramientas: `agent-evaluation-runner.ts` con `resolveToolScope`.
-- Informe y comparación: `agent-evaluation-report.ts`.
+- Ejecutor, alcance de herramientas y turno: `agent-evaluation-runner.ts`, `agent-evaluation-turn.ts` con `resolveToolScope`.
+- Informe y comparación: `agent-evaluation-report.ts` y `agent-evaluation-markdown.ts`.
 - Comando: `pnpm ai:eval` (`scripts/ai/evaluate-agent.ts`).
+
+**Decisión de diseño.** El issue pedía unos 50 pedidos por módulo; hay 92 para
+que cada capacidad registrada tenga al menos dos casos. Un conjunto de 50 con 17
+herramientas dejaría capacidades sin medir, y la precisión de selección no
+significaría nada con una sola opción por pedido. Una ejecución completa sigue
+costando centavos.
 
 ## Reglas del conjunto
 
 - Las herramientas esperadas se nombran **como están en el registro**: las
-  capacidades de `packages/finance/src/ai/` más las incorporadas del chat
-  (`ask_user`). Una prueba de arquitectura
-  (`apps/api/src/architecture/ai-evaluation-dataset.architecture.spec.ts`)
-  falla si el conjunto pide un id que el registro no conoce.
+  capacidades de `packages/finance/src/ai/` más la incorporada `ask_user`. Una
+  prueba de arquitectura
+  (`apps/api/src/architecture/ai-evaluation-dataset.architecture.spec.ts`) falla
+  si el conjunto pide un id que el registro no conoce.
 - Un caso puede declarar herramientas alternativas que también resuelven el
-  pedido; cuentan como acierto de herramienta.
+  pedido; cuentan como acierto de herramienta y no se les puntúan argumentos.
 - Los argumentos se comparan como **subconjunto**: lo que el caso no menciona no
   se evalúa. Un importe se lee igual como `8000` o `8000.00`; un separador de
   miles no se perdona, porque el esquema de la capacidad lo rechaza.
@@ -50,20 +57,24 @@ El ejecutor corre el mismo turno que el chat, con el mismo prompt de sistema
 (`AiContextAssembler`) y las mismas herramientas del alcance de la vista:
 
 1. El modelo recibe el pedido y las herramientas.
-2. Una **lectura** se responde con los datos del escenario y el turno sigue.
+2. Una **lectura** que el caso no pedía se responde con los datos del escenario y
+   el turno sigue: el agente necesita los ids de la cuenta, la categoría o el
+   movimiento antes de proponer.
 3. Una **escritura** o una pregunta **cierran el turno**: la escritura queda como
    propuesta y **nunca se aplica** ni se confirma.
-4. Se califica la llamada decisiva: la lectura pedida, la primera escritura o
-   `ask_user`. Sin llamadas, el turno cuenta como «respondió sin herramientas».
+4. Se califica la llamada decisiva: la herramienta esperada, la primera escritura
+   o `ask_user`. Si la esperada nunca llega, se califica la primera llamada que
+   el agente hizo, para que el informe muestre qué eligió en su lugar.
 
 El tope es de cuatro llamadas al modelo por caso, igual que el turno real.
 
 ## Escenario sintético
 
 `agent-evaluation-scenario.ts` define el mes actual (`2026-12`), la moneda base
-(`DOP`), la zona horaria, los valores por defecto del perfil y tres
-presupuestos con ids fijos. El agente ve eso como contexto del módulo, no los
-datos del usuario QA, por dos razones:
+(`DOP`), la zona horaria, los valores por defecto del perfil y los datos que el
+agente ve como contexto del módulo: dos cuentas, una tarjeta, cinco categorías,
+tres presupuestos y dos movimientos, todos con ids fijos. El agente ve eso y no
+los datos del usuario QA, por dos razones:
 
 - Las lecturas que el agente recibe son deterministas, así que dos ejecuciones
   se comparan sin depender de lo que haya en desarrollo ese día.
@@ -88,7 +99,7 @@ GROQ_API_KEY=<clave> pnpm ai:eval
 # Un modelo concreto, para comparar dos ejecuciones
 pnpm ai:eval -- --provider groq --model qwen/qwen3.8-27b
 
-# Menos casos, o con otra pausa entre llamadas
+# Menos casos, o sin pausa entre llamadas
 pnpm ai:eval -- --limit 10 --pause-ms 0
 
 # Comparar con la ejecución anterior
@@ -122,14 +133,14 @@ alcanzan para comparar, y `--against` acepta cualquier ruta.
 
 ## Costo de cada ejecución
 
-- Una ejecución completa hace **una llamada al modelo por caso** (53 hoy) más
-  una por cada lectura previa a una escritura: entre 57 y 65 llamadas.
+- Una ejecución completa hace **una llamada al modelo por caso** (92 hoy) más
+  una por cada lectura previa a una escritura: entre 95 y 120 llamadas.
 - El informe suma los tokens de entrada y salida que informó el proveedor y
   calcula el costo con la tabla de `inference-pricing.ts`. Un modelo sin tarifa
   publicada deja el costo marcado como **incompleto** en vez de inventarlo.
 - Con las tarifas de la tabla y el tamaño del prompt del chat (herramientas más
   contexto del módulo, unos 2 000 tokens de entrada por llamada), una noche
-  cuesta **alrededor de 2 centavos de dólar por modelo medido**. La cifra exacta
+  cuesta **alrededor de 4 centavos de dólar por modelo medido**. La cifra exacta
   de cada ejecución queda en `cost.costUsd` del informe: no se estima a mano.
 - Comparar dos modelos duplica esa cifra. Medir más módulos o más casos crece
   en forma lineal con la cantidad de llamadas; el paso del tiempo no la cambia.
@@ -142,8 +153,7 @@ alcanzan para comparar, y `--against` acepta cualquier ruta.
   resultado en `EVALUATION_READ_RESULTS`.
 - **Un módulo nuevo:** se agrega a `EVALUATED_MODULES` en el script, a
   `moduleContexts` y a `readResults`; el informe lo corta solo.
-- **Capacidades del lote 1 de paridad (#637):** todavía no existen en `develop`,
-  así que el conjunto no las pide. Cuando entren, cada una se agrega con sus
-  casos. El ejecutor salta los casos cuya herramienta no está registrada y los
-  informa aparte (`toolUnavailable`), de modo que una capacidad nueva se nota en
-  el informe en vez de bajar la precisión en silencio.
+- **Una capacidad nueva:** el ejecutor salta los casos cuya herramienta no está
+  registrada y los informa aparte (`toolUnavailable`), así que una capacidad
+  nueva se nota en el informe en vez de bajar la precisión en silencio. Cuando
+  entra, se le agregan sus casos y se sube `AI_EVALUATION_DATASET_VERSION`.

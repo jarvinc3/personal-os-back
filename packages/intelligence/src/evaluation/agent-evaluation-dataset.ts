@@ -6,7 +6,7 @@ import {
 } from './agent-evaluation-case';
 
 /** Versión del conjunto: cambia cuando se agregan o corrigen pedidos. */
-export const AI_EVALUATION_DATASET_VERSION = 'ai-eval-es-v1';
+export const AI_EVALUATION_DATASET_VERSION = 'ai-eval-es-v2';
 
 /**
  * Un pedido sin herramienta esperada solo se entiende como «responde sin tocar

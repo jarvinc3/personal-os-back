@@ -357,7 +357,7 @@ describe('runAgentEvaluation', () => {
     expect(outcomes[1]).toMatchObject({ error: null, actualTool: null });
   });
 
-  it('no usa más rondas que el turno del chat', async () => {
+  it('califica la primera llamada cuando la esperada nunca llega', async () => {
     const { infer, requests } = scriptedInference(
       Array.from({ length: MAX_EVALUATION_ROUNDS }, () =>
         completion({ toolCalls: [toolCall('finance_budget_overview', {})] }),
@@ -380,7 +380,7 @@ describe('runAgentEvaluation', () => {
 
     expect(requests).toHaveLength(MAX_EVALUATION_ROUNDS);
     expect(outcome).toMatchObject({
-      actualTool: null,
+      actualTool: 'finance_budget_overview',
       toolMatch: AI_EVALUATION_TOOL_MATCH.MISS,
       rounds: MAX_EVALUATION_ROUNDS,
     });

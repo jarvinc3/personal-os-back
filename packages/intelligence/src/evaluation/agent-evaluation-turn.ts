@@ -40,7 +40,7 @@ export type EvaluationTurnInput = {
 
 export type EvaluationTurnResult = {
   calls: readonly AiEvaluationCall[];
-  graded: AiToolCall | null;
+  graded: AiEvaluationCall | null;
   rounds: number;
   provider: string | null;
   model: string | null;
@@ -48,11 +48,21 @@ export type EvaluationTurnResult = {
 };
 
 /**
- * Una llamada de lectura se sirve con los datos del escenario; una escritura o
- * una pregunta cierran el turno. La evaluación nunca aplica una escritura: la
- * deja como la propuesta que el usuario confirmaría.
+ * Qué hacer con una llamada del turno: calificarla y cerrar, servirla con los
+ * datos del escenario, o ninguna de las dos cosas.
  */
-function closesTheTurn({
+const CALL_ACTION = {
+  GRADE: 'GRADE',
+  SERVE: 'SERVE',
+} as const;
+type CallAction = (typeof CALL_ACTION)[keyof typeof CALL_ACTION];
+
+/**
+ * Una pregunta y una escritura cierran el turno: la escritura queda como
+ * propuesta y la evaluación nunca la aplica. Una lectura que el caso no pedía
+ * se sirve para que el agente pueda llegar a la herramienta decisiva.
+ */
+function callAction({
   testCase,
   call,
   writeToolNames,
@@ -60,14 +70,15 @@ function closesTheTurn({
   testCase: AiEvaluationCase;
   call: AiToolCall;
   writeToolNames: ReadonlySet<string>;
-}): boolean {
-  if (
-    testCase.intent === AI_EVALUATION_INTENT.READ ||
-    testCase.intent === AI_EVALUATION_INTENT.NO_TOOL
-  ) {
-    return true;
+}): CallAction {
+  const endsTheTurn =
+    call.name === AI_QUESTION_TOOL.name ||
+    writeToolNames.has(call.name) ||
+    testCase.intent === AI_EVALUATION_INTENT.NO_TOOL;
+  if (endsTheTurn || call.name === testCase.expectedTool) {
+    return CALL_ACTION.GRADE;
   }
-  return call.name === AI_QUESTION_TOOL.name || writeToolNames.has(call.name);
+  return CALL_ACTION.SERVE;
 }
 
 function assistantToolCallMessage({
@@ -140,7 +151,7 @@ export async function runEvaluationTurn({
       .map((descriptor) => descriptor.id),
   );
   const calls: AiEvaluationCall[] = [];
-  let graded: AiToolCall | null = null;
+  let graded: AiEvaluationCall | null = null;
   let rounds = 0;
   let provider: string | null = null;
   let model: string | null = null;
@@ -159,8 +170,10 @@ export async function runEvaluationTurn({
     let turnClosed = false;
     for (const call of completion.toolCalls) {
       calls.push({ name: call.name, arguments: call.arguments });
-      if (closesTheTurn({ testCase, call, writeToolNames })) {
-        graded = call;
+      if (
+        callAction({ testCase, call, writeToolNames }) === CALL_ACTION.GRADE
+      ) {
+        graded = { name: call.name, arguments: call.arguments };
         turnClosed = true;
         break;
       }
@@ -180,5 +193,14 @@ export async function runEvaluationTurn({
     }
   }
 
-  return { calls, graded, rounds, provider, model, usage };
+  // La herramienta esperada nunca llegó: se califica la primera llamada que el
+  // agente hizo, para que el informe muestre qué eligió en su lugar.
+  return {
+    calls,
+    graded: graded ?? calls[0] ?? null,
+    rounds,
+    provider,
+    model,
+    usage,
+  };
 }
