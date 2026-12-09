@@ -372,16 +372,10 @@ describe('AiOrchestrator', () => {
       actions: [{ id: 'action-1', outcome: 'PENDING_CONFIRMATION' }],
     });
     expect(actions.propose.mock.calls[0]).toEqual([
-      {
-        ctx: expect.objectContaining({ userId: 'user-1' }),
-        capability: writeCapability,
-        rawArguments: { month: '2026-11' },
-        origin: {
-          type: 'AGENT_CONVERSATION',
-          reference: expect.stringContaining('conversation-1:'),
-          conversationId: 'conversation-1',
-        },
-      },
+      expect.objectContaining({ userId: 'user-1' }),
+      writeCapability,
+      { month: '2026-11' },
+      expect.stringContaining('conversation-1:'),
     ]);
     expect(capabilities.execute.mock.calls).toHaveLength(0);
   });
