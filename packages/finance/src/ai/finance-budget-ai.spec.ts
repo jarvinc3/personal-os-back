@@ -12,6 +12,9 @@ import {
 
 const BUDGET_ID = '0f5a1b0c-3c9c-4c58-b0e6-9c4b1e2a7d10';
 
+/** Las definiciones piden su manejador; estas pruebas solo miran el esquema. */
+const unusedHandler = jest.fn();
+
 function budgetRow(overrides: Record<string, unknown> = {}) {
   return {
     id: BUDGET_ID,
@@ -132,7 +135,7 @@ describe('finance_budget_overview', () => {
   });
 
   it('rechaza un mes mal escrito', () => {
-    const definition = budgetOverviewDefinition();
+    const definition = budgetOverviewDefinition({ handler: unusedHandler });
 
     expect(() => definition.validateInput({ month: '2026-13' })).toThrow();
     expect(() => definition.validateInput({ otro: true })).toThrow();
@@ -158,17 +161,42 @@ describe('finance_budget_update_limit', () => {
     return { facade };
   }
 
-  it('se declara WRITE con confirmación obligatoria', () => {
-    expect(budgetUpdateLimitDefinition()).toMatchObject({
+  it('declara la acción con título, reversibilidad y confirmación', () => {
+    expect(
+      budgetUpdateLimitDefinition({ handler: unusedHandler }),
+    ).toMatchObject({
       id: 'finance_budget_update_limit',
       effect: 'WRITE',
       actionPolicy: 'CONFIRM_REQUIRED',
+      title: 'Cambiar el tope de un presupuesto',
+      reversibility: 'REVERSIBLE',
+      confirmation: 'USER_PREFERENCE',
     });
+  });
+
+  it('genera el esquema de la herramienta desde la validación de la entrada', () => {
+    const definition = budgetUpdateLimitDefinition({
+      handler: unusedHandler,
+    });
+    const schema = definition.inputSchema as {
+      properties: Record<string, unknown>;
+      required: string[];
+      additionalProperties?: boolean;
+    };
+    const accepted = Object.keys(validProposal()).sort();
+
+    expect(Object.keys(schema.properties).sort()).toEqual(accepted);
+    expect([...schema.required].sort()).toEqual(accepted);
+    expect(schema.additionalProperties).toBe(false);
+    // Lo que el esquema cierra, la validación también lo rechaza.
+    expect(() =>
+      definition.validateInput({ ...validProposal(), sobra: 'dato' }),
+    ).toThrow();
   });
 
   it('aplica el tope nuevo y devuelve el resultado validado', async () => {
     const { facade } = setup();
-    const definition = budgetUpdateLimitDefinition();
+    const definition = budgetUpdateLimitDefinition({ handler: unusedHandler });
 
     const output = await executeBudgetUpdateLimit({
       facade: facade as never,
@@ -230,7 +258,7 @@ describe('finance_budget_update_limit', () => {
   });
 
   it('rechaza un tope nuevo en cero o igual al vigente', () => {
-    const definition = budgetUpdateLimitDefinition();
+    const definition = budgetUpdateLimitDefinition({ handler: unusedHandler });
 
     expect(() =>
       definition.validateInput(validProposal({ proposedLimit: '0.00' })),
@@ -244,7 +272,7 @@ describe('finance_budget_update_limit', () => {
   });
 
   it('rechaza montos con más de dos decimales o una moneda inválida', () => {
-    const definition = budgetUpdateLimitDefinition();
+    const definition = budgetUpdateLimitDefinition({ handler: unusedHandler });
 
     expect(() =>
       definition.validateInput(validProposal({ proposedLimit: '8000.555' })),

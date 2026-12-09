@@ -2,6 +2,8 @@
 
 `FinanceAiCapabilities` implementa el contrato neutral `AiCapabilityProvider` dentro de Finance. Intelligence registra y ejecuta el provider; el runtime no importa `FinanceFacade`.
 
+Las tres acciones se declaran con `defineAiAction` y `financeActionInput`: el esquema zod de cada entrada genera el JSON de la herramienta y su validación. Cada una lleva su título en español y las dos de lectura no declaran reversibilidad ni confirmación porque nunca confirman. El detalle del marco está en [actions.md](../../intelligence/capabilities/actions.md#definición-única-de-una-acción).
+
 ## `finance_monthly_summary`
 
 - Efecto: `READ`.

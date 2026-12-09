@@ -1,17 +1,23 @@
 import type {
+  AiActionHandler,
   AiCapabilityDefinition,
   JsonObject,
 } from '@personal-os/contracts';
+import { defineAiAction } from '@personal-os/contracts';
 import { z } from 'zod';
 import type { FinanceFacade } from '../finance.facade';
 import { isoDay } from '../shared/domain/local-day';
 import { toMoney } from '../shared/domain/money';
+import { financeActionInput } from './finance-action-input';
 
 const OVERVIEW_INPUT = z
   .object({
     month: z
       .string()
       .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+      .describe(
+        'Mes local en formato AAAA-MM. Si se omite, es el mes actual del usuario.',
+      )
       .optional(),
   })
   .strict();
@@ -118,25 +124,19 @@ export function budgetRowsForMonth({
     .sort((left, right) => right.percentUsed - left.percentUsed);
 }
 
-export function budgetOverviewDefinition(): AiCapabilityDefinition {
-  return {
+export function budgetOverviewDefinition({
+  handler,
+}: {
+  handler: AiActionHandler;
+}): AiCapabilityDefinition {
+  return defineAiAction({
     id: 'finance_budget_overview',
     moduleSlug: 'finance',
+    title: 'Consultar los presupuestos del mes',
     version: 1,
     description:
       'Devuelve los presupuestos del mes por categoría con lo gastado, el tope vigente, el porcentaje usado y si está sobre el tope. Úsala antes de opinar sobre presupuestos o de proponer un cambio de tope.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        month: {
-          type: 'string',
-          pattern: '^\\d{4}-(0[1-9]|1[0-2])$',
-          description:
-            'Mes local en formato AAAA-MM. Si se omite, es el mes actual del usuario.',
-        },
-      },
-      additionalProperties: false,
-    },
+    input: financeActionInput(OVERVIEW_INPUT),
     outputSchema: {
       type: 'object',
       properties: {
@@ -156,9 +156,7 @@ export function budgetOverviewDefinition(): AiCapabilityDefinition {
       additionalProperties: false,
     },
     effect: 'READ',
-    validateInput(value) {
-      return OVERVIEW_INPUT.parse(value);
-    },
+    handler,
     validateOutput(value) {
       const output = value as BudgetOverview | null;
       if (
@@ -171,7 +169,7 @@ export function budgetOverviewDefinition(): AiCapabilityDefinition {
       }
       return output;
     },
-  };
+  });
 }
 
 export async function executeBudgetOverview({

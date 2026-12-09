@@ -1,8 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type {
-  AiCapabilityDefinition,
-  AiExecutionContext,
-  JsonObject,
+import {
+  AiCapabilityError,
+  defineAiAction,
+  type AiCapabilityDefinition,
+  type AiExecutionContext,
+  type JsonObject,
 } from '@personal-os/contracts';
 import { PrismaService } from '@personal-os/database';
 import type { AiInvocationEntityRefType } from '@personal-os/core';
@@ -23,9 +25,15 @@ import {
   budgetUpdateLimitDefinition,
   executeBudgetUpdateLimit,
 } from './finance-budget-update-limit';
+import { financeActionInput } from './finance-action-input';
 
 const monthlySummaryInput = z
-  .object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) })
+  .object({
+    month: z
+      .string()
+      .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+      .describe('Mes local en formato AAAA-MM.'),
+  })
   .strict();
 
 const financeEntityTypeByInvocationType: Record<
@@ -101,30 +109,24 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
   describe(): readonly AiCapabilityDefinition[] {
     return [
       this.monthlySummaryDefinition(),
-      budgetOverviewDefinition(),
-      budgetUpdateLimitDefinition(),
+      budgetOverviewDefinition({
+        handler: (ctx, args) => this.runBudgetOverview(ctx, args),
+      }),
+      budgetUpdateLimitDefinition({
+        handler: (ctx, args) => this.runBudgetUpdateLimit(ctx, args),
+      }),
     ];
   }
 
   private monthlySummaryDefinition(): AiCapabilityDefinition {
-    return {
+    return defineAiAction({
       id: 'finance_monthly_summary',
       moduleSlug: this.moduleSlug,
+      title: 'Consultar el resumen del mes',
       version: 1,
       description:
         'Devuelve ingresos, gastos y flujo neto confirmados del mes solicitado en la moneda base del usuario.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          month: {
-            type: 'string',
-            pattern: '^\\d{4}-(0[1-9]|1[0-2])$',
-            description: 'Mes local en formato AAAA-MM.',
-          },
-        },
-        required: ['month'],
-        additionalProperties: false,
-      },
+      input: financeActionInput(monthlySummaryInput),
       outputSchema: {
         type: 'object',
         properties: {
@@ -138,9 +140,7 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
         additionalProperties: false,
       },
       effect: 'READ',
-      validateInput(value) {
-        return monthlySummaryInput.parse(value);
-      },
+      handler: (ctx, args) => this.runMonthlySummary(ctx, args),
       validateOutput(value) {
         const output =
           value && typeof value === 'object' && !Array.isArray(value)
@@ -158,7 +158,7 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
         }
         return output as JsonObject;
       },
-    };
+    });
   }
 
   async isAvailable(ctx: AiExecutionContext): Promise<boolean> {
@@ -220,41 +220,66 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
     capabilityId: string,
     args: unknown,
   ): Promise<JsonObject> {
+    if (capabilityId === 'finance_monthly_summary') {
+      return this.runMonthlySummary(ctx, args);
+    }
     if (capabilityId === 'finance_budget_overview') {
-      return executeBudgetOverview({
-        facade: this.facade,
-        userId: ctx.userId,
-        timeZone: await this.userTimeZone(ctx.userId),
-        now: new Date(),
-        args,
-      });
+      return this.runBudgetOverview(ctx, args);
     }
     if (capabilityId === 'finance_budget_update_limit') {
-      return executeBudgetUpdateLimit({
-        facade: this.facade,
-        userId: ctx.userId,
-        args,
-      });
+      return this.runBudgetUpdateLimit(ctx, args);
     }
-    if (capabilityId !== 'finance_monthly_summary') {
-      throw new Error('Unknown finance capability');
-    }
+    throw new AiCapabilityError(
+      'CAPABILITY_NOT_FOUND',
+      `Unknown finance capability ${capabilityId}`,
+      { capabilityId },
+    );
+  }
+
+  private async runMonthlySummary(
+    ctx: AiExecutionContext,
+    args: unknown,
+  ): Promise<JsonObject> {
     const { month } = monthlySummaryInput.parse(args);
     const timeZone = await this.userTimeZone(ctx.userId);
     const [year, monthNumber] = month.split('-').map(Number);
     const from = localDateToUtc(year, monthNumber - 1, 1, timeZone);
     const nextMonth = localDateToUtc(year, monthNumber, 1, timeZone);
-    const result = await this.analytics.getAnalyticsSummary(
+    const summary = await this.analytics.getAnalyticsSummary(
       ctx.userId,
       from.toISOString(),
       new Date(nextMonth.getTime() - 1).toISOString(),
     );
     return {
       month,
-      baseCurrency: result.baseCurrency,
-      income: result.totals.income,
-      expenses: result.totals.expenses,
-      cashFlow: result.cashFlow,
+      baseCurrency: summary.baseCurrency,
+      income: summary.totals.income,
+      expenses: summary.totals.expenses,
+      cashFlow: summary.cashFlow,
     };
+  }
+
+  private async runBudgetOverview(
+    ctx: AiExecutionContext,
+    args: unknown,
+  ): Promise<JsonObject> {
+    return executeBudgetOverview({
+      facade: this.facade,
+      userId: ctx.userId,
+      timeZone: await this.userTimeZone(ctx.userId),
+      now: new Date(),
+      args,
+    });
+  }
+
+  private runBudgetUpdateLimit(
+    ctx: AiExecutionContext,
+    args: unknown,
+  ): Promise<JsonObject> {
+    return executeBudgetUpdateLimit({
+      facade: this.facade,
+      userId: ctx.userId,
+      args,
+    });
   }
 }

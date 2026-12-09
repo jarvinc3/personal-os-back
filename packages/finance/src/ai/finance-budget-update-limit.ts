@@ -1,6 +1,8 @@
 import { NotFoundException } from '@nestjs/common';
 import {
   AiCapabilityError,
+  defineAiAction,
+  type AiActionHandler,
   type AiCapabilityDefinition,
   type JsonObject,
 } from '@personal-os/contracts';
@@ -8,6 +10,7 @@ import { z } from 'zod';
 import type { FinanceFacade } from '../finance.facade';
 import { isoDay } from '../shared/domain/local-day';
 import { toMoney } from '../shared/domain/money';
+import { financeActionInput } from './finance-action-input';
 
 const MONEY_PATTERN = /^\d+(\.\d{1,2})?$/;
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -16,15 +19,50 @@ const REASON_MAX_CHARS = 160;
 
 const UPDATE_LIMIT_INPUT = z
   .object({
-    budgetId: z.string().uuid(),
-    categoryName: z.string().trim().min(1).max(CATEGORY_NAME_MAX_CHARS),
-    currency: z.string().regex(/^[A-Z]{3}$/),
-    spentAmount: z.string().regex(MONEY_PATTERN),
-    currentLimit: z.string().regex(MONEY_PATTERN),
-    proposedLimit: z.string().regex(MONEY_PATTERN),
-    periodStart: z.string().regex(DATE_ONLY_PATTERN),
-    periodEnd: z.string().regex(DATE_ONLY_PATTERN),
-    reason: z.string().trim().min(1).max(REASON_MAX_CHARS),
+    budgetId: z
+      .string()
+      .uuid()
+      .describe('Id del presupuesto que devolvió finance_budget_overview.'),
+    categoryName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(CATEGORY_NAME_MAX_CHARS)
+      .describe('Nombre de la categoría del presupuesto.'),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .describe('Moneda base del usuario, tal como la devolvió la vista.'),
+    spentAmount: z
+      .string()
+      .regex(MONEY_PATTERN)
+      .describe('Gasto del periodo al proponer, con dos decimales.'),
+    currentLimit: z
+      .string()
+      .regex(MONEY_PATTERN)
+      .describe('Tope vigente del presupuesto, con dos decimales.'),
+    proposedLimit: z
+      .string()
+      .regex(MONEY_PATTERN)
+      .describe(
+        'Tope nuevo, con dos decimales, mayor que cero y distinto del vigente.',
+      ),
+    periodStart: z
+      .string()
+      .regex(DATE_ONLY_PATTERN)
+      .describe('Primer día del periodo (AAAA-MM-DD).'),
+    periodEnd: z
+      .string()
+      .regex(DATE_ONLY_PATTERN)
+      .describe('Último día del periodo (AAAA-MM-DD).'),
+    reason: z
+      .string()
+      .trim()
+      .min(1)
+      .max(REASON_MAX_CHARS)
+      .describe(
+        'Una frase corta, en español, que explique por qué conviene el cambio.',
+      ),
   })
   .strict()
   .refine(
@@ -36,18 +74,6 @@ const UPDATE_LIMIT_INPUT = z
       !toMoney(value.proposedLimit).equals(toMoney(value.currentLimit)),
     'El tope nuevo debe ser distinto del vigente',
   );
-
-const UPDATE_LIMIT_PROPERTIES = {
-  budgetId: { type: 'string', format: 'uuid' },
-  categoryName: { type: 'string' },
-  currency: { type: 'string' },
-  spentAmount: { type: 'string' },
-  currentLimit: { type: 'string' },
-  proposedLimit: { type: 'string' },
-  periodStart: { type: 'string' },
-  periodEnd: { type: 'string' },
-  reason: { type: 'string' },
-} as const;
 
 const UPDATE_LIMIT_RESULT_PROPERTIES = {
   budgetId: { type: 'string' },
@@ -61,62 +87,19 @@ const UPDATE_LIMIT_RESULT_PROPERTIES = {
   periodEnd: { type: 'string' },
 } as const;
 
-export function budgetUpdateLimitDefinition(): AiCapabilityDefinition {
-  return {
+export function budgetUpdateLimitDefinition({
+  handler,
+}: {
+  handler: AiActionHandler;
+}): AiCapabilityDefinition {
+  return defineAiAction({
     id: 'finance_budget_update_limit',
     moduleSlug: 'finance',
+    title: 'Cambiar el tope de un presupuesto',
     version: 1,
     description:
       'Propone cambiar el tope de un presupuesto de una categoría para su periodo actual. No aplica el cambio: queda pendiente de que el usuario lo confirme. Copia categoryName, currency, spentAmount, currentLimit, periodStart y periodEnd exactamente como los devolvió finance_budget_overview: no los inventes ni los recalcules.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        budgetId: {
-          type: 'string',
-          format: 'uuid',
-          description:
-            'Id del presupuesto que devolvió finance_budget_overview.',
-        },
-        categoryName: {
-          type: 'string',
-          description: 'Nombre de la categoría del presupuesto.',
-        },
-        currency: {
-          type: 'string',
-          pattern: '^[A-Z]{3}$',
-          description:
-            'Moneda base del usuario, tal como la devolvió la vista.',
-        },
-        spentAmount: {
-          type: 'string',
-          description: 'Gasto del periodo al proponer, con dos decimales.',
-        },
-        currentLimit: {
-          type: 'string',
-          description: 'Tope vigente del presupuesto, con dos decimales.',
-        },
-        proposedLimit: {
-          type: 'string',
-          description:
-            'Tope nuevo, con dos decimales, mayor que cero y distinto del vigente.',
-        },
-        periodStart: {
-          type: 'string',
-          description: 'Primer día del periodo (AAAA-MM-DD).',
-        },
-        periodEnd: {
-          type: 'string',
-          description: 'Último día del periodo (AAAA-MM-DD).',
-        },
-        reason: {
-          type: 'string',
-          description:
-            'Una frase corta, en español, que explique por qué conviene el cambio.',
-        },
-      },
-      required: Object.keys(UPDATE_LIMIT_PROPERTIES),
-      additionalProperties: false,
-    },
+    input: financeActionInput(UPDATE_LIMIT_INPUT),
     outputSchema: {
       type: 'object',
       properties: { ...UPDATE_LIMIT_RESULT_PROPERTIES },
@@ -125,9 +108,9 @@ export function budgetUpdateLimitDefinition(): AiCapabilityDefinition {
     },
     effect: 'WRITE',
     actionPolicy: 'CONFIRM_REQUIRED',
-    validateInput(value) {
-      return UPDATE_LIMIT_INPUT.parse(value);
-    },
+    reversibility: 'REVERSIBLE',
+    confirmation: 'USER_PREFERENCE',
+    handler,
     validateOutput(value) {
       const output = value as JsonObject | null;
       if (
@@ -139,7 +122,7 @@ export function budgetUpdateLimitDefinition(): AiCapabilityDefinition {
       }
       return output;
     },
-  };
+  });
 }
 
 export async function executeBudgetUpdateLimit({
