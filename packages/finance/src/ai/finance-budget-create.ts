@@ -183,7 +183,7 @@ function budgetPeriod(input: {
   periodEnd?: string;
 }): { start: string; end: string } {
   if (!input.month) {
-    return { start: input.periodStart ?? '', end: input.periodEnd ?? '' };
+    return fullPeriod(input.periodStart, input.periodEnd);
   }
   const [year, monthNumber] = input.month.split('-').map(Number);
   const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
@@ -191,6 +191,21 @@ function budgetPeriod(input: {
     start: `${input.month}-01`,
     end: `${input.month}-${String(lastDay).padStart(2, '0')}`,
   };
+}
+
+/** Sin mes, el rango tiene que venir completo: el esquema ya lo exigió. */
+function fullPeriod(
+  periodStart: string | undefined,
+  periodEnd: string | undefined,
+): { start: string; end: string } {
+  if (!periodStart || !periodEnd) {
+    throw new AiCapabilityError(
+      'CAPABILITY_INVALID_ARGUMENTS',
+      'A budget needs a month or a full period',
+      {},
+    );
+  }
+  return { start: periodStart, end: periodEnd };
 }
 
 function storedBudgetId({ payload }: AiActionUndoInput): string {

@@ -148,15 +148,15 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
   ) {}
 
   describe(): readonly AiCapabilityDefinition[] {
+    return [...this.readDefinitions(), ...this.writeDefinitions()];
+  }
+
+  /** Lecturas: no confirman ni declaran inversa. */
+  private readDefinitions(): readonly AiCapabilityDefinition[] {
     return [
       this.monthlySummaryDefinition(),
       budgetOverviewDefinition({
         handler: (ctx, args) => this.runBudgetOverview(ctx, args),
-      }),
-      budgetUpdateLimitDefinition({
-        handler: (ctx, args) => this.runBudgetUpdateLimit(ctx, args),
-        undo: budgetUpdateLimitUndo({ facade: this.facade }),
-        undoCheck: budgetUpdateLimitUndoCheck({ facade: this.facade }),
       }),
       transactionListDefinition({
         handler: (ctx, args) => this.runTransactionList(ctx, args),
@@ -194,6 +194,17 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
             now: new Date(),
             args,
           }),
+      }),
+    ];
+  }
+
+  /** Escrituras: cada una declara quién confirma y cómo se deshace. */
+  private writeDefinitions(): readonly AiCapabilityDefinition[] {
+    return [
+      budgetUpdateLimitDefinition({
+        handler: (ctx, args) => this.runBudgetUpdateLimit(ctx, args),
+        undo: budgetUpdateLimitUndo({ facade: this.facade }),
+        undoCheck: budgetUpdateLimitUndoCheck({ facade: this.facade }),
       }),
       transactionCreateDefinition({
         handler: async (ctx, args) =>

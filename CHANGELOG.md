@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.123.1] - 2026-12-09
+
+### Cambiado
+
+- Revisión del lote 1 de #637 (#644) sin cambio de comportamiento: `describe()` separa las lecturas de las escrituras; el armado de la consulta de movimientos, el del alta de un gasto y la comprobación de cuentas, tarjeta y categoría salen a funciones con nombre; y los helpers con tres o más parámetros reciben un objeto. El periodo de un presupuesto y el objetivo de un ajuste de saldo responden un error explícito en un estado que el esquema ya no permite, en vez de seguir con un valor vacío.
+
 ## [0.123.0] - 2026-12-09
 
 ### Agregado

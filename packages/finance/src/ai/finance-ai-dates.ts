@@ -14,16 +14,24 @@ export function isLocalMonth(value: string): boolean {
   return MONTH_PATTERN.test(value);
 }
 
+/** Una fecha del calendario local del usuario y la zona en la que se lee. */
+type LocalDateParts = {
+  year: number;
+  monthIndex: number;
+  day: number;
+  timeZone: string;
+};
+
 /**
  * Medianoche UTC de una fecha del calendario local del usuario. Se resuelve con
  * la zona para que el primero del mes no se corra al día anterior.
  */
-function localDateToUtc(
-  year: number,
-  monthIndex: number,
-  day: number,
-  timeZone: string,
-): Date {
+function localDateToUtc({
+  year,
+  monthIndex,
+  day,
+  timeZone,
+}: LocalDateParts): Date {
   const target = Date.UTC(year, monthIndex, day);
   let candidate = target;
   const formatter = new Intl.DateTimeFormat('en-US', {
@@ -69,8 +77,18 @@ export function monthWindow({
   timeZone: string;
 }): { from: string; to: string } {
   const [year, monthNumber] = month.split('-').map(Number);
-  const from = localDateToUtc(year, monthNumber - 1, 1, timeZone);
-  const nextMonth = localDateToUtc(year, monthNumber, 1, timeZone);
+  const from = localDateToUtc({
+    year,
+    monthIndex: monthNumber - 1,
+    day: 1,
+    timeZone,
+  });
+  const nextMonth = localDateToUtc({
+    year,
+    monthIndex: monthNumber,
+    day: 1,
+    timeZone,
+  });
   return {
     from: from.toISOString(),
     to: new Date(nextMonth.getTime() - 1).toISOString(),
@@ -86,12 +104,12 @@ export function localDayStartOf({
   timeZone: string;
 }): string {
   const [year, monthNumber, dayNumber] = day.split('-').map(Number);
-  return localDateToUtc(
+  return localDateToUtc({
     year,
-    monthNumber - 1,
-    dayNumber,
+    monthIndex: monthNumber - 1,
+    day: dayNumber,
     timeZone,
-  ).toISOString();
+  }).toISOString();
 }
 
 /**
@@ -106,11 +124,11 @@ export function localDayEndOf({
   timeZone: string;
 }): string {
   const [year, monthNumber, dayNumber] = day.split('-').map(Number);
-  const nextDay = localDateToUtc(
+  const nextDay = localDateToUtc({
     year,
-    monthNumber - 1,
-    dayNumber + 1,
+    monthIndex: monthNumber - 1,
+    day: dayNumber + 1,
     timeZone,
-  );
+  });
   return new Date(nextDay.getTime() - 1).toISOString();
 }

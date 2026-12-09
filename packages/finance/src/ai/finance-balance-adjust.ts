@@ -169,7 +169,14 @@ async function readTargetBalance({
     const account = await requireOwnedAccount({ facade, userId, accountId });
     return { currency: account.currency, balance: account.balance };
   }
-  const card = await requireOwnedCard({ facade, userId, cardId: cardId ?? '' });
+  if (!cardId) {
+    throw new AiCapabilityError(
+      'CAPABILITY_INVALID_ARGUMENTS',
+      'A balance adjustment needs an accountId or a cardId',
+      {},
+    );
+  }
+  const card = await requireOwnedCard({ facade, userId, cardId });
   const resolvedCurrency = currency ?? card.balances[0]?.currency;
   const balance = card.balances.find(
     (candidate) => candidate.currency === resolvedCurrency,

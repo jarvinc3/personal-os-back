@@ -218,7 +218,11 @@ export async function executeTransferCreate({
     toAccountId: to.id,
     amount: toMoney(input.amount).toNumber(),
     ...(input.currency ? { currency: input.currency } : {}),
-    transactionDate: transferDate(input.transactionDate, timeZone, now),
+    transactionDate: transferDate({
+      date: input.transactionDate,
+      timeZone,
+      now,
+    }),
     ...(input.description ? { description: input.description } : {}),
     ...(input.notes ? { notes: input.notes } : {}),
     source: 'AI',
@@ -257,7 +261,11 @@ export async function executeCardPaymentCreate({
     cardId: card.id,
     amount: toMoney(input.amount).toNumber(),
     ...(input.currency ? { currency: input.currency } : {}),
-    transactionDate: transferDate(input.transactionDate, timeZone, now),
+    transactionDate: transferDate({
+      date: input.transactionDate,
+      timeZone,
+      now,
+    }),
     ...(input.description ? { description: input.description } : {}),
     source: 'AI',
   });
@@ -272,11 +280,15 @@ export async function executeCardPaymentCreate({
   };
 }
 
-function transferDate(
-  date: string | undefined,
-  timeZone: string,
-  now: Date,
-): string {
+function transferDate({
+  date,
+  timeZone,
+  now,
+}: {
+  date: string | undefined;
+  timeZone: string;
+  now: Date;
+}): string {
   return resolveLocalMoment({ timezone: timeZone, date, now }).toISOString();
 }
 
