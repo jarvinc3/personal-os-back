@@ -26,9 +26,9 @@ function grantedModuleSlug(content: string): string | null {
 
 /**
  * Módulos cuyas escrituras ya se concedieron en esta conversación. Se leen de
- * los resultados guardados de `request_write_tools`, no de una columna nueva; el
- * historial llega completo, así que una concesión de hace muchos mensajes sigue
- * contando. Una negativa del módulo no concede nada.
+ * los resultados guardados de `request_write_tools`, no de una columna nueva: una
+ * negativa del módulo no concede nada y el historial de la conversación completa
+ * cuenta, así que una concesión de hace muchos mensajes sigue vigente.
  */
 export function grantedWriteModuleSlugs(
   messages: readonly AiConversationMessage[],

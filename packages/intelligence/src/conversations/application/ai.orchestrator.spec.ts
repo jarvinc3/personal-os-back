@@ -805,7 +805,7 @@ describe('AiOrchestrator', () => {
     expect(request.tools.map((tool) => tool.name)).toEqual([
       agendaReadCapability.id,
       'remember_user_data',
-      'request_write_tools',
+      REQUEST_WRITE_TOOLS_ID,
       'ask_user',
     ]);
   });

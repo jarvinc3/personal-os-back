@@ -603,8 +603,6 @@ export class AiOrchestrator {
     const writesAllowed =
       initialUsage.state !== AI_BUDGET_USAGE_STATE.EXHAUSTED;
     const capabilities = this.availableCapabilities();
-    // La concesión de `request_write_tools` dura la conversación: el turno
-    // arranca con lo concedido antes y suma lo que conceda el modelo ahora.
     const conversationWriteModuleSlugs = grantedWriteModuleSlugs(history);
     const tools: TurnTools = {
       capabilities,
