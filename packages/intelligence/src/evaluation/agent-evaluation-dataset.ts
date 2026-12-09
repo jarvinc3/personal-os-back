@@ -63,13 +63,12 @@ export function buildEvaluationSuite({
 }: {
   cases: readonly AiEvaluationCase[];
 }): readonly AiEvaluationCase[] {
-  const usable = cases.filter((evaluationCase) => {
+  for (const evaluationCase of cases) {
     assertCaseComplete(evaluationCase);
     assertCaseCoherent(evaluationCase);
-    return true;
-  });
-  assertUniqueIds(usable);
-  return usable;
+  }
+  assertUniqueIds(cases);
+  return cases;
 }
 
 export const AI_EVALUATION_SUITE: readonly AiEvaluationCase[] =

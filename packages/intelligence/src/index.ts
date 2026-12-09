@@ -69,51 +69,21 @@ export {
 } from './knowledge/knowledge-normalizer';
 export { parseUserEmailPayload } from './knowledge/knowledge-payload';
 export type { EmailLabel } from './knowledge/knowledge-payload';
-export {
-  AI_EVALUATION_INTENT,
-  AI_EVALUATION_INTENTS,
-  AI_EVALUATION_QUESTION_TOOL_ID,
-  AI_EVALUATION_WORDING,
-  AI_EVALUATION_WORDINGS,
-} from './evaluation/agent-evaluation-case';
-export type {
-  AiEvaluationCase,
-  AiEvaluationIntent,
-  AiEvaluationWording,
-} from './evaluation/agent-evaluation-case';
+export { AI_EVALUATION_QUESTION_TOOL_ID } from './evaluation/agent-evaluation-case';
 export {
   AI_EVALUATION_DATASET_VERSION,
   AI_EVALUATION_SUITE,
-  buildEvaluationSuite,
   evaluationCasesForModule,
 } from './evaluation/agent-evaluation-dataset';
 export {
-  EVALUATION_BASE_CURRENCY,
-  EVALUATION_BUDGET_ID,
   EVALUATION_MODULE_CONTEXT,
-  EVALUATION_MONTH,
-  EVALUATION_PREVIOUS_MONTH,
   EVALUATION_READ_RESULTS,
   EVALUATION_TONE,
   EVALUATION_USER_DEFAULTS,
 } from './evaluation/agent-evaluation-scenario';
-export type { EvaluationBudget } from './evaluation/agent-evaluation-scenario';
-export {
-  AI_EVALUATION_ARGS_MATCH,
-  AI_EVALUATION_TOOL_MATCH,
-  argumentsMatch,
-  argumentValuesMatch,
-  classifyArgsMatch,
-  classifyToolMatch,
-} from './evaluation/agent-evaluation-matcher';
-export type {
-  AiEvaluationArgsMatch,
-  AiEvaluationToolMatch,
-} from './evaluation/agent-evaluation-matcher';
 export {
   buildEvaluationReport,
   compareEvaluationReports,
-  scoreOutcomes,
 } from './evaluation/agent-evaluation-report';
 export {
   renderEvaluationComparison,
@@ -127,23 +97,14 @@ export type {
   AiEvaluationReport,
   AiEvaluationScore,
 } from './evaluation/agent-evaluation-report';
-export {
-  MAX_EVALUATION_ROUNDS,
-  runAgentEvaluation,
-} from './evaluation/agent-evaluation-runner';
+export { runAgentEvaluation } from './evaluation/agent-evaluation-runner';
+export type { RunAgentEvaluationInput } from './evaluation/agent-evaluation-runner';
 export type {
   AiEvaluationCompletion,
   EvaluationInference,
   EvaluationReadResults,
-  RunAgentEvaluationInput,
-} from './evaluation/agent-evaluation-runner';
+} from './evaluation/agent-evaluation-turn';
 export { createAiServiceEvaluationInference } from './evaluation/agent-evaluation-inference';
-export {
-  EVALUATION_EXECUTION_CONTEXT,
-  createEvaluationPromptBuilder,
-} from './evaluation/agent-evaluation-prompt';
+export { createEvaluationPromptBuilder } from './evaluation/agent-evaluation-prompt';
 export type { EvaluationPromptBuilder } from './evaluation/agent-evaluation-prompt';
-export {
-  toEvaluationDescriptors,
-  toEvaluationToolSpec,
-} from './evaluation/agent-evaluation-toolset';
+export { toEvaluationDescriptors } from './evaluation/agent-evaluation-toolset';

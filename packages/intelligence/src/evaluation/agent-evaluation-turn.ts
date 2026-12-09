@@ -48,8 +48,8 @@ export type EvaluationTurnResult = {
 };
 
 /**
- * Qué hacer con una llamada del turno: calificarla y cerrar, servirla con los
- * datos del escenario, o ninguna de las dos cosas.
+ * Qué hacer con una llamada del turno: calificarla y cerrar, o servirla con los
+ * datos del escenario y seguir.
  */
 const CALL_ACTION = {
   GRADE: 'GRADE',

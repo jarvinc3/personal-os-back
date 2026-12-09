@@ -14,18 +14,10 @@ import type { AiEvaluationCaseOutcome } from './agent-evaluation-report';
 import type { EvaluationPromptBuilder } from './agent-evaluation-prompt';
 import { toEvaluationToolSpec } from './agent-evaluation-toolset';
 import {
-  MAX_EVALUATION_ROUNDS,
   runEvaluationTurn,
   type EvaluationInference,
   type EvaluationReadResults,
   type EvaluationTurnResult,
-} from './agent-evaluation-turn';
-
-export { MAX_EVALUATION_ROUNDS, runEvaluationTurn };
-export type {
-  AiEvaluationCompletion,
-  EvaluationInference,
-  EvaluationReadResults,
 } from './agent-evaluation-turn';
 
 const MAX_ERROR_LENGTH = 200;
@@ -111,63 +103,45 @@ function outcomeIdentity({ testCase }: { testCase: AiEvaluationCase }) {
   };
 }
 
-/** Un caso sin herramienta disponible no se llama: se informa y se sigue. */
-function unavailableOutcome({
-  testCase,
-}: {
-  testCase: AiEvaluationCase;
-}): AiEvaluationCaseOutcome {
-  const toolMatch = classifyToolMatch({ testCase, actualTool: null });
-  return {
-    ...outcomeIdentity({ testCase }),
-    actualTool: null,
-    actualArgs: null,
-    calls: [],
-    toolMatch,
-    argsMatch: classifyArgsMatch({
-      testCase,
-      toolMatch,
-      actualArgs: null,
-    }),
-    toolUnavailable: true,
-    error: null,
-    model: null,
-    provider: null,
-    rounds: 0,
-    latencyMs: 0,
-    costUsd: 0,
-  };
-}
+/** Por qué un caso no llegó a calificar una llamada. */
+const EMPTY_TURN_REASON = {
+  TOOL_UNAVAILABLE: 'TOOL_UNAVAILABLE',
+  PROVIDER_FAILURE: 'PROVIDER_FAILURE',
+} as const;
+type EmptyTurnReason =
+  (typeof EMPTY_TURN_REASON)[keyof typeof EMPTY_TURN_REASON];
 
-/** El turno no terminó: queda el motivo, y el caso cuenta como fallo. */
-function failedOutcome({
+/**
+ * Un caso sin llamada decisiva: su herramienta no está registrada o el turno
+ * falló. El primer motivo no cuesta nada y no cuenta; el segundo es un fallo.
+ */
+function emptyTurnOutcome({
   testCase,
-  error,
+  reason,
   latencyMs,
+  failure,
 }: {
   testCase: AiEvaluationCase;
-  error: unknown;
+  reason: EmptyTurnReason;
   latencyMs: number;
+  failure?: unknown;
 }): AiEvaluationCaseOutcome {
   const toolMatch = classifyToolMatch({ testCase, actualTool: null });
+  const skipped = reason === EMPTY_TURN_REASON.TOOL_UNAVAILABLE;
   return {
     ...outcomeIdentity({ testCase }),
     actualTool: null,
     actualArgs: null,
     calls: [],
     toolMatch,
-    argsMatch: classifyArgsMatch({
-      testCase,
-      toolMatch,
-      actualArgs: null,
-    }),
-    toolUnavailable: false,
-    error: errorMessage(error),
+    argsMatch: classifyArgsMatch({ testCase, toolMatch, actualArgs: null }),
+    toolUnavailable: skipped,
+    error: skipped ? null : errorMessage(failure),
     model: null,
     provider: null,
     rounds: 0,
     latencyMs,
-    costUsd: null,
+    costUsd: skipped ? 0 : null,
   };
 }
 
@@ -225,7 +199,11 @@ async function evaluateCase({
     enabledModuleSlugs: input.enabledModuleSlugs,
   });
   if (expectedToolUnavailable({ testCase, toolSpecs })) {
-    return unavailableOutcome({ testCase });
+    return emptyTurnOutcome({
+      testCase,
+      reason: EMPTY_TURN_REASON.TOOL_UNAVAILABLE,
+      latencyMs: 0,
+    });
   }
 
   try {
@@ -237,7 +215,12 @@ async function evaluateCase({
     });
     return completedOutcome({ testCase, turn, latencyMs: now() - startedAt });
   } catch (error) {
-    return failedOutcome({ testCase, error, latencyMs: now() - startedAt });
+    return emptyTurnOutcome({
+      testCase,
+      reason: EMPTY_TURN_REASON.PROVIDER_FAILURE,
+      failure: error,
+      latencyMs: now() - startedAt,
+    });
   }
 }
 

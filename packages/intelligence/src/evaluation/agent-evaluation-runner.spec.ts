@@ -20,12 +20,12 @@ import {
   AI_EVALUATION_TOOL_MATCH,
   AI_EVALUATION_ARGS_MATCH,
 } from './agent-evaluation-matcher';
+import { runAgentEvaluation } from './agent-evaluation-runner';
 import {
   MAX_EVALUATION_ROUNDS,
-  runAgentEvaluation,
   type AiEvaluationCompletion,
   type EvaluationReadResults,
-} from './agent-evaluation-runner';
+} from './agent-evaluation-turn';
 
 const SUMMARY: AiCapabilityDescriptor = {
   id: 'finance_monthly_summary',

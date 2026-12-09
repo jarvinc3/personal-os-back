@@ -20,6 +20,7 @@ import type {
   ChatCompletionResult,
   ChatMessage,
 } from '../../shared/ai.types';
+import { toProviderToolDefinitions } from '../../shared/provider-tool-codec';
 
 type ProviderCompletion = ChatCompletionResult & {
   provider: string;
@@ -48,13 +49,7 @@ function toAgentToolCalls(
 function toProviderTools(
   tools?: readonly AiToolSpec[],
 ): AiToolDefinition[] | undefined {
-  return tools?.map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    parameters: tool.parameters,
-    mutating: tool.effect === 'WRITE',
-    targetModule: tool.moduleSlug,
-  }));
+  return tools ? toProviderToolDefinitions(tools) : undefined;
 }
 
 function toAgentCompletion(

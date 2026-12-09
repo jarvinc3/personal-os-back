@@ -1,30 +1,15 @@
 import type {
   AiConversationMessage,
   AiToolCall,
-  AiToolSpec,
   JsonObject,
 } from '@personal-os/contracts';
 import type { AiService } from '../inference/application/ai.service';
-import type { AiToolDefinition, ChatMessage } from '../shared/ai.types';
+import type { ChatMessage } from '../shared/ai.types';
+import { toProviderToolDefinitions } from '../shared/provider-tool-codec';
 import type {
   AiEvaluationCompletion,
   EvaluationInference,
-} from './agent-evaluation-runner';
-
-/**
- * El adaptador del chat convierte las herramientas a lo que el proveedor
- * entiende; la evaluación hace lo mismo aquí porque no pasa por ese adaptador:
- * no hay turno guardado ni telemetría que escribir.
- */
-function toProviderTools(tools: readonly AiToolSpec[]): AiToolDefinition[] {
-  return tools.map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    parameters: tool.parameters,
-    mutating: tool.effect === 'WRITE',
-    targetModule: tool.moduleSlug,
-  }));
-}
+} from './agent-evaluation-turn';
 
 function toProviderMessages(
   messages: readonly AiConversationMessage[],
@@ -80,7 +65,7 @@ export function createAiServiceEvaluationInference({
     toCompletion({
       completion: await ai.chatComplete({
         messages: toProviderMessages(messages),
-        tools: toProviderTools(tools),
+        tools: toProviderToolDefinitions(tools),
         task,
       }),
     });
