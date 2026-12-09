@@ -188,6 +188,43 @@ function readOptions(value: unknown): readonly AiChoiceOption[] | null {
   return options;
 }
 
+const QUESTION_OPTIONS_ERROR = `Las opciones deben traer value y label, y no pasar de ${MAX_QUESTION_OPTIONS}.`;
+
+/** Una pregunta de entidad exige su tipo; las opciones las arma el back. */
+function readEntityQuestion({
+  args,
+  prompt,
+  field,
+  allowFreeText,
+}: {
+  args: JsonObject;
+  prompt: string;
+  field: string;
+  allowFreeText: boolean;
+}): { question: AiQuestionPayload } | { error: string } {
+  const entityType = readEntityType(args.entityType);
+  if (!entityType) {
+    return {
+      error:
+        'Una pregunta de entidad necesita entityType: account, card, category o institution.',
+    };
+  }
+  const options = readOptions(args.options);
+  if (options === null) {
+    return { error: QUESTION_OPTIONS_ERROR };
+  }
+  return {
+    question: {
+      prompt,
+      field,
+      kind: AI_QUESTION_KIND.ENTITY,
+      entityType,
+      options,
+      allowFreeText,
+    },
+  };
+}
+
 /**
  * Una sola validación para los argumentos del modelo y para la pregunta
  * guardada: lo que no cumple se devuelve con el motivo en español.
@@ -215,35 +252,11 @@ export function readQuestionPayload(
   }
   const allowFreeText = args.allowFreeText === true;
   if (args.kind === AI_QUESTION_KIND.ENTITY) {
-    const entityType = readEntityType(args.entityType);
-    if (!entityType) {
-      return {
-        error:
-          'Una pregunta de entidad necesita entityType: account, card, category o institution.',
-      };
-    }
-    const entityOptions = readOptions(args.options);
-    if (entityOptions === null) {
-      return {
-        error: `Las opciones deben traer value y label, y no pasar de ${MAX_QUESTION_OPTIONS}.`,
-      };
-    }
-    return {
-      question: {
-        prompt,
-        field,
-        kind: args.kind,
-        entityType,
-        options: entityOptions,
-        allowFreeText,
-      },
-    };
+    return readEntityQuestion({ args, prompt, field, allowFreeText });
   }
   const options = readOptions(args.options);
   if (options === null) {
-    return {
-      error: `Las opciones deben traer value y label, y no pasar de ${MAX_QUESTION_OPTIONS}.`,
-    };
+    return { error: QUESTION_OPTIONS_ERROR };
   }
   return {
     question: { prompt, field, kind: args.kind, options, allowFreeText },
@@ -296,6 +309,16 @@ function readStoredJson(
   }
 }
 
+function readQuestionStatus(value: unknown): AiQuestionStatus | null {
+  if (value === AI_QUESTION_STATUS.ANSWERED) {
+    return AI_QUESTION_STATUS.ANSWERED;
+  }
+  if (value === AI_QUESTION_STATUS.PENDING) {
+    return AI_QUESTION_STATUS.PENDING;
+  }
+  return null;
+}
+
 /** La pregunta guardada en el turno; un contenido ilegible no es una pregunta. */
 export function readQuestionToolResult(
   content: string,
@@ -309,12 +332,7 @@ export function readQuestionToolResult(
     return null;
   }
   const stored = record as Record<string, unknown>;
-  const status =
-    stored.status === AI_QUESTION_STATUS.ANSWERED
-      ? AI_QUESTION_STATUS.ANSWERED
-      : stored.status === AI_QUESTION_STATUS.PENDING
-        ? AI_QUESTION_STATUS.PENDING
-        : null;
+  const status = readQuestionStatus(stored.status);
   if (!status) {
     return null;
   }

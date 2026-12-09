@@ -10,6 +10,7 @@ import {
   type AiToolSpec,
   type AiCapabilityDescriptor,
   type AiCapabilityRegistryPort,
+  type AiChoiceOption,
   type AiExecutionContext,
   type AiToolCall,
   type JsonObject,
@@ -264,6 +265,22 @@ function questionAnswerException(
   return rejection.code === QUESTION_ANSWER_REJECTION.NOT_AN_OPTION
     ? new BadRequestException(rejection.message)
     : new AiQuestionUnavailableError(rejection.message);
+}
+
+/** El resultado de una herramienta, tal como lo ve el modelo. */
+function toolReply({
+  call,
+  content,
+}: {
+  call: AiToolCall;
+  content: string;
+}): AiConversationMessage {
+  return {
+    role: 'tool',
+    toolCallId: call.id,
+    name: call.name,
+    content,
+  };
 }
 
 type RequestCompletionInput = {
@@ -656,9 +673,7 @@ export class AiOrchestrator {
           message: executed.message,
           ...(executed.question ? { question: executed.question } : {}),
         });
-        if (executed.question) {
-          question = executed.question;
-        }
+        question = executed.question ?? question;
       }
       if (question) {
         break;
@@ -839,12 +854,7 @@ export class AiOrchestrator {
       ...(outcome.actionId ? { actionId: outcome.actionId } : {}),
     });
     return {
-      message: {
-        role: 'tool',
-        toolCallId: call.id,
-        name: call.name,
-        content: outcome.content,
-      },
+      message: toolReply({ call, content: outcome.content }),
     };
   }
 
@@ -870,22 +880,21 @@ export class AiOrchestrator {
         message: parsed.error,
       });
     }
-    const resolved = await this.withEntityOptions(ctx, parsed.question);
-    if ('error' in resolved) {
+    const options = await this.questionOptions({
+      ctx,
+      question: parsed.question,
+    });
+    if ('error' in options) {
       return this.rejectedQuestion({
         call,
         code: QUESTION_TOOL_ERROR.WITHOUT_OPTIONS,
-        message: resolved.error,
+        message: options.error,
       });
     }
+    const question = { ...parsed.question, options };
     return {
-      message: {
-        role: 'tool',
-        toolCallId: call.id,
-        name: call.name,
-        content: questionToolResult({ question: resolved.question }),
-      },
-      question: resolved.question,
+      message: toolReply({ call, content: questionToolResult({ question }) }),
+      question,
     };
   }
 
@@ -899,21 +908,23 @@ export class AiOrchestrator {
     message: string;
   }): { message: AiConversationMessage } {
     return {
-      message: {
-        role: 'tool',
-        toolCallId: call.id,
-        name: call.name,
+      message: toolReply({
+        call,
         content: questionErrorToolResult({ code, message }),
-      },
+      }),
     };
   }
 
-  private async withEntityOptions(
-    ctx: AiExecutionContext,
-    question: AiQuestionPayload,
-  ): Promise<{ question: AiQuestionPayload } | { error: string }> {
+  /** Las opciones de la pregunta; las de una entidad son del propio usuario. */
+  private async questionOptions({
+    ctx,
+    question,
+  }: {
+    ctx: AiExecutionContext;
+    question: AiQuestionPayload;
+  }): Promise<readonly AiChoiceOption[] | { error: string }> {
     if (question.kind !== AI_QUESTION_KIND.ENTITY || !question.entityType) {
-      return { question };
+      return question.options;
     }
     const options = await this.capabilities.listEntityOptions(
       ctx,
@@ -922,7 +933,7 @@ export class AiOrchestrator {
     if (!options?.length) {
       return { error: entityOptionsEmptyMessage(question.entityType) };
     }
-    return { question: { ...question, options } };
+    return options;
   }
 
   /**
