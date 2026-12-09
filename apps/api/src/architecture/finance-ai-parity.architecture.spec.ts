@@ -279,7 +279,7 @@ function createFakeActionsRepository(): FakeRepository {
       );
     },
     claimForExecution(id: string, userId: string) {
-      return Promise.resolve(transition(id, userId, 'RUNNING'));
+      return Promise.resolve(transition({ id, userId, status: 'RUNNING' }));
     },
     updateStatus(
       id: string,
@@ -322,11 +322,15 @@ function createFakeActionsRepository(): FakeRepository {
     },
   };
 
-  function transition(
-    id: string,
-    userId: string,
-    status: StoredAiAction['status'],
-  ): StoredAiAction | null {
+  function transition({
+    id,
+    userId,
+    status,
+  }: {
+    id: string;
+    userId: string;
+    status: StoredAiAction['status'];
+  }): StoredAiAction | null {
     const action = rows.get(id);
     if (!action || action.userId !== userId || action.status !== 'PENDING') {
       return null;
@@ -394,11 +398,15 @@ function createHarness() {
 type Harness = ReturnType<typeof createHarness>;
 
 /** El código con el que el registro rechaza una entrada inválida. */
-function invalidArgumentsCode(
-  harness: Harness,
-  capabilityId: string,
-  invalid: JsonObject,
-): string {
+function invalidArgumentsCode({
+  harness,
+  capabilityId,
+  invalid,
+}: {
+  harness: Harness;
+  capabilityId: string;
+  invalid: JsonObject;
+}): string {
   try {
     harness.registry.validateInput(capabilityId, invalid);
     return 'ACCEPTED';
@@ -528,7 +536,11 @@ describe('paridad del lote 1 de Finanzas entre el agente y la API', () => {
         harness.registry.validateInput(parity.capabilityId, parity.valid),
       ).not.toThrow();
       expect(
-        invalidArgumentsCode(harness, parity.capabilityId, parity.invalid),
+        invalidArgumentsCode({
+          harness,
+          capabilityId: parity.capabilityId,
+          invalid: parity.invalid,
+        }),
       ).toBe('CAPABILITY_INVALID_ARGUMENTS');
 
       // Una lectura no crea acciones: la ruta REST valida con su DTO y el

@@ -6,6 +6,7 @@ import {
 } from '@personal-os/contracts';
 import { z } from 'zod';
 import type { FinanceFacade } from '../finance.facade';
+import type { ListTransactionsQuery } from '../ledger/application/commands/ledger.commands';
 import { FIN_TRANSACTION_STATUSES } from '../shared/domain/transaction-status';
 import { financeActionInput } from './finance-action-input';
 import {
@@ -186,17 +187,10 @@ export async function executeTransactionList({
   const to = input.dateTo
     ? localDayEndOf({ day: input.dateTo, timeZone })
     : window?.to;
-  const page = await facade.listTransactions(userId, {
-    limit: input.limit ?? DEFAULT_PAGE,
-    ...(from ? { dateFrom: from } : {}),
-    ...(to ? { dateTo: to } : {}),
-    ...(input.accountId ? { accountId: input.accountId } : {}),
-    ...(input.cardId ? { cardId: input.cardId } : {}),
-    ...(input.categoryId ? { categoryId: input.categoryId } : {}),
-    ...(input.type ? { type: input.type } : {}),
-    ...(input.status ? { status: input.status } : {}),
-    ...(input.search ? { search: input.search } : {}),
-  });
+  const page = await facade.listTransactions(
+    userId,
+    transactionQuery({ input, from, to }),
+  );
   const rows: readonly MappedTransactionLike[] = page.items;
   const categoryNames = categoryNameMap(await facade.listCategories(userId));
   return {
@@ -209,6 +203,29 @@ export async function executeTransactionList({
     ),
     nextCursor: page.nextCursor ?? null,
     hasMore: page.hasMore,
+  };
+}
+
+/** Lo que el agente pidió, traducido a la consulta del libro. */
+function transactionQuery({
+  input,
+  from,
+  to,
+}: {
+  input: z.infer<typeof LIST_INPUT>;
+  from?: string;
+  to?: string;
+}): ListTransactionsQuery {
+  return {
+    limit: input.limit ?? DEFAULT_PAGE,
+    ...(from ? { dateFrom: from } : {}),
+    ...(to ? { dateTo: to } : {}),
+    ...(input.accountId ? { accountId: input.accountId } : {}),
+    ...(input.cardId ? { cardId: input.cardId } : {}),
+    ...(input.categoryId ? { categoryId: input.categoryId } : {}),
+    ...(input.type ? { type: input.type } : {}),
+    ...(input.status ? { status: input.status } : {}),
+    ...(input.search ? { search: input.search } : {}),
   };
 }
 

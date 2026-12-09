@@ -9,6 +9,7 @@ import {
 } from '@personal-os/contracts';
 import { z } from 'zod';
 import type { FinanceFacade } from '../finance.facade';
+import type { CreateTransactionCommand } from '../ledger/application/commands/ledger.commands';
 import { resolveLocalMoment } from '../shared/domain/local-day';
 import { toMoney } from '../shared/domain/money';
 import { financeActionInput } from './finance-action-input';
@@ -19,6 +20,8 @@ import {
   requireOwnedAccount,
   requireOwnedCard,
   requireOwnedCategory,
+  type OwnedAccount,
+  type OwnedCard,
 } from './finance-ai-targets';
 import {
   transactionView,
@@ -138,6 +141,45 @@ export async function executeTransactionCreate({
   args: unknown;
 }): Promise<JsonObject> {
   const input = CREATE_INPUT.parse(args);
+  const targets = await requireCreateTargets({ facade, userId, input });
+  const transactionDate = resolveLocalMoment({
+    timezone: timeZone,
+    date: input.transactionDate,
+    now,
+  });
+  const created = await facade.createTransaction(
+    userId,
+    createCommand({ input, targets, transactionDate }),
+    'AI',
+  );
+  return transactionView({
+    row: created,
+    categoryName:
+      created.categoryId && created.categoryId === targets.category?.id
+        ? targets.category.name
+        : null,
+  });
+}
+
+type CreateTargets = {
+  account: OwnedAccount | null;
+  card: OwnedCard | null;
+  category: Awaited<ReturnType<FinanceFacade['listCategories']>>[number] | null;
+};
+
+/**
+ * Comprueba que el movimiento apunte a datos propios y que la categoría sea del
+ * mismo lado del movimiento, antes de escribir nada.
+ */
+async function requireCreateTargets({
+  facade,
+  userId,
+  input,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  input: z.infer<typeof CREATE_INPUT>;
+}): Promise<CreateTargets> {
   const account = input.accountId
     ? await requireOwnedAccount({ facade, userId, accountId: input.accountId })
     : null;
@@ -151,46 +193,40 @@ export async function executeTransactionCreate({
         categoryId: input.categoryId,
       })
     : null;
-  if (
-    category &&
-    category.type !== CATEGORY_TYPE_BY_TRANSACTION_TYPE[input.type]
-  ) {
+  const expectedCategoryType = CATEGORY_TYPE_BY_TRANSACTION_TYPE[input.type];
+  if (category && category.type !== expectedCategoryType) {
     throw new AiCapabilityError(
       'CAPABILITY_INVALID_ARGUMENTS',
-      `Category ${category.id} is ${category.type}, not ${CATEGORY_TYPE_BY_TRANSACTION_TYPE[input.type]}`,
+      `Category ${category.id} is ${category.type}, not ${expectedCategoryType}`,
       { categoryId: category.id },
     );
   }
+  return { account, card, category };
+}
 
-  const transactionDate = resolveLocalMoment({
-    timezone: timeZone,
-    date: input.transactionDate,
-    now,
-  });
-  const created = await facade.createTransaction(
-    userId,
-    {
-      ...(account ? { accountId: account.id } : {}),
-      ...(card ? { cardId: card.id } : {}),
-      type: input.type,
-      // El importe ya viene validado con dos decimales y no pasa por aritmética.
-      amount: toMoney(input.amount).toNumber(),
-      ...(input.currency ? { currency: input.currency } : {}),
-      transactionDate: transactionDate.toISOString(),
-      ...(input.merchant ? { merchant: input.merchant } : {}),
-      ...(input.description ? { description: input.description } : {}),
-      ...(input.notes ? { notes: input.notes } : {}),
-      ...(category ? { categoryId: category.id } : {}),
-    },
-    'AI',
-  );
-  return transactionView({
-    row: created,
-    categoryName:
-      created.categoryId && created.categoryId === category?.id
-        ? category.name
-        : null,
-  });
+/** El movimiento que el usuario pidió, listo para el caso de uso del libro. */
+function createCommand({
+  input,
+  targets,
+  transactionDate,
+}: {
+  input: z.infer<typeof CREATE_INPUT>;
+  targets: CreateTargets;
+  transactionDate: Date;
+}): CreateTransactionCommand {
+  return {
+    ...(targets.account ? { accountId: targets.account.id } : {}),
+    ...(targets.card ? { cardId: targets.card.id } : {}),
+    type: input.type,
+    // El importe ya viene validado con dos decimales y no pasa por aritmética.
+    amount: toMoney(input.amount).toNumber(),
+    ...(input.currency ? { currency: input.currency } : {}),
+    transactionDate: transactionDate.toISOString(),
+    ...(input.merchant ? { merchant: input.merchant } : {}),
+    ...(input.description ? { description: input.description } : {}),
+    ...(input.notes ? { notes: input.notes } : {}),
+    ...(targets.category ? { categoryId: targets.category.id } : {}),
+  };
 }
 
 /**
