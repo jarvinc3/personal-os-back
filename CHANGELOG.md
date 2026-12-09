@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.102.0] - 2026-12-08
+
+### Corregido
+
+- El catálogo responde `404` cuando el recurso no existe o es de otro usuario. `FinanceOwnershipService` lanzaba `400` en sus comprobaciones de pertenencia, así que `PATCH /api/finance/categories/:id` contestaba `400` a una categoría ajena y el cliente deducía que el problema era de validación. Ahora el recurso inexistente y el ajeno dan la misma respuesta `404`, sin revelar que exista, y los demás caminos que pasan por el servicio (cuentas, tarjetas, instituciones, presupuestos, guías de ahorro y movimientos) heredan la misma respuesta. Los `400` que quedan en el catálogo son de validación de negocio (tipo de categoría, Efectivo, padre con otro tipo) y los `409` de dependencias. Cambio de contrato en beta, sin migración.
+
+## [0.101.0] - 2026-12-08
+
+### Seguridad
+
+- `POST /api/notifications/push-tokens` ya no cambia de dueño un token push ajeno. Antes hacía `upsert` por `token` y reescribía `userId` con quien llamaba: quien conocía el token de otra cuenta dejaba sin push al dueño y ponía sus propias notificaciones en el dispositivo de la víctima. Ahora el token solo lo reclama su dueño (idempotente) o quien toma un dispositivo que el dueño anterior liberó al cerrar sesión, porque el logout desactiva el token; un token activo de otra cuenta responde `409` con `details.code=PUSH_TOKEN_IN_USE` y no se escribe nada. La decisión es atómica: dos peticiones simultáneas no pueden dejar dos dueños. Cambio incompatible de contrato en beta, sin migración.
+
 ## [0.100.4] - 2026-12-08
 
 ### Agregado
