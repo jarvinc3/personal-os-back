@@ -7,6 +7,7 @@ import {
   FinanceAiCapabilities,
   FinanceSettingsAiCapabilities,
 } from '@personal-os/finance';
+import { AiKnowledgeAiCapabilities } from '@personal-os/intelligence';
 import { NotificationsAiCapabilities } from '@personal-os/notifications';
 import { UsersAiCapabilities } from '@personal-os/users';
 
@@ -19,16 +20,19 @@ export const AI_CAPABILITY_PROVIDERS_DEFINITION: FactoryProvider<
     financeSettings: FinanceSettingsAiCapabilities,
     account: UsersAiCapabilities,
     notifications: NotificationsAiCapabilities,
+    knowledge: AiKnowledgeAiCapabilities,
   ): readonly AiCapabilityProvider[] => [
     finance,
     financeSettings,
     account,
     notifications,
+    knowledge,
   ],
   inject: [
     FinanceAiCapabilities,
     FinanceSettingsAiCapabilities,
     UsersAiCapabilities,
     NotificationsAiCapabilities,
+    AiKnowledgeAiCapabilities,
   ],
 };

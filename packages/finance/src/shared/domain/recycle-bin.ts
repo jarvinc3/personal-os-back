@@ -35,6 +35,19 @@ export type RecycleBinDeletedItem = {
   sizeBytes: number;
 };
 
+/** El par que identifica una entrada de la papelera, para búsquedas por lote. */
+export function recycleBinEntryKey(type: DeletionEntity, id: string): string {
+  return `${type}:${id}`;
+}
+
+/** Un borrado pendiente de la papelera, con lo justo para decidir. */
+export type PendingDeletion = {
+  type: DeletionEntity;
+  id: string;
+  deletedAt: string;
+  sizeBytes: number;
+};
+
 export type RecycleBinView = {
   archived: RecycleBinArchivedItem[];
   items: RecycleBinDeletedItem[];

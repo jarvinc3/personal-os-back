@@ -104,7 +104,23 @@ function hasValidValidators(
 ): boolean {
   return (
     typeof candidate.validateInput === 'function' &&
-    typeof candidate.validateOutput === 'function'
+    typeof candidate.validateOutput === 'function' &&
+    hasValidPreview(candidate)
+  );
+}
+
+/**
+ * La vista previa solo existe en una escritura con manejador declarado: es lo
+ * que el usuario confirma antes de que la acción se aplique.
+ */
+function hasValidPreview(candidate: Partial<AiCapabilityDefinition>): boolean {
+  if (candidate.preview === undefined) {
+    return true;
+  }
+  return (
+    typeof candidate.preview === 'function' &&
+    candidate.effect === 'WRITE' &&
+    candidate.handler !== undefined
   );
 }
 

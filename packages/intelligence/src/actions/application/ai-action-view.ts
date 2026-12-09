@@ -1,8 +1,10 @@
 import type { AiAction as StoredAiAction } from '@personal-os/database';
+import type { AiActionPreview } from '@personal-os/contracts';
 import { isJsonObject } from '../../capabilities/ai-capability-definition';
 import { appliedActionLabel } from '../../capabilities/ai-tool-labels';
 import type { AiActionEmailSource } from './ai-action-source';
 import { actionOrigin, type AiActionOrigin } from './ai-action-origin';
+import { storedPreview } from './ai-action-preview';
 import type { AiActionUndoAssessment } from './ai-action-undo';
 
 /** Texto de una acción sin etiqueta: solo pasa en filas de capacidades retiradas. */
@@ -31,6 +33,8 @@ export type StoredAiActionView = {
   origin: AiActionOrigin;
   /** Referencia mínima al correo; `null` si la acción no viene de uno. */
   source: AiActionEmailSource | null;
+  /** Lo que la acción va a afectar; `null` en una acción sin vista previa. */
+  preview: AiActionPreview | null;
   payload: Record<string, unknown>;
   result: Record<string, unknown> | null;
   createdAt: Date;
@@ -85,6 +89,7 @@ export function storedActionView(
       : actionOutcomeFromStatus(action.status),
     origin: actionOrigin(action.originType),
     source,
+    preview: storedPreview(action.preview),
     // El payload se validó como objeto JSON al crear la propuesta y el resultado
     // lo escribe el servicio de acciones; el DTO publica un objeto.
     payload,

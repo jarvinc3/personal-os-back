@@ -82,6 +82,6 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     },
     StatementImportProcessor,
   ],
-  exports: [CardStatementsService],
+  exports: [CardStatementsService, StatementImportsService],
 })
 export class FinanceStatementsModule {}

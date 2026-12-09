@@ -635,3 +635,89 @@ describe('comprobar el deshacer de una página', () => {
     ).rejects.toMatchObject({ code: 'CAPABILITY_UNDO_NOT_DECLARED' });
   });
 });
+
+describe('vista previa de lo que afecta una acción', () => {
+  const preview = {
+    summary: 'Se borra la cuenta Ahorro',
+    total: 3,
+    examples: [{ label: 'Ahorro' }],
+    warnings: ['No se puede deshacer.'],
+  };
+
+  function declaredDelete(
+    overrides: Partial<AiCapabilityDefinition> = {},
+  ): AiCapabilityDefinition {
+    return definition('finance', 'finance.account.delete', {
+      effect: 'WRITE',
+      actionPolicy: 'CONFIRM_REQUIRED',
+      title: 'Borrar una cuenta',
+      reversibility: 'IRREVERSIBLE',
+      confirmation: 'ALWAYS',
+      handler: jest.fn(),
+      ...overrides,
+    });
+  }
+
+  it('responde null cuando la definición no declara vista previa', async () => {
+    const { registry } = createRegistry();
+    registry.register(provider('finance').instance);
+
+    await expect(
+      registry.preview(context, 'finance.lookup', { query: 'a' }),
+    ).resolves.toBeNull();
+  });
+
+  it('calcula la vista previa con los argumentos ya validados', async () => {
+    const { registry } = createRegistry();
+    const calculate = jest.fn().mockResolvedValue(preview);
+    registry.register(
+      provider('finance', {
+        definitions: [declaredDelete({ preview: calculate })],
+      }).instance,
+    );
+
+    await expect(
+      registry.preview(context, 'finance.account.delete', { query: 'a' }),
+    ).resolves.toEqual(preview);
+    expect(calculate).toHaveBeenCalledWith(context, { query: 'a' });
+  });
+
+  it('rechaza una vista previa que no publica el total o pasa del tope', async () => {
+    const { registry } = createRegistry();
+    const examples = Array.from({ length: 11 }, (_, index) => ({
+      label: `Cuenta ${index}`,
+    }));
+    const calculate = jest
+      .fn()
+      .mockResolvedValueOnce({ ...preview, total: -1 })
+      .mockResolvedValueOnce({ ...preview, examples });
+    registry.register(
+      provider('finance', {
+        definitions: [declaredDelete({ preview: calculate })],
+      }).instance,
+    );
+
+    await expect(
+      registry.preview(context, 'finance.account.delete', { query: 'a' }),
+    ).rejects.toMatchObject({ code: 'CAPABILITY_INVALID_PREVIEW' });
+    await expect(
+      registry.preview(context, 'finance.account.delete', { query: 'a' }),
+    ).rejects.toMatchObject({ code: 'CAPABILITY_INVALID_PREVIEW' });
+  });
+
+  it('no acepta la vista previa en una lectura', () => {
+    const { registry } = createRegistry();
+
+    expect(() =>
+      registry.register(
+        provider('finance', {
+          definitions: [
+            definition('finance', 'finance.lookup', {
+              preview: jest.fn().mockResolvedValue(preview),
+            }),
+          ],
+        }).instance,
+      ),
+    ).toThrow(/Invalid capability definition from finance/);
+  });
+});

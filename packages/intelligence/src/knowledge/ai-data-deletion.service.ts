@@ -201,7 +201,15 @@ export class AiDataDeletionService {
     await write('}');
   }
 
-  async deleteMyData(userId: string) {
+  /**
+   * Borra los datos de IA del dueño. `keepActionIds` conserva las filas del
+   * historial que registran el propio borrado: sin ellas, la operación se
+   * llevaría su rastro y la confirmación no tendría dónde escribir el éxito.
+   */
+  async deleteMyData(
+    userId: string,
+    options: { keepActionIds?: readonly string[] } = {},
+  ) {
     const currentConsent = await this.prisma.userAiSettings.findUnique({
       where: { userId },
       select: { contributeToGlobalKnowledge: true },
@@ -213,10 +221,16 @@ export class AiDataDeletionService {
       // for the deletion; the revocation is recorded after anonymizing.
       consentAtDeletion: currentConsent?.contributeToGlobalKnowledge ?? true,
     });
+    const keepActionIds = options.keepActionIds ?? [];
     const { count: deletedConversations } =
       await this.prisma.aiConversation.deleteMany({ where: { userId } });
     const { count: deletedActions } = await this.prisma.aiAction.deleteMany({
-      where: { userId },
+      where: {
+        userId,
+        ...(keepActionIds.length > 0
+          ? { id: { notIn: [...keepActionIds] } }
+          : {}),
+      },
     });
     const { count: deletedViewSuggestions } =
       await this.prisma.aiViewSuggestion.deleteMany({ where: { userId } });

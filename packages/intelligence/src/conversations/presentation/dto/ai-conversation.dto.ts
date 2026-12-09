@@ -30,6 +30,7 @@ import {
 import {
   AI_ACTION_EMAIL_SOURCE_DESCRIPTION,
   AiActionEmailSourceDto,
+  AiActionPreviewDto,
 } from '../../../actions/presentation/ai-actions.dto';
 
 export class AiInvocationEntityRefDto {
@@ -389,18 +390,28 @@ export class AiConversationActionDto {
   @ApiProperty({
     enum: [
       'PENDING_CONFIRMATION',
+      'PREVIEW_CHANGED',
       'EXECUTED',
       'ALREADY_EXECUTED',
       'ALREADY_CLAIMED',
       'FORBIDDEN',
       'FAILED',
       'CANCELLED',
+      'UNDONE',
     ],
   })
   outcome!: string;
 
   @ApiProperty({ type: 'object', additionalProperties: true })
   payload!: Record<string, unknown>;
+
+  @ApiProperty({
+    type: () => AiActionPreviewDto,
+    nullable: true,
+    description:
+      'Lo que la acción va a afectar; `null` si no declara vista previa',
+  })
+  preview!: AiActionPreviewDto | null;
 
   @ApiProperty({ type: 'object', additionalProperties: true, nullable: true })
   result!: Record<string, unknown> | null;

@@ -195,9 +195,63 @@ Tres capacidades del lote de configuración, fuera del grupo de dinero: dos ajus
 - **Los avisos van por nombre.** `finance_notification_preferences_update` nombra los once interruptores de `config.notifications` (`budgetAlerts`, `aiSuggestions`, `transactionDetected`, `monthlyReport`, `weeklySummary`, `cardDueDate`, `unusualExpense`, `recurringAlerts`, `subscriptionReminders`, `priceIncreaseAlerts`, `balanceIntegrity`), los mezcla con el descriptor del módulo y se deshace devolviendo los valores anteriores. Decisión de Jarvin del 10 dic 2026, aun cuando la vía genérica de ajustes también puede tocarlos.
 - **Los tipos de cambio son de lectura:** no piden confirmación y nunca inventan una tasa; una moneda sin cotización llega con `rate: null`.
 
+## Lote 5 — Acciones masivas o destructivas (#641)
+
+Todas las acciones de este lote declaran `confirmation: ALWAYS`: quedan pendientes de confirmación aunque `ai.confirmBeforeActions` sea `false`, también las reversibles. La decisión es de Jarvin del 9 dic 2026, porque ninguna es frecuente y varias no se pueden deshacer.
+
+**Vista previa de lo afectado.** Cada acción del lote declara `preview` (`AiActionPreviewHandler`): el módulo devuelve `summary`, `total`, hasta diez `examples` y los `warnings` que el usuario debe leer. El back la calcula al proponer, la guarda en `ai_actions.preview` y la recalcula al confirmar. Si cambió, la acción no se aplica: la propuesta sigue pendiente con los números nuevos y la confirmación responde `PREVIEW_CHANGED`. Si la vista previa ya no se puede calcular (la entidad desapareció), la propuesta se cierra como `FAILED` con el código del rechazo. El contrato de la acción y su ciclo están en [acciones del agente](../../intelligence/capabilities/actions.md).
+
+**Borrar y restaurar** usan las mismas operaciones que la ruta REST, sin reglas nuevas de cascada: `DeletionLifecycleService` despacha al `delete` y al `restore` de cada dominio, y `DeletionImpactService` cuenta lo que el borrado se llevaría para la vista previa.
+
+| Capacidad                     | Efecto | Entrada                          | Salida                                |
+| ----------------------------- | ------ | -------------------------------- | ------------------------------------- |
+| `finance_account_delete`      | WRITE  | `accountId`                      | `kind`, `id`, `name`, `total`         |
+| `finance_card_delete`         | WRITE  | `cardId`                         | igual                                 |
+| `finance_institution_delete`  | WRITE  | `institutionId`                  | igual                                 |
+| `finance_loan_delete`         | WRITE  | `loanId`                         | igual                                 |
+| `finance_transaction_delete`  | WRITE  | `transactionId`                  | igual                                 |
+| `finance_recycle_bin_list`    | READ   | `limit` (1 a 50, 20 por defecto) | `archived[]`, `deleted[]` y `hasMore` |
+| `finance_recycle_bin_restore` | WRITE  | `kind`, `id`                     | `kind`, `id`, `label`, `restored`     |
+
+- **La vista previa cuenta los dependientes reales:** una cuenta con sus tarjetas de débito y sus movimientos, una institución con sus cuentas, tarjetas y préstamos, un préstamo con sus cuotas. El ejemplo de la tarjeta es «Se borra Ahorro con 2 tarjetas y 142 movimientos; todo queda en la papelera».
+- **`finance_recycle_bin_restore` cubre los diez tipos del diario de borrados** (`account`, `card`, `institution`, `loan`, `transaction`, `category`, `budget`, `savingsGoal`, `receivable`, `reconciliation`): acepta lo que `finance_recycle_bin_list` publica y rechaza con `DELETION_TARGET_NOT_IN_TRASH` lo que no está en la papelera. Se deshace borrando otra vez.
+- **Borrar una entidad y su deshacer** se comprueban con la entrada pendiente del diario: si el registro ya no está en la papelera, el historial responde `UNDO_TARGET_MISSING`.
+- **Los archivados** (`isActive: false`) se listan pero no se restauran desde esta acción: en la web se reactivan con un `PATCH` de la entidad, no con el `restore` del diario.
+- **Solo los movimientos sueltos se borran.** Una pata de transferencia o un pago de tarjeta responde `TRANSACTION_NOT_DELETABLE`: el `DELETE` de la ruta se llevaría la operación completa y el usuario no pidió eso (decisión de Jarvin del 9 dic 2026, «movimientos sueltos»).
+
+**Reversiones, fusiones y vínculos.**
+
+| Capacidad                     | Efecto | Entrada                                | Salida                                       |
+| ----------------------------- | ------ | -------------------------------------- | -------------------------------------------- |
+| `finance_transaction_reverse` | WRITE  | `transactionId`                        | `transactionId`, `status`                    |
+| `finance_transfer_reverse`    | WRITE  | `transactionId` (una de las dos patas) | `transactionId`, `status`                    |
+| `finance_transaction_merge`   | WRITE  | `transactionId` (duplicado), `intoId`  | `duplicateId`, `keptId`                      |
+| `finance_transaction_unlink`  | WRITE  | `transactionId`                        | `transactionId`, `unlinked`, `kind`, `label` |
+
+- **Reversar un movimiento sigue las reglas de la ruta:** solo un movimiento `CONFIRMED` y suelto; una pata de transferencia responde `TRANSACTION_NOT_REVERSIBLE`. La vista previa dice que el saldo y el presupuesto vuelven atrás.
+- **Reversar una transferencia** se pide por el id de cualquiera de sus patas y revierte las dos; un movimiento sin transferencia responde `TRANSFER_NOT_REVERSIBLE`.
+- **Unir duplicados** borra el duplicado por el diario de borrados y conserva el otro. `transactionId` e `intoId` no pueden ser el mismo movimiento; la vista previa muestra los dos y sus importes.
+- **Desvincular** aplica el `DELETE /transactions/:id/link` del dominio y devuelve el movimiento intacto; se rechaza con `TRANSACTION_NOT_LINKED` cuando no tiene vínculo. Declara `undoOffered: false`: la inversa es `finance_transaction_link`, del lote 2, que se propone como otra acción y necesita los datos del vínculo que este `DELETE` no publica.
+
+**Estados de cuenta, comercios, suscripciones, cobros y conciliación.**
+
+| Capacidad                        | Efecto | Entrada                                                       | Salida                                                                      |
+| -------------------------------- | ------ | ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `finance_statement_import_apply` | WRITE  | `importId`, `adjust` opcional                                 | `importId`, `status`, `created`, `matched`, `adjust`                        |
+| `finance_merchant_merge`         | WRITE  | `merchantId`, `targetId`                                      | `merchantId`, `targetId`, `targetName`, `movements`                         |
+| `finance_subscription_cancel`    | WRITE  | `subscriptionId`                                              | `subscriptionId`, `name`, `status`, `amount`, `currency`, `nextBillingDate` |
+| `finance_receivable_write_off`   | WRITE  | `receivableId`, `amount` opcional, `reason` opcional          | `receivableId`, `debtorName`, `writtenOffAmount`, `reason`                  |
+| `finance_reconciliation_preview` | READ   | `accountId` o `cardId`, `realBalance`, `currency`, `asOfDate` | saldo de la app, saldo real, diferencia y ajustes sugeridos                 |
+| `finance_reconciliation_apply`   | WRITE  | lo anterior más `adjustments[]` y `note`                      | `reconciliationId`, `currency`, `difference`, `adjustments`                 |
+
+- **Aplicar un estado de cuenta** no sube archivos: el PDF se procesa en la web y el agente aplica una importación en estado `READY`. La vista previa lista los movimientos que se crearían; si la importación ya se aplicó, se descartó o falló, responde `STATEMENT_IMPORT_NOT_APPLICABLE`.
+- **Fusionar comercios** mueve los movimientos y los patrones del origen al destino y borra el origen; la vista previa dice cuántos movimientos pasan. Los dos comercios tienen que ser distintos.
+- **Castigar un cobro** perdona por defecto la deuda pendiente. La capacidad rechaza con `RECEIVABLE_WRITE_OFF_INVALID` un cobro sin deuda o un importe mayor que lo que falta por cobrar, aunque la ruta REST no lo compruebe: el agente no perdona dinero que nadie prestó.
+- **Conciliar** aplica la misma lectura que la web (`previewReconciliation`) y crea el cierre con sus ajustes; un movimiento con signo se envía como texto (`-200.00`). La vista previa arma el resumen con el producto y la diferencia.
+
 ## Lo que el agente todavía no puede hacer
 
-Lo que queda del módulo es la brecha del lote 5 del issue #619, con la tabla completa, el tipo, la reversibilidad y los lotes propuestos en [paridad de herramientas](../intelligence/capabilities/tool-parity.md). Ahí se ve qué método de `FinanceFacade` ya resuelve cada acción.
+El lote 5 cierra la brecha del issue #619 salvo lo que Jarvin dejó fuera: vaciar los datos de la cuenta y resetear el correo no son capacidades del agente. Borrar comercios va en #649. La tabla completa, con el tipo, la reversibilidad y cada capacidad declarada, está en [paridad de herramientas](../../intelligence/capabilities/tool-parity.md).
 
 ## Related
 

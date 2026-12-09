@@ -118,6 +118,8 @@ model AiAction {
   actionType      String         @map("action_type")
   targetModule    String         @map("target_module")
   payload         Json
+  /// Lo que la acción va a afectar, calculado al proponerla (#641).
+  preview         Json?
   policy          AiActionPolicy @default(FORBIDDEN)
   policyVersion   String         @default("ai-10-v1") @map("policy_version")
   argumentDigest  String?        @map("argument_digest")

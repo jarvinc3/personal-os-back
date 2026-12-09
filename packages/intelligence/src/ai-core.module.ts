@@ -32,6 +32,7 @@ import { AiEvidenceController } from './evidence/ai-evidence.controller';
 import { AiEvidenceService } from './evidence/ai-evidence.service';
 import { AiKnowledgeService } from './knowledge/ai-knowledge.service';
 import { AiDataDeletionService } from './knowledge/ai-data-deletion.service';
+import { AiKnowledgeAiCapabilities } from './knowledge/ai-knowledge-ai-capabilities';
 import { AiKnowledgeController } from './knowledge/ai-knowledge.controller';
 import { AiEmailClassificationService } from './email/ai-email-classification.service';
 import { AiEmailReclassificationService } from './email/email-reclassification.service';
@@ -161,6 +162,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiEvidenceService,
     AiKnowledgeService,
     AiDataDeletionService,
+    AiKnowledgeAiCapabilities,
     {
       provide: AI_PROVIDER,
       useFactory: (config: ConfigService<Env, true>) =>
@@ -184,6 +186,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     },
   ],
   exports: [
+    AiKnowledgeAiCapabilities,
     AiCapabilityRegistry,
     AiActionsService,
     AiMemoriesService,

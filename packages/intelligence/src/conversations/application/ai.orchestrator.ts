@@ -759,6 +759,7 @@ export class AiOrchestrator {
         policy: action.policy,
         status: action.status,
         payload: action.payload,
+        preview: action.preview,
         result: action.result,
         outcome,
         createdAt: action.createdAt,
@@ -1072,6 +1073,9 @@ export class AiOrchestrator {
               policy: action.action.policy,
               status: action.action.status,
             },
+            ...(action.action.preview
+              ? { preview: action.action.preview }
+              : {}),
             result: action.action.result,
           }),
           ok,

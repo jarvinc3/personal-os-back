@@ -28,7 +28,7 @@ Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente a
 | Movimientos del día a día                     | READ y WRITE | REVERSIBLE     | lote 1, ver abajo             |
 | Planificación: metas, préstamos y cobros      | READ y WRITE | Mixta          | lote 2, ver abajo             |
 
-El lote 1 está implementado (#637), el lote 2 (#638), el lote 3 (#639) y el lote 4 (#640). El contrato de cada herramienta, sus parámetros y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue es la brecha del lote 5.
+Los cinco lotes están implementados: el 1 en #637, el 2 en #638, el 3 en #639, el 4 en #640 y el 5 en #641. El contrato de cada herramienta, sus parámetros, su vista previa y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue es el detalle del lote 5.
 
 ## Orden de las brechas
 
@@ -130,35 +130,41 @@ Las cuatro primeras y las de notificaciones declaran el alcance de la cuenta (`a
 
 ## Lote 5 — Acciones masivas o destructivas
 
-Van al final a propósito: ninguna es frecuente y varias no se pueden deshacer.
+**Implementado en #641.** Es el lote que no se puede deshacer en su mayoría, así que Jarvin decidió el 9 dic 2026 que **todas** sus acciones confirman siempre —también las reversibles— y que el back calcula al proponer una vista previa de lo que la acción va a afectar. La vista previa se recalcula al confirmar: si cambió, la acción no se aplica, la propuesta queda pendiente con los números nuevos y el cliente avisa.
 
-| Acción                                              | Tipo  | Reversibilidad | Web                                                                | Agente hoy | Observaciones                                                                      |
-| --------------------------------------------------- | ----- | -------------- | ------------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------------------- |
-| Importar un estado de cuenta y aplicarlo            | WRITE | IRREVERSIBLE   | `POST /api/finance/cards/:id/statements/import`, luego `.../apply` | falta      | Crea movimientos en lote; «masiva» por definición                                  |
-| Fusionar comercios                                  | WRITE | IRREVERSIBLE   | `POST /api/finance/merchants/:id/merge`                            | falta      | No hay separación posterior                                                        |
-| Unir movimientos duplicados                         | WRITE | IRREVERSIBLE   | `POST /api/finance/transactions/:id/merge`                         | falta      | No hay separación posterior; marcar «no duplicado» es otra acción y no la revierte |
-| Reversar un movimiento                              | WRITE | IRREVERSIBLE   | `POST /api/finance/transactions/:id/reverse`                       | falta      | Deshace saldo y presupuesto; ya es irreversible por dominio                        |
-| Reversar una transferencia                          | WRITE | IRREVERSIBLE   | `POST /api/finance/transfers/:id/reverse`                          | falta      |                                                                                    |
-| Desvincular un movimiento de su cuota, cobro o meta | WRITE | REVERSIBLE     | `DELETE /api/finance/transactions/:id/link`                        | falta      | La acción inversa, unir, va en el lote 2                                           |
-| Borrar una entidad de Finanzas                      | WRITE | REVERSIBLE     | `DELETE` de cada recurso                                           | falta      | Cae en la papelera; restaurar es `POST .../restore`                                |
-| Restaurar desde la papelera                         | WRITE | REVERSIBLE     | `GET /api/finance/recycle-bin`, `POST .../restore`                 | falta      |                                                                                    |
-| Cancelar una suscripción                            | WRITE | IRREVERSIBLE   | `POST /api/finance/subscriptions/:id/cancel`                       | falta      | `pause` y `resume` no cubren la cancelación                                        |
-| Castigar un cobro                                   | WRITE | IRREVERSIBLE   | `POST /api/finance/receivables/:id/write-off`                      | falta      | Perdona la deuda                                                                   |
-| Conciliar un producto con ajustes                   | WRITE | IRREVERSIBLE   | `POST /api/finance/reconciliations`                                | falta      | La vista previa es lectura; aplicarla crea los ajustes                             |
-| Borrar el conocimiento de IA                        | WRITE | IRREVERSIBLE   | `DELETE /api/intelligence/knowledge/me`                            | falta      | Tiene exportación previa en `GET .../export`                                       |
-| Desconectar el correo o resetear el corpus          | WRITE | IRREVERSIBLE   | `POST /api/intelligence/email/reset`                               | falta      |                                                                                    |
-| Vaciar datos de la cuenta                           | WRITE | IRREVERSIBLE   | `POST /api/users/me/data/wipe`                                     | falta      | Por ramas (`users/me/data/branches`); nunca en una tanda con otras escrituras      |
+**Fuera del agente (decisión de Jarvin, 9 dic 2026):** vaciar los datos de la cuenta (`POST /api/users/me/data/wipe`) y desconectar el correo o resetear su corpus (`POST /api/intelligence/email/reset`) no se declaran como capacidades: no hay herramienta que los ejecute ni política `FORBIDDEN` que los insinúe. Se hacen solo desde la web.
+
+| Acción                                              | Tipo  | Reversibilidad | Web                                                | Capacidad declarada                                       | Observaciones                                                                                                                         |
+| --------------------------------------------------- | ----- | -------------- | -------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Importar un estado de cuenta y aplicarlo            | WRITE | IRREVERSIBLE   | `POST /api/finance/statement-imports/:id/apply`    | `finance_statement_import_apply`                          | Aplica una importación ya analizada en la web; el PDF no se sube desde el chat. La vista previa lista los movimientos que se crearían |
+| Fusionar comercios                                  | WRITE | IRREVERSIBLE   | `POST /api/finance/merchants/:id/merge`            | `finance_merchant_merge`                                  | La vista previa dice cuántos movimientos pasan al comercio que queda                                                                  |
+| Unir movimientos duplicados                         | WRITE | IRREVERSIBLE   | `POST /api/finance/transactions/:id/merge`         | `finance_transaction_merge`                               | El duplicado se borra por el diario de borrados y el otro se conserva                                                                 |
+| Reversar un movimiento                              | WRITE | IRREVERSIBLE   | `POST /api/finance/transactions/:id/reverse`       | `finance_transaction_reverse`                             | Deshace saldo y presupuesto; una pata de transferencia responde `TRANSACTION_NOT_REVERSIBLE`                                          |
+| Reversar una transferencia                          | WRITE | IRREVERSIBLE   | `POST /api/finance/transfers/:id/reverse`          | `finance_transfer_reverse`                                | Se pide por el id de una de sus patas y la vista previa cuenta las dos                                                                |
+| Desvincular un movimiento de su cuota, cobro o meta | WRITE | REVERSIBLE     | `DELETE /api/finance/transactions/:id/link`        | `finance_transaction_unlink`                              | La inversa es `finance_transaction_link`, del lote 2: el historial la publica sin botón de deshacer                                   |
+| Borrar una institución                              | WRITE | REVERSIBLE     | `DELETE /api/finance/institutions/:id`             | `finance_institution_delete`                              | Cae en la papelera; se deshace restaurándola                                                                                          |
+| Borrar una cuenta                                   | WRITE | REVERSIBLE     | `DELETE /api/finance/accounts/:id`                 | `finance_account_delete`                                  | Arrastra sus tarjetas de débito y sus movimientos                                                                                     |
+| Borrar una tarjeta                                  | WRITE | REVERSIBLE     | `DELETE /api/finance/cards/:id`                    | `finance_card_delete`                                     | Arrastra sus movimientos                                                                                                              |
+| Borrar un préstamo                                  | WRITE | REVERSIBLE     | `DELETE /api/finance/loans/:id`                    | `finance_loan_delete`                                     | Arrastra sus cuotas                                                                                                                   |
+| Borrar un movimiento suelto                         | WRITE | REVERSIBLE     | `DELETE /api/finance/transactions/:id`             | `finance_transaction_delete`                              | Borra por el diario, con la compensación de saldo y presupuesto                                                                       |
+| Restaurar desde la papelera                         | WRITE | REVERSIBLE     | `GET /api/finance/recycle-bin`, `POST .../restore` | `finance_recycle_bin_list`, `finance_recycle_bin_restore` | La lectura lista archivados y borrados; restaurar se deshace borrando otra vez                                                        |
+| Cancelar una suscripción                            | WRITE | IRREVERSIBLE   | `POST /api/finance/subscriptions/:id/cancel`       | `finance_subscription_cancel`                             | Pausar y reanudar no cubren la cancelación                                                                                            |
+| Castigar un cobro                                   | WRITE | IRREVERSIBLE   | `POST /api/finance/receivables/:id/write-off`      | `finance_receivable_write_off`                            | Perdona la deuda; no mueve dinero                                                                                                     |
+| Conciliar un producto con ajustes                   | WRITE | IRREVERSIBLE   | `POST /api/finance/reconciliations`                | `finance_reconciliation_apply`                            | La vista previa es la lectura `finance_reconciliation_preview`; aplicarla crea los ajustes                                            |
+| Borrar el conocimiento de IA                        | WRITE | IRREVERSIBLE   | `DELETE /api/intelligence/knowledge/me`            | `ai_knowledge_delete`                                     | Declara el módulo `ai`; la vista previa ofrece exportar antes y el usuario puede saltar la exportación                                |
+
+Lo que el lote deja fuera a propósito: borrar comercios (va en #649), compartir un cobro por enlace, los roles de IA y los tokens push. La tarjeta web que pinta la vista previa va en una issue aparte de `personal-os-web`.
 
 ## Otros módulos
 
-| Módulo         | Acciones en la web                                 | Capacidades del agente      | Brecha                                                                                                                                   |
-| -------------- | -------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Agenda         | Rutas `/agenda` y hoja en Ajustes                  | Ninguna                     | El back no tiene módulo Nest de agenda: `agenda` es solo un slug de `user_modules`. No hay nada que reflejar hasta que existan endpoints |
-| Proyectos      | Rutas `/projects` y hoja en Ajustes                | Ninguna                     | Igual que agenda                                                                                                                         |
-| Salud          | Rutas `/health` y hoja en Ajustes                  | Ninguna                     | Igual que agenda                                                                                                                         |
-| Keep Awake     | Ruta `/keep-awake`                                 | Ninguna                     | Es client-only (`keepAwake` no es módulo con datos); no hay acción de servidor que ofrecer                                               |
-| Notificaciones | Lista, marcar leídas, tokens push                  | Ninguna                     | Las preferencias y marcar leídas van en el lote 4. Los tokens push son del dispositivo: no son acción del agente                         |
-| Inteligencia   | Chat, memorias, conocimiento, propuestas de correo | Chat y `remember_user_data` | Aprobar o descartar propuestas de producto de correo son brechas; el resto ya lo hace el chat                                            |
+| Módulo         | Acciones en la web                                 | Capacidades del agente                             | Brecha                                                                                                                                   |
+| -------------- | -------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Agenda         | Rutas `/agenda` y hoja en Ajustes                  | Ninguna                                            | El back no tiene módulo Nest de agenda: `agenda` es solo un slug de `user_modules`. No hay nada que reflejar hasta que existan endpoints |
+| Proyectos      | Rutas `/projects` y hoja en Ajustes                | Ninguna                                            | Igual que agenda                                                                                                                         |
+| Salud          | Rutas `/health` y hoja en Ajustes                  | Ninguna                                            | Igual que agenda                                                                                                                         |
+| Keep Awake     | Ruta `/keep-awake`                                 | Ninguna                                            | Es client-only (`keepAwake` no es módulo con datos); no hay acción de servidor que ofrecer                                               |
+| Notificaciones | Lista, marcar leídas, tokens push                  | Ninguna                                            | Las preferencias y marcar leídas van en el lote 4. Los tokens push son del dispositivo: no son acción del agente                         |
+| Inteligencia   | Chat, memorias, conocimiento, propuestas de correo | Chat, `remember_user_data` y `ai_knowledge_delete` | Aprobar o descartar propuestas de producto de correo son brechas; vaciar datos y resetear el correo quedan fuera del agente              |
 
 ## Lo que no es una brecha
 
@@ -175,11 +181,16 @@ Se deja fuera a propósito, y no se propone como lote:
 1. **Qué lotes se implementan.** Se recomienda empezar por el lote 1 completo: sin las lecturas de cuentas, tarjetas y categorías, registrar un movimiento desde el chat exige adivinar ids.
 2. **`request_write_tools` (decidido el 9 dic 2026).** La concesión de escrituras de un módulo dura toda la conversación, no solo el turno. Siguen igual la confirmación por acción según los niveles de #618 y la regla de #625 de que toda acción con origen en un correo siempre confirma.
 3. **Reversibilidad de los cobros (decidido el 9 dic 2026).** Registrar el pago de un cobro desde el agente es **irreversible**: siempre pide confirmación y no tiene deshacer. No se agrega el deshacer. Sigue en el lote 2, pendiente de aprobación.
+4. **Acciones masivas o destructivas (decidido el 9 dic 2026, #641).** Todas confirman siempre, incluso las reversibles; la vista previa de lo afectado la calcula el back al proponer y la recalcula al confirmar; vaciar los datos de la cuenta y resetear el correo no se ofrecen al agente; borrar el conocimiento de IA ofrece exportar antes; las entidades de Finanzas que el agente borra son las de la papelera y los movimientos sueltos, con las mismas reglas que la ruta REST; borrar comercios va en #649.
 
 ## Evidencia
 
 - `packages/intelligence/src/capabilities/ai-tool-scope.ts` y `.spec.ts`
 - `packages/intelligence/src/capabilities/ai-write-tool-grants.ts` y `.spec.ts`
+- `packages/intelligence/src/actions/application/ai-action-preview.ts`
+- `packages/intelligence/src/knowledge/ai-knowledge-ai-capabilities.ts`
+- `packages/finance/src/ai/finance-entity-deletions.ts`, `finance-recycle-bin.ts`, `finance-transaction-destructive.ts` y `finance-reconciliation.ts`
+- `packages/finance/src/shared/application/deletion-impact.service.ts` y `deletion-lifecycle.service.ts`
 - `packages/intelligence/src/conversations/application/ai.orchestrator.ts`
 - `packages/finance/src/ai/finance-ai-capabilities.ts`
 - `packages/finance/src/finance.facade.ts`

@@ -2,10 +2,12 @@ import {
   AiCapabilityError,
   defineAiAction,
   type AiActionHandler,
+  type AiActionPreview,
   type AiActionUndoCheck,
   type AiActionUndoHandler,
   type AiActionUndoInput,
   type AiCapabilityDefinition,
+  type AiExecutionContext,
   type JsonObject,
 } from '@personal-os/contracts';
 import { z } from 'zod';
@@ -14,8 +16,17 @@ import {
   MAX_MERCHANT_ALIASES,
   MAX_MERCHANT_ALIAS_LENGTH,
 } from '../merchants/domain/merchant-aliases';
+import type { MerchantMergeImpact } from '../merchants/application/merchants.service';
 import { financeActionInput } from './finance-action-input';
-import { REVERSIBLE_WRITE_CONFIRMATION } from './finance-ai-confirmation';
+import {
+  ALWAYS_CONFIRM,
+  REVERSIBLE_WRITE_CONFIRMATION,
+} from './finance-ai-confirmation';
+import {
+  financePreview,
+  IRREVERSIBLE_WARNING,
+  previewCount,
+} from './finance-ai-preview';
 import {
   requireOwnedCategory,
   requireOwnedMerchant,
@@ -285,4 +296,123 @@ export function merchantDuplicateUndo({
       dismissed: dismissal.dismissed,
     };
   };
+}
+
+const MERGE_INPUT = z
+  .object({
+    merchantId: z
+      .string()
+      .uuid()
+      .describe('Comercio que desaparece, de finance_merchant_list.'),
+    targetId: z
+      .string()
+      .uuid()
+      .describe('Comercio que queda, de finance_merchant_list.'),
+  })
+  .strict()
+  .refine(
+    (value) => value.merchantId !== value.targetId,
+    'Los dos comercios de la fusión no pueden ser el mismo',
+  );
+
+const MERGE_RESULT_PROPERTIES: Record<string, JsonObject> = {
+  merchantId: { type: 'string' },
+  targetId: { type: 'string' },
+  targetName: { type: 'string' },
+  movements: { type: 'number' },
+};
+
+/** Fusiona dos comercios: los movimientos pasan al que queda y el otro se borra. */
+export function merchantMergeDefinition({
+  facade,
+}: {
+  facade: FinanceFacade;
+}): AiCapabilityDefinition {
+  return defineAiAction({
+    id: 'finance_merchant_merge',
+    moduleSlug: 'finance',
+    title: 'Fusionar dos comercios',
+    version: 1,
+    description:
+      'Mueve los movimientos y los patrones del comercio de origen al de destino y borra el de origen. La marca y los alias del origen se suman al destino. No hay separación posterior, así que no se puede deshacer y siempre pide confirmación.',
+    input: financeActionInput(MERGE_INPUT),
+    outputSchema: {
+      type: 'object',
+      properties: { ...MERGE_RESULT_PROPERTIES },
+      required: Object.keys(MERGE_RESULT_PROPERTIES),
+      additionalProperties: false,
+    },
+    effect: 'WRITE',
+    actionPolicy: 'CONFIRM_REQUIRED',
+    reversibility: 'IRREVERSIBLE',
+    confirmation: ALWAYS_CONFIRM,
+    handler: (ctx, args) => executeMerchantMerge({ facade, ctx, args }),
+    preview: (ctx, args) => previewMerchantMerge({ facade, ctx, args }),
+  });
+}
+
+async function executeMerchantMerge({
+  facade,
+  ctx,
+  args,
+}: {
+  facade: FinanceFacade;
+  ctx: AiExecutionContext;
+  args: unknown;
+}): Promise<JsonObject> {
+  const input = MERGE_INPUT.parse(args);
+  const impact = await requireMergeImpact({ facade, ctx, input });
+  await facade.mergeMerchants(ctx.userId, input.merchantId, input.targetId);
+  return {
+    merchantId: impact.sourceId,
+    targetId: impact.targetId,
+    targetName: impact.targetName,
+    movements: impact.movements,
+  };
+}
+
+async function previewMerchantMerge({
+  facade,
+  ctx,
+  args,
+}: {
+  facade: FinanceFacade;
+  ctx: AiExecutionContext;
+  args: unknown;
+}): Promise<AiActionPreview> {
+  const input = MERGE_INPUT.parse(args);
+  const impact = await requireMergeImpact({ facade, ctx, input });
+  return financePreview({
+    summary: `Se fusiona ${impact.sourceName} con ${impact.targetName}: ${previewCount(impact.movements, 'movimiento pasa', 'movimientos pasan')} al comercio que queda`,
+    total: impact.movements + 2,
+    examples: [
+      { label: impact.sourceName, detail: 'comercio que se borra' },
+      { label: impact.targetName, detail: 'comercio que queda' },
+    ],
+    warnings: [IRREVERSIBLE_WARNING],
+  });
+}
+
+async function requireMergeImpact({
+  facade,
+  ctx,
+  input,
+}: {
+  facade: FinanceFacade;
+  ctx: AiExecutionContext;
+  input: z.infer<typeof MERGE_INPUT>;
+}): Promise<MerchantMergeImpact> {
+  const impact = await facade.merchantMergeImpact(
+    ctx.userId,
+    input.merchantId,
+    input.targetId,
+  );
+  if (!impact) {
+    throw new AiCapabilityError(
+      'MERCHANT_NOT_FOUND',
+      'One of the merchants does not exist',
+      { merchantId: input.merchantId, targetId: input.targetId },
+    );
+  }
+  return impact;
 }

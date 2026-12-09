@@ -206,6 +206,20 @@ import {
   transactionLinkUndo,
   transactionLinkUndoCheck,
 } from './finance-transaction-link';
+import { entityDeleteDefinitions } from './finance-entity-deletions';
+import {
+  recycleBinListDefinition,
+  recycleBinRestoreDefinition,
+} from './finance-recycle-bin';
+import { transactionDestructiveDefinitions } from './finance-transaction-destructive';
+import { statementImportApplyDefinition } from './finance-statement-import-apply';
+import { merchantMergeDefinition } from './finance-merchant-writes';
+import { subscriptionCancelDefinition } from './finance-subscription-writes';
+import { receivableWriteOffDefinition } from './finance-receivable-write-off';
+import {
+  reconciliationCreateDefinition,
+  reconciliationPreviewDefinition,
+} from './finance-reconciliation';
 
 const monthlySummaryInput = z
   .object({
@@ -413,6 +427,8 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
             args,
           }),
       }),
+      recycleBinListDefinition({ facade: this.facade }),
+      reconciliationPreviewDefinition({ facade: this.facade }),
     ];
   }
 
@@ -680,6 +696,14 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
         undo: merchantDuplicateUndo({ facade: this.facade }),
         undoCheck: merchantDuplicateUndoCheck({ facade: this.facade }),
       }),
+      ...entityDeleteDefinitions({ facade: this.facade }),
+      recycleBinRestoreDefinition({ facade: this.facade }),
+      ...transactionDestructiveDefinitions({ facade: this.facade }),
+      statementImportApplyDefinition({ facade: this.facade }),
+      merchantMergeDefinition({ facade: this.facade }),
+      subscriptionCancelDefinition({ facade: this.facade }),
+      receivableWriteOffDefinition({ facade: this.facade }),
+      reconciliationCreateDefinition({ facade: this.facade }),
     ];
   }
 

@@ -29,6 +29,10 @@ Ningún correo llega al modelo en un turno de otro usuario: la clasificación pi
 
 El extracto lo construye `emailModelExcerpt` y el clasificador reserva tokens con ese tope, así el presupuesto diario no cambia de forma.
 
+## Vista previa de una acción (#641)
+
+Cuando una acción masiva o destructiva declara `preview`, el resultado que ve el modelo en la llamada lleva además `preview` con el `summary` en español, el `total`, hasta diez `examples` (`label` y `detail`) y los `warnings`. Son los mismos textos que la tarjeta muestra al usuario: etiquetas de movimientos o productos del propio usuario, importes, monedas y fechas; nunca ids de otras cuentas ni datos de correo. La firma de la vista previa se guarda en `ai_actions.preview` y no viaja al modelo.
+
 ## Lecturas de Finanzas desde el chat (#639)
 
 El chat de Finanzas no lee correos: cada herramienta pide por `userId` y devuelve solo datos del usuario autenticado. La regla de #627 se aplica igual: cada lectura manda lo mínimo y acota cuántas filas devuelve. El tope y los campos de las tres lecturas pesadas los aprobó Jarvin el 10 dic 2026.

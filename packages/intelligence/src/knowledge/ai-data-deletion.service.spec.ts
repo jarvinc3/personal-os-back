@@ -243,6 +243,16 @@ describe('AiDataDeletionService', () => {
     });
   });
 
+  it('conserva la fila de la acción que registra el borrado', async () => {
+    const { prisma, service } = fixture(true);
+
+    await service.deleteMyData('u1', { keepActionIds: ['action-1'] });
+
+    expect(prisma.aiAction.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', id: { notIn: ['action-1'] } },
+    });
+  });
+
   it('deja lápidas elegibles si el consentimiento estaba vigente al borrar', async () => {
     const { tx, prisma, service } = fixture(true);
     const result = await service.deleteMyData('u1');

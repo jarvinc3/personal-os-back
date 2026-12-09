@@ -62,6 +62,36 @@ export class DeletionJournalRepository {
     });
   }
 
+  /**
+   * Las entradas pendientes de varias referencias en una sola lectura, para el
+   * historial de acciones: una consulta por página, no por fila.
+   */
+  listPendingFor(
+    userId: string,
+    refs: readonly { kind: DeletionEntity; id: string }[],
+  ) {
+    if (refs.length === 0) {
+      return Promise.resolve([]);
+    }
+    return this.prisma.finDeletionJournal.findMany({
+      where: {
+        userId,
+        restoredAt: null,
+        OR: refs.map((ref) => ({
+          entityType: ref.kind,
+          entityId: ref.id,
+        })),
+      },
+      select: {
+        entityType: true,
+        entityId: true,
+        sizeBytes: true,
+        deletedAt: true,
+      },
+      orderBy: { deletedAt: 'desc' },
+    });
+  }
+
   listPendingPage(userId: string, query: CursorQueryDto) {
     const limit = clampPageLimit(query.limit);
     const after = decodeCursorPosition(query.cursor);
