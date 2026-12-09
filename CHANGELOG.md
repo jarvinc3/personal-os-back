@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.115.0] - 2026-12-09
+
+### Agregado
+
+- `GET /api/intelligence/actions` se pagina por cursor (`{ items, nextCursor, hasMore }`, 20 por defecto, hasta 100) y filtra por módulo (`module`), estado (`pending`, `applied`, `failed`, `cancelled`, `undone`) y rango de fechas sobre `createdAt`. El cursor usa el par `createdAt` + `id`, así que dos páginas seguidas no repiten ni saltan filas.
+- Cada ítem del historial publica el texto legible con antes y después (`title`), el `origin` en categorías (`chat`, `suggestion`, `email`, `other`), el estado, la fecha, si es deshacible y el motivo cuando no lo es. El origen sale de `origin_type`; un tipo desconocido —o el `AGENT` antiguo— queda como `other`.
+- La lista no publica `payload`, `result`, `conversationId` ni la versión: va redactada. El detalle y las rutas de confirmar, cancelar y deshacer los conservan para la tarjeta del chat.
+
+### Cambiado
+
+- El listado de acciones deja de devolver un arreglo con hasta 100 filas y pasa a ser una página con cursor. Es un cambio de contrato en beta.
+- El detalle y las acciones de conversación publican `origin`; `swagger-spec.json` se regeneró con la página, los filtros y el campo nuevo.
+
 ## [0.114.0] - 2026-12-09
 
 ### Agregado
