@@ -1,9 +1,9 @@
 import { OpenRouter } from '@openrouter/sdk';
+import { taskModelResolver, type AiTaskModels } from '../inference/ai-models';
 import type {
-  AiToolDefinition,
   AIService,
+  ChatCompleteInput,
   ChatCompletionResult,
-  ChatMessage,
   ChatStreamInput,
   ToolCallRequest,
 } from '../shared/ai.types';
@@ -14,7 +14,6 @@ import {
 } from '../shared/provider-tool-codec';
 import { StreamedToolCallAccumulator } from '../shared/streamed-tool-call-accumulator';
 
-const OPENROUTER_MODEL = 'deepseek/deepseek-v4-flash';
 /**
  * Sin un límite explícito OpenRouter reserva el máximo del modelo (131072
  * tokens) y rechaza la llamada con 402 cuando el saldo no lo cubre, aunque el
@@ -22,19 +21,45 @@ const OPENROUTER_MODEL = 'deepseek/deepseek-v4-flash';
  */
 const OPENROUTER_MAX_TOKENS = 4096;
 
-export function createOpenRouterProvider(apiKey: string): AIService {
+export type OpenRouterProviderOptions = {
+  apiKey: string;
+  models: AiTaskModels;
+};
+
+/** Uso que informó el SDK en una respuesta sin streaming. */
+function responseUsage(response: unknown): ChatCompletionResult['usage'] {
+  const usage = (
+    response as {
+      usage?: { promptTokens?: number; completionTokens?: number };
+    }
+  ).usage;
+  if (!usage) {
+    return undefined;
+  }
+  return {
+    inputTokens: usage.promptTokens,
+    outputTokens: usage.completionTokens,
+  };
+}
+
+export function createOpenRouterProvider({
+  apiKey,
+  models,
+}: OpenRouterProviderOptions): AIService {
   const openrouter = new OpenRouter({ apiKey });
+  const modelFor = taskModelResolver({ provider: 'openRouter', models });
 
   return {
     name: 'OpenRouter',
-    model: OPENROUTER_MODEL,
-    async chatComplete(
-      messages: ChatMessage[],
-      tools?: AiToolDefinition[],
-    ): Promise<ChatCompletionResult> {
+    modelForTask: modelFor,
+    async chatComplete({
+      messages,
+      tools,
+      task,
+    }: ChatCompleteInput): Promise<ChatCompletionResult> {
       const response = await openrouter.chat.send({
         chatRequest: {
-          model: OPENROUTER_MODEL,
+          model: modelFor(task),
           messages: mapMessagesToOpenRouter(messages),
           stream: false,
           tools: tools?.length ? toolsToOpenAiFormat(tools) : undefined,
@@ -65,34 +90,20 @@ export function createOpenRouterProvider(apiKey: string): AIService {
       return {
         content: choice?.content ?? '',
         toolCalls,
-        usage: (() => {
-          const usage = (
-            response as unknown as {
-              usage?: {
-                promptTokens?: number;
-                completionTokens?: number;
-              };
-            }
-          ).usage;
-          return usage
-            ? {
-                inputTokens: usage.promptTokens,
-                outputTokens: usage.completionTokens,
-              }
-            : undefined;
-        })(),
+        usage: responseUsage(response),
       };
     },
     async chatStream({
       messages,
       tools,
+      task,
       signal,
       onContent,
     }: ChatStreamInput): Promise<ChatCompletionResult> {
       const stream = await openrouter.chat.send(
         {
           chatRequest: {
-            model: OPENROUTER_MODEL,
+            model: modelFor(task),
             messages: mapMessagesToOpenRouter(messages),
             stream: true,
             tools: tools?.length ? toolsToOpenAiFormat(tools) : undefined,

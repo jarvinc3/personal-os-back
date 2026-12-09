@@ -5,7 +5,11 @@ import type { AiConversationInferenceContext } from '@personal-os/contracts';
 import { PrismaService } from '@personal-os/database';
 import { createHmac } from 'node:crypto';
 import { globalCostStatus, startOfUtcDay, utcDayKey } from '../inference-cost';
-import { inferenceCostUsd } from '../inference-pricing';
+import {
+  inferenceCostUsd,
+  shouldWarnUnknownModelPrice,
+  unknownModelPriceMessage,
+} from '../inference-pricing';
 import { aiDailyCostLimitError } from './ai-daily-cost-limit';
 
 const CHAT_SOURCE_TYPE = 'AI_CONVERSATION';
@@ -52,25 +56,6 @@ type TelemetryRow = {
   latencyMs: number;
   usage?: ChatUsage;
 };
-
-function chatCostUsd({
-  model,
-  usage,
-}: {
-  model: string;
-  usage?: ChatUsage;
-}): number | undefined {
-  if (usage?.inputTokens == null || usage.outputTokens == null) {
-    return undefined;
-  }
-  return Number(
-    inferenceCostUsd({
-      model,
-      inputTokens: usage.inputTokens,
-      outputTokens: usage.outputTokens,
-    }).toFixed(6),
-  );
-}
 
 function addDays(date: Date, days: number): Date {
   const expiresAt = new Date(date);
@@ -157,7 +142,7 @@ export class AiChatInferenceService {
 
   private async writeTelemetry(row: TelemetryRow): Promise<void> {
     const inputFingerprint = this.fingerprint(row.context);
-    const costUsd = chatCostUsd({ model: row.model, usage: row.usage });
+    const costUsd = this.knownCostUsd({ model: row.model, usage: row.usage });
     try {
       await this.prisma.$transaction(async (transaction) => {
         // El mismo turno se serializa entre réplicas: un reintento que llega
@@ -205,6 +190,34 @@ export class AiChatInferenceService {
     } catch {
       this.logger.warn('AI chat inference telemetry write failed');
     }
+  }
+
+  /**
+   * Costo del turno, o undefined cuando el proveedor no informó tokens o el
+   * modelo configurado no tiene tarifa publicada. Nunca se estima.
+   */
+  private knownCostUsd({
+    model,
+    usage,
+  }: {
+    model: string;
+    usage?: ChatUsage;
+  }): number | undefined {
+    if (usage?.inputTokens == null || usage.outputTokens == null) {
+      return undefined;
+    }
+    const costUsd = inferenceCostUsd({
+      model,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+    });
+    if (costUsd === null) {
+      if (shouldWarnUnknownModelPrice(model)) {
+        this.logger.warn(unknownModelPriceMessage(model));
+      }
+      return undefined;
+    }
+    return Number(costUsd.toFixed(6));
   }
 
   private fingerprint(context: AiConversationInferenceContext): string {

@@ -13,7 +13,11 @@ import {
 import { PrismaService } from '@personal-os/database';
 import { createHmac } from 'node:crypto';
 import { AI_PROVIDER } from '../../shared/ai-provider.token';
-import { inferenceCostUsd } from '../inference-pricing';
+import {
+  inferenceCostUsd,
+  shouldWarnUnknownModelPrice,
+  unknownModelPriceMessage,
+} from '../inference-pricing';
 import type {
   AIService as AIProviderClient,
   ChatMessage,
@@ -206,6 +210,7 @@ export class AiInferenceGateway {
     let billedOutputTokens: number | null = null;
     let billedCostUsd = 0;
     let billedUsageKnown = true;
+    let billedCostKnown = true;
     let lastProvider: AIProviderClient | undefined;
     let lastHttpStatus: number | null = null;
     let lastErrorCode = 'NO_PROVIDER';
@@ -227,17 +232,27 @@ export class AiInferenceGateway {
         }
         attempts += 1;
         lastProvider = provider;
+        const model = provider.modelForTask(request.task);
         try {
-          const completion = await provider.chatComplete(messages);
+          const completion = await provider.chatComplete({
+            messages,
+            task: request.task,
+          });
           const usage = completion.usage;
           if (usage?.inputTokens != null && usage.outputTokens != null) {
             billedInputTokens = (billedInputTokens ?? 0) + usage.inputTokens;
             billedOutputTokens = (billedOutputTokens ?? 0) + usage.outputTokens;
-            billedCostUsd += inferenceCostUsd({
-              model: provider.model,
+            const attemptCostUsd = inferenceCostUsd({
+              model,
               inputTokens: usage.inputTokens,
               outputTokens: usage.outputTokens,
             });
+            if (attemptCostUsd === null) {
+              billedCostKnown = false;
+              this.warnUnknownModelPrice(model);
+            } else {
+              billedCostUsd += attemptCostUsd;
+            }
           } else {
             billedUsageKnown = false;
           }
@@ -263,28 +278,31 @@ export class AiInferenceGateway {
 
           this.providerCooldownUntil.delete(provider.name);
           const latencyMs = Date.now() - startedAt;
+          const settledCostUsd = this.knownCostUsd({
+            billedCostUsd,
+            billedUsageKnown,
+            billedCostKnown,
+          });
           await this.persistTelemetry(request, {
             inputFingerprint,
             status: 'SUCCEEDED',
             provider: provider.name,
-            model: provider.model,
+            model,
             latencyMs,
             fallbackCount: Math.max(0, attempts - 1),
             inputTokens: billedInputTokens ?? undefined,
             outputTokens: billedOutputTokens ?? undefined,
-            costUsd: billedUsageKnown
-              ? Number(billedCostUsd.toFixed(6))
-              : undefined,
+            costUsd: settledCostUsd ?? undefined,
           });
           return {
             value,
             provider: provider.name,
-            model: provider.model,
+            model,
             latencyMs,
             fallbackCount: Math.max(0, attempts - 1),
             inputTokens: billedInputTokens,
             outputTokens: billedOutputTokens,
-            costUsd: billedUsageKnown ? Number(billedCostUsd.toFixed(6)) : null,
+            costUsd: settledCostUsd,
           };
         } catch (error) {
           if (error instanceof InvalidOutputError) {
@@ -299,7 +317,7 @@ export class AiInferenceGateway {
           const failure = buildProviderFailureLogDetails({
             error,
             provider: provider.name,
-            model: provider.model,
+            model,
             retryable,
             fallback,
           });
@@ -312,7 +330,7 @@ export class AiInferenceGateway {
             throw new StructuredInferenceProviderError(
               false,
               provider.name,
-              provider.model,
+              model,
               attempts,
               lastHttpStatus,
             );
@@ -332,10 +350,14 @@ export class AiInferenceGateway {
       ) {
         throw new StructuredInferenceOutputError(
           lastProvider?.name ?? null,
-          lastProvider?.model ?? null,
+          lastProvider?.modelForTask(request.task) ?? null,
           attempts,
           lastOutputDetail,
-          billedUsageKnown ? Number(billedCostUsd.toFixed(6)) : null,
+          this.knownCostUsd({
+            billedCostUsd,
+            billedUsageKnown,
+            billedCostKnown,
+          }),
           billedInputTokens,
           billedOutputTokens,
         );
@@ -343,7 +365,7 @@ export class AiInferenceGateway {
       throw new StructuredInferenceProviderError(
         attempts > 0,
         lastProvider?.name ?? null,
-        lastProvider?.model ?? null,
+        lastProvider?.modelForTask(request.task) ?? null,
         attempts,
         lastHttpStatus,
       );
@@ -352,18 +374,48 @@ export class AiInferenceGateway {
         inputFingerprint,
         status: 'FAILED',
         provider: lastProvider?.name ?? 'none',
-        model: lastProvider?.model ?? 'none',
+        model: lastProvider?.modelForTask(request.task) ?? 'none',
         latencyMs: Date.now() - startedAt,
         fallbackCount: Math.max(0, attempts - 1),
         errorCode: lastOutputDetail ?? lastErrorCode,
         inputTokens: billedInputTokens ?? undefined,
         outputTokens: billedOutputTokens ?? undefined,
-        costUsd: billedUsageKnown
-          ? Number(billedCostUsd.toFixed(6))
-          : undefined,
+        costUsd:
+          this.knownCostUsd({
+            billedCostUsd,
+            billedUsageKnown,
+            billedCostKnown,
+          }) ?? undefined,
       });
       throw error;
     }
+  }
+
+  /**
+   * Costo de los intentos ya cobrados, o null cuando el proveedor no informó
+   * tokens o algún modelo usado no tiene tarifa publicada. Nunca se estima.
+   */
+  private knownCostUsd({
+    billedCostUsd,
+    billedUsageKnown,
+    billedCostKnown,
+  }: {
+    billedCostUsd: number;
+    billedUsageKnown: boolean;
+    billedCostKnown: boolean;
+  }): number | null {
+    if (!billedUsageKnown || !billedCostKnown) {
+      return null;
+    }
+    return Number(billedCostUsd.toFixed(6));
+  }
+
+  /** Avisa una vez por modelo: sin tarifa el costo queda vacío, no inventado. */
+  private warnUnknownModelPrice(model: string): void {
+    if (!shouldWarnUnknownModelPrice(model)) {
+      return;
+    }
+    this.logger.warn(unknownModelPriceMessage(model));
   }
 
   private orderedProviders(

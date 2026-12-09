@@ -26,6 +26,13 @@ export { INTELLIGENCE_SETTINGS_DESCRIPTOR } from './settings.descriptor';
 export { AiService } from './inference/application/ai.service';
 export { createAiProviderPool } from './inference/ai-provider-pool';
 export type { AiProviderKeys } from './inference/ai-provider-pool';
+export { readAiTaskModels, modelForTask } from './inference/ai-models';
+export type {
+  AiModelEnvKey,
+  AiProviderId,
+  AiTaskModels,
+} from './inference/ai-models';
+export { AI_TASK } from './inference/ai-tasks';
 export { AiInferenceGateway } from './inference/application/ai-inference.gateway';
 export { AiProviderRateLimiter } from './inference/infrastructure/ai-provider-rate-limiter';
 export { ViewSuggestionsService } from './suggestions/application/view-suggestions.service';

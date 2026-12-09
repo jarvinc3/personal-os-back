@@ -1,34 +1,42 @@
 import { Groq } from 'groq-sdk';
+import { taskModelResolver, type AiTaskModels } from '../inference/ai-models';
 import {
   parseToolCallArguments,
   toolsToOpenAiFormat,
 } from '../shared/provider-tool-codec';
 import type {
   AIService,
-  AiToolDefinition,
+  ChatCompleteInput,
   ChatCompletionResult,
-  ChatMessage,
   ChatStreamInput,
   ToolCallRequest,
 } from '../shared/ai.types';
 import { mapMessagesToOpenAi } from '../shared/map-messages-to-openai';
 import { StreamedToolCallAccumulator } from '../shared/streamed-tool-call-accumulator';
 
-const GROQ_MODEL = 'qwen/qwen3.8-27b';
+export type GroqProviderOptions = {
+  apiKey: string;
+  models: AiTaskModels;
+};
 
-export function createGroqProvider(apiKey: string): AIService {
+export function createGroqProvider({
+  apiKey,
+  models,
+}: GroqProviderOptions): AIService {
   const groq = new Groq({ apiKey });
+  const modelFor = taskModelResolver({ provider: 'groq', models });
 
   return {
     name: 'Groq',
-    model: GROQ_MODEL,
-    async chatComplete(
-      messages: ChatMessage[],
-      tools?: AiToolDefinition[],
-    ): Promise<ChatCompletionResult> {
+    modelForTask: modelFor,
+    async chatComplete({
+      messages,
+      tools,
+      task,
+    }: ChatCompleteInput): Promise<ChatCompletionResult> {
       const response = await groq.chat.completions.create({
         messages: mapMessagesToOpenAi(messages),
-        model: GROQ_MODEL,
+        model: modelFor(task),
         temperature: 0.6,
         max_completion_tokens: 4096,
         tools: tools?.length ? toolsToOpenAiFormat(tools) : undefined,
@@ -57,13 +65,14 @@ export function createGroqProvider(apiKey: string): AIService {
     async chatStream({
       messages,
       tools,
+      task,
       signal,
       onContent,
     }: ChatStreamInput): Promise<ChatCompletionResult> {
       const stream = await groq.chat.completions.create(
         {
           messages: mapMessagesToOpenAi(messages),
-          model: GROQ_MODEL,
+          model: modelFor(task),
           temperature: 0.6,
           max_completion_tokens: 4096,
           tools: tools?.length ? toolsToOpenAiFormat(tools) : undefined,

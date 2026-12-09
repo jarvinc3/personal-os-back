@@ -66,8 +66,12 @@ describe('Inference composition without chat or Finance', () => {
     })
       .overrideProvider(AI_PROVIDER)
       .useValue([
-        { name: 'primary', model: 'one', chatComplete: unavailable },
-        { name: 'fallback', model: 'two', chatComplete: fallback },
+        {
+          name: 'primary',
+          modelForTask: () => 'one',
+          chatComplete: unavailable,
+        },
+        { name: 'fallback', modelForTask: () => 'two', chatComplete: fallback },
       ])
       .compile();
     try {
@@ -82,8 +86,16 @@ describe('Inference composition without chat or Finance', () => {
         provider: 'fallback',
         model: 'two',
       });
-      expect(unavailable).toHaveBeenCalledWith(messages, undefined);
-      expect(fallback).toHaveBeenCalledWith(messages, undefined);
+      expect(unavailable).toHaveBeenCalledWith({
+        messages,
+        tools: undefined,
+        task: undefined,
+      });
+      expect(fallback).toHaveBeenCalledWith({
+        messages,
+        tools: undefined,
+        task: undefined,
+      });
     } finally {
       await module.close();
     }

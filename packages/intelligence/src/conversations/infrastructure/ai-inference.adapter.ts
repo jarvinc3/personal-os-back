@@ -106,11 +106,12 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
       const completion = await this.measureCall({
         context: inference,
         call: () =>
-          this.inference.chatComplete(
-            messages as ChatMessage[],
+          this.inference.chatComplete({
+            messages: messages as ChatMessage[],
+            task: inference?.task,
             preferredProvider,
-            toProviderTools(tools),
-          ),
+            tools: toProviderTools(tools),
+          }),
       });
       return toAgentCompletion(completion);
     } catch (error) {
@@ -135,6 +136,7 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
         call: () =>
           this.inference.chatStream({
             messages: messages as ChatMessage[],
+            task: inference?.task,
             tools: toProviderTools(tools),
             preferredProvider,
             signal,

@@ -8,6 +8,7 @@ import {
   AiInferenceGateway,
   AiProviderRateLimiter,
   createAiProviderPool,
+  readAiTaskModels,
 } from '@personal-os/intelligence';
 import type { ConfigService } from '@nestjs/config';
 import type { PrismaService } from '@personal-os/database';
@@ -19,9 +20,9 @@ function providerKey(name: string): string | undefined {
 
 type ProviderId = 'groq' | 'openrouter';
 
-function selectedProvider(args: string[] = process.argv.slice(2)):
-  | ProviderId
-  | undefined {
+function selectedProvider(
+  args: string[] = process.argv.slice(2),
+): ProviderId | undefined {
   const options = args[0] === '--' ? args.slice(1) : args;
   if (options.length === 0) {
     return undefined;
@@ -51,6 +52,7 @@ async function main(): Promise<void> {
       requestedProvider === 'groq'
         ? undefined
         : providerKey('OPENROUTER_API_KEY'),
+    models: readAiTaskModels((key) => process.env[key]),
   });
 
   if (providers.length === 0) {

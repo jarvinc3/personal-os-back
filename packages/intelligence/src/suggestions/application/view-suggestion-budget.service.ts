@@ -43,14 +43,21 @@ export class ViewSuggestionBudgetService {
     return costDate;
   }
 
-  /** Ajusta la reserva al costo real medido; nunca deja saldo negativo. */
+  /**
+   * Ajusta la reserva al costo real medido; nunca deja saldo negativo. Con el
+   * costo desconocido la reserva queda intacta como techo, sin inventar un
+   * gasto ni devolverlo.
+   */
   async settle({
     costDate,
     actualCostUsd,
   }: {
     costDate: Date;
-    actualCostUsd: number;
+    actualCostUsd: number | null;
   }): Promise<void> {
+    if (actualCostUsd === null) {
+      return;
+    }
     await this.prisma.$executeRaw`
       UPDATE ai_email_daily_costs
       SET cost_usd = GREATEST(

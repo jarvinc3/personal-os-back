@@ -75,7 +75,7 @@ describe('AiInferenceGateway', () => {
   it('validates structured output, fails over and writes metadata only', async () => {
     const invalid = {
       name: 'primary',
-      model: 'model-one',
+      modelForTask: () => 'model-one',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":4}',
@@ -84,7 +84,7 @@ describe('AiInferenceGateway', () => {
     };
     const valid = {
       name: 'fallback',
-      model: 'model-two',
+      modelForTask: () => 'model-two',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '```json\n{"value":"ok"}\n```',
@@ -102,13 +102,15 @@ describe('AiInferenceGateway', () => {
       inputTokens: 12,
       outputTokens: 3,
     });
-    expect(valid.chatComplete).toHaveBeenCalledWith(
-      expect.arrayContaining([
+    expect(valid.chatComplete).toHaveBeenCalledWith({
+      messages: expect.arrayContaining([
         expect.objectContaining({
           content: expect.stringContaining('JSON Schema'),
         }),
       ]),
-    );
+      tools: undefined,
+      task: 'test.structured',
+    });
     expect(create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         task: 'test.structured',
@@ -138,7 +140,7 @@ describe('AiInferenceGateway', () => {
   it('sums the tokens of a rejected completion and the attempt that succeeded', async () => {
     const rejected = {
       name: 'primary',
-      model: 'model-one',
+      modelForTask: () => 'qwen/qwen3.8-27b',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":4}',
@@ -148,7 +150,7 @@ describe('AiInferenceGateway', () => {
     };
     const valid = {
       name: 'fallback',
-      model: 'model-two',
+      modelForTask: () => 'deepseek/deepseek-v4-flash',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"ok"}',
@@ -163,21 +165,56 @@ describe('AiInferenceGateway', () => {
       fallbackCount: 1,
       inputTokens: 42,
       outputTokens: 8,
-      costUsd: 0.000013,
+      // 30/5 en Groq más 12/3 en OpenRouter, cada intento con su tarifa.
+      costUsd: 0.000012,
     });
     expect(create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         inputTokens: 42,
         outputTokens: 8,
-        costUsd: 0.000013,
+        costUsd: 0.000012,
       }),
     });
+  });
+
+  it('leaves the cost empty and warns when the task model has no price', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const provider = {
+      name: 'primary',
+      modelForTask: () => 'proveedor/sin-tarifa',
+      chat: jest.fn(),
+      chatComplete: jest.fn().mockResolvedValue({
+        content: '{"value":"ok"}',
+        toolCalls: [],
+        usage: { inputTokens: 30, outputTokens: 5 },
+      }),
+    };
+    const { gateway, create } = build([provider]);
+
+    await expect(gateway.infer(request())).resolves.toMatchObject({
+      value: { value: 'ok' },
+      inputTokens: 30,
+      outputTokens: 5,
+      costUsd: null,
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        status: 'SUCCEEDED',
+        costUsd: undefined,
+      }),
+    });
+    const warnings = warn.mock.calls
+      .map(([line]) => (typeof line === 'string' ? line : ''))
+      .filter((line) => line.includes('proveedor/sin-tarifa'));
+    expect(warnings).toHaveLength(1);
   });
 
   it('reports an unknown cost when a failed attempt never returned usage', async () => {
     const failing = {
       name: 'primary',
-      model: 'model-one',
+      modelForTask: () => 'model-one',
       chat: jest.fn(),
       chatComplete: jest
         .fn()
@@ -187,7 +224,7 @@ describe('AiInferenceGateway', () => {
     };
     const valid = {
       name: 'fallback',
-      model: 'model-two',
+      modelForTask: () => 'model-two',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"ok"}',
@@ -220,7 +257,7 @@ describe('AiInferenceGateway', () => {
     };
     const providers = ['primary', 'fallback'].map((name) => ({
       name,
-      model: `model-${name}`,
+      modelForTask: () => 'qwen/qwen3.8-27b',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue(rejectedTwice),
     }));
@@ -244,7 +281,7 @@ describe('AiInferenceGateway', () => {
   it('honors a preferred provider ahead of the round-robin first slot', async () => {
     const first = {
       name: 'first',
-      model: 'one',
+      modelForTask: () => 'one',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"first"}',
@@ -253,7 +290,7 @@ describe('AiInferenceGateway', () => {
     };
     const preferred = {
       name: 'preferred',
-      model: 'two',
+      modelForTask: () => 'two',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"preferred"}',
@@ -276,7 +313,7 @@ describe('AiInferenceGateway', () => {
   it('rotates the first provider across requests on the same gateway', async () => {
     const first = {
       name: 'first',
-      model: 'one',
+      modelForTask: () => 'one',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"first"}',
@@ -285,7 +322,7 @@ describe('AiInferenceGateway', () => {
     };
     const second = {
       name: 'second',
-      model: 'two',
+      modelForTask: () => 'two',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"second"}',
@@ -306,10 +343,65 @@ describe('AiInferenceGateway', () => {
     expect(second.chatComplete).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the same provider rotation while each task uses its own model', async () => {
+    const taskModels: Record<string, string> = {
+      'test.structured': 'proveedor/modelo-de-prueba',
+      'otra.tarea': 'proveedor/modelo-de-la-otra-tarea',
+    };
+    const first = {
+      name: 'first',
+      modelForTask: (task?: string) => `groq-${taskModels[task ?? '']}`,
+      chat: jest.fn(),
+      chatComplete: jest.fn().mockResolvedValue({
+        content: '{"value":"first"}',
+        toolCalls: [],
+      }),
+    };
+    const second = {
+      name: 'second',
+      modelForTask: (task?: string) => `openrouter-${taskModels[task ?? '']}`,
+      chat: jest.fn(),
+      chatComplete: jest.fn().mockResolvedValue({
+        content: '{"value":"second"}',
+        toolCalls: [],
+      }),
+    };
+    const { gateway, create } = build([first, second]);
+
+    await expect(gateway.infer(request())).resolves.toMatchObject({
+      provider: 'first',
+      model: 'groq-proveedor/modelo-de-prueba',
+    });
+    await expect(
+      gateway.infer({ ...request(), task: 'otra.tarea' }),
+    ).resolves.toMatchObject({
+      provider: 'second',
+      model: 'openrouter-proveedor/modelo-de-la-otra-tarea',
+    });
+    expect(create.mock.calls.map(([input]) => input.data)).toMatchObject([
+      {
+        task: 'test.structured',
+        provider: 'first',
+        model: 'groq-proveedor/modelo-de-prueba',
+      },
+      {
+        task: 'otra.tarea',
+        provider: 'second',
+        model: 'openrouter-proveedor/modelo-de-la-otra-tarea',
+      },
+    ]);
+    expect(first.chatComplete).toHaveBeenCalledWith(
+      expect.objectContaining({ task: 'test.structured' }),
+    );
+    expect(second.chatComplete).toHaveBeenCalledWith(
+      expect.objectContaining({ task: 'otra.tarea' }),
+    );
+  });
+
   it('does not fail an inference when the telemetry write fails', async () => {
     const provider = {
       name: 'provider',
-      model: 'model',
+      modelForTask: () => 'model',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"ok"}',
@@ -332,7 +424,7 @@ describe('AiInferenceGateway', () => {
       .mockImplementation(() => undefined);
     const provider = {
       name: 'provider',
-      model: 'model',
+      modelForTask: () => 'model',
       chat: jest.fn(),
       chatComplete: jest.fn().mockRejectedValue(
         Object.assign(new Error('private test text in request body'), {
@@ -372,7 +464,7 @@ describe('AiInferenceGateway', () => {
       .mockImplementation(() => undefined);
     const rateLimited = {
       name: 'Groq',
-      model: 'qwen/qwen3.8-27b',
+      modelForTask: () => 'qwen/qwen3.8-27b',
       chat: jest.fn(),
       chatComplete: jest
         .fn()
@@ -387,7 +479,7 @@ describe('AiInferenceGateway', () => {
     };
     const fallback = {
       name: 'OpenRouter',
-      model: 'deepseek/deepseek-v4-flash',
+      modelForTask: () => 'deepseek/deepseek-v4-flash',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"ok"}',
@@ -419,7 +511,7 @@ describe('AiInferenceGateway', () => {
       .mockImplementation(() => undefined);
     const first = {
       name: 'Groq',
-      model: 'model-one',
+      modelForTask: () => 'model-one',
       chat: jest.fn(),
       chatComplete: jest
         .fn()
@@ -429,7 +521,7 @@ describe('AiInferenceGateway', () => {
     };
     const second = {
       name: 'OpenRouter',
-      model: 'model-two',
+      modelForTask: () => 'model-two',
       chat: jest.fn(),
       chatComplete: jest
         .fn()
@@ -474,7 +566,7 @@ describe('AiInferenceGateway', () => {
   it('reads SDK statusCode and fails over on a retryable HTTP response', async () => {
     const rateLimited = {
       name: 'OpenRouter',
-      model: 'model-one',
+      modelForTask: () => 'model-one',
       chat: jest.fn(),
       chatComplete: jest.fn().mockRejectedValue(
         Object.assign(new Error('private provider response'), {
@@ -484,7 +576,7 @@ describe('AiInferenceGateway', () => {
     };
     const fallback = {
       name: 'fallback',
-      model: 'model-two',
+      modelForTask: () => 'model-two',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"ok"}',
@@ -505,7 +597,7 @@ describe('AiInferenceGateway', () => {
   it('does not write telemetry when the caller asks to skip it', async () => {
     const provider = {
       name: 'primary',
-      model: 'model-one',
+      modelForTask: () => 'model-one',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"ok"}',
@@ -523,7 +615,7 @@ describe('AiInferenceGateway', () => {
   it('names the rejected fields when the validator reports issues', async () => {
     const provider = {
       name: 'provider',
-      model: 'model',
+      modelForTask: () => 'model',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":4}',
@@ -558,7 +650,7 @@ describe('AiInferenceGateway', () => {
   it('records a parse failure apart from a schema failure', async () => {
     const provider = {
       name: 'provider',
-      model: 'model',
+      modelForTask: () => 'model',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: 'Sin objeto JSON en la respuesta',
@@ -578,7 +670,7 @@ describe('AiInferenceGateway', () => {
   it('reports a provider failure when an earlier invalid output left a detail', async () => {
     const invalidOutput = {
       name: 'invalid',
-      model: 'model-one',
+      modelForTask: () => 'model-one',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":4}',
@@ -587,7 +679,7 @@ describe('AiInferenceGateway', () => {
     };
     const providerFailure = {
       name: 'unavailable',
-      model: 'model-two',
+      modelForTask: () => 'model-two',
       chat: jest.fn(),
       chatComplete: jest
         .fn()
@@ -612,7 +704,7 @@ describe('AiInferenceGateway', () => {
     jest.spyOn(Date, 'now').mockImplementation(() => now);
     const limited = {
       name: 'Groq',
-      model: 'model-one',
+      modelForTask: () => 'model-one',
       chat: jest.fn(),
       chatComplete: jest.fn().mockRejectedValue(
         Object.assign(new Error('rate limit'), {
@@ -623,7 +715,7 @@ describe('AiInferenceGateway', () => {
     };
     const healthy = {
       name: 'OpenRouter',
-      model: 'model-two',
+      modelForTask: () => 'model-two',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"ok"}',
@@ -652,7 +744,7 @@ describe('AiInferenceGateway', () => {
     jest.spyOn(Date, 'now').mockImplementation(() => now);
     const noQuota = {
       name: 'OpenRouter',
-      model: 'model-two',
+      modelForTask: () => 'model-two',
       chat: jest.fn(),
       chatComplete: jest
         .fn()
@@ -689,7 +781,7 @@ describe('AiInferenceGateway', () => {
     jest.spyOn(Date, 'now').mockImplementation(() => now);
     const limited = {
       name: 'Groq',
-      model: 'model-one',
+      modelForTask: () => 'model-one',
       chat: jest.fn(),
       chatComplete: jest
         .fn()
@@ -722,7 +814,7 @@ describe('AiInferenceGateway', () => {
   it('skips a saturated provider and calls the next one', async () => {
     const saturated = {
       name: 'Groq',
-      model: 'model-one',
+      modelForTask: () => 'model-one',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"ok"}',
@@ -731,7 +823,7 @@ describe('AiInferenceGateway', () => {
     };
     const available = {
       name: 'OpenRouter',
-      model: 'model-two',
+      modelForTask: () => 'model-two',
       chat: jest.fn(),
       chatComplete: jest.fn().mockResolvedValue({
         content: '{"value":"ok"}',
@@ -754,13 +846,13 @@ describe('AiInferenceGateway', () => {
   it('fails without calling any provider when every provider is saturated', async () => {
     const groq = {
       name: 'Groq',
-      model: 'model-one',
+      modelForTask: () => 'model-one',
       chat: jest.fn(),
       chatComplete: jest.fn(),
     };
     const openRouter = {
       name: 'OpenRouter',
-      model: 'model-two',
+      modelForTask: () => 'model-two',
       chat: jest.fn(),
       chatComplete: jest.fn(),
     };

@@ -16,6 +16,29 @@ export const optionalApiKey = z
     return trimmed;
   });
 
+/**
+ * Identificador de modelo tal como lo publica el proveedor: `proveedor/modelo`.
+ * Un valor vacío usa el default documentado; uno con espacios o sin barra falla
+ * al arrancar con el nombre de la variable, para no llamar a un modelo que no
+ * existe en silencio.
+ */
+const MODEL_ID_PATTERN =
+  /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._:-]*$/;
+
+export const defaultedModelId = (fieldName: string, defaultValue: string) =>
+  z.preprocess(
+    (value) =>
+      typeof value === 'string' && value.trim() === '' ? undefined : value,
+    z
+      .string()
+      .trim()
+      .regex(
+        MODEL_ID_PATTERN,
+        `${fieldName} must look like provider/model, for example ${defaultValue}`,
+      )
+      .default(defaultValue),
+  );
+
 /** Positive integer env value; a blank string falls back to the default. */
 export const defaultedPositiveInt = (defaultValue: number) =>
   z.preprocess(

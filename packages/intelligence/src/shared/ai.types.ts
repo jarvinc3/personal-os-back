@@ -26,19 +26,25 @@ export interface AiToolDefinition {
   targetModule: string;
 }
 
-export type ChatStreamInput = {
-  messages: ChatMessage[];
-  tools?: AiToolDefinition[];
+export type ChatStreamInput = ChatCompleteInput & {
   signal?: AbortSignal;
   onContent: (chunk: string) => void;
 };
 
+export type ChatCompleteInput = {
+  messages: ChatMessage[];
+  tools?: AiToolDefinition[];
+  /** Tarea de IA: decide qué modelo del proveedor se usa. */
+  task?: string;
+};
+
 export interface AIService {
   name: string;
-  model: string;
-  chatComplete?: (
-    messages: ChatMessage[],
-    tools?: AiToolDefinition[],
-  ) => Promise<ChatCompletionResult>;
+  /**
+   * Modelo que esta tarea usa en este proveedor. El round robin elige el
+   * proveedor; la tarea decide el modelo dentro de él.
+   */
+  modelForTask: (task?: string) => string;
+  chatComplete?: (input: ChatCompleteInput) => Promise<ChatCompletionResult>;
   chatStream?: (input: ChatStreamInput) => Promise<ChatCompletionResult>;
 }

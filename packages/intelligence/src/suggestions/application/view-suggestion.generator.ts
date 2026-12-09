@@ -7,6 +7,7 @@ import {
   type JsonObject,
 } from '@personal-os/contracts';
 import { AiInferenceGateway } from '../../inference/application/ai-inference.gateway';
+import { AI_TASK } from '../../inference/ai-tasks';
 import { inferenceCostUsd } from '../../inference/inference-pricing';
 import {
   MAX_ACTIONS_PROMPT_CHARS,
@@ -28,10 +29,11 @@ export type GeneratedSuggestion = {
 
 export type GeneratedSuggestions = {
   suggestions: GeneratedSuggestion[];
-  costUsd: number;
+  /** Costo de la inferencia; null si el modelo no tiene tarifa conocida. */
+  costUsd: number | null;
 };
 
-const TASK = 'VIEW_SUGGESTIONS';
+const TASK = AI_TASK.VIEW_SUGGESTIONS;
 const PROMPT_VERSION = 'view-suggestions-v1';
 const SCHEMA_VERSION = '1';
 const MAX_ACTION_ARGUMENT_CHARS = 120;

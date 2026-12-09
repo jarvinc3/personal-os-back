@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { aiModelEnvFields } from './env-ai-models';
 import {
   DEFAULT_BANK_SENDER_DOMAINS,
   NODE_ENVIRONMENTS,
@@ -36,6 +37,7 @@ export const envSchema = z
     // ── IA providers ───────────────────────────
     GROQ_API_KEY: optionalApiKey,
     OPENROUTER_API_KEY: optionalApiKey,
+    ...aiModelEnvFields,
     /**
      * Presupuesto diario de IA por usuario, en USD. Provisional: el owner lo
      * fija después de medir el costo real del chat (#621). Cambiarlo no exige

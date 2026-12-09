@@ -1,6 +1,8 @@
 import {
-  DEFAULT_MODEL_PRICE_USD_PER_MILLION_TOKENS,
   inferenceCostUsd,
+  highestKnownModelPriceUsd,
+  modelPriceUsdPerMillionTokens,
+  shouldWarnUnknownModelPrice,
 } from './inference-pricing';
 
 describe('inferenceCostUsd', () => {
@@ -14,22 +16,36 @@ describe('inferenceCostUsd', () => {
     ).toBeCloseTo(0.14 + 0.28, 6);
   });
 
-  it('cobra el precio conservador por defecto a un modelo sin tarifa', () => {
-    const cost = inferenceCostUsd({
-      model: 'modelo-sin-tarifa',
-      inputTokens: 1_000_000,
-      outputTokens: 1_000_000,
-    });
-
-    expect(cost).toBeCloseTo(
-      DEFAULT_MODEL_PRICE_USD_PER_MILLION_TOKENS.input +
-        DEFAULT_MODEL_PRICE_USD_PER_MILLION_TOKENS.output,
-      6,
-    );
-    expect(cost).toBeGreaterThan(0);
+  it('deja el costo vacío cuando el modelo no tiene tarifa publicada', () => {
+    expect(
+      inferenceCostUsd({
+        model: 'modelo-sin-tarifa',
+        inputTokens: 1_000_000,
+        outputTokens: 1_000_000,
+      }),
+    ).toBeNull();
   });
 
   it('no inventa consumo cuando el proveedor no devuelve tokens', () => {
-    expect(inferenceCostUsd({ model: 'modelo-sin-tarifa' })).toBe(0);
+    expect(inferenceCostUsd({ model: 'deepseek/deepseek-v4-flash' })).toBe(0);
+  });
+
+  it('publica el precio de cada modelo configurado por defecto', () => {
+    expect(modelPriceUsdPerMillionTokens('qwen/qwen3.8-27b')).toEqual({
+      input: 0.2,
+      output: 0.6,
+    });
+    expect(modelPriceUsdPerMillionTokens('modelo-sin-tarifa')).toBeNull();
+  });
+
+  it('usa el precio más alto de la tabla como techo de la reserva', () => {
+    expect(highestKnownModelPriceUsd()).toEqual({ input: 0.2, output: 0.6 });
+  });
+
+  it('avisa una sola vez por modelo sin tarifa', () => {
+    // Modelos propios para no depender del orden de otras pruebas.
+    expect(shouldWarnUnknownModelPrice('proveedor/primero')).toBe(true);
+    expect(shouldWarnUnknownModelPrice('proveedor/primero')).toBe(false);
+    expect(shouldWarnUnknownModelPrice('proveedor/segundo')).toBe(true);
   });
 });

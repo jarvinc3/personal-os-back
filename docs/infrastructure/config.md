@@ -10,6 +10,7 @@ Fuente: [`packages/config/src/env.schema.ts`](../../packages/config/src/env.sche
 | `SUPABASE_URL`                                                                            | URL                                                                                                  |
 | `SUPABASE_SERVICE_ROLE_KEY`                                                               | Requerida                                                                                            |
 | `GROQ_API_KEY` / `OPENROUTER_API_KEY`                                                     | Al menos una, salvo `NODE_ENV=test`                                                                  |
+| `AI_MODEL_GROQ_*` / `AI_MODEL_OPENROUTER_*`                                               | Modelo de cada tarea, `proveedor/modelo`; un valor vacío usa el default documentado abajo            |
 | `MAX_EMAIL_LLM_EXTRACTS` / `AI_DAILY_INSIGHT_QUOTA`                                       | Enteros > 0; defaults 25 y 20 respectivamente                                                        |
 | `AI_VIEW_SUGGESTION_DAILY_MODEL_BUDGET` / `AI_VIEW_SUGGESTION_TTL_MINUTES`                | Enteros > 0; defaults 100 generaciones por día y 30 minutos de caché                                 |
 | `AI_EMAIL_DAILY_TOKEN_BUDGET` / `AI_EMAIL_INITIAL_BUDGET`                                 | Enteros > 0; defaults 320 000 tokens por día y 500 clasificaciones iniciales                         |
@@ -46,6 +47,25 @@ Fuente: [`packages/config/src/env.schema.ts`](../../packages/config/src/env.sche
 | `RESEND_API_KEY` / `MAIL_FROM`                                                            | Condicionales                                                                                        |
 
 **Auth:** JWT vía JWKS. No usar `SUPABASE_JWT_SECRET`.
+
+**Modelo por tarea:** el round robin elige el proveedor; la tarea elige el modelo dentro de él. Cada variable es `proveedor/modelo`, se valida al arrancar y un valor vacío usa el default. Todas arrancan con el par de siempre, así que el comportamiento no cambia sin configurar nada.
+
+| Variable                                   | Tarea                                                                            | Default                      |
+| ------------------------------------------ | -------------------------------------------------------------------------------- | ---------------------------- |
+| `AI_MODEL_GROQ_CHAT`                       | Chat del agente (`AI_CHAT`)                                                      | `qwen/qwen3.8-27b`           |
+| `AI_MODEL_OPENROUTER_CHAT`                 | Chat del agente (`AI_CHAT`)                                                      | `deepseek/deepseek-v4-flash` |
+| `AI_MODEL_GROQ_CHAT_SUMMARY`               | Resumen de conversación (`AI_CHAT_SUMMARY`)                                      | `qwen/qwen3.8-27b`           |
+| `AI_MODEL_OPENROUTER_CHAT_SUMMARY`         | Resumen de conversación (`AI_CHAT_SUMMARY`)                                      | `deepseek/deepseek-v4-flash` |
+| `AI_MODEL_GROQ_VIEW_SUGGESTIONS`           | Sugerencias de vista (`VIEW_SUGGESTIONS`)                                        | `qwen/qwen3.8-27b`           |
+| `AI_MODEL_OPENROUTER_VIEW_SUGGESTIONS`     | Sugerencias de vista (`VIEW_SUGGESTIONS`)                                        | `deepseek/deepseek-v4-flash` |
+| `AI_MODEL_GROQ_PROACTIVE_SUGGESTION`       | Propuestas proactivas (`PROACTIVE_SUGGESTION`)                                   | `qwen/qwen3.8-27b`           |
+| `AI_MODEL_OPENROUTER_PROACTIVE_SUGGESTION` | Propuestas proactivas (`PROACTIVE_SUGGESTION`)                                   | `deepseek/deepseek-v4-flash` |
+| `AI_MODEL_GROQ_EMAIL_CLASSIFICATION`       | Clasificación y extracción de correos (`EMAIL_CLASSIFICATION`)                   | `qwen/qwen3.8-27b`           |
+| `AI_MODEL_OPENROUTER_EMAIL_CLASSIFICATION` | Clasificación y extracción de correos (`EMAIL_CLASSIFICATION`)                   | `deepseek/deepseek-v4-flash` |
+| `AI_MODEL_GROQ_DEFAULT`                    | Tareas sin modelo propio (`finance.quick-entry`, `finance.statement-extraction`) | `qwen/qwen3.8-27b`           |
+| `AI_MODEL_OPENROUTER_DEFAULT`              | Tareas sin modelo propio                                                         | `deepseek/deepseek-v4-flash` |
+
+Un modelo sin tarifa publicada en `packages/intelligence/src/inference/inference-pricing.ts` deja `ai_inferences.cost_usd` vacío y avisa en el log una vez por modelo: no se inventa un costo. Para cobrarlo, agrega su fila con el precio del proveedor.
 
 **Correo al modelo:** el techo del extracto lo pone `packages/intelligence/src/email/email-model-input.ts` (2 500, 300 y 254 caracteres) y estas variables solo pueden pedir menos. Inventario por tarea: [datos-enviados-al-modelo.md](../modules/intelligence/datos-enviados-al-modelo.md).
 

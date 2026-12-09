@@ -25,11 +25,20 @@ import {
 
 type ChatStreamOptions = {
   messages: ChatMessage[];
+  /** Tarea de IA: decide el modelo dentro del proveedor elegido. */
+  task?: string;
   tools?: AiToolDefinition[];
   preferredProvider?: string | null;
   signal?: AbortSignal;
   onContent: (chunk: string) => void;
   onReset?: () => void;
+};
+
+type ChatCompleteOptions = {
+  messages: ChatMessage[];
+  task?: string;
+  tools?: AiToolDefinition[];
+  preferredProvider?: string | null;
 };
 
 @Injectable()
@@ -55,22 +64,27 @@ export class AiService implements OnModuleInit {
     }
 
     this.logger.log(
-      `AI pool ready (${this.providers.length}): ${this.providers.map((p) => `${p.name} (${p.model})`).join(', ')}`,
+      `AI pool ready (${this.providers.length}): ${this.providers.map((p) => p.name).join(', ')}`,
     );
   }
 
   async complete(
     messages: readonly InferenceMessage[],
   ): Promise<InferenceCompletion> {
-    const { content, provider, model } = await this.chatComplete([...messages]);
+    const { content, provider, model } = await this.chatComplete({
+      messages: [...messages],
+    });
     return { content, provider, model };
   }
 
-  async chatComplete(
-    messages: ChatMessage[],
-    preferredProvider?: string | null,
-    tools?: AiToolDefinition[],
-  ): Promise<ChatCompletionResult & { provider: string; model: string }> {
+  async chatComplete({
+    messages,
+    task,
+    preferredProvider,
+    tools,
+  }: ChatCompleteOptions): Promise<
+    ChatCompletionResult & { provider: string; model: string }
+  > {
     if (this.providers.length === 0) {
       throw new ServiceUnavailableException(
         'No hay proveedores de IA disponibles',
@@ -91,11 +105,15 @@ export class AiService implements OnModuleInit {
       attempts += 1;
       try {
         this.logger.debug(`Trying AI provider (complete): ${provider.name}`);
-        const result = await provider.chatComplete(messages, tools);
+        const completion = await provider.chatComplete({
+          messages,
+          tools,
+          task,
+        });
         return {
-          ...result,
+          ...completion,
           provider: provider.name,
-          model: provider.model,
+          model: provider.modelForTask(task),
         };
       } catch (error) {
         lastError = error;
@@ -103,6 +121,7 @@ export class AiService implements OnModuleInit {
         this.logProviderFailure({
           error,
           provider,
+          model: provider.modelForTask(task),
           retryable,
           fallback: retryable && attempts < capableProviderCount,
         });
@@ -121,6 +140,7 @@ export class AiService implements OnModuleInit {
    */
   async chatStream({
     messages,
+    task,
     tools,
     preferredProvider,
     signal,
@@ -142,6 +162,7 @@ export class AiService implements OnModuleInit {
     if (capableProviders.length === 0) {
       return this.streamViaComplete({
         messages,
+        task,
         tools,
         preferredProvider,
         onContent,
@@ -158,6 +179,7 @@ export class AiService implements OnModuleInit {
         const completion = await provider.chatStream!({
           messages,
           tools,
+          task,
           signal,
           onContent: (chunk) => {
             emitted = true;
@@ -167,7 +189,7 @@ export class AiService implements OnModuleInit {
         return {
           ...completion,
           provider: provider.name,
-          model: provider.model,
+          model: provider.modelForTask(task),
         };
       } catch (error) {
         if (signal?.aborted) {
@@ -181,6 +203,7 @@ export class AiService implements OnModuleInit {
         this.logProviderFailure({
           error,
           provider,
+          model: provider.modelForTask(task),
           retryable,
           fallback: retryable && attempts < capableProviders.length,
         });
@@ -195,18 +218,20 @@ export class AiService implements OnModuleInit {
 
   private async streamViaComplete({
     messages,
+    task,
     tools,
     preferredProvider,
     onContent,
   }: Pick<
     ChatStreamOptions,
-    'messages' | 'tools' | 'preferredProvider' | 'onContent'
+    'messages' | 'task' | 'tools' | 'preferredProvider' | 'onContent'
   >): Promise<ChatCompletionResult & { provider: string; model: string }> {
-    const completion = await this.chatComplete(
-      [...messages],
+    const completion = await this.chatComplete({
+      messages: [...messages],
+      task,
       preferredProvider,
       tools,
-    );
+    });
     if (completion.content) {
       onContent(completion.content);
     }
@@ -216,18 +241,20 @@ export class AiService implements OnModuleInit {
   private logProviderFailure({
     error,
     provider,
+    model,
     retryable,
     fallback,
   }: {
     error: unknown;
     provider: AIProviderClient;
+    model: string;
     retryable: boolean;
     fallback: boolean;
   }): void {
     const failure = buildProviderFailureLogDetails({
       error,
       provider: provider.name,
-      model: provider.model,
+      model,
       retryable,
       fallback,
     });

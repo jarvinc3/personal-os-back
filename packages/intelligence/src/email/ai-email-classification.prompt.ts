@@ -1,4 +1,6 @@
-export const CLASSIFICATION_TASK = 'EMAIL_CLASSIFICATION';
+import { AI_TASK } from '../inference/ai-tasks';
+
+export const CLASSIFICATION_TASK = AI_TASK.EMAIL_CLASSIFICATION;
 /** Groq es el proveedor principal del piloto y OpenRouter el respaldo (#402). */
 export const CLASSIFICATION_PREFERRED_PROVIDER = 'Groq';
 export const CLASSIFICATION_SYSTEM_PROMPT = [

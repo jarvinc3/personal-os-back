@@ -1,8 +1,9 @@
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
 import {
-  DEFAULT_MODEL_PRICE_USD_PER_MILLION_TOKENS,
-  MODEL_PRICES_USD_PER_MILLION_TOKENS,
+  highestKnownModelPriceUsd,
+  modelPriceUsdPerMillionTokens,
+  type ModelPriceUsdPerMillionTokens,
 } from '../inference/inference-pricing';
 import { matchesSenderFilter } from './gmail-import-scope';
 
@@ -22,6 +23,10 @@ export type EmailClassificationLimits = {
   maxSubjectChars: number;
   maxSenderChars: number;
   bankSenderDomains: readonly string[];
+  /** Techo de precio de entrada de los modelos configurados para clasificar. */
+  maxInputPriceUsdPerMillionTokens: number;
+  /** Techo de precio de salida de los modelos configurados para clasificar. */
+  maxOutputPriceUsdPerMillionTokens: number;
 };
 
 export function readEmailClassificationLimits(
@@ -46,6 +51,39 @@ export function readEmailClassificationLimits(
     bankSenderDomains: config.get('AI_EMAIL_BANK_SENDER_DOMAINS', {
       infer: true,
     }),
+    ...classificationPriceCeiling([
+      config.get('AI_MODEL_GROQ_EMAIL_CLASSIFICATION', { infer: true }),
+      config.get('AI_MODEL_OPENROUTER_EMAIL_CLASSIFICATION', { infer: true }),
+    ]),
+  };
+}
+
+/**
+ * Techo de precio de la reserva: el más caro de los modelos configurados para
+ * clasificar, porque el round robin puede elegir cualquiera de los dos. Si un
+ * modelo configurado no tiene tarifa publicada, se reserva con el precio más
+ * alto de la tabla para no quedarse corta; el costo registrado sigue vacío.
+ */
+function classificationPriceCeiling(models: readonly string[]): {
+  maxInputPriceUsdPerMillionTokens: number;
+  maxOutputPriceUsdPerMillionTokens: number;
+} {
+  const ceiling: ModelPriceUsdPerMillionTokens = { input: 0, output: 0 };
+  for (const model of models) {
+    const price = modelPriceUsdPerMillionTokens(model);
+    if (!price) {
+      const highest = highestKnownModelPriceUsd();
+      return {
+        maxInputPriceUsdPerMillionTokens: highest.input,
+        maxOutputPriceUsdPerMillionTokens: highest.output,
+      };
+    }
+    ceiling.input = Math.max(ceiling.input, price.input);
+    ceiling.output = Math.max(ceiling.output, price.output);
+  }
+  return {
+    maxInputPriceUsdPerMillionTokens: ceiling.input,
+    maxOutputPriceUsdPerMillionTokens: ceiling.output,
   };
 }
 
@@ -76,26 +114,13 @@ const MAX_BYTES_PER_CHAR = 4;
  */
 const CHARS_PER_TOKEN = 3;
 
-const TOP_INPUT_PRICE_USD_PER_MILLION_TOKENS = Math.max(
-  DEFAULT_MODEL_PRICE_USD_PER_MILLION_TOKENS.input,
-  ...Object.values(MODEL_PRICES_USD_PER_MILLION_TOKENS).map(
-    (price) => price.input,
-  ),
-);
-const TOP_OUTPUT_PRICE_USD_PER_MILLION_TOKENS = Math.max(
-  DEFAULT_MODEL_PRICE_USD_PER_MILLION_TOKENS.output,
-  ...Object.values(MODEL_PRICES_USD_PER_MILLION_TOKENS).map(
-    (price) => price.output,
-  ),
-);
-
 /**
  * Costo máximo que se reserva antes de cada clasificación con modelo. Se
  * calcula desde los topes configurados, que el código aplica al recortar:
  * contenido, asunto y remitente, más el sobre del prompt, en el peor caso
  * UTF-8, con los cuatro intentos posibles y la salida que limitan los
- * proveedores, al precio más alto de la tabla. La reserva cubre el costo real;
- * al terminar se ajusta hacia abajo.
+ * proveedores, al precio más alto de los modelos configurados para clasificar.
+ * La reserva cubre el costo real; al terminar se ajusta hacia abajo.
  */
 export function maxClassificationCostUsd(
   limits: EmailClassificationLimits,
@@ -109,9 +134,9 @@ export function maxClassificationCostUsd(
     (MAX_PROVIDER_ATTEMPTS *
       (promptChars *
         MAX_BYTES_PER_CHAR *
-        TOP_INPUT_PRICE_USD_PER_MILLION_TOKENS +
+        limits.maxInputPriceUsdPerMillionTokens +
         MAX_OUTPUT_TOKENS_PER_ATTEMPT *
-          TOP_OUTPUT_PRICE_USD_PER_MILLION_TOKENS)) /
+          limits.maxOutputPriceUsdPerMillionTokens)) /
     1_000_000;
   return Math.ceil(worstCaseUsd / 0.01) * 0.01;
 }

@@ -1,7 +1,4 @@
-import {
-  DEFAULT_MODEL_PRICE_USD_PER_MILLION_TOKENS,
-  MODEL_PRICES_USD_PER_MILLION_TOKENS,
-} from '../../inference/inference-pricing';
+import { highestKnownModelPriceUsd } from '../../inference/inference-pricing';
 
 /** Ritmo y cupo propios de sugerencias, separados del piloto de correo de #402. */
 export const VIEW_SUGGESTIONS_PER_MINUTE = 20;
@@ -22,32 +19,23 @@ const MAX_BYTES_PER_CHAR = 4;
 /** Las acciones propuestas viajan como JSON; si no caben, el prompt va sin ellas. */
 export const MAX_ACTIONS_PROMPT_CHARS = 4_000;
 
-const TOP_INPUT_PRICE_USD_PER_MILLION_TOKENS = Math.max(
-  DEFAULT_MODEL_PRICE_USD_PER_MILLION_TOKENS.input,
-  ...Object.values(MODEL_PRICES_USD_PER_MILLION_TOKENS).map(
-    (price) => price.input,
-  ),
-);
-const TOP_OUTPUT_PRICE_USD_PER_MILLION_TOKENS = Math.max(
-  DEFAULT_MODEL_PRICE_USD_PER_MILLION_TOKENS.output,
-  ...Object.values(MODEL_PRICES_USD_PER_MILLION_TOKENS).map(
-    (price) => price.output,
-  ),
-);
+const TOP_PRICE_USD_PER_MILLION_TOKENS = highestKnownModelPriceUsd();
 
 /**
  * Reserva conservadora por generación: entrada en el peor caso UTF-8, los
  * cuatro intentos del gateway y la salida que limitan los proveedores, al
- * precio más alto de la tabla. Al terminar se ajusta al costo real medido.
+ * precio más alto conocido. Es un techo, no una tarifa: si el modelo
+ * configurado no tiene precio, el costo se registra vacío y se avisa. Al
+ * terminar se ajusta al costo real medido.
  */
 export const MAX_VIEW_SUGGESTION_COST_USD =
   Math.ceil(
     (MAX_PROVIDER_ATTEMPTS *
       ((MAX_ROUTE_CHARS + MAX_VIEW_CHARS + MAX_PROMPT_OVERHEAD_CHARS) *
         MAX_BYTES_PER_CHAR *
-        TOP_INPUT_PRICE_USD_PER_MILLION_TOKENS +
+        TOP_PRICE_USD_PER_MILLION_TOKENS.input +
         MAX_OUTPUT_TOKENS_PER_ATTEMPT *
-          TOP_OUTPUT_PRICE_USD_PER_MILLION_TOKENS)) /
+          TOP_PRICE_USD_PER_MILLION_TOKENS.output)) /
       1_000_000 /
       0.01,
   ) * 0.01;

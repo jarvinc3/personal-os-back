@@ -125,6 +125,33 @@ describe('AiChatInferenceService', () => {
     expect(dailyCostCharges(prisma)).toHaveLength(0);
   });
 
+  it('deja el costo vacío y avisa cuando el modelo no tiene tarifa', async () => {
+    const { service, prisma } = setup();
+    const warn = jest.spyOn(service['logger'], 'warn');
+
+    await service.recordSuccess({
+      context: { ...context, callKey: 'tarifa-desconocida' },
+      provider: 'Groq',
+      model: 'proveedor/sin-tarifa-de-chat',
+      usage: { inputTokens: 1_000, outputTokens: 1_000 },
+      latencyMs: 120,
+    });
+
+    const row = createdInference(prisma);
+    expect(row).toMatchObject({
+      model: 'proveedor/sin-tarifa-de-chat',
+      inputTokens: 1_000,
+      outputTokens: 1_000,
+      costUsd: undefined,
+    });
+    expect(dailyCostCharges(prisma)).toHaveLength(0);
+    expect(
+      warn.mock.calls.some(([line]) =>
+        String(line).includes('proveedor/sin-tarifa-de-chat'),
+      ),
+    ).toBe(true);
+  });
+
   it('registra un fallo del proveedor sin costo', async () => {
     const { service, prisma } = setup();
 

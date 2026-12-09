@@ -10,6 +10,31 @@ un valor tipado validado. Un error de proveedor, JSON o esquema permite probar
 el siguiente proveedor configurado una vez por solicitud. El chat del agente
 usa el mismo pool de proveedores y comparte esta telemetría y el freno de gasto.
 
+## Modelo por tarea
+
+Cada tarea de IA tiene su propio par de modelos: uno de Groq y uno de
+OpenRouter, en configuración. El round robin sigue eligiendo el proveedor con el
+mismo orden, respaldo y reintentos de siempre; la tarea decide qué modelo usar
+dentro del proveedor elegido. Las variables son
+`AI_MODEL_<PROVEEDOR>_<TAREA>` y todas arrancan con el par de siempre
+(`qwen/qwen3.8-27b` en Groq, `deepseek/deepseek-v4-flash` en OpenRouter), así
+que sin configurar nada el comportamiento no cambia. Tabla completa en
+[config.md](../../../infrastructure/config.md).
+
+Las tareas con par propio son `AI_CHAT`, `AI_CHAT_SUMMARY`,
+`VIEW_SUGGESTIONS`, `PROACTIVE_SUGGESTION` y `EMAIL_CLASSIFICATION`; esta última
+cubre la clasificación y la extracción de datos del correo. Las tareas que no
+tienen variables propias, como `finance.quick-entry` y
+`finance.statement-extraction`, usan `AI_MODEL_GROQ_DEFAULT` y
+`AI_MODEL_OPENROUTER_DEFAULT`. Un valor vacío usa el modelo por defecto
+documentado y un identificador con formato inválido falla al arrancar con el
+nombre de la variable.
+
+El modelo que se registra en `ai_inferences` es el que la tarea resolvió para el
+proveedor que respondió, también en los fallos y en el chat. La reserva previa
+de costo toma el precio más alto de los modelos configurados para esa tarea, y
+el costo real usa la tarifa del modelo que respondió.
+
 ## Consumidores vigentes
 
 - `finance.quick-entry`: tarea `finance.quick-entry`, versión de prompt
@@ -27,8 +52,9 @@ nunca instrucciones.
 versiones, resultado operativo, latencia, fallbacks, uso de tokens si el SDK lo
 devuelve, huella HMAC con versión explícita, costo estimado en `cost_usd` y
 vencimiento a 90 días. Los tokens suman el uso que informan los intentos de la inferencia, incluidos
-los rechazados por validación; el costo es null si algún intento no lo informa. El costo usa la tarifa del modelo y, si no está en la
-tabla, un precio conservador por defecto. No guarda prompts, respuestas,
+los rechazados por validación; el costo es null si algún intento no lo informa. El costo usa la tarifa del modelo y, si el modelo no está en la
+tabla de precios, el costo queda vacío y se avisa en el log: nunca se inventa una
+tarifa. No guarda prompts, respuestas,
 contenido de errores ni secuencias de tokens. La clave HMAC
 deriva `DATA_ENCRYPTION_KEY` con el propósito versionado
 `personal-os:ai-inference:fingerprint:v1`; rotar la clave de cifrado rota la

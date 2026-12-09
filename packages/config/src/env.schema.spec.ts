@@ -411,3 +411,61 @@ describe('envSchema CORS_ORIGIN_PATTERNS', () => {
     ).toThrow(/CORS_ORIGIN_PATTERNS is not allowed in production/);
   });
 });
+
+describe('envSchema AI models per task', () => {
+  it('starts every task with the same pair as before', () => {
+    const parsed = parseEnv(validBaseEnv);
+
+    expect(parsed.AI_MODEL_GROQ_CHAT).toBe('qwen/qwen3.8-27b');
+    expect(parsed.AI_MODEL_OPENROUTER_CHAT).toBe('deepseek/deepseek-v4-flash');
+    expect(parsed.AI_MODEL_GROQ_CHAT_SUMMARY).toBe('qwen/qwen3.8-27b');
+    expect(parsed.AI_MODEL_OPENROUTER_VIEW_SUGGESTIONS).toBe(
+      'deepseek/deepseek-v4-flash',
+    );
+    expect(parsed.AI_MODEL_GROQ_PROACTIVE_SUGGESTION).toBe('qwen/qwen3.8-27b');
+    expect(parsed.AI_MODEL_OPENROUTER_EMAIL_CLASSIFICATION).toBe(
+      'deepseek/deepseek-v4-flash',
+    );
+    expect(parsed.AI_MODEL_GROQ_DEFAULT).toBe('qwen/qwen3.8-27b');
+    expect(parsed.AI_MODEL_OPENROUTER_DEFAULT).toBe(
+      'deepseek/deepseek-v4-flash',
+    );
+  });
+
+  it('keeps each task model independent from the rest', () => {
+    const parsed = parseEnv({
+      ...validBaseEnv,
+      AI_MODEL_GROQ_CHAT: 'meta-llama/llama-4-scout-17b-16e-instruct',
+    });
+
+    expect(parsed.AI_MODEL_GROQ_CHAT).toBe(
+      'meta-llama/llama-4-scout-17b-16e-instruct',
+    );
+    expect(parsed.AI_MODEL_GROQ_VIEW_SUGGESTIONS).toBe('qwen/qwen3.8-27b');
+    expect(parsed.AI_MODEL_OPENROUTER_CHAT).toBe('deepseek/deepseek-v4-flash');
+  });
+
+  it('treats a blank value as the documented default', () => {
+    const parsed = parseEnv({ ...validBaseEnv, AI_MODEL_OPENROUTER_CHAT: ' ' });
+
+    expect(parsed.AI_MODEL_OPENROUTER_CHAT).toBe('deepseek/deepseek-v4-flash');
+  });
+
+  it('rejects a model id without a provider or with spaces', () => {
+    expect(() =>
+      parseEnv({ ...validBaseEnv, AI_MODEL_GROQ_CHAT: 'qwen3.8-27b' }),
+    ).toThrow(/AI_MODEL_GROQ_CHAT must look like provider\/model/);
+    expect(() =>
+      parseEnv({ ...validBaseEnv, AI_MODEL_GROQ_CHAT: 'qwen 3/27b' }),
+    ).toThrow(/AI_MODEL_GROQ_CHAT must look like provider\/model/);
+  });
+
+  it('trims the configured value', () => {
+    const parsed = parseEnv({
+      ...validBaseEnv,
+      AI_MODEL_OPENROUTER_CHAT: '  deepseek/deepseek-v4-flash  ',
+    });
+
+    expect(parsed.AI_MODEL_OPENROUTER_CHAT).toBe('deepseek/deepseek-v4-flash');
+  });
+});

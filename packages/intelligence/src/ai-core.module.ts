@@ -15,6 +15,7 @@ import { AiInferenceDataService } from './inference/infrastructure/ai-inference-
 import { AiInferenceRetentionScheduler } from './inference/infrastructure/ai-inference-retention.scheduler';
 import { AiProviderRateLimiter } from './inference/infrastructure/ai-provider-rate-limiter';
 import { createAiProviderPool } from './inference/ai-provider-pool';
+import { configAiTaskModels } from './inference/ai-models';
 import { AI_PROVIDER } from './shared/ai-provider.token';
 import { AiRolesController } from './roles/ai-roles.controller';
 import { AiRolesService } from './roles/ai-roles.service';
@@ -166,6 +167,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
         createAiProviderPool({
           groqApiKey: config.get('GROQ_API_KEY', { infer: true }),
           openRouterApiKey: config.get('OPENROUTER_API_KEY', { infer: true }),
+          models: configAiTaskModels(config),
         }),
       inject: [ConfigService],
     },

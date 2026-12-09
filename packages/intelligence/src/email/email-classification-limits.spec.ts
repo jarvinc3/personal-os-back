@@ -19,6 +19,9 @@ const limits: EmailClassificationLimits = {
   maxSubjectChars: 1_000,
   maxSenderChars: 320,
   bankSenderDomains: ['bhd.com.do', 'popular.com.do'],
+  // El más caro de los modelos por defecto: Groq `qwen/qwen3.8-27b`.
+  maxInputPriceUsdPerMillionTokens: 0.2,
+  maxOutputPriceUsdPerMillionTokens: 0.6,
 };
 
 describe('Email classification limits', () => {
@@ -42,6 +45,17 @@ describe('Email classification limits', () => {
   it('la reserva de costo crece con los topes configurados', () => {
     expect(
       maxClassificationCostUsd({ ...limits, maxContentChars: 48_000 }),
+    ).toBeGreaterThan(maxClassificationCostUsd(limits));
+  });
+
+  it('reserva el techo de precio de los modelos configurados para clasificar', () => {
+    // Con un modelo configurado más caro que la tabla, la reserva lo refleja.
+    expect(
+      maxClassificationCostUsd({
+        ...limits,
+        maxInputPriceUsdPerMillionTokens: 1,
+        maxOutputPriceUsdPerMillionTokens: 2,
+      }),
     ).toBeGreaterThan(maxClassificationCostUsd(limits));
   });
 

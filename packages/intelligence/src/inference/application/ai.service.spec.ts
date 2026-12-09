@@ -18,7 +18,7 @@ function createProvider(
 ): AIProviderClient {
   return {
     name,
-    model: `${name}-model`,
+    modelForTask: () => `${name}-model`,
     ...extras,
   };
 }
@@ -71,9 +71,9 @@ describe('AiService', () => {
     it('rejects when there is no provider available', async () => {
       const service = new AiService([]);
 
-      await expect(service.chatComplete(MESSAGES)).rejects.toBeInstanceOf(
-        ServiceUnavailableException,
-      );
+      await expect(
+        service.chatComplete({ messages: MESSAGES }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
 
     it('skips providers without chatComplete support', async () => {
@@ -84,7 +84,9 @@ describe('AiService', () => {
         }),
       ]);
 
-      await expect(service.chatComplete(MESSAGES)).resolves.toEqual({
+      await expect(
+        service.chatComplete({ messages: MESSAGES }),
+      ).resolves.toEqual({
         content: 'hecho',
         toolCalls: [],
         provider: 'fallback',
@@ -102,13 +104,19 @@ describe('AiService', () => {
         }),
       ]);
 
-      await expect(service.chatComplete(MESSAGES)).resolves.toMatchObject({
+      await expect(
+        service.chatComplete({ messages: MESSAGES }),
+      ).resolves.toMatchObject({
         provider: 'groq',
       });
-      await expect(service.chatComplete(MESSAGES)).resolves.toMatchObject({
+      await expect(
+        service.chatComplete({ messages: MESSAGES }),
+      ).resolves.toMatchObject({
         provider: 'fallback',
       });
-      await expect(service.chatComplete(MESSAGES)).resolves.toMatchObject({
+      await expect(
+        service.chatComplete({ messages: MESSAGES }),
+      ).resolves.toMatchObject({
         provider: 'groq',
       });
     });
@@ -124,8 +132,30 @@ describe('AiService', () => {
       ]);
 
       await expect(
-        service.chatComplete(MESSAGES, 'Fallback'),
+        service.chatComplete({
+          messages: MESSAGES,
+          preferredProvider: 'Fallback',
+        }),
       ).resolves.toMatchObject({ provider: 'fallback' });
+    });
+
+    it('passes the task to the provider and reports the model it uses', async () => {
+      const chatComplete = jest.fn().mockResolvedValue(completion('hecho'));
+      const service = new AiService([
+        createProvider('groq', {
+          chatComplete,
+          modelForTask: (task?: string) => `modelo-de-${task ?? 'default'}`,
+        }),
+      ]);
+
+      await expect(
+        service.chatComplete({ messages: MESSAGES, task: 'VIEW_SUGGESTIONS' }),
+      ).resolves.toMatchObject({ model: 'modelo-de-VIEW_SUGGESTIONS' });
+      expect(chatComplete).toHaveBeenCalledWith({
+        messages: MESSAGES,
+        tools: undefined,
+        task: 'VIEW_SUGGESTIONS',
+      });
     });
 
     it('retries the next capable provider after a retryable failure', async () => {
@@ -138,7 +168,9 @@ describe('AiService', () => {
         }),
       ]);
 
-      await expect(service.chatComplete(MESSAGES)).resolves.toMatchObject({
+      await expect(
+        service.chatComplete({ messages: MESSAGES }),
+      ).resolves.toMatchObject({
         provider: 'fallback',
         content: 'segundo',
       });
@@ -152,13 +184,17 @@ describe('AiService', () => {
         }),
       ]);
 
-      await expect(service.chatComplete(MESSAGES)).rejects.toBe(failure);
+      await expect(service.chatComplete({ messages: MESSAGES })).rejects.toBe(
+        failure,
+      );
     });
 
     it('reports an unknown error when no provider can complete', async () => {
       const service = new AiService([createProvider('groq')]);
 
-      await expect(service.chatComplete(MESSAGES)).rejects.toThrow(
+      await expect(
+        service.chatComplete({ messages: MESSAGES }),
+      ).rejects.toThrow(
         'Todos los proveedores de IA fallaron. Último error: Unknown error',
       );
     });
@@ -173,7 +209,9 @@ describe('AiService', () => {
         }),
       ]);
 
-      await expect(service.chatComplete(MESSAGES)).resolves.toMatchObject({
+      await expect(
+        service.chatComplete({ messages: MESSAGES }),
+      ).resolves.toMatchObject({
         provider: 'fallback',
       });
     });
@@ -185,7 +223,9 @@ describe('AiService', () => {
         }),
       ]);
 
-      await expect(service.chatComplete(MESSAGES)).rejects.toThrow(
+      await expect(
+        service.chatComplete({ messages: MESSAGES }),
+      ).rejects.toThrow(
         'Todos los proveedores de IA fallaron. Último error: Unknown error',
       );
     });
@@ -206,9 +246,9 @@ describe('AiService', () => {
         }),
       ]);
 
-      await expect(service.chatComplete(MESSAGES)).rejects.toThrow(
-        'authorization=[redacted]',
-      );
+      await expect(
+        service.chatComplete({ messages: MESSAGES }),
+      ).rejects.toThrow('authorization=[redacted]');
       const logLine = warn.mock.calls
         .map(([line]) => (typeof line === 'string' ? line : ''))
         .find((line) => line.startsWith('AI provider failure '));

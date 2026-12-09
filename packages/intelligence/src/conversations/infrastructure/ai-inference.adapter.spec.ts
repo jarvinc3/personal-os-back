@@ -76,22 +76,27 @@ describe('AiInferenceAdapter', () => {
         },
       ],
     });
-    expect(inference.chatComplete).toHaveBeenCalledWith(messages, undefined, [
-      {
-        name: 'finance_monthly_summary',
-        description: 'Monthly spending',
-        parameters: { type: 'object' },
-        mutating: false,
-        targetModule: 'finance',
-      },
-      {
-        name: 'finance.update_budget',
-        description: 'Update budget',
-        parameters: { type: 'object' },
-        mutating: true,
-        targetModule: 'finance',
-      },
-    ]);
+    expect(inference.chatComplete).toHaveBeenCalledWith({
+      messages,
+      task: undefined,
+      preferredProvider: undefined,
+      tools: [
+        {
+          name: 'finance_monthly_summary',
+          description: 'Monthly spending',
+          parameters: { type: 'object' },
+          mutating: false,
+          targetModule: 'finance',
+        },
+        {
+          name: 'finance.update_budget',
+          description: 'Update budget',
+          parameters: { type: 'object' },
+          mutating: true,
+          targetModule: 'finance',
+        },
+      ],
+    });
     expect(chatInference.assertCanSpend).toHaveBeenCalled();
   });
 
@@ -112,6 +117,9 @@ describe('AiInferenceAdapter', () => {
       inference: turnContext,
     });
 
+    expect(inference.chatComplete).toHaveBeenCalledWith(
+      expect.objectContaining({ task: 'AI_CHAT' }),
+    );
     expect(chatInference.recordSuccess).toHaveBeenCalledWith({
       context: turnContext,
       provider: 'Groq',

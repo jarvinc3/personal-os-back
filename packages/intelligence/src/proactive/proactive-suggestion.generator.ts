@@ -7,6 +7,7 @@ import {
   type JsonObject,
 } from '@personal-os/contracts';
 import { AiInferenceGateway } from '../inference/application/ai-inference.gateway';
+import { AI_TASK } from '../inference/ai-tasks';
 import { inferenceCostUsd } from '../inference/inference-pricing';
 import { isEmailDerivedSignalType } from '../actions/application/ai-action-source';
 import {
@@ -23,7 +24,8 @@ export type GeneratedProactiveSuggestion = {
   title: string;
   body: string;
   action?: GeneratedProactiveAction;
-  costUsd: number;
+  /** Costo de la inferencia; null si el modelo no tiene tarifa conocida. */
+  costUsd: number | null;
 };
 
 export type ProactiveReasoningInput = {
@@ -33,7 +35,7 @@ export type ProactiveReasoningInput = {
   reviewReason: string;
 };
 
-const TASK = 'PROACTIVE_SUGGESTION';
+const TASK = AI_TASK.PROACTIVE_SUGGESTION;
 const PROMPT_VERSION = 'proactive-v1';
 const SCHEMA_VERSION = '1';
 const MAX_TITLE_CHARS = 80;
