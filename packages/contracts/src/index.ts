@@ -1,5 +1,6 @@
 // Barrel público de @personal-os/contracts: un archivo por tema.
 // No Nest, Prisma, Zod, SDK or domain imports.
+export * from './ai-action-definition';
 export * from './ai-capabilities';
 export * from './ai-conversation';
 export * from './domain-events';

@@ -1,4 +1,6 @@
 import {
+  AI_ACTION_CONFIRMATIONS,
+  AI_ACTION_REVERSIBILITIES,
   AiCapabilityError,
   type AiCapabilityDefinition,
   type AiCapabilityDescriptor,
@@ -58,6 +60,7 @@ export function isCapabilityDefinition(
     hasValidIdentity(candidate, moduleSlug) &&
     hasValidSchemas(candidate) &&
     hasValidEffect(candidate) &&
+    hasValidActionMetadata(candidate) &&
     hasValidValidators(candidate)
   );
 }
@@ -105,6 +108,42 @@ function hasValidValidators(
   );
 }
 
+/**
+ * Una acción declarada con `defineAiAction` lleva manejador y título, y toda
+ * escritura declara si es reversible y quién confirma. Una acción sin migrar
+ * conserva su forma anterior.
+ */
+function hasValidActionMetadata(
+  candidate: Partial<AiCapabilityDefinition>,
+): boolean {
+  if (candidate.handler === undefined) {
+    return true;
+  }
+  if (typeof candidate.title !== 'string' || candidate.title.trim() === '') {
+    return false;
+  }
+  if (candidate.effect !== 'WRITE') {
+    return (
+      candidate.reversibility === undefined &&
+      candidate.confirmation === undefined
+    );
+  }
+  if (
+    !AI_ACTION_REVERSIBILITIES.includes(
+      candidate.reversibility as (typeof AI_ACTION_REVERSIBILITIES)[number],
+    ) ||
+    !AI_ACTION_CONFIRMATIONS.includes(
+      candidate.confirmation as (typeof AI_ACTION_CONFIRMATIONS)[number],
+    )
+  ) {
+    return false;
+  }
+  return !(
+    candidate.reversibility === 'IRREVERSIBLE' &&
+    candidate.confirmation === 'USER_PREFERENCE'
+  );
+}
+
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Capability provider failed';
 }
@@ -116,12 +155,19 @@ export function toCapabilityDescriptor(
     id: definition.id,
     moduleSlug: definition.moduleSlug,
     version: definition.version,
+    ...(definition.title ? { title: definition.title } : {}),
     description: definition.description,
     inputSchema: cloneSchema(definition.inputSchema),
     outputSchema: cloneSchema(definition.outputSchema),
     effect: definition.effect,
     ...(definition.actionPolicy
       ? { actionPolicy: definition.actionPolicy }
+      : {}),
+    ...(definition.reversibility
+      ? { reversibility: definition.reversibility }
+      : {}),
+    ...(definition.confirmation
+      ? { confirmation: definition.confirmation }
       : {}),
   };
 }

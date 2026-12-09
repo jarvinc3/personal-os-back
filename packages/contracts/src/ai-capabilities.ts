@@ -12,14 +12,45 @@ export interface AiCapabilityDefinition {
   id: string;
   moduleSlug: string;
   version: number;
+  /** Título en español de la acción, para el historial y la web. */
+  title?: string;
   description: string;
   inputSchema: JsonObject;
   outputSchema: JsonObject;
   effect: 'READ' | 'WRITE';
   actionPolicy?: AiActionPolicy;
+  /** Solo en escrituras migradas: si el cambio se puede revertir. */
+  reversibility?: AiActionReversibility;
+  /** Solo en escrituras migradas: quién decide si se pide confirmación. */
+  confirmation?: AiActionConfirmation;
   validateInput(value: unknown): JsonObject;
   validateOutput(value: unknown): JsonValue;
+  /**
+   * Manejador de la acción declarada una sola vez. El registro lo usa cuando
+   * existe; sin él, la acción sigue ejecutándose por el `execute` del proveedor
+   * como antes de migrarla.
+   */
+  handler?: AiActionHandler;
 }
+
+/** Si una escritura aplicada puede volver al valor que tenía. */
+export const AI_ACTION_REVERSIBILITIES = [
+  'REVERSIBLE',
+  'IRREVERSIBLE',
+] as const;
+export type AiActionReversibility = (typeof AI_ACTION_REVERSIBILITIES)[number];
+
+/**
+ * Quién decide la confirmación de una escritura: la preferencia del usuario o
+ * la propia acción, que siempre la pide (irreversible o mueve saldo).
+ */
+export const AI_ACTION_CONFIRMATIONS = ['USER_PREFERENCE', 'ALWAYS'] as const;
+export type AiActionConfirmation = (typeof AI_ACTION_CONFIRMATIONS)[number];
+
+export type AiActionHandler = (
+  ctx: AiExecutionContext,
+  args: JsonObject,
+) => Promise<JsonValue>;
 export interface AiExecutionContext {
   // Set by the host from verified auth/signal ownership, never from tool args.
   userId: string;
@@ -51,7 +82,7 @@ export interface AiCapabilityProvider {
 
 export type AiCapabilityDescriptor = Omit<
   AiCapabilityDefinition,
-  'validateInput' | 'validateOutput'
+  'validateInput' | 'validateOutput' | 'handler'
 >;
 
 /**

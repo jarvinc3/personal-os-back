@@ -256,3 +256,100 @@ describe('AiCapabilityRegistry', () => {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('acciones declaradas una sola vez', () => {
+  function declaredWrite(
+    overrides: Partial<AiCapabilityDefinition> = {},
+  ): AiCapabilityDefinition {
+    return definition('finance', 'finance.change', {
+      effect: 'WRITE',
+      actionPolicy: 'CONFIRM_REQUIRED',
+      handler: jest.fn(),
+      ...overrides,
+    });
+  }
+
+  it('rechaza una escritura declarada sin reversibilidad ni confirmación', () => {
+    const { registry } = createRegistry();
+
+    expect(() =>
+      registry.register(
+        provider('finance', {
+          definitions: [declaredWrite({ title: 'Cambiar el tope' })],
+        }).instance,
+      ),
+    ).toThrow(/Invalid capability definition from finance/);
+  });
+
+  it('rechaza una acción declarada sin título en español', () => {
+    const { registry } = createRegistry();
+
+    expect(() =>
+      registry.register(
+        provider('finance', {
+          definitions: [
+            declaredWrite({
+              title: '   ',
+              reversibility: 'REVERSIBLE',
+              confirmation: 'USER_PREFERENCE',
+            }),
+          ],
+        }).instance,
+      ),
+    ).toThrow(/Invalid capability definition from finance/);
+  });
+
+  it('rechaza una acción irreversible que deja la confirmación al usuario', () => {
+    const { registry } = createRegistry();
+
+    expect(() =>
+      registry.register(
+        provider('finance', {
+          definitions: [
+            declaredWrite({
+              title: 'Borrar un presupuesto',
+              reversibility: 'IRREVERSIBLE',
+              confirmation: 'USER_PREFERENCE',
+            }),
+          ],
+        }).instance,
+      ),
+    ).toThrow(/Invalid capability definition from finance/);
+  });
+
+  it('ejecuta el manejador de la definición en vez del proveedor', async () => {
+    const { registry } = createRegistry(true);
+    const handler = jest.fn().mockResolvedValue({ result: 'declared' });
+    const { instance, execute } = provider('finance', {
+      definitions: [
+        definition('finance', 'finance.change', {
+          effect: 'WRITE',
+          actionPolicy: 'CONFIRM_REQUIRED',
+          title: 'Cambiar el tope',
+          reversibility: 'REVERSIBLE',
+          confirmation: 'USER_PREFERENCE',
+          handler,
+        }),
+      ],
+      output: { result: 'provider' },
+    });
+    registry.register(instance);
+
+    const writeContext: AiExecutionContext = {
+      ...context,
+      authorization: {
+        actionId: 'action-1',
+        capabilityId: 'finance.change',
+        argumentDigest: aiActionArgumentDigest({ query: 'value' }),
+        policyVersion: AI_ACTION_POLICY_VERSION,
+        decision: 'CONFIRM_REQUIRED',
+      },
+    };
+
+    await expect(
+      registry.execute(writeContext, 'finance.change', { query: 'value' }),
+    ).resolves.toEqual({ result: 'declared' });
+    expect(handler).toHaveBeenCalledWith(writeContext, { query: 'value' });
+    expect(execute).not.toHaveBeenCalled();
+  });
+});

@@ -20,6 +20,23 @@ Todas las rutas requieren JWT y consultan por `userId` autenticado. El listado d
 
 No hay capacidades de dominio `WRITE` registradas todavía; AI-10 aporta el límite común y las siguientes capacidades deberán proponer una política concreta. Sin política expresa, el comportamiento es fail-closed.
 
+## Definición única de una acción
+
+Una acción migrada se declara una sola vez con `defineAiAction` (`packages/contracts/src/ai-action-definition.ts`): el esquema zod del dominio genera el JSON que ve el modelo y, con el mismo `parse`, la validación de la entrada. No hay un segundo esquema escrito a mano.
+
+| Campo           | Regla                                                                              |
+| --------------- | ---------------------------------------------------------------------------------- |
+| `title`         | Título en español de la acción, obligatorio en una acción declarada.               |
+| `version`       | Entero desde 1; por defecto 1.                                                     |
+| `effect`        | `READ` o `WRITE`.                                                                  |
+| `reversibility` | Obligatorio en una escritura declarada: `REVERSIBLE` o `IRREVERSIBLE`.             |
+| `confirmation`  | Obligatorio en una escritura declarada: `USER_PREFERENCE` (reversible) o `ALWAYS`. |
+| `handler`       | Ejecuta la acción; el registry lo usa en lugar del `execute` del proveedor.        |
+
+El registry rechaza al arrancar una acción declarada sin título y una escritura sin reversibilidad o sin confirmación. También rechaza una acción `IRREVERSIBLE` que deje la confirmación a la preferencia del usuario: lo irreversible siempre confirma. Una acción sin `handler` conserva la forma anterior y sigue ejecutándose por `execute`, así que las capacidades sin migrar no cambian su contrato. El descriptor que se publica lleva `title`, `reversibility` y `confirmation`, y nunca el `handler`.
+
+Ambas rutas usan la misma definición: la llamada del agente valida la entrada contra el esquema y la confirmación por REST la vuelve a validar al ejecutar. Un mismo argumento inválido termina en `CAPABILITY_INVALID_ARGUMENTS` por las dos, y con el módulo apagado en `CAPABILITY_UNAVAILABLE`; la prueba de paridad vive en `apps/api/src/architecture/ai-action-parity.architecture.spec.ts`.
+
 ## Primera capacidad WRITE: `finance_budget_update_limit`
 
 Finance registra `finance_budget_update_limit` con `effect: WRITE` y `actionPolicy: CONFIRM_REQUIRED`. Cambia el tope (`amountLimit`) de un presupuesto propio para su periodo actual y nunca se aplica dentro del turno.

@@ -86,13 +86,13 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
       });
     }
 
-    let result: JsonValue;
+    let executedOutput: JsonValue;
     try {
-      result = await registered.provider.execute(
+      executedOutput = await this.runCapability({
+        registered,
         ctx,
-        capabilityId,
         validatedArgs,
-      );
+      });
     } catch (error) {
       if (error instanceof AiCapabilityError) {
         throw error;
@@ -105,7 +105,8 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
     }
 
     try {
-      const validatedOutput = registered.definition.validateOutput(result);
+      const validatedOutput =
+        registered.definition.validateOutput(executedOutput);
       if (!isJsonValue(validatedOutput)) {
         throw new Error('Output validator must return a JSON value');
       }
@@ -204,6 +205,29 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
       }
     }
     return null;
+  }
+
+  /**
+   * Ejecuta la acción por su manejador declarado o, si aún no se migró, por el
+   * `execute` del proveedor como antes.
+   */
+  private runCapability({
+    registered,
+    ctx,
+    validatedArgs,
+  }: {
+    registered: RegisteredCapability;
+    ctx: AiExecutionContext;
+    validatedArgs: JsonObject;
+  }): Promise<JsonValue> {
+    if (registered.definition.handler) {
+      return registered.definition.handler(ctx, validatedArgs);
+    }
+    return registered.provider.execute(
+      ctx,
+      registered.definition.id,
+      validatedArgs,
+    );
   }
 
   private assertProviderRegistrable(provider: AiCapabilityProvider): void {
