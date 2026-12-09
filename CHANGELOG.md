@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.114.0] - 2026-12-09
+
+### Agregado
+
+- Las memorias del agente publican `unused`: es `true` cuando llevan 6 meses o más sin usarse, contados en UTC desde `last_used_at` o, si nunca se usaron, desde `created_at`. La marca es informativa: la memoria sigue confirmada y disponible, usarla la quita y ninguna memoria se borra sola.
+- Un trabajo diario deja las acciones de más de 12 meses como resumen: conserva tipo, fecha, estado y resultado (`{ ok }` o `{ ok: false, error }`) y borra `payload`, `result.data`, `undo_payload`, `argument_digest`, `origin_reference` y `conversation_id`. La migración agrega `redacted_at` a `ai_actions`; el trabajo es idempotente y no toca acciones más nuevas.
+- Pruebas de retención contra PostgreSQL: el resumen no se repite, una acción de menos de 12 meses no cambia y borrar la cuenta elimina memorias, acciones, conversaciones y mensajes del usuario sin tocar los de otro.
+
+### Cambiado
+
+- El historial de una acción resumida sigue mostrando su tipo, fecha y resultado; `payload` queda vacío y no hay datos del antes ni del después. Las reglas están documentadas en `docs/modules/intelligence/capabilities/retention.md`.
+- `swagger-spec.json` publica `unused` y la versión nueva.
+
 ## [0.113.0] - 2026-12-09
 
 ### Agregado

@@ -1813,6 +1813,12 @@
                         "type": "object"
                       }
                     },
+                    "memories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
                     "runs": {
                       "type": "array",
                       "items": {
@@ -2253,7 +2259,7 @@
             "description": "Conversación no encontrada"
           },
           "429": {
-            "description": "Límite diario de mensajes del agente alcanzado"
+            "description": "Freno global de gasto de IA alcanzado"
           },
           "503": {
             "description": "Inferencia no disponible"
@@ -2444,6 +2450,208 @@
         "summary": "Deshacer una acción aplicada del agente",
         "tags": [
           "intelligence-actions"
+        ]
+      }
+    },
+    "/api/intelligence/memories": {
+      "get": {
+        "operationId": "AiMemoriesController_list",
+        "parameters": [
+          {
+            "name": "moduleSlug",
+            "required": false,
+            "in": "query",
+            "description": "Módulo del dato; vacío = general",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "CONFIRMED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiMemoryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Listar los datos que el agente recuerda",
+        "tags": [
+          "intelligence-memories"
+        ]
+      }
+    },
+    "/api/intelligence/memories/{memoryId}": {
+      "patch": {
+        "operationId": "AiMemoriesController_update",
+        "parameters": [
+          {
+            "name": "memoryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAiMemoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiMemoryDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Memoria no encontrada"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Editar un dato recordado; queda confirmado",
+        "tags": [
+          "intelligence-memories"
+        ]
+      },
+      "delete": {
+        "operationId": "AiMemoriesController_remove",
+        "parameters": [
+          {
+            "name": "memoryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Dato borrado"
+          },
+          "404": {
+            "description": "Memoria no encontrada"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Borrar un dato recordado",
+        "tags": [
+          "intelligence-memories"
+        ]
+      }
+    },
+    "/api/intelligence/memories/{memoryId}/confirm": {
+      "post": {
+        "operationId": "AiMemoriesController_confirm",
+        "parameters": [
+          {
+            "name": "memoryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiMemoryDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Memoria no encontrada"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Confirmar un dato propuesto por el agente",
+        "tags": [
+          "intelligence-memories"
+        ]
+      }
+    },
+    "/api/intelligence/memories/{memoryId}/discard": {
+      "post": {
+        "operationId": "AiMemoriesController_discard",
+        "parameters": [
+          {
+            "name": "memoryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Propuesta descartada"
+          },
+          "404": {
+            "description": "Memoria no encontrada"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Descartar un dato propuesto por el agente",
+        "tags": [
+          "intelligence-memories"
         ]
       }
     },
@@ -9481,201 +9689,12 @@
           "notifications"
         ]
       }
-    },
-    "/api/intelligence/memories": {
-      "get": {
-        "operationId": "AiMemoriesController_list",
-        "parameters": [
-          {
-            "name": "moduleSlug",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "PENDING",
-                "CONFIRMED"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AiMemoryDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Listar los datos que el agente recuerda",
-        "tags": [
-          "intelligence-memories"
-        ]
-      }
-    },
-    "/api/intelligence/memories/{memoryId}": {
-      "patch": {
-        "operationId": "AiMemoriesController_update",
-        "parameters": [
-          {
-            "name": "memoryId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateAiMemoryDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiMemoryDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Editar un dato recordado; queda confirmado",
-        "tags": [
-          "intelligence-memories"
-        ]
-      },
-      "delete": {
-        "operationId": "AiMemoriesController_remove",
-        "parameters": [
-          {
-            "name": "memoryId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Sin contenido"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Borrar un dato recordado",
-        "tags": [
-          "intelligence-memories"
-        ]
-      }
-    },
-    "/api/intelligence/memories/{memoryId}/confirm": {
-      "post": {
-        "operationId": "AiMemoriesController_confirm",
-        "parameters": [
-          {
-            "name": "memoryId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiMemoryDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Confirmar un dato propuesto por el agente",
-        "tags": [
-          "intelligence-memories"
-        ]
-      }
-    },
-    "/api/intelligence/memories/{memoryId}/discard": {
-      "post": {
-        "operationId": "AiMemoriesController_discard",
-        "parameters": [
-          {
-            "name": "memoryId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Sin contenido"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Descartar un dato propuesto por el agente",
-        "tags": [
-          "intelligence-memories"
-        ]
-      }
     }
   },
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.104.0",
+    "version": "0.114.0",
     "contact": {}
   },
   "tags": [
@@ -13351,73 +13370,6 @@
           "ok"
         ]
       },
-      "AiMemoryDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "moduleSlug": {
-            "type": "string",
-            "nullable": true,
-            "description": "Vacío = general"
-          },
-          "content": {
-            "type": "string"
-          },
-          "confirmed": {
-            "type": "boolean"
-          },
-          "lastUsedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "content",
-          "confirmed",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "ListAiMemoriesQueryDto": {
-        "type": "object",
-        "properties": {
-          "moduleSlug": {
-            "type": "string",
-            "description": "Módulo del dato; vacío = general"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "PENDING",
-              "CONFIRMED"
-            ]
-          }
-        }
-      },
-      "UpdateAiMemoryDto": {
-        "type": "object",
-        "properties": {
-          "content": {
-            "type": "string",
-            "maxLength": 280
-          }
-        },
-        "required": [
-          "content"
-        ]
-      },
       "AiMemoryProposalDto": {
         "type": "object",
         "properties": {
@@ -13537,6 +13489,43 @@
           "conversation"
         ]
       },
+      "AiBudgetUsageDto": {
+        "type": "object",
+        "properties": {
+          "usedPercent": {
+            "type": "number",
+            "description": "Porcentaje usado del presupuesto diario, de 0 a 100",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "remainingPercent": {
+            "type": "number",
+            "description": "Porcentaje restante del presupuesto diario, de 0 a 100",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "warning",
+              "exhausted"
+            ],
+            "description": "Estado del uso diario del presupuesto"
+          },
+          "resetAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Inicio del siguiente día en la zona del perfil"
+          }
+        },
+        "required": [
+          "usedPercent",
+          "remainingPercent",
+          "state",
+          "resetAt"
+        ]
+      },
       "SendAiConversationMessageDto": {
         "type": "object",
         "properties": {
@@ -13575,6 +13564,14 @@
           "model": {
             "type": "string"
           },
+          "usage": {
+            "description": "Uso del presupuesto diario de IA después del turno",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiBudgetUsageDto"
+              }
+            ]
+          },
           "actions": {
             "type": "array",
             "items": {
@@ -13586,14 +13583,6 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/AiMemoryProposalDto"
-              }
-            ]
-          },
-          "usage": {
-            "description": "Uso del presupuesto diario de IA después del turno",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AiBudgetUsageDto"
               }
             ]
           }
@@ -13672,6 +13661,26 @@
             "type": "object",
             "nullable": true
           },
+          "conversationId": {
+            "type": "object",
+            "nullable": true
+          },
+          "actionVersion": {
+            "type": "object",
+            "nullable": true
+          },
+          "confirmedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "undoneAt": {
+            "type": "object",
+            "nullable": true
+          },
           "undoable": {
             "type": "boolean",
             "description": "Si la acción se puede deshacer ahora mismo; lo decide el back, no el cliente"
@@ -13692,7 +13701,7 @@
             "description": "Motivo tipado cuando no se puede deshacer"
           },
           "undoBlockedReason": {
-            "type": "string",
+            "type": "object",
             "nullable": true,
             "description": "El mismo motivo en español, para deshabilitar y explicar"
           }
@@ -13703,12 +13712,17 @@
           "targetModule",
           "policy",
           "status",
+          "outcome",
+          "title",
           "payload",
           "result",
           "createdAt",
           "executedAt",
-          "outcome",
-          "title",
+          "conversationId",
+          "actionVersion",
+          "confirmedAt",
+          "cancelledAt",
+          "undoneAt",
           "undoable",
           "undoBlockedCode",
           "undoBlockedReason"
@@ -13738,6 +13752,59 @@
         "required": [
           "outcome",
           "action"
+        ]
+      },
+      "AiMemoryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "moduleSlug": {
+            "type": "object",
+            "nullable": true,
+            "description": "Vacío = general"
+          },
+          "content": {
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "lastUsedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "unused": {
+            "type": "boolean",
+            "description": "Sin usar durante 6 meses o más; la memoria sigue activa, la marca es informativa"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "content",
+          "confirmed",
+          "unused",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "UpdateAiMemoryDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "maxLength": 280
+          }
+        },
+        "required": [
+          "content"
         ]
       },
       "ViewSuggestionBadgeDto": {
@@ -21791,43 +21858,6 @@
         },
         "required": [
           "success"
-        ]
-      },
-      "AiBudgetUsageDto": {
-        "type": "object",
-        "properties": {
-          "usedPercent": {
-            "type": "number",
-            "description": "Porcentaje usado del presupuesto diario, de 0 a 100",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "remainingPercent": {
-            "type": "number",
-            "description": "Porcentaje restante del presupuesto diario, de 0 a 100",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "normal",
-              "warning",
-              "exhausted"
-            ],
-            "description": "Estado del uso diario del presupuesto"
-          },
-          "resetAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Inicio del siguiente día en la zona del perfil"
-          }
-        },
-        "required": [
-          "usedPercent",
-          "remainingPercent",
-          "state",
-          "resetAt"
         ]
       }
     }
