@@ -1,10 +1,12 @@
 import {
   AiCapabilityError,
   type AiConversationInferencePort,
+  type AiConversationStreamRequest,
   type AiCapabilityDescriptor,
   type AiCapabilityRegistryPort,
 } from '@personal-os/contracts';
 import { AiOrchestrator } from './ai.orchestrator';
+import type { AiConversationStreamEvent } from './ai.orchestrator';
 import { AiContextAssembler } from './ai-context-assembler';
 import { AiConversationStore } from './ai-conversation.store';
 import { AiDailyMessageLimit } from './ai-daily-message-limit.service';
@@ -26,6 +28,40 @@ const writeCapability: AiCapabilityDescriptor = {
   effect: 'WRITE',
   actionPolicy: 'CONFIRM_REQUIRED',
 };
+const agendaReadCapability: AiCapabilityDescriptor = {
+  ...readCapability,
+  id: 'agenda_next_event',
+  moduleSlug: 'agenda',
+};
+const agendaWriteCapability: AiCapabilityDescriptor = {
+  ...agendaReadCapability,
+  id: 'agenda_create_event',
+  effect: 'WRITE',
+  actionPolicy: 'CONFIRM_REQUIRED',
+};
+
+type SetupHarness = ReturnType<typeof setup>;
+
+/** Nombres de las herramientas que vio el modelo en una llamada del turno. */
+function toolsOf(request: AiConversationStreamRequest | undefined): string[] {
+  return (request?.tools ?? []).map((tool) => tool.name);
+}
+
+/** El JSON que recibió el modelo por una llamada del turno ya guardado. */
+function toolResult(store: SetupHarness['store'], callId: string): unknown {
+  const [turn] = store.appendTurn.mock.calls[0] as [
+    {
+      messages: Array<{ message: { toolCallId?: string; content: string } }>;
+    },
+  ];
+  const stored = turn.messages.find(
+    (message) => message.message.toolCallId === callId,
+  );
+  if (!stored) {
+    throw new Error(`El turno no guardó la llamada ${callId}`);
+  }
+  return JSON.parse(stored.message.content);
+}
 
 function setup() {
   const conversation = {
@@ -95,6 +131,7 @@ function setup() {
       },
       locale: 'es-DO',
       timezone: 'America/Santo_Domingo',
+      userModules: [{ slug: 'finance', isEnabled: true }],
     }),
   };
   const service = new AiOrchestrator(
@@ -118,6 +155,7 @@ function setup() {
     capabilities,
     actions,
     conversation,
+    events: [] as AiConversationStreamEvent[],
   };
 }
 
@@ -321,15 +359,8 @@ describe('AiOrchestrator', () => {
           moduleSlug: readCapability.moduleSlug,
           effect: 'READ',
         },
-        {
-          name: writeCapability.id,
-          description: `${writeCapability.description} Política de acción: CONFIRM_REQUIRED.`,
-          parameters: writeCapability.inputSchema,
-          moduleSlug: writeCapability.moduleSlug,
-          effect: 'WRITE',
-          actionPolicy: 'CONFIRM_REQUIRED',
-        },
         expect.objectContaining({ name: 'remember_user_data' }),
+        expect.objectContaining({ name: 'request_write_tools' }),
       ],
       'groq',
     );
@@ -503,6 +534,7 @@ describe('AiOrchestrator', () => {
         userId: 'user-1',
         conversationId: 'conversation-1',
         content: 'Haz el cambio',
+        context: { route: '/finance/planning' },
       }),
     ).resolves.toMatchObject({
       answer: 'Puedo hacerlo cuando lo confirmes.',
@@ -521,6 +553,216 @@ describe('AiOrchestrator', () => {
       },
     ]);
     expect(capabilities.execute.mock.calls).toHaveLength(0);
+  });
+
+  it('dentro de Finanzas recibe todo Finanzas y ninguna capacidad de otro módulo', async () => {
+    const { service, inference, capabilities } = setup();
+    capabilities.discover.mockReturnValue([
+      readCapability,
+      writeCapability,
+      agendaReadCapability,
+    ]);
+    inference.complete.mockResolvedValue({
+      content: 'Listo.',
+      toolCalls: [],
+      provider: 'Groq',
+      model: 'model-1',
+    });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: '¿Cuánto gasté?',
+      context: { route: '/finance/transactions' },
+    });
+
+    const definitions = inference.complete.mock.calls[0][1] ?? [];
+    expect(definitions.map((definition) => definition.name)).toEqual([
+      readCapability.id,
+      writeCapability.id,
+      'remember_user_data',
+    ]);
+  });
+
+  it('el chat general carga las escrituras de un módulo activo en la siguiente iteración', async () => {
+    const { service, inference, assembler, store, events } = setup();
+    inference.stream
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'request-call-1',
+            name: 'request_write_tools',
+            arguments: { moduleSlug: 'finance' },
+          },
+        ],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: 'Puedo registrarlo cuando lo confirmes.',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'Registra el café',
+      onEvent: (event) => events.push(event),
+    });
+
+    const streamCalls = inference.stream.mock.calls as [
+      [AiConversationStreamRequest],
+      [AiConversationStreamRequest],
+    ];
+    expect(toolsOf(streamCalls[0][0])).toEqual([
+      readCapability.id,
+      'remember_user_data',
+      'request_write_tools',
+    ]);
+    expect(toolsOf(streamCalls[1][0])).toEqual([
+      readCapability.id,
+      writeCapability.id,
+      'remember_user_data',
+    ]);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'tool_end',
+        callId: 'request-call-1',
+        capabilityId: 'request_write_tools',
+        ok: true,
+      }),
+    );
+    // El contexto del turno vuelve a armarse con el módulo recién cargado.
+    expect(assembler.assemble).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        descriptors: expect.arrayContaining([writeCapability]),
+      }),
+    );
+    expect(toolResult(store, 'request-call-1')).toEqual({
+      ok: true,
+      moduleSlug: 'finance',
+      tools: [writeCapability.id],
+    });
+  });
+
+  it('dentro de Finanzas no puede cargar las escrituras de otro módulo', async () => {
+    const { service, inference } = setup();
+    inference.complete
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'request-call-1',
+            name: 'request_write_tools',
+            arguments: { moduleSlug: 'agenda' },
+          },
+        ],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: 'Solo puedo con Finanzas aquí.',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+
+    const answer = await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'Agenda una cita',
+      context: { route: '/finance' },
+    });
+
+    expect(answer.actions).toEqual([]);
+    const second = inference.complete.mock.calls[1][1] ?? [];
+    expect(second.map((definition) => definition.name)).not.toContain(
+      agendaWriteCapability.id,
+    );
+  });
+
+  it('no carga las escrituras de un módulo inactivo', async () => {
+    const { service, inference, capabilities, store } = setup();
+    capabilities.discover.mockReturnValue([
+      readCapability,
+      writeCapability,
+      agendaReadCapability,
+      agendaWriteCapability,
+    ]);
+    inference.complete
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'request-call-1',
+            name: 'request_write_tools',
+            arguments: { moduleSlug: 'agenda' },
+          },
+        ],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: 'Agenda está desactivada.',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'Agenda una cita',
+    });
+
+    expect(toolResult(store, 'request-call-1')).toEqual({
+      ok: false,
+      error: 'MODULE_NOT_ACTIVE',
+      message: 'El módulo «agenda» no está activo en tu cuenta.',
+    });
+    const second = inference.complete.mock.calls[1][1] ?? [];
+    expect(second.map((definition) => definition.name)).toEqual([
+      readCapability.id,
+      'remember_user_data',
+      'request_write_tools',
+    ]);
+  });
+
+  it('no carga las escrituras de un módulo que no existe', async () => {
+    const { service, inference, store } = setup();
+    inference.complete
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'request-call-1',
+            name: 'request_write_tools',
+            arguments: { moduleSlug: 'keep-awake' },
+          },
+        ],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: 'Ese módulo no existe.',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'Pon el café',
+    });
+
+    expect(toolResult(store, 'request-call-1')).toMatchObject({
+      ok: false,
+      error: 'MODULE_NOT_FOUND',
+    });
   });
 
   it('continúa la conversación cuando una capacidad no está disponible', async () => {

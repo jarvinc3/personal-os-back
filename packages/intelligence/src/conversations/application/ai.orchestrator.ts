@@ -43,6 +43,11 @@ import {
   memoryContextLines,
   memoryModuleFromRoute,
 } from '../../memories/ai-memory-rules';
+import {
+  resolveToolScope,
+  resolveWriteToolsRequest,
+  type AiToolScope,
+} from '../../capabilities/ai-tool-scope';
 
 const MAX_TOOL_ROUNDS = 4;
 const SUMMARY_AFTER_MESSAGES = 24;
@@ -71,6 +76,43 @@ const MEMORY_TOOL: AiToolSpec = {
   effect: 'WRITE',
   actionPolicy: 'CONFIRM_REQUIRED',
 };
+
+/**
+ * Herramienta incorporada del chat general: el agente pide las escrituras de un
+ * módulo activo y las recibe en la siguiente iteración del turno.
+ */
+export const REQUEST_WRITE_TOOLS_ID = 'request_write_tools';
+const REQUEST_WRITE_TOOLS_TOOL: AiToolSpec = {
+  name: REQUEST_WRITE_TOOLS_ID,
+  description:
+    'Carga las acciones de escritura de un módulo activo del usuario. Úsala solo cuando necesites cambiar datos y la acción no esté en la lista.',
+  parameters: {
+    type: 'object',
+    properties: {
+      moduleSlug: {
+        type: 'string',
+        description:
+          'Slug del módulo activo cuyas escrituras hacen falta, por ejemplo «finance».',
+      },
+    },
+    required: ['moduleSlug'],
+  },
+  moduleSlug: 'intelligence',
+  effect: 'READ',
+};
+
+/** Herramientas del turno: el alcance vigente y las escrituras ya cargadas. */
+type TurnTools = {
+  capabilities: readonly AiCapabilityDescriptor[];
+  viewModuleSlug: string | null;
+  enabledModuleSlugs: readonly string[] | null;
+  scope: AiToolScope;
+  writeModuleSlugs: string[];
+};
+
+function toolIds(scope: AiToolScope): string {
+  return scope.descriptors.map((descriptor) => descriptor.id).join('|');
+}
 
 export type MemoryProposalView = { id: string; content: string };
 
@@ -137,8 +179,6 @@ type GenerateTurnInput = {
   conversationId: string;
   context: unknown;
   entity: JsonObject | null;
-  descriptors: AiCapabilityDescriptor[];
-  definitions: AiToolSpec[];
   history: readonly AiConversationMessage[];
   summary: string | null;
   clientMessageId?: string;
@@ -163,10 +203,12 @@ type RequestCompletionInput = {
 };
 
 /** Lo que los ajustes del dueño aportan al turno. */
-type TurnPreferences = {
+type TurnProfile = {
   tone: string | null;
   defaultProvider: string | null;
   defaults: JsonObject | null;
+  /** Módulos activos del usuario; null si no se pudo leer el perfil. */
+  enabledModuleSlugs: readonly string[] | null;
 };
 
 @Injectable()
@@ -186,13 +228,18 @@ export class AiOrchestrator {
   ) {}
 
   /**
-   * Ajustes de IA del dueño y sus valores por defecto para el turno. Sin la API
-   * pública de usuarios a mano se usa el tono equilibrado y el proveedor del
-   * pool, que es el comportamiento de siempre.
+   * Ajustes de IA del dueño, sus valores por defecto y sus módulos activos.
+   * Sin la API pública de usuarios a mano se usa el tono equilibrado, el
+   * proveedor del pool y el alcance anterior de herramientas.
    */
-  private async turnPreferences(userId: string): Promise<TurnPreferences> {
+  private async turnProfile(userId: string): Promise<TurnProfile> {
     if (!this.users) {
-      return { tone: null, defaultProvider: null, defaults: null };
+      return {
+        tone: null,
+        defaultProvider: null,
+        defaults: null,
+        enabledModuleSlugs: null,
+      };
     }
     const profile = await this.users.findById(userId);
     const preferences = parseUserPreferences(profile.preferences, {
@@ -207,6 +254,9 @@ export class AiOrchestrator {
         timezone: profile.timezone,
         weekStartsOn: preferences.regional.weekStartsOn,
       },
+      enabledModuleSlugs: profile.userModules
+        .filter((userModule) => userModule.isEnabled)
+        .map((userModule) => userModule.slug),
     };
   }
 
@@ -306,15 +356,11 @@ export class AiOrchestrator {
       conversation.messages,
     );
     const latest = await this.conversations.findOwned(userId, conversationId);
-    const descriptors = this.availableCapabilities();
-    const definitions = this.buildDefinitions(descriptors);
     const answer = await this.generateTurn({
       userId,
       conversationId,
       context: contextForTurn,
       entity,
-      descriptors,
-      definitions,
       history: latest.messages,
       summary: latest.summary,
       clientMessageId,
@@ -393,8 +439,6 @@ export class AiOrchestrator {
     conversationId,
     context,
     entity,
-    descriptors,
-    definitions,
     history,
     summary,
     clientMessageId,
@@ -410,25 +454,40 @@ export class AiOrchestrator {
       readInvocationContext(context)?.route,
     );
     const memoryViews = await this.memories.contextFor({ userId, moduleSlug });
-    const preferences = await this.turnPreferences(userId);
-    const messages = await this.contextAssembler.assemble({
+    const profile = await this.turnProfile(userId);
+    const capabilities = this.availableCapabilities();
+    const tools: TurnTools = {
+      capabilities,
+      viewModuleSlug: moduleSlug,
+      enabledModuleSlugs: profile.enabledModuleSlugs,
+      writeModuleSlugs: [],
+      scope: resolveToolScope({
+        capabilities,
+        viewModuleSlug: moduleSlug,
+        enabledModuleSlugs: profile.enabledModuleSlugs,
+      }),
+    };
+    const assembleInput = {
       ctx,
-      descriptors,
       history,
       memories: memoryContextLines(memoryViews.map((memory) => memory.content)),
       summary,
       invocationContext: context,
       entity,
-      tone: preferences.tone,
-      userDefaults: preferences.defaults,
+      tone: profile.tone,
+      userDefaults: profile.defaults,
+    };
+    const messages = await this.contextAssembler.assemble({
+      ...assembleInput,
+      descriptors: tools.scope.descriptors,
     });
     const proposedActions: AiActionResult[] = [];
     const memoryProposals: MemoryProposalView[] = [];
     const pendingMessages: AiConversationMessage[] = [];
     let completion = await this.requestCompletion({
       messages,
-      definitions,
-      preferredProvider: preferences.defaultProvider,
+      definitions: this.buildDefinitions(tools.scope),
+      preferredProvider: profile.defaultProvider,
       onEvent,
       signal,
     });
@@ -450,7 +509,7 @@ export class AiOrchestrator {
       for (const call of completion.toolCalls) {
         const toolMessage = await this.executeTool({
           ctx,
-          descriptors,
+          tools,
           proposedActions,
           memoryProposals,
           moduleSlug,
@@ -460,10 +519,28 @@ export class AiOrchestrator {
         messages.push(toolMessage);
         pendingMessages.push(toolMessage);
       }
+      const scopeBefore = toolIds(tools.scope);
+      tools.scope = resolveToolScope({
+        capabilities: tools.capabilities,
+        viewModuleSlug: tools.viewModuleSlug,
+        enabledModuleSlugs: tools.enabledModuleSlugs,
+        writeModuleSlugs: tools.writeModuleSlugs,
+      });
+      if (toolIds(tools.scope) !== scopeBefore) {
+        // El módulo recién cargado entra también al contexto que ve el modelo.
+        const nextSystemMessage = await this.contextAssembler.assemble({
+          ...assembleInput,
+          descriptors: tools.scope.descriptors,
+        });
+        messages[0] = nextSystemMessage[0];
+      }
       completion = await this.requestCompletion({
         messages,
-        definitions: round + 1 < MAX_TOOL_ROUNDS ? definitions : undefined,
-        preferredProvider: preferences.defaultProvider,
+        definitions:
+          round + 1 < MAX_TOOL_ROUNDS
+            ? this.buildDefinitions(tools.scope)
+            : undefined,
+        preferredProvider: profile.defaultProvider,
         onEvent,
         signal,
       });
@@ -512,7 +589,7 @@ export class AiOrchestrator {
 
   private async executeTool({
     ctx,
-    descriptors,
+    tools,
     proposedActions,
     memoryProposals,
     moduleSlug,
@@ -520,14 +597,16 @@ export class AiOrchestrator {
     onEvent,
   }: {
     ctx: AiExecutionContext;
-    descriptors: readonly AiCapabilityDescriptor[];
+    tools: TurnTools;
     proposedActions: AiActionResult[];
     memoryProposals: MemoryProposalView[];
     moduleSlug: string | null;
     call: AiToolCall;
     onEvent?: (event: AiConversationStreamEvent) => void;
   }): Promise<AiConversationMessage> {
-    const descriptor = descriptors.find((item) => item.id === call.name);
+    const descriptor = tools.scope.descriptors.find(
+      (item) => item.id === call.name,
+    );
     onEvent?.({
       type: 'tool_start',
       callId: call.id,
@@ -542,6 +621,7 @@ export class AiOrchestrator {
     });
     const outcome = await this.executeToolCall({
       ctx,
+      tools,
       descriptor,
       proposedActions,
       memoryProposals,
@@ -575,6 +655,7 @@ export class AiOrchestrator {
   /** Ejecuta una llamada y devuelve lo que ve el modelo, sin publicar eventos. */
   private async executeToolCall({
     ctx,
+    tools,
     descriptor,
     proposedActions,
     memoryProposals,
@@ -582,6 +663,7 @@ export class AiOrchestrator {
     call,
   }: {
     ctx: AiExecutionContext;
+    tools: TurnTools;
     descriptor: AiCapabilityDescriptor | undefined;
     proposedActions: AiActionResult[];
     memoryProposals: MemoryProposalView[];
@@ -594,6 +676,15 @@ export class AiOrchestrator {
         memoryProposals,
         moduleSlug,
         call,
+      });
+    }
+    if (
+      call.name === REQUEST_WRITE_TOOLS_ID &&
+      tools.scope.canRequestWriteTools
+    ) {
+      return this.loadWriteTools({
+        tools,
+        requestedModuleSlug: call.arguments.moduleSlug,
       });
     }
     if (!descriptor) {
@@ -655,6 +746,45 @@ export class AiOrchestrator {
           : 'CAPABILITY_EXECUTION_FAILED';
       return { content: JSON.stringify({ ok: false, error: code }), ok: false };
     }
+  }
+
+  /**
+   * Carga las escrituras de un módulo activo en este turno. Una negativa llega
+   * al modelo como texto claro, sin sumar herramientas ni tocar al usuario.
+   */
+  private loadWriteTools({
+    tools,
+    requestedModuleSlug,
+  }: {
+    tools: TurnTools;
+    requestedModuleSlug: unknown;
+  }): { content: string; ok: boolean } {
+    const request = resolveWriteToolsRequest({
+      capabilities: tools.capabilities,
+      enabledModuleSlugs: tools.enabledModuleSlugs,
+      requestedModuleSlug,
+    });
+    if (!request.granted) {
+      return {
+        content: JSON.stringify({
+          ok: false,
+          error: request.error.code,
+          message: request.error.message,
+        }),
+        ok: false,
+      };
+    }
+    if (!tools.writeModuleSlugs.includes(request.moduleSlug)) {
+      tools.writeModuleSlugs.push(request.moduleSlug);
+    }
+    return {
+      content: JSON.stringify({
+        ok: true,
+        moduleSlug: request.moduleSlug,
+        tools: request.writeCapabilityIds,
+      }),
+      ok: true,
+    };
   }
 
   /** La propuesta de memoria no toca el modelo: solo deja el dato pendiente. */
@@ -727,10 +857,8 @@ export class AiOrchestrator {
     });
   }
 
-  private buildDefinitions(
-    descriptors: readonly AiCapabilityDescriptor[],
-  ): AiToolSpec[] {
-    const capabilityTools = descriptors.map((descriptor) => ({
+  private buildDefinitions(scope: AiToolScope): AiToolSpec[] {
+    const capabilityTools = scope.descriptors.map((descriptor) => ({
       name: descriptor.id,
       description:
         descriptor.effect === 'WRITE'
@@ -743,7 +871,11 @@ export class AiOrchestrator {
         ? { actionPolicy: descriptor.actionPolicy }
         : {}),
     }));
-    return [...capabilityTools, MEMORY_TOOL];
+    return [
+      ...capabilityTools,
+      MEMORY_TOOL,
+      ...(scope.canRequestWriteTools ? [REQUEST_WRITE_TOOLS_TOOL] : []),
+    ];
   }
 
   private async resolveIncomingContext(

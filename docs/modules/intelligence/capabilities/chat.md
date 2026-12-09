@@ -2,6 +2,8 @@
 
 El backend conserva conversaciones privadas por usuario y ejecuta solo capacidades registradas. El runtime no importa módulos de dominio. El primer proveedor de Finance expone el resumen de ingresos, gastos y flujo confirmado de un mes, los presupuestos del mes por categoría y la propuesta de cambiar el tope de un presupuesto (`CONFIRM_REQUIRED`).
 
+Qué herramientas recibe el modelo lo decide `resolveToolScope` en cada turno, no el cliente: dentro de un módulo activo recibe todas las capacidades de ese módulo; en el chat general, solo las lecturas de los módulos activos y las escrituras del módulo que pida con la herramienta incorporada `request_write_tools`. Un módulo inactivo no aporta escrituras. Reglas y tabla en [tools.md](tools.md#alcance-de-herramientas-por-módulo-619); brechas por módulo en [tool-parity.md](tool-parity.md).
+
 El bucle admite hasta cuatro rondas de llamadas a herramientas. Un módulo apagado o una capacidad fallida se devuelve al modelo con un código tipado sanitizado; la conversación puede continuar. Una capacidad `WRITE` nunca se ejecuta dentro del turno: el turno la propone y el usuario la confirma por `POST /api/intelligence/actions/:actionId/confirm`.
 
 La respuesta se puede pedir completa o por partes. Con `stream: true`, el mismo `POST /api/intelligence/conversations/:conversationId/messages` responde `text/event-stream` con `start`, `status`, `tool_start`, `tool_end`, `chunk`, `reset`, `done` y `error`; sin `stream` conserva el JSON. Si una ronda de herramientas invalida el texto que ya se mostró, llega `reset` antes de continuar. Los trozos parciales no se guardan: solo se persiste el turno cuando termina.

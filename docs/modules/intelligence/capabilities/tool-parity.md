@@ -1,0 +1,169 @@
+# Paridad de herramientas del agente con la web
+
+Informe del issue #619. Compara, módulo por módulo, lo que el usuario puede hacer en la web con lo que el agente puede hacer hoy, y agrupa las brechas en lotes para que el owner elija qué se implementa. **Este documento no implementa nada**: las capacidades faltantes se abren como issues aparte.
+
+- Capacidades registradas: `packages/intelligence/src/capabilities/ai-capability.registry.ts` y el proveedor `packages/finance/src/ai/finance-ai-capabilities.ts`.
+- Acciones de la web: rutas de `personal-os-web/app/` y `src/shared/constants/api-endpoints.ts`.
+- Método: cada fila se contrastó con la ruta o el endpoint real y con el método de `FinanceFacade` que ya lo resuelve. Sin esa evidencia, la fila no entra.
+
+## Estado del alcance de herramientas
+
+El alcance lo calcula `resolveToolScope` (`packages/intelligence/src/capabilities/ai-tool-scope.ts`):
+
+| Vista del chat                | Herramientas que recibe el modelo                                                            |
+| ----------------------------- | -------------------------------------------------------------------------------------------- |
+| Dentro de un módulo activo    | Todas las capacidades de ese módulo, lecturas y escrituras                                   |
+| Chat general                  | Lecturas de los módulos activos; las escrituras llegan al pedirlas con `request_write_tools` |
+| Módulo inactivo o inexistente | Nada suyo: sus escrituras no se cargan y el pedido responde un motivo en español             |
+
+Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente ahí.
+
+## Finanzas — lo que el agente ya hace
+
+| Acción                                        | Tipo  | Reversibilidad | Capacidad                     |
+| --------------------------------------------- | ----- | -------------- | ----------------------------- |
+| Resumen de ingresos, gastos y flujo de un mes | READ  | —              | `finance_monthly_summary`     |
+| Presupuestos del mes con gasto y porcentaje   | READ  | —              | `finance_budget_overview`     |
+| Cambiar el tope de un presupuesto             | WRITE | REVERSIBLE     | `finance_budget_update_limit` |
+
+El resto del módulo son brechas. La fachada (`FinanceFacade`) ya expone casi todas las escrituras; lo que falta es la capacidad declarada, no el caso de uso.
+
+## Orden de las brechas
+
+Sin datos de uso por acción en la base, el orden es una **estimación**. Se apoya en dos hechos verificables:
+
+1. Lo que el owner pidió el 8 dic 2026: registrar movimientos, categorizar, transferir y presupuestos primero.
+2. El orden del menú de Finanzas de la web (`src/modules/finance/shared/constants/nav.ts`): Movimientos, Planificación, Suscripciones, Productos; y las rutas primarias del módulo (`finance-gate.tsx`): raíz, resumen, estadísticas, productos, movimientos y planificación.
+
+Por eso van primero los movimientos, después la planificación y las consultas, luego la configuración y al final lo masivo o destructivo.
+
+## Lote 1 — Movimientos del día a día
+
+El lote que más valor entrega: es lo que se hace todos los días. Las lecturas van primero porque una escritura necesita los ids de cuenta, tarjeta y categoría.
+
+| Acción                                   | Tipo  | Reversibilidad | Web                                               | Agente hoy | Observaciones                                                                                        |
+| ---------------------------------------- | ----- | -------------- | ------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| Listar y buscar movimientos              | READ  | —              | `GET /api/finance/transactions`                   | falta      | `listTransactions` ya existe, con filtros de cuenta, tarjeta, categoría, tipo, estado, fecha y texto |
+| Ver un movimiento                        | READ  | —              | `GET /api/finance/transactions/:id`               | falta      | `getTransaction`                                                                                     |
+| Listar cuentas y tarjetas                | READ  | —              | `GET /api/finance/accounts`, `/cards`             | falta      | Sin estos ids el agente no puede elegir origen ni destino                                            |
+| Listar categorías                        | READ  | —              | `GET /api/finance/categories`                     | falta      | `listCategories`, con tipo `EXPENSE` o `INCOME`                                                      |
+| Gasto por categoría del mes              | READ  | —              | `GET /api/finance/analytics/spending-by-category` | falta      | `getSpendingByCategory`; responde «¿en qué se me fue?»                                               |
+| Registrar un gasto o ingreso             | WRITE | REVERSIBLE     | `POST /api/finance/transactions`                  | falta      | `createTransaction` con `source=AI`; se deshace reversando o desde la papelera                       |
+| Categorizar o completar un movimiento    | WRITE | REVERSIBLE     | `PATCH /api/finance/transactions/:id`             | falta      | `updateTransaction`: categoría, comercio, descripción y notas                                        |
+| Confirmar un movimiento pendiente        | WRITE | REVERSIBLE     | `POST /api/finance/transactions/:id/confirm`      | falta      | `confirmTransaction`; se deshace con `unconfirm`                                                     |
+| Transferir entre cuentas                 | WRITE | REVERSIBLE     | `POST /api/finance/transfers`                     | falta      | `createTransferTransaction`; reversible con `reverse`                                                |
+| Pagar la tarjeta desde una cuenta        | WRITE | REVERSIBLE     | `POST /api/finance/card-payments`                 | falta      | `createCardPayment`; mueve saldo y no es gasto                                                       |
+| Ajustar el saldo de una cuenta o tarjeta | WRITE | REVERSIBLE     | `POST /api/finance/balance-adjustments`           | falta      | `adjustBalance`; mueve saldo, así que confirma siempre                                               |
+| Crear una categoría                      | WRITE | REVERSIBLE     | `POST /api/finance/categories`                    | falta      | No está en la fachada; sale del catálogo. Se deshace desde la papelera                               |
+| Crear un presupuesto del mes             | WRITE | REVERSIBLE     | `POST /api/finance/budgets`                       | falta      | `createBudget`; con el cambio de tope ya implementado, cierra el bloque «presupuestos»               |
+
+## Lote 2 — Planificación
+
+| Acción                                        | Tipo  | Reversibilidad | Web                                                | Agente hoy | Observaciones                                                                                                         |
+| --------------------------------------------- | ----- | -------------- | -------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------- |
+| Listar metas de ahorro                        | READ  | —              | `GET /api/finance/savings-goals`                   | falta      | `listSavingsGoals`                                                                                                    |
+| Crear una meta de ahorro                      | WRITE | REVERSIBLE     | `POST /api/finance/savings-goals`                  | falta      | `createSavingsGoal`                                                                                                   |
+| Editar una meta de ahorro                     | WRITE | REVERSIBLE     | `PATCH /api/finance/savings-goals/:id`             | falta      | `updateSavingsGoal`                                                                                                   |
+| Apartar o retirar dinero de una meta          | WRITE | REVERSIBLE     | `POST /api/finance/savings-goals/:id/allocations`  | falta      | `recordSavingsGoalContribution`; no mueve dinero real, marca saldo como apartado                                      |
+| Listar préstamos                              | READ  | —              | `GET /api/finance/loans`                           | falta      | `listLoans`                                                                                                           |
+| Ver el plan de cuotas de un préstamo          | READ  | —              | `GET /api/finance/loans/:id/schedule`              | falta      | `getLoanSchedule`                                                                                                     |
+| Pagar la próxima cuota del préstamo           | WRITE | IRREVERSIBLE   | `POST /api/finance/loans/:id/pay-next-installment` | falta      | `payNextLoanInstallment`; mueve saldo y parte capital e interés, sin deshacer                                         |
+| Prepagar capital de un préstamo               | WRITE | IRREVERSIBLE   | `POST /api/finance/loans/:id/prepayments`          | falta      | `prepayLoan`, con vista previa en `GET .../prepayments/preview`                                                       |
+| Listar cobros                                 | READ  | —              | `GET /api/finance/receivables`                     | falta      | Sin método propio en la fachada                                                                                       |
+| Ver un cobro y sus pagos                      | READ  | —              | `GET /api/finance/receivables/:id`                 | falta      |                                                                                                                       |
+| Registrar el pago de un cobro                 | WRITE | IRREVERSIBLE   | `POST /api/finance/receivables/:id/payments`       | falta      | `recordReceivablePayment`; no hay ruta de deshacer, conviene cerrarla antes de exponerla                              |
+| Unir un movimiento con su cuota, cobro o meta | WRITE | REVERSIBLE     | `POST /api/finance/transactions/:id/link`          | falta      | `linkTransaction`; no crea un movimiento nuevo, aplica el efecto de dominio. Se deshace con `DELETE` de la misma ruta |
+
+## Lote 3 — Suscripciones, comercios y consultas
+
+| Acción                               | Tipo  | Reversibilidad | Web                                                           | Agente hoy | Observaciones                                                                     |
+| ------------------------------------ | ----- | -------------- | ------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------- |
+| Listar suscripciones                 | READ  | —              | `GET /api/finance/subscriptions`                              | falta      | `listSubscriptions`                                                               |
+| Resumen y desglose de suscripciones  | READ  | —              | `GET /api/finance/subscriptions/summary`, `/breakdown`        | falta      | `getSubscriptionsSummary`                                                         |
+| Ver próximos cobros                  | READ  | —              | `GET /api/finance/subscriptions/upcoming`                     | falta      | También `GET /api/finance/recurring/upcoming`                                     |
+| Ver alertas de suscripciones         | READ  | —              | `GET /api/finance/subscriptions/alerts`                       | falta      | `getSubscriptionAlerts`                                                           |
+| Descartar alertas de suscripciones   | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions/alerts/dismiss-all`          | falta      | Se vuelven a generar con el próximo cobro                                         |
+| Pausar una suscripción               | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions/:id/pause`                   | falta      | Se reanuda con `resume`                                                           |
+| Reanudar una suscripción             | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions/:id/resume`                  | falta      |                                                                                   |
+| Registrar el pago de una suscripción | WRITE | IRREVERSIBLE   | `POST /api/finance/subscriptions/:id/payments`                | falta      | `confirmSubscriptionPayment`; mover saldo sin deshacer exige confirmación siempre |
+| Listar comercios                     | READ  | —              | `GET /api/finance/merchants`                                  | falta      | `listMerchants`                                                                   |
+| Crear un comercio                    | WRITE | REVERSIBLE     | `POST /api/finance/merchants`                                 | falta      | Se borra desde la papelera                                                        |
+| Descartar un duplicado de comercio   | WRITE | REVERSIBLE     | `POST /api/finance/merchants/:id/duplicates/:otherId/dismiss` | falta      | Se revierte con `DELETE` de la misma ruta                                         |
+| Gasto en el tiempo                   | READ  | —              | `GET /api/finance/analytics/spending-over-time`               | falta      | `getSpendingOverTime`, con agrupación por día, semana o mes                       |
+| Resumen semanal                      | READ  | —              | `GET /api/finance/analytics/weekly-summary`                   | falta      |                                                                                   |
+| Patrimonio y balance                 | READ  | —              | `GET /api/finance/balance-sheet`                              | falta      | Devuelve `INCOMPLETE` cuando falta un dato del producto                           |
+| Cargos bancarios por mes             | READ  | —              | `GET /api/finance/bank-charges`                               | falta      | `getBankCharges`                                                                  |
+| Estados de cuenta de la tarjeta      | READ  | —              | `GET /api/finance/cards/:id/statements`                       | falta      | `getCardStatements`                                                               |
+| Instituciones y sus productos        | READ  | —              | `GET /api/finance/institutions`                               | falta      | En la web son las cards de Productos                                              |
+| Listar comercios recurrentes         | READ  | —              | `GET /api/finance/recurring`                                  | falta      |                                                                                   |
+
+## Lote 4 — Configuración
+
+| Acción                                      | Tipo  | Reversibilidad | Web                                                      | Agente hoy | Observaciones                                                        |
+| ------------------------------------------- | ----- | -------------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------- |
+| Ver y editar el perfil                      | WRITE | REVERSIBLE     | `PATCH /api/users/me`                                    | falta      | Nombre, avatar, zona e idioma; es lo que el agente ya lee por dentro |
+| Elegir el inicio de semana                  | WRITE | REVERSIBLE     | `PATCH /api/users/me`                                    | falta      | `preferences.regional.weekStartsOn`                                  |
+| Activar o apagar un módulo                  | WRITE | REVERSIBLE     | `PATCH /api/users/me/modules/:slug`                      | falta      | Mismo interruptor que decide el alcance de herramientas              |
+| Ajustes de un módulo                        | WRITE | REVERSIBLE     | `PATCH /api/users/me/modules/:slug`                      | falta      | Finanzas: moneda base, alertas. El esquema lo valida cada descriptor |
+| Elegir la moneda base y ver tipos de cambio | WRITE | REVERSIBLE     | `GET/POST /api/finance/base-currency`, `/exchange-rates` | falta      | Cambiarla afecta todos los totales del módulo                        |
+| Preferencias de notificaciones              | WRITE | REVERSIBLE     | Ajustes del módulo de notificaciones                     | falta      |                                                                      |
+| Marcar notificaciones como leídas           | WRITE | REVERSIBLE     | `PATCH /api/notifications/read-all`, `/:id/read`         | falta      |                                                                      |
+| Ajustes de IA                               | WRITE | REVERSIBLE     | Ajustes del perfil                                       | falta      | Tono, proveedor, confirmar antes, ayuda proactiva                    |
+| Consentimiento del correo                   | WRITE | REVERSIBLE     | `PATCH /api/intelligence/preferences/consent`            | falta      | Habilita el procesamiento de correo                                  |
+
+## Lote 5 — Acciones masivas o destructivas
+
+Van al final a propósito: ninguna es frecuente y varias no se pueden deshacer.
+
+| Acción                                              | Tipo  | Reversibilidad | Web                                                                | Agente hoy | Observaciones                                                                      |
+| --------------------------------------------------- | ----- | -------------- | ------------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------------------- |
+| Importar un estado de cuenta y aplicarlo            | WRITE | IRREVERSIBLE   | `POST /api/finance/cards/:id/statements/import`, luego `.../apply` | falta      | Crea movimientos en lote; «masiva» por definición                                  |
+| Fusionar comercios                                  | WRITE | IRREVERSIBLE   | `POST /api/finance/merchants/:id/merge`                            | falta      | No hay separación posterior                                                        |
+| Unir movimientos duplicados                         | WRITE | IRREVERSIBLE   | `POST /api/finance/transactions/:id/merge`                         | falta      | No hay separación posterior; marcar «no duplicado» es otra acción y no la revierte |
+| Reversar un movimiento                              | WRITE | IRREVERSIBLE   | `POST /api/finance/transactions/:id/reverse`                       | falta      | Deshace saldo y presupuesto; ya es irreversible por dominio                        |
+| Reversar una transferencia                          | WRITE | IRREVERSIBLE   | `POST /api/finance/transfers/:id/reverse`                          | falta      |                                                                                    |
+| Desvincular un movimiento de su cuota, cobro o meta | WRITE | REVERSIBLE     | `DELETE /api/finance/transactions/:id/link`                        | falta      | La acción inversa, unir, va en el lote 2                                           |
+| Borrar una entidad de Finanzas                      | WRITE | REVERSIBLE     | `DELETE` de cada recurso                                           | falta      | Cae en la papelera; restaurar es `POST .../restore`                                |
+| Restaurar desde la papelera                         | WRITE | REVERSIBLE     | `GET /api/finance/recycle-bin`, `POST .../restore`                 | falta      |                                                                                    |
+| Cancelar una suscripción                            | WRITE | IRREVERSIBLE   | `POST /api/finance/subscriptions/:id/cancel`                       | falta      | `pause` y `resume` no cubren la cancelación                                        |
+| Castigar un cobro                                   | WRITE | IRREVERSIBLE   | `POST /api/finance/receivables/:id/write-off`                      | falta      | Perdona la deuda                                                                   |
+| Conciliar un producto con ajustes                   | WRITE | IRREVERSIBLE   | `POST /api/finance/reconciliations`                                | falta      | La vista previa es lectura; aplicarla crea los ajustes                             |
+| Borrar el conocimiento de IA                        | WRITE | IRREVERSIBLE   | `DELETE /api/intelligence/knowledge/me`                            | falta      | Tiene exportación previa en `GET .../export`                                       |
+| Desconectar el correo o resetear el corpus          | WRITE | IRREVERSIBLE   | `POST /api/intelligence/email/reset`                               | falta      |                                                                                    |
+| Vaciar datos de la cuenta                           | WRITE | IRREVERSIBLE   | `POST /api/users/me/data/wipe`                                     | falta      | Por ramas (`users/me/data/branches`); nunca en una tanda con otras escrituras      |
+
+## Otros módulos
+
+| Módulo         | Acciones en la web                                 | Capacidades del agente      | Brecha                                                                                                                                   |
+| -------------- | -------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Agenda         | Rutas `/agenda` y hoja en Ajustes                  | Ninguna                     | El back no tiene módulo Nest de agenda: `agenda` es solo un slug de `user_modules`. No hay nada que reflejar hasta que existan endpoints |
+| Proyectos      | Rutas `/projects` y hoja en Ajustes                | Ninguna                     | Igual que agenda                                                                                                                         |
+| Salud          | Rutas `/health` y hoja en Ajustes                  | Ninguna                     | Igual que agenda                                                                                                                         |
+| Keep Awake     | Ruta `/keep-awake`                                 | Ninguna                     | Es client-only (`keepAwake` no es módulo con datos); no hay acción de servidor que ofrecer                                               |
+| Notificaciones | Lista, marcar leídas, tokens push                  | Ninguna                     | Las preferencias y marcar leídas van en el lote 4. Los tokens push son del dispositivo: no son acción del agente                         |
+| Inteligencia   | Chat, memorias, conocimiento, propuestas de correo | Chat y `remember_user_data` | Aprobar o descartar propuestas de producto de correo son brechas; el resto ya lo hace el chat                                            |
+
+## Lo que no es una brecha
+
+Se deja fuera a propósito, y no se propone como lote:
+
+- **Apariencia** (`/settings/appearance`): se resuelve en el cliente, sin datos del back.
+- **Roles de IA** (`/intelligence/admin/roles`): administración del owner, no una acción del chat.
+- **Tokens push**: pertenecen a un dispositivo concreto, no a una intención que el usuario dicte.
+- **Compartir un cobro por enlace** (`/finance/receivable-shares`): acción pública sobre un recurso compartido, fuera de lo que el dueño hace conversando.
+- **Reintentar o cancelar un turno**: ya es parte del chat.
+
+## Decisiones para el owner
+
+1. **Qué lotes se implementan.** Se recomienda empezar por el lote 1 completo: sin las lecturas de cuentas, tarjetas y categorías, registrar un movimiento desde el chat exige adivinar ids.
+2. **`request_write_tools` carga por turno, no por conversación.** Cada mensaje vuelve a pedir las escrituras del módulo. Es una ronda de las cuatro del turno y deja el alcance explícito; si se prefiere cargarlas para toda la conversación, hay que guardar el permiso en la conversación.
+3. **Cerrar antes la reversibilidad de los cobros.** Registrar el pago de un cobro no tiene ruta de deshacer; exponerla como `IRREVERSIBLE` obliga a confirmar siempre, que es aceptable, pero conviene decidir si se agrega el deshacer.
+
+## Evidencia
+
+- `packages/intelligence/src/capabilities/ai-tool-scope.ts` y `.spec.ts`
+- `packages/intelligence/src/conversations/application/ai.orchestrator.ts`
+- `packages/finance/src/ai/finance-ai-capabilities.ts`
+- `packages/finance/src/finance.facade.ts`
+- `personal-os-web/src/shared/constants/api-endpoints.ts`
+- `personal-os-web/src/modules/finance/shared/constants/nav.ts`
