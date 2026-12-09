@@ -22,6 +22,7 @@ Cada fila de `ai_actions` guarda lo necesario para auditar la acción y, más ad
 | `cancelled_at`    | Al reclamar la cancelación (`PENDING → CANCELLED`).                                              |
 | `undone_at`       | Al deshacerla, con `POST /api/intelligence/actions/:actionId/undo`.                              |
 | `undo_payload`    | Datos para deshacer, redactados; nunca secretos ni datos innecesarios.                           |
+| `redacted_at`     | Al resumir la acción pasados 12 meses; desde ahí ya no guarda el antes ni el después.            |
 
 Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con `conversation_id` en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. `GET /api/intelligence/actions` publica `conversationId`, `actionVersion`, `confirmedAt`, `cancelledAt`, `undoneAt`, el texto legible `title`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`; `undo_payload` no se publica.
 
@@ -84,6 +85,10 @@ Finance registra `finance_budget_update_limit` con `effect: WRITE` y `actionPoli
 | `BUDGET_LIMIT_CHANGED`     | El tope vigente ya no coincide con el que mostró la propuesta (otra edición). |
 
 Los códigos de dominio viven en `AiDomainErrorCode` (`packages/contracts/src/ai-capabilities.ts`) y se suman a los `CAPABILITY_*` del marco. Los argumentos, la forma de la card y los estados que pinta la web están en [budget-chat.md](budget-chat.md#finance_budget_update_limit-write-confirm_required).
+
+## Retención
+
+Una acción se conserva completa 12 meses. Después, un trabajo diario la deja como resumen: tipo, fecha, estado y resultado (`{ ok }` o `{ ok: false, error }`), sin `payload`, sin `result.data`, sin `undo_payload` y sin las referencias `origin_reference` ni `conversation_id`. La marca `redacted_at` hace el trabajo idempotente y el corte no toca acciones más nuevas. Reglas y pruebas en [retention.md](retention.md).
 
 ## Deshacer una acción aplicada (AI-13)
 

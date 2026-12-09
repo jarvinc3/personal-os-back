@@ -1,12 +1,15 @@
 import {
+  isMemoryUnused,
   MAX_MEMORY_CHARS,
   MEMORY_CONTEXT_CHARS,
   MEMORY_CONTEXT_LIMIT,
+  MEMORY_UNUSED_MONTHS,
   memoryContentError,
   memoryContextLines,
   memoryModuleFromRoute,
   normalizeMemoryContent,
 } from './ai-memory-rules';
+import { shiftUtcMonths } from '../shared/utc-months';
 
 describe('normalizeMemoryContent', () => {
   it('deja una sola línea sin espacios de sobra', () => {
@@ -62,6 +65,60 @@ describe('memoryModuleFromRoute', () => {
     expect(memoryModuleFromRoute(undefined)).toBeNull();
     expect(memoryModuleFromRoute('')).toBeNull();
     expect(memoryModuleFromRoute('/')).toBeNull();
+  });
+});
+
+describe('isMemoryUnused', () => {
+  const now = new Date('2026-12-09T10:00:00.000Z');
+
+  it('marca la memoria sin uso durante 6 meses o más', () => {
+    expect(
+      isMemoryUnused(
+        {
+          lastUsedAt: shiftUtcMonths(now, -MEMORY_UNUSED_MONTHS),
+          createdAt: now,
+        },
+        now,
+      ),
+    ).toBe(true);
+  });
+
+  it('no marca la memoria usada hace menos de 6 meses', () => {
+    expect(
+      isMemoryUnused(
+        { lastUsedAt: shiftUtcMonths(now, -5), createdAt: now },
+        now,
+      ),
+    ).toBe(false);
+  });
+
+  it('sin uso registrado cuenta desde la creación', () => {
+    expect(
+      isMemoryUnused(
+        { lastUsedAt: null, createdAt: shiftUtcMonths(now, -7) },
+        now,
+      ),
+    ).toBe(true);
+    expect(isMemoryUnused({ lastUsedAt: null, createdAt: now }, now)).toBe(
+      false,
+    );
+  });
+
+  it('ajusta el día al último del mes de destino', () => {
+    const endOfAugust = new Date('2026-08-31T00:00:00.000Z');
+
+    expect(
+      isMemoryUnused(
+        { lastUsedAt: new Date('2026-02-27T00:00:00.000Z'), createdAt: now },
+        endOfAugust,
+      ),
+    ).toBe(true);
+    expect(
+      isMemoryUnused(
+        { lastUsedAt: new Date('2026-03-01T00:00:00.000Z'), createdAt: now },
+        endOfAugust,
+      ),
+    ).toBe(false);
   });
 });
 

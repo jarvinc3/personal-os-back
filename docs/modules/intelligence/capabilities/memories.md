@@ -6,6 +6,10 @@ El agente puede recordar datos del dueño entre conversaciones («el café va en
 
 `ai_memories`: `user_id`, `module_slug` (nulo = general), `content` (frase corta, hasta 280 caracteres), `conversation_id` (se vuelve nulo si la conversación se borra), `confirmed`, `last_used_at`, `created_at` y `updated_at`. RLS como las demás tablas `ai_*`; el borrado de la cuenta se lleva sus filas. Tope de 100 memorias confirmadas por usuario: al llegar, confirmar otra responde 409 y hay que borrar alguna.
 
+## Sin usar
+
+La API devuelve `unused` en cada memoria. Es `true` cuando lleva 6 meses o más sin usarse, contados en UTC desde `last_used_at` o, si nunca se usó, desde `created_at`. La marca es solo informativa: la memoria sigue confirmada y disponible, y usarla la quita. Ninguna memoria se borra sola; las reglas completas están en [retention.md](retention.md).
+
 ## API
 
 Todas las rutas exigen JWT y filtran por el dueño autenticado; una memoria ajena o inexistente responde 404.
@@ -32,6 +36,6 @@ La rama de datos `ai.memories` cuenta y borra las memorias de la cuenta, y `GET 
 
 ## Pruebas
 
-- `ai-memory-rules.spec.ts`: normalización, largo, datos sensibles, módulo desde la ruta y recorte del bloque.
-- `ai-memories.service.spec.ts`: propuesta sin confirmar, rechazo sensible, edición que confirma, confirmación idempotente, descarte, aislamiento por dueño, contexto por módulo, marca de uso y borrado.
+- `ai-memory-rules.spec.ts`: normalización, largo, datos sensibles, módulo desde la ruta, corte de 6 meses para `unused` y recorte del bloque.
+- `ai-memories.service.spec.ts`: propuesta sin confirmar, rechazo sensible, edición que confirma, confirmación idempotente, descarte, aislamiento por dueño, contexto por módulo, marca de uso, marca «sin usar» que no borra y borrado.
 - `ai.orchestrator.spec.ts`: la herramienta propone el dato y la respuesta lo publica; un dato sensible no crea propuesta.

@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  AiActionPolicy,
-  AiActionStatus,
-  Prisma,
-} from '@personal-os/database';
-import { PrismaService } from '@personal-os/database';
+import type { AiActionPolicy, AiActionStatus } from '@personal-os/database';
+import { Prisma, PrismaService } from '@personal-os/database';
+import type { AiActionSummary } from '../application/ai-action-retention';
 
 @Injectable()
 export class AiActionsRepository {
@@ -93,6 +90,45 @@ export class AiActionsRepository {
   async wipeForUser(userId: string): Promise<number> {
     const { count } = await this.prisma.aiAction.deleteMany({
       where: { userId },
+    });
+    return count;
+  }
+
+  /** Acciones que ya pasaron la retención y todavía no se resumieron. */
+  listPendingRedaction({ cutoff, take }: { cutoff: Date; take: number }) {
+    return this.prisma.aiAction.findMany({
+      where: { createdAt: { lt: cutoff }, redactedAt: null },
+      select: { id: true, result: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take,
+    });
+  }
+
+  /**
+   * Deja la acción como resumen: conserva tipo, fecha y resultado, y borra el
+   * antes, el después y las referencias que podían traer datos de correo.
+   */
+  async redactSummary({
+    ids,
+    summary,
+    redactedAt,
+  }: {
+    ids: readonly string[];
+    summary: AiActionSummary | null;
+    redactedAt: Date;
+  }): Promise<number> {
+    const { count } = await this.prisma.aiAction.updateMany({
+      where: { id: { in: [...ids] }, redactedAt: null },
+      data: {
+        payload: {},
+        result:
+          summary === null ? Prisma.DbNull : (summary as Prisma.InputJsonValue),
+        undoPayload: Prisma.DbNull,
+        argumentDigest: null,
+        originReference: null,
+        conversationId: null,
+        redactedAt,
+      },
     });
     return count;
   }

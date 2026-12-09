@@ -713,6 +713,38 @@ describe('Users (e2e)', () => {
       });
     });
 
+    it('POST /api/users/me/data/wipe deletes the users AI memories', async () => {
+      prismaMock.aiMemory.deleteMany.mockResolvedValue({ count: 3 });
+
+      await request(app.getHttpServer())
+        .post('/api/users/me/data/wipe')
+        .set('Authorization', `Bearer ${token()}`)
+        .send({ branches: ['ai.memories'] })
+        .expect(200)
+        .expect(({ body }) => {
+          expect(body.data.counts).toEqual({ 'ai.memories': 3 });
+        });
+      expect(prismaMock.aiMemory.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user-123' },
+      });
+    });
+
+    it('POST /api/users/me/data/wipe deletes the users AI conversations', async () => {
+      prismaMock.aiConversation.deleteMany.mockResolvedValue({ count: 4 });
+
+      await request(app.getHttpServer())
+        .post('/api/users/me/data/wipe')
+        .set('Authorization', `Bearer ${token()}`)
+        .send({ branches: ['ai.conversations'] })
+        .expect(200)
+        .expect(({ body }) => {
+          expect(body.data.counts).toEqual({ 'ai.conversations': 4 });
+        });
+      expect(prismaMock.aiConversation.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user-123' },
+      });
+    });
+
     it('POST /api/users/me/data/wipe deletes the users view suggestions', async () => {
       prismaMock.aiViewSuggestion.deleteMany.mockResolvedValue({ count: 5 });
 

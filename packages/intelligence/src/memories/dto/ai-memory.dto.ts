@@ -40,6 +40,12 @@ export class AiMemoryDto {
   @ApiPropertyOptional({ nullable: true })
   lastUsedAt!: string | null;
 
+  @ApiProperty({
+    description:
+      'Sin usar durante 6 meses o más; la memoria sigue activa, la marca es informativa',
+  })
+  unused!: boolean;
+
   @ApiProperty()
   createdAt!: string;
 

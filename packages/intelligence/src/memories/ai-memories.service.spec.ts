@@ -1,6 +1,7 @@
 import type { AiMemory } from '@personal-os/database';
 import type { PrismaService } from '@personal-os/database';
 import { AiMemoriesService } from './ai-memories.service';
+import { shiftUtcMonths } from '../shared/utc-months';
 
 function memory(overrides: Partial<AiMemory> = {}): AiMemory {
   return {
@@ -168,6 +169,30 @@ describe('AiMemoriesService', () => {
         where: { userId: 'user-1', id: { in: ['memory-1', 'memory-2'] } },
       }),
     );
+  });
+
+  it('marca sin usar la memoria sin uso reciente y no la borra', async () => {
+    const now = new Date();
+    const { service, store } = setup([
+      memory({
+        id: 'idle',
+        confirmed: true,
+        lastUsedAt: null,
+        createdAt: shiftUtcMonths(now, -7),
+      }),
+      memory({
+        id: 'recent',
+        confirmed: true,
+        lastUsedAt: shiftUtcMonths(now, -1),
+        createdAt: shiftUtcMonths(now, -12),
+      }),
+    ]);
+
+    const listed = await service.list({ userId: 'user-1' });
+
+    expect(listed.find((row) => row.id === 'idle')?.unused).toBe(true);
+    expect(listed.find((row) => row.id === 'recent')?.unused).toBe(false);
+    expect(store.size).toBe(2);
   });
 
   it('cuenta y borra todas las memorias de la cuenta', async () => {

@@ -1,3 +1,4 @@
+import { Prisma } from '@personal-os/database';
 import { AiActionsRepository } from './ai-actions.repository';
 
 describe('AiActionsRepository', () => {
@@ -75,6 +76,52 @@ describe('AiActionsRepository', () => {
         status: 'FAILED',
         result: { ok: false, error: 'ACTION_TIMEOUT' },
         executedAt: expect.any(Date),
+      },
+    });
+  });
+
+  it('lista solo lo vencido y todavía sin resumir', async () => {
+    const prisma = {
+      aiAction: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const repository = new AiActionsRepository(prisma as never);
+    const cutoff = new Date('2025-12-09T08:00:00Z');
+
+    await repository.listPendingRedaction({ cutoff, take: 500 });
+
+    expect(prisma.aiAction.findMany).toHaveBeenCalledWith({
+      where: { createdAt: { lt: cutoff }, redactedAt: null },
+      select: { id: true, result: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 500,
+    });
+  });
+
+  it('deja el resumen y borra la carga y las referencias', async () => {
+    const prisma = {
+      aiAction: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
+    };
+    const repository = new AiActionsRepository(prisma as never);
+    const redactedAt = new Date('2026-12-09T08:00:00Z');
+
+    await expect(
+      repository.redactSummary({
+        ids: ['action-1', 'action-2'],
+        summary: { ok: true },
+        redactedAt,
+      }),
+    ).resolves.toBe(2);
+
+    expect(prisma.aiAction.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['action-1', 'action-2'] }, redactedAt: null },
+      data: {
+        payload: {},
+        result: { ok: true },
+        undoPayload: Prisma.DbNull,
+        argumentDigest: null,
+        originReference: null,
+        conversationId: null,
+        redactedAt,
       },
     });
   });

@@ -1,5 +1,10 @@
+import { shiftUtcMonths } from '../shared/utc-months';
+
 /** Un dato recordado es una frase corta: lo que no cabe se rechaza. */
 export const MAX_MEMORY_CHARS = 280;
+
+/** Meses sin usarse a partir de los cuales la memoria se marca «sin usar». */
+export const MEMORY_UNUSED_MONTHS = 6;
 
 /** Tope de memorias confirmadas por usuario. */
 export const MAX_CONFIRMED_MEMORIES = 100;
@@ -58,6 +63,19 @@ export function memoryModuleFromRoute(
   }
   const [segment] = route.split('/').filter(Boolean);
   return segment ?? null;
+}
+
+/**
+ * Una memoria lleva `MEMORY_UNUSED_MONTHS` sin usarse cuando no se usó en ese
+ * tiempo. La marca es informativa: la memoria sigue confirmada y disponible.
+ * Sin uso registrado, la cuenta arranca en su creación.
+ */
+export function isMemoryUnused(
+  memory: { lastUsedAt: Date | null; createdAt: Date },
+  now: Date,
+): boolean {
+  const lastActivityAt = memory.lastUsedAt ?? memory.createdAt;
+  return lastActivityAt <= shiftUtcMonths(now, -MEMORY_UNUSED_MONTHS);
 }
 
 /** El bloque de memorias para el prompt, recortado por cantidad y caracteres. */

@@ -7,6 +7,7 @@ import {
 import type { AiMemory } from '@personal-os/database';
 import { PrismaService } from '@personal-os/database';
 import {
+  isMemoryUnused,
   MAX_CONFIRMED_MEMORIES,
   MEMORY_CONTEXT_LIMIT,
   memoryContentError,
@@ -28,17 +29,20 @@ export type AiMemoryView = {
   content: string;
   confirmed: boolean;
   lastUsedAt: string | null;
+  /** Informativa: la memoria sigue activa aunque lleve meses sin usarse. */
+  unused: boolean;
   createdAt: string;
   updatedAt: string;
 };
 
-function toMemoryView(memory: AiMemory): AiMemoryView {
+function toMemoryView(memory: AiMemory, now: Date): AiMemoryView {
   return {
     id: memory.id,
     moduleSlug: memory.moduleSlug,
     content: memory.content,
     confirmed: memory.confirmed,
     lastUsedAt: memory.lastUsedAt?.toISOString() ?? null,
+    unused: isMemoryUnused(memory, now),
     createdAt: memory.createdAt.toISOString(),
     updatedAt: memory.updatedAt.toISOString(),
   };
@@ -69,7 +73,8 @@ export class AiMemoriesService {
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
-    return memories.map(toMemoryView);
+    const now = new Date();
+    return memories.map((memory) => toMemoryView(memory, now));
   }
 
   /** La propuesta del agente: nace sin confirmar y nunca llega al modelo. */
@@ -94,7 +99,7 @@ export class AiMemoriesService {
         confirmed: false,
       },
     });
-    return toMemoryView(memory);
+    return toMemoryView(memory, new Date());
   }
 
   /** Editar el dato es confirmarlo: el usuario lo corrigió y lo dio por bueno. */
@@ -111,20 +116,20 @@ export class AiMemoriesService {
       where: { id: memory.id },
       data: { content: this.validatedContent(content), confirmed: true },
     });
-    return toMemoryView(updated);
+    return toMemoryView(updated, new Date());
   }
 
   async confirm(userId: string, memoryId: string): Promise<AiMemoryView> {
     const memory = await this.findOwned(userId, memoryId);
     if (memory.confirmed) {
-      return toMemoryView(memory);
+      return toMemoryView(memory, new Date());
     }
     await this.assertRoomForConfirmed(userId);
     const confirmed = await this.prisma.aiMemory.update({
       where: { id: memory.id },
       data: { confirmed: true },
     });
-    return toMemoryView(confirmed);
+    return toMemoryView(confirmed, new Date());
   }
 
   /** Descartar borra la propuesta: nunca se guardó como memoria. */
@@ -175,7 +180,8 @@ export class AiMemoriesService {
       orderBy: [{ lastUsedAt: 'desc' }, { createdAt: 'desc' }],
       take: MEMORY_CONTEXT_LIMIT,
     });
-    return memories.map(toMemoryView);
+    const now = new Date();
+    return memories.map((memory) => toMemoryView(memory, now));
   }
 
   /** Marca el uso de las memorias que entraron al turno. */

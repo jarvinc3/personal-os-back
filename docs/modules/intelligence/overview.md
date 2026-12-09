@@ -14,6 +14,7 @@ Kernel de proveedores de IA, inferencias estructuradas y runtime de conversació
 - Primera capacidad de Finance: ingresos, gastos y flujo confirmado por mes.
 - Política común AI-10 para futuras capacidades mutantes, con auditoría y confirmación.
 - Exportación y borrado de conversaciones en el ciclo de datos AI.
+- Retención fija: las memorias sin usar 6 meses solo se marcan y las acciones de más de 12 meses quedan como resumen ([retention.md](capabilities/retention.md)).
 
 ## Fuera de alcance
 
