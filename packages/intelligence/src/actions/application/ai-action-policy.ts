@@ -66,20 +66,28 @@ export function followsUserPreference(
   );
 }
 
+/** Lo que decide si una política guardada sigue siendo válida. */
+export type AllowedPolicyInput = {
+  capability: Pick<
+    AiCapabilityDescriptor,
+    'effect' | 'actionPolicy' | 'confirmation'
+  >;
+  policy: AiActionPolicy;
+  /** La acción nació de un correo: la confirmación fue escalada. */
+  emailDerived?: boolean;
+};
+
 /**
  * Si una política sigue siendo válida para la definición actual: lo que exige
  * confirmación siempre solo admite `CONFIRM_REQUIRED`, lo reversible admite la
  * decisión del dueño y lo que no declara nivel conserva su política. `FORBIDDEN`
  * nunca ejecuta.
  */
-export function isPolicyAllowedFor(
-  capability: Pick<
-    AiCapabilityDescriptor,
-    'effect' | 'actionPolicy' | 'confirmation'
-  >,
-  policy: AiActionPolicy,
-  { emailDerived = false }: { emailDerived?: boolean } = {},
-): boolean {
+export function isPolicyAllowedFor({
+  capability,
+  policy,
+  emailDerived = false,
+}: AllowedPolicyInput): boolean {
   if (capability.effect !== 'WRITE' || policy === 'FORBIDDEN') {
     return false;
   }

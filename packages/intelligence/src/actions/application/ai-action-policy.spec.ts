@@ -124,11 +124,18 @@ describe('isPolicyAllowedFor con origen correo', () => {
     };
 
     expect(
-      isPolicyAllowedFor(withoutLevel, 'CONFIRM_REQUIRED', {
+      isPolicyAllowedFor({
+        capability: withoutLevel,
+        policy: 'CONFIRM_REQUIRED',
         emailDerived: true,
       }),
     ).toBe(true);
-    expect(isPolicyAllowedFor(withoutLevel, 'CONFIRM_REQUIRED')).toBe(false);
+    expect(
+      isPolicyAllowedFor({
+        capability: withoutLevel,
+        policy: 'CONFIRM_REQUIRED',
+      }),
+    ).toBe(false);
   });
 
   it('no deja pasar una política más débil ni un bloqueo con origen correo', () => {
@@ -139,16 +146,18 @@ describe('isPolicyAllowedFor con origen correo', () => {
     };
 
     expect(
-      isPolicyAllowedFor(alwaysConfirms, 'AUTO_ALLOWED', {
+      isPolicyAllowedFor({
+        capability: alwaysConfirms,
+        policy: 'AUTO_ALLOWED',
         emailDerived: true,
       }),
     ).toBe(false);
     expect(
-      isPolicyAllowedFor(
-        { effect: 'WRITE', actionPolicy: 'FORBIDDEN' },
-        'CONFIRM_REQUIRED',
-        { emailDerived: true },
-      ),
+      isPolicyAllowedFor({
+        capability: { effect: 'WRITE', actionPolicy: 'FORBIDDEN' },
+        policy: 'CONFIRM_REQUIRED',
+        emailDerived: true,
+      }),
     ).toBe(false);
   });
 });

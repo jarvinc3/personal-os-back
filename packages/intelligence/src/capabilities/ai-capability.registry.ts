@@ -411,7 +411,9 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
       Boolean(authorization.argumentDigest) &&
       authorization.capabilityId === definition.id &&
       authorization.policyVersion === AI_ACTION_POLICY_VERSION &&
-      isPolicyAllowedFor(definition, authorization.decision, {
+      isPolicyAllowedFor({
+        capability: definition,
+        policy: authorization.decision,
         emailDerived: authorization.emailDerived === true,
       }) &&
       authorization.argumentDigest === aiActionArgumentDigest(validatedArgs)

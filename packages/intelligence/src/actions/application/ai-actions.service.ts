@@ -608,7 +608,11 @@ export class AiActionsService {
     if (
       !descriptor ||
       descriptor.moduleSlug !== claimed.targetModule ||
-      !isPolicyAllowedFor(descriptor, claimed.policy, { emailDerived }) ||
+      !isPolicyAllowedFor({
+        capability: descriptor,
+        policy: claimed.policy,
+        emailDerived,
+      }) ||
       claimed.policy !== expectedPolicy ||
       claimed.policyVersion !== AI_ACTION_POLICY_VERSION
     ) {

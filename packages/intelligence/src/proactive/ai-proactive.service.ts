@@ -281,25 +281,23 @@ export class AiProactiveService {
       );
       return null;
     }
+    // Misma propuesta; solo cambia de dónde se guarda el origen.
+    const proposalInput = {
+      ctx: {
+        userId,
+        invocationId: randomUUID(),
+        correlationId: suggestionId,
+      },
+      capability: descriptor,
+      rawArguments: action.arguments,
+    };
     const proposal = emailMessageId
       ? await this.actions.proposeFromEmail({
-          ctx: {
-            userId,
-            invocationId: randomUUID(),
-            correlationId: suggestionId,
-          },
-          capability: descriptor,
-          rawArguments: action.arguments,
+          ...proposalInput,
           emailMessageId,
         })
       : await this.actions.proposeFromSuggestion({
-          ctx: {
-            userId,
-            invocationId: randomUUID(),
-            correlationId: suggestionId,
-          },
-          capability: descriptor,
-          rawArguments: action.arguments,
+          ...proposalInput,
           suggestionId,
         });
     return proposal.outcome === 'PENDING_CONFIRMATION'

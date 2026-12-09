@@ -169,7 +169,7 @@ export class ProactiveSuggestionGenerator {
     const actionBlock = actions.length
       ? `\n\nAcciones disponibles (JSON):\n${JSON.stringify(actions)}`
       : '\n\nNo hay acciones disponibles: devolvé siempre action en null.';
-    // El evento viene de un correo, así que viaja delimitado como dato.
+    // Si el evento nació de un correo, viaja delimitado como dato.
     const event = JSON.stringify({ signalType, reviewReason });
     const eventBlock = isEmailDerivedSignalType(signalType)
       ? untrustedEmailBlock(event)
