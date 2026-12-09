@@ -10,13 +10,21 @@ import type {
   AiToolSpec,
   JsonObject,
 } from '@personal-os/contracts';
-import { AiChatInferenceService } from '../../inference/application/ai-chat-inference.service';
+import {
+  AI_CHAT_INFERENCE_ERROR,
+  AiChatInferenceService,
+} from '../../inference/application/ai-chat-inference.service';
 import { AiService } from '../../inference/application/ai.service';
 import type {
   AiToolDefinition,
   ChatCompletionResult,
   ChatMessage,
 } from '../../shared/ai.types';
+
+type ProviderCompletion = ChatCompletionResult & {
+  provider: string;
+  model: string;
+};
 
 function toAgentToolCalls(
   calls: readonly { id: string; name: string; arguments: unknown }[],
@@ -50,7 +58,7 @@ function toProviderTools(
 }
 
 function toAgentCompletion(
-  completion: ChatCompletionResult & { provider: string; model: string },
+  completion: ProviderCompletion,
 ): AiConversationCompletion {
   return {
     content: completion.content,
@@ -76,9 +84,9 @@ function providerFailure(error: unknown, signal?: AbortSignal): Error {
 }
 
 /**
- * Adapta el pool de proveedores al puerto del agente y mide cada llamada antes
- * y después de pedirla: el freno diario corta antes de gastar y la telemetría
- * guarda lo que el proveedor informó, nunca un costo inventado.
+ * Adapta el pool de proveedores al puerto del agente y mide cada llamada: el
+ * freno diario corta antes de gastar y la telemetría guarda lo que el proveedor
+ * informó, nunca un costo inventado.
  */
 @Injectable()
 export class AiInferenceAdapter implements AiConversationInferencePort {
@@ -94,17 +102,18 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
     inference,
   }: AiConversationCompleteRequest): Promise<AiConversationCompletion> {
     await this.chatInference.assertCanSpend();
-    const startedAt = Date.now();
     try {
-      const completion = await this.inference.chatComplete(
-        messages as ChatMessage[],
-        preferredProvider,
-        toProviderTools(tools),
-      );
-      await this.recordSuccess({ context: inference, completion, startedAt });
+      const completion = await this.measureCall({
+        context: inference,
+        call: () =>
+          this.inference.chatComplete(
+            messages as ChatMessage[],
+            preferredProvider,
+            toProviderTools(tools),
+          ),
+      });
       return toAgentCompletion(completion);
     } catch (error) {
-      await this.recordFailure({ context: inference, startedAt });
       throw providerFailure(error);
     }
   }
@@ -119,24 +128,22 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
     inference,
   }: AiConversationStreamRequest): Promise<AiConversationCompletion> {
     await this.chatInference.assertCanSpend();
-    const startedAt = Date.now();
     try {
-      const completion = await this.inference.chatStream({
-        messages: messages as ChatMessage[],
-        tools: toProviderTools(tools),
-        preferredProvider,
+      const completion = await this.measureCall({
+        context: inference,
         signal,
-        onContent,
-        onReset,
+        call: () =>
+          this.inference.chatStream({
+            messages: messages as ChatMessage[],
+            tools: toProviderTools(tools),
+            preferredProvider,
+            signal,
+            onContent,
+            onReset,
+          }),
       });
-      await this.recordSuccess({ context: inference, completion, startedAt });
       return toAgentCompletion(completion);
     } catch (error) {
-      await this.recordFailure({
-        context: inference,
-        startedAt,
-        errorCode: signal?.aborted ? 'CLIENT_ABORTED' : 'PROVIDER_FAILURE',
-      });
       throw providerFailure(error, signal);
     }
   }
@@ -159,37 +166,39 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
     return completion.content.trim();
   }
 
-  private async recordSuccess({
+  /**
+   * Mide una llamada al modelo: registra el uso si termina y deja el intento
+   * sin costo si falla. El freno se consulta antes, en cada método público.
+   */
+  private async measureCall({
     context,
-    completion,
-    startedAt,
+    signal,
+    call,
   }: {
     context?: AiConversationInferenceContext;
-    completion: ChatCompletionResult & { provider: string; model: string };
-    startedAt: number;
-  }): Promise<void> {
-    await this.chatInference.recordSuccess({
-      context,
-      provider: completion.provider,
-      model: completion.model,
-      usage: completion.usage,
-      latencyMs: Date.now() - startedAt,
-    });
-  }
-
-  private async recordFailure({
-    context,
-    startedAt,
-    errorCode = 'PROVIDER_FAILURE',
-  }: {
-    context?: AiConversationInferenceContext;
-    startedAt: number;
-    errorCode?: string;
-  }): Promise<void> {
-    await this.chatInference.recordFailure({
-      context,
-      errorCode,
-      latencyMs: Date.now() - startedAt,
-    });
+    signal?: AbortSignal;
+    call: () => Promise<ProviderCompletion>;
+  }): Promise<ProviderCompletion> {
+    const startedAt = Date.now();
+    try {
+      const completion = await call();
+      await this.chatInference.recordSuccess({
+        context,
+        provider: completion.provider,
+        model: completion.model,
+        usage: completion.usage,
+        latencyMs: Date.now() - startedAt,
+      });
+      return completion;
+    } catch (error) {
+      await this.chatInference.recordFailure({
+        context,
+        errorCode: signal?.aborted
+          ? AI_CHAT_INFERENCE_ERROR.CLIENT_ABORTED
+          : AI_CHAT_INFERENCE_ERROR.PROVIDER_FAILURE,
+        latencyMs: Date.now() - startedAt,
+      });
+      throw error;
+    }
   }
 }

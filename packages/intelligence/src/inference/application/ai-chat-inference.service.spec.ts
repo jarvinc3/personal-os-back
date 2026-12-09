@@ -1,6 +1,9 @@
 import { HttpException } from '@nestjs/common';
 import type { AiConversationInferenceContext } from '@personal-os/contracts';
-import { AiChatInferenceService } from './ai-chat-inference.service';
+import {
+  AI_CHAT_INFERENCE_ERROR,
+  AiChatInferenceService,
+} from './ai-chat-inference.service';
 
 const context: AiConversationInferenceContext = {
   userId: 'user-1',
@@ -127,7 +130,7 @@ describe('AiChatInferenceService', () => {
 
     await service.recordFailure({
       context: { ...context, callKey: '1' },
-      errorCode: 'PROVIDER_FAILURE',
+      errorCode: AI_CHAT_INFERENCE_ERROR.PROVIDER_FAILURE,
       latencyMs: 40,
     });
 
@@ -135,7 +138,7 @@ describe('AiChatInferenceService', () => {
       status: 'FAILED',
       provider: 'none',
       model: 'none',
-      errorCode: 'PROVIDER_FAILURE',
+      errorCode: AI_CHAT_INFERENCE_ERROR.PROVIDER_FAILURE,
       costUsd: undefined,
     });
     expect(dailyCostCharges(prisma)).toHaveLength(0);

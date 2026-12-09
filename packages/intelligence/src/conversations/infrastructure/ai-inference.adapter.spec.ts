@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import type { AiConversationInferenceContext } from '@personal-os/contracts';
 import { AiInferenceAdapter } from './ai-inference.adapter';
+import { AI_CHAT_INFERENCE_ERROR } from '../../inference/application/ai-chat-inference.service';
 
 const turnContext: AiConversationInferenceContext = {
   userId: 'user-1',
@@ -155,7 +156,7 @@ describe('AiInferenceAdapter', () => {
     ).rejects.toMatchObject({ status: 503, cause: providerTimeout });
     expect(chatInference.recordFailure).toHaveBeenCalledWith({
       context: turnContext,
-      errorCode: 'PROVIDER_FAILURE',
+      errorCode: AI_CHAT_INFERENCE_ERROR.PROVIDER_FAILURE,
       latencyMs: recordedLatencyMs(chatInference.recordFailure),
     });
   });
@@ -177,7 +178,7 @@ describe('AiInferenceAdapter', () => {
     ).rejects.toBe(aborted);
     expect(chatInference.recordFailure).toHaveBeenCalledWith({
       context: undefined,
-      errorCode: 'CLIENT_ABORTED',
+      errorCode: AI_CHAT_INFERENCE_ERROR.CLIENT_ABORTED,
       latencyMs: recordedLatencyMs(chatInference.recordFailure),
     });
   });

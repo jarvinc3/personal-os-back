@@ -15,6 +15,15 @@ const RETENTION_DAYS = 90;
 const FINGERPRINT_VERSION = 'v1';
 const FINGERPRINT_PURPOSE = 'personal-os:ai-inference:fingerprint:v1';
 
+/** Códigos que el chat guarda cuando una llamada al modelo no termina. */
+export const AI_CHAT_INFERENCE_ERROR = {
+  PROVIDER_FAILURE: 'PROVIDER_FAILURE',
+  CLIENT_ABORTED: 'CLIENT_ABORTED',
+} as const;
+
+export type AiChatInferenceErrorCode =
+  (typeof AI_CHAT_INFERENCE_ERROR)[keyof typeof AI_CHAT_INFERENCE_ERROR];
+
 type ChatUsage = {
   inputTokens?: number;
   outputTokens?: number;
@@ -30,7 +39,7 @@ type RecordSuccessInput = {
 
 type RecordFailureInput = {
   context?: AiConversationInferenceContext;
-  errorCode: string;
+  errorCode: AiChatInferenceErrorCode;
   latencyMs: number;
 };
 
@@ -39,7 +48,7 @@ type TelemetryRow = {
   provider: string;
   model: string;
   status: 'SUCCEEDED' | 'FAILED';
-  errorCode?: string;
+  errorCode?: AiChatInferenceErrorCode;
   latencyMs: number;
   usage?: ChatUsage;
 };
@@ -117,7 +126,7 @@ export class AiChatInferenceService {
     if (!context) {
       return;
     }
-    await this.write({
+    await this.writeTelemetry({
       context,
       provider,
       model,
@@ -127,7 +136,7 @@ export class AiChatInferenceService {
     });
   }
 
-  /** Un intento fallido se registra sin costo: el proveedor no informó tokens. */
+  /** Un intento fallido no trae uso: se registra sin costo, no con una estimación. */
   async recordFailure({
     context,
     errorCode,
@@ -136,7 +145,7 @@ export class AiChatInferenceService {
     if (!context) {
       return;
     }
-    await this.write({
+    await this.writeTelemetry({
       context,
       provider: 'none',
       model: 'none',
@@ -146,7 +155,7 @@ export class AiChatInferenceService {
     });
   }
 
-  private async write(row: TelemetryRow): Promise<void> {
+  private async writeTelemetry(row: TelemetryRow): Promise<void> {
     const inputFingerprint = this.fingerprint(row.context);
     const costUsd = chatCostUsd({ model: row.model, usage: row.usage });
     try {
