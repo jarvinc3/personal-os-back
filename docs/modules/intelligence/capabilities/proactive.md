@@ -14,7 +14,7 @@ Una señal que quedó esperando una decisión del dueño produce una sugerencia 
 ## Flujo
 
 1. `AiSignalRoutingProcessor` entrega la señal al consumidor de su dominio y registra el resultado.
-2. `AiProactiveService.consider` aplica la regla de relevancia (`proactive-relevance.ts`): tipo de señal conocido y consumo en `REVIEW_REQUIRED`. Una señal fuera de esas condiciones termina sin efecto, sin modelo y sin notificación.
+2. `AiProactiveService.consider` aplica la regla de relevancia (`proactive-relevance.ts`): tipo de señal conocido y consumo en `REVIEW_REQUIRED`. Una señal fuera de esas condiciones termina sin efecto, sin modelo y sin notificación. Después revisa la preferencia `ai.proactiveInsights` del perfil por la API pública de `users`: apagada, la señal termina igual, sin modelo, sin sugerencia y sin notificación, y el listado queda vacío.
 3. La sugerencia del evento se busca por usuario y señal. Si existe, no se vuelve a razonar.
 4. Se reservan ritmo, cupo diario y costo máximo con los topes de sugerencias por vista. Sin reserva no hay razonamiento: el evento se cuenta como omitido en `ai_proactive_discards` y el listado devuelve `limits.discarded`.
 5. `ProactiveSuggestionGenerator` pide la sugerencia al `AiInferenceGateway` con salida validada. Al modelo solo viajan el tipo de señal y el motivo de revisión, nunca el payload del correo ni cuerpos de mensaje.
@@ -44,6 +44,10 @@ Un fallo del modelo no deja sugerencia ni aviso: se ajusta la reserva al costo c
   "limits": { "discarded": 0, "windowStartedAt": null }
 }
 ```
+
+Con la preferencia apagada el listado responde `suggestions` vacío y los dos límites en cero, sin consultar las tablas de sugerencias.
+
+Cuando la sugerencia trae una acción, su notificación interna publica `data` con `actionId`, `kind: "agent-action"` y `context`: el contexto de invocación del chat, hoy la ruta raíz del módulo que declara la capacidad (`{ "route": "/finance" }`), para que el cliente abra el chat con la tarjeta de confirmar. La acción se lee con `GET /api/intelligence/actions/:actionId` y se resuelve con los `POST` de confirmar o cancelar.
 
 ## Límites
 

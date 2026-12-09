@@ -7,7 +7,12 @@ import {
   type AiCapabilityRegistryPort,
   type NotificationIntentSink,
 } from '@personal-os/contracts';
+import { parseUserPreferences, UsersService } from '@personal-os/users';
 import { randomUUID } from 'node:crypto';
+import {
+  AGENT_ACTION_KIND,
+  agentActionContext,
+} from '../actions/application/ai-action-view';
 import { AiActionsService } from '../actions/application/ai-actions.service';
 import { ViewSuggestionBudgetService } from '../suggestions/application/view-suggestion-budget.service';
 import {
@@ -56,6 +61,9 @@ type GeneratedProactiveSuccess = Awaited<
   ReturnType<ProactiveSuggestionGenerator['generate']>
 >;
 
+/** Acción propuesta por la sugerencia, con el módulo que abre el chat. */
+type ProposedAgentAction = { actionId: string; targetModule: string };
+
 const NOTIFICATION_TYPE = 'AI_PROACTIVE_SUGGESTION';
 const NOTIFICATION_SOURCE_DOMAIN = 'INTELLIGENCE';
 const FALLBACK_REVIEW_REASON = 'REVIEW_REQUIRED';
@@ -76,6 +84,7 @@ export class AiProactiveService {
     private readonly actions: AiActionsService,
     @Inject(AI_CAPABILITY_REGISTRY)
     private readonly capabilities: AiCapabilityRegistryPort,
+    private readonly users: UsersService,
     @Optional()
     @Inject(NOTIFICATION_INTENT_SINK)
     private readonly notifications?: NotificationIntentSink,
@@ -95,6 +104,9 @@ export class AiProactiveService {
   }): Promise<ProactiveDecision> {
     const signal = await this.signals.findSignal({ userId, signalId });
     if (!signal || !isRelevantSignal(signal)) {
+      return { outcome: 'IGNORED' };
+    }
+    if (!(await this.proactiveEnabled(userId))) {
       return { outcome: 'IGNORED' };
     }
     const existing = await this.signals.findSuggestion({ userId, signalId });
@@ -134,23 +146,29 @@ export class AiProactiveService {
     if (!suggestion) {
       return { outcome: 'DUPLICATE' };
     }
-    const actionId = await this.proposeAction({
+    const action = await this.proposeAction({
       userId,
       suggestionId: suggestion.id,
       action: reasoning.suggestion.action,
     });
-    if (actionId) {
+    if (action) {
       await this.signals.setActionId({
         userId,
         suggestionId: suggestion.id,
-        actionId,
+        actionId: action.actionId,
       });
     }
-    await this.notify({ userId, signalId, suggestion, actionId });
+    await this.notify({ userId, signalId, suggestion, action });
     return { outcome: 'SUGGESTED' };
   }
 
   async listForUser(userId: string): Promise<ProactiveSuggestionListView> {
+    if (!(await this.proactiveEnabled(userId))) {
+      return {
+        suggestions: [],
+        limits: { discarded: 0, windowStartedAt: null },
+      };
+    }
     const [suggestions, discard] = await Promise.all([
       this.signals.listForUser(userId),
       this.signals.findDiscard(userId),
@@ -167,6 +185,15 @@ export class AiProactiveService {
         windowStartedAt: inWindow?.windowStartedAt.toISOString() ?? null,
       },
     };
+  }
+
+  /** La preferencia del dueño decide si su cuenta recibe ayuda proactiva. */
+  private async proactiveEnabled(userId: string): Promise<boolean> {
+    const profile = await this.users.findById(userId);
+    return parseUserPreferences(profile.preferences, {
+      locale: profile.locale,
+      timezone: profile.timezone,
+    }).ai.proactiveInsights;
   }
 
   private async reason(
@@ -220,7 +247,7 @@ export class AiProactiveService {
     userId: string;
     suggestionId: string;
     action: GeneratedProactiveAction | undefined;
-  }): Promise<string | null> {
+  }): Promise<ProposedAgentAction | null> {
     if (!action) {
       return null;
     }
@@ -260,7 +287,10 @@ export class AiProactiveService {
       suggestionId,
     });
     return proposal.outcome === 'PENDING_CONFIRMATION'
-      ? proposal.action.id
+      ? {
+          actionId: proposal.action.id,
+          targetModule: proposal.action.targetModule,
+        }
       : null;
   }
 
@@ -268,12 +298,12 @@ export class AiProactiveService {
     userId,
     signalId,
     suggestion,
-    actionId,
+    action,
   }: {
     userId: string;
     signalId: string;
     suggestion: ProactiveSuggestionRow;
-    actionId: string | null;
+    action: ProposedAgentAction | null;
   }): Promise<void> {
     if (!this.notifications) {
       return;
@@ -286,7 +316,15 @@ export class AiProactiveService {
         type: NOTIFICATION_TYPE,
         title: suggestion.title,
         body: suggestion.body,
-        ...(actionId ? { data: { actionId } } : {}),
+        ...(action
+          ? {
+              data: {
+                actionId: action.actionId,
+                kind: AGENT_ACTION_KIND,
+                context: agentActionContext(action.targetModule),
+              },
+            }
+          : {}),
         requestedChannels: ['IN_APP'],
         deduplicationKey: `ai-proactive:${userId}:${signalId}`,
         occurredAt: new Date().toISOString(),

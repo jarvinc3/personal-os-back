@@ -252,6 +252,38 @@ describe('AiActionsService', () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
+  it('devuelve una acción propia con su estado actual', async () => {
+    const { service, ctx, descriptor } = setup();
+    const pending = await service.propose(
+      ctx,
+      descriptor,
+      { budgetId: 'budget-1' },
+      'conversation-1:call-1',
+    );
+    await service.cancel('user-1', pending.action.id);
+
+    const found = await service.find('user-1', pending.action.id);
+
+    expect(found).toMatchObject({ id: pending.action.id, status: 'CANCELLED' });
+  });
+
+  it('no devuelve la acción de otro usuario ni una que no existe', async () => {
+    const { service, ctx, descriptor } = setup();
+    const pending = await service.propose(
+      ctx,
+      descriptor,
+      { budgetId: 'budget-1' },
+      'conversation-1:call-1',
+    );
+
+    await expect(
+      service.find('user-2', pending.action.id),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(service.find('user-1', 'missing')).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
   it('falla cerrado si el payload guardado ya no coincide con su digest', async () => {
     const { service, capabilities, ctx, descriptor, rows } = setup();
     const pending = await service.propose(

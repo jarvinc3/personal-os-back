@@ -23,6 +23,23 @@ export type StoredAiActionView = {
   createdAt: Date;
 };
 
+/**
+ * Marca que la notificación de una propuesta proactiva abre una acción del
+ * agente en el chat, no un aviso informativo.
+ */
+export const AGENT_ACTION_KIND = 'agent-action';
+
+/** Contexto de invocación con el que el chat abre la acción propuesta. */
+export type AgentActionContext = { route: string };
+
+/**
+ * La acción propuesta pertenece al módulo que declara su capacidad, así que el
+ * chat abre la vista raíz de ese módulo. El cliente completa la vista concreta.
+ */
+export function agentActionContext(moduleSlug: string): AgentActionContext {
+  return { route: `/${moduleSlug}` };
+}
+
 export function storedActionView(action: StoredAiAction): StoredAiActionView {
   return {
     id: action.id,

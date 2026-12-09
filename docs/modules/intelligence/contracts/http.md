@@ -358,6 +358,7 @@ El descarte es por usuario, vista y sugerencia: no oculta las sugerencias de otr
 | Método | Ruta                                          | Respuesta                                                                                          |
 | ------ | --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `GET`  | `/api/intelligence/actions`                   | Hasta 100 acciones propias recientes, sin `userId` ni digest interno.                              |
+| `GET`  | `/api/intelligence/actions/:actionId`         | Una acción propia con su estado actual; 404 si no existe o es de otra cuenta.                      |
 | `POST` | `/api/intelligence/actions/:actionId/confirm` | Reclama y ejecuta una acción `CONFIRM_REQUIRED`, o informa `ALREADY_CLAIMED` / `ALREADY_EXECUTED`. |
 | `POST` | `/api/intelligence/actions/:actionId/cancel`  | Cancela una acción propia `PENDING` con claim atómico.                                             |
 

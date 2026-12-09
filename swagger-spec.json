@@ -2273,6 +2273,42 @@
         ]
       }
     },
+    "/api/intelligence/actions/{actionId}": {
+      "get": {
+        "operationId": "AiActionsController_get",
+        "parameters": [
+          {
+            "name": "actionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiActionDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Leer una acción propia del agente",
+        "tags": [
+          "intelligence-actions"
+        ]
+      }
+    },
     "/api/intelligence/actions/{actionId}/confirm": {
       "post": {
         "operationId": "AiActionsController_confirm",

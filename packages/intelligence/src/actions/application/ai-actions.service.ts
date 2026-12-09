@@ -153,6 +153,15 @@ export class AiActionsService {
     return this.actions.listForUser(userId);
   }
 
+  /** Una acción propia, con su estado actual aunque ya esté resuelta. */
+  async find(userId: string, actionId: string): Promise<StoredAiAction> {
+    const action = await this.actions.findById(actionId, userId);
+    if (!action) {
+      throw new NotFoundException('Acción no encontrada');
+    }
+    return action;
+  }
+
   /** Acciones propuestas dentro de una conversación, listas para pintar. */
   async listForConversation(
     userId: string,

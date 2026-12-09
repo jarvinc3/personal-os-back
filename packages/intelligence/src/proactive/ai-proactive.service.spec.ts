@@ -31,6 +31,7 @@ function setup({
   generateError,
   capabilities = [],
   proposal,
+  proactiveInsights = true,
 } = {}) {
   const signals = {
     findSignal: jest.fn().mockResolvedValue(signal),
@@ -55,7 +56,7 @@ function setup({
     proposeFromSuggestion: jest.fn().mockResolvedValue(
       proposal ?? {
         outcome: 'PENDING_CONFIRMATION',
-        action: { id: 'action-1' },
+        action: { id: 'action-1', targetModule: 'finance' },
       },
     ),
   };
@@ -64,12 +65,20 @@ function setup({
     validateInput: jest.fn((_id: string, args: unknown) => args),
   };
   const notifications = { submit: jest.fn().mockResolvedValue({}) };
+  const users = {
+    findById: jest.fn().mockResolvedValue({
+      preferences: { ai: { proactiveInsights } },
+      locale: 'es-DO',
+      timezone: 'America/Santo_Domingo',
+    }),
+  };
   const service = new AiProactiveService(
     signals as never,
     budget as never,
     generator as never,
     actions as never,
     registry as never,
+    users as never,
     notifications,
   );
   return {
@@ -79,6 +88,7 @@ function setup({
     generator,
     actions,
     registry,
+    users,
     notifications,
   };
 }
@@ -177,7 +187,7 @@ describe('AiProactiveService', () => {
   });
 
   it('deja la acción propuesta pendiente de confirmación', async () => {
-    const { service, signals, actions } = setup({
+    const { service, signals, actions, notifications } = setup({
       generated: {
         title: 'Tenés un movimiento por revisar',
         body: 'Quedó esperando una decisión.',
@@ -212,6 +222,44 @@ describe('AiProactiveService', () => {
       suggestionId: 'suggestion-1',
       actionId: 'action-1',
     });
+    expect(notifications.submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          actionId: 'action-1',
+          kind: 'agent-action',
+          context: { route: '/finance' },
+        },
+      }),
+    );
+  });
+
+  it('sin la preferencia de ayuda proactiva no razona ni notifica', async () => {
+    const { service, signals, budget, generator, notifications } = setup({
+      proactiveInsights: false,
+    });
+
+    const decision = await service.consider({
+      userId: 'user-1',
+      signalId: 'signal-1',
+    });
+
+    expect(decision.outcome).toBe('IGNORED');
+    expect(budget.reserve).not.toHaveBeenCalled();
+    expect(generator.generate).not.toHaveBeenCalled();
+    expect(signals.create).not.toHaveBeenCalled();
+    expect(notifications.submit).not.toHaveBeenCalled();
+  });
+
+  it('sin la preferencia de ayuda proactiva el listado queda vacío', async () => {
+    const { service, signals } = setup({ proactiveInsights: false });
+
+    const list = await service.listForUser('user-1');
+
+    expect(list).toEqual({
+      suggestions: [],
+      limits: { discarded: 0, windowStartedAt: null },
+    });
+    expect(signals.listForUser).not.toHaveBeenCalled();
   });
 
   it('no propone una acción de lectura ni una que no requiere confirmación', async () => {

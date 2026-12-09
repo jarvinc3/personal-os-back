@@ -24,6 +24,16 @@ export class AiActionsController {
     );
   }
 
+  @Get(':actionId')
+  @ApiOperation({ summary: 'Leer una acción propia del agente' })
+  @ApiOkResponse({ type: AiActionDto })
+  async get(
+    @CurrentUser('sub') userId: string,
+    @Param('actionId') actionId: string,
+  ) {
+    return this.toDto(await this.actions.find(userId, actionId));
+  }
+
   @Post(':actionId/confirm')
   @ApiOperation({ summary: 'Confirmar una acción pendiente del agente' })
   @ApiOkResponse({ type: AiActionResultDto })

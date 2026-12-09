@@ -12,6 +12,7 @@ const INTELLIGENCE = '/api/intelligence';
 const CONVERSATIONS = `${INTELLIGENCE}/conversations`;
 const SUGGESTIONS = `${INTELLIGENCE}/view-suggestions`;
 const PROPOSALS = `${INTELLIGENCE}/email/product-proposals`;
+const ACTIONS = `${INTELLIGENCE}/actions`;
 const CONSENT = `${INTELLIGENCE}/preferences/consent`;
 const VIEW_ROUTE = '/finance/transactions';
 const VIEW_NAME = 'transactions';
@@ -21,6 +22,7 @@ describe('Aislamiento entre usuarios: inteligencia', () => {
   let conversationId = '';
   let suggestionId = '';
   let proposalId = '';
+  let actionId = '';
 
   beforeAll(async () => {
     isolation = await createIsolationHarness();
@@ -31,6 +33,7 @@ describe('Aislamiento entre usuarios: inteligencia', () => {
     conversationId = readResourceId(conversation);
     suggestionId = await seedAliceSuggestion();
     proposalId = await seedAliceProposal();
+    actionId = await seedAliceAction();
   }, 120_000);
 
   afterAll(async () => {
@@ -85,6 +88,39 @@ describe('Aislamiento entre usuarios: inteligencia', () => {
     });
     return proposal.id;
   }
+
+  async function seedAliceAction(): Promise<string> {
+    const action = await isolation.prisma.aiAction.create({
+      data: {
+        userId: isolation.alice.id,
+        actionType: 'finance.update_budget',
+        targetModule: 'finance',
+        payload: { budgetId: 'budget-1' },
+        policy: 'CONFIRM_REQUIRED',
+      },
+      select: { id: true },
+    });
+    return action.id;
+  }
+
+  it('B no puede leer la acción de A y A sí lee su estado', async () => {
+    const readByAlice = await isolation.get({
+      token: isolation.alice.token,
+      path: `${ACTIONS}/${actionId}`,
+    });
+    expect(readByAlice.status).toBe(200);
+    expect(readResourceId(readByAlice)).toBe(actionId);
+
+    const readByBob = await isolation.get({
+      token: isolation.bob.token,
+      path: `${ACTIONS}/${actionId}`,
+    });
+    expectNoAccess({
+      label: 'acción',
+      step: 'leer',
+      response: readByBob,
+    });
+  }, 60_000);
 
   it('A conserva su conversación y B no la ve ni la puede borrar', async () => {
     const readByAlice = await isolation.get({

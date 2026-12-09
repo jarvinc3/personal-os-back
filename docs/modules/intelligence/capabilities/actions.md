@@ -16,7 +16,7 @@ El registry rechaza al arrancar una definición `WRITE` sin política. En ejecuc
 
 `POST /api/intelligence/actions/:actionId/confirm` hace compare-and-set `PENDING → RUNNING`. Solo quien gana el claim llama una vez a la capacidad. Las confirmaciones posteriores devuelven `ALREADY_CLAIMED` mientras sigue en curso o `ALREADY_EXECUTED` después del éxito. La cancelación también reclama `PENDING` con compare-and-set. La reaper marca `RUNNING` por más de 15 minutos como `FAILED`, cada 5 minutos.
 
-Todas las rutas requieren JWT y consultan por `userId` autenticado. El listado devuelve hasta 100 acciones propias recientes. El export AI incluye payload y resultado; la rama `ai.actions` permite contarlos y borrarlos.
+Todas las rutas requieren JWT y consultan por `userId` autenticado. El listado devuelve hasta 100 acciones propias recientes. `GET /api/intelligence/actions/:actionId` devuelve una sola acción propia con el mismo formato que el listado, incluido su `status` final cuando ya se confirmó, canceló o venció; una acción ajena o inexistente responde 404. El export AI incluye payload y resultado; la rama `ai.actions` permite contarlos y borrarlos.
 
 No hay capacidades de dominio `WRITE` registradas todavía; AI-10 aporta el límite común y las siguientes capacidades deberán proponer una política concreta. Sin política expresa, el comportamiento es fail-closed.
 
