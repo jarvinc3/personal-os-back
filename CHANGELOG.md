@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.116.0] - 2026-12-09
+
+### Agregado
+
+- Las acciones que nacieron de un correo publican `source` con asunto, remitente, fecha y enlace a la vista del correo en la web; nunca el cuerpo, los destinatarios ni encabezados. La fuente se resuelve desde la sugerencia proactiva, su señal y el mensaje, o desde el id del mensaje en el origen directo `AGENT_EMAIL`.
+- `source: null` cuando la acción no viene de un correo y los cuatro campos en `null` cuando el correo ya no existe; en ambos casos la acción sigue válida. El enlace usa `PUBLIC_WEB_URL` o el primer `CORS_ORIGIN` y la consulta filtra por usuario, así que un correo ajeno no produce enlace.
+- La misma fuente viaja en el evento `done` del turno, el historial de la conversación, la lista y el detalle de acciones. La notificación proactiva sigue llevando `actionId`; la tarjeta lee la fuente de la acción al abrirla.
+
+### Cambiado
+
+- `swagger-spec.json` y la documentación de Intelligence publican `source` y el mapa de resolución.
+
 ## [0.115.1] - 2026-12-09
 
 ### Corregido

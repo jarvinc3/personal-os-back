@@ -9762,7 +9762,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.115.1",
+    "version": "0.116.0",
     "contact": {}
   },
   "tags": [
@@ -13334,6 +13334,38 @@
           "hasMore"
         ]
       },
+      "AiActionEmailSourceDto": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "nullable": true,
+            "description": "Asunto del correo de origen"
+          },
+          "sender": {
+            "type": "string",
+            "nullable": true,
+            "description": "Remitente del correo de origen"
+          },
+          "receivedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Fecha del correo de origen"
+          },
+          "link": {
+            "type": "string",
+            "nullable": true,
+            "description": "Enlace a la vista del correo en la web"
+          }
+        },
+        "required": [
+          "subject",
+          "sender",
+          "receivedAt",
+          "link"
+        ]
+      },
       "AiConversationActionDto": {
         "type": "object",
         "properties": {
@@ -13352,6 +13384,16 @@
               "other"
             ],
             "description": "De dónde salió: chat, sugerencia, correo u otro"
+          },
+          "source": {
+            "nullable": true,
+            "description": "Correo de origen con asunto, remitente, fecha y enlace; `null` si no viene de uno. Si el correo ya no existe, el objeto trae los cuatro campos en `null`",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiActionEmailSourceDto"
+              }
+            ]
           },
           "targetModule": {
             "type": "string"
@@ -13404,6 +13446,7 @@
           "id",
           "actionType",
           "origin",
+          "source",
           "targetModule",
           "policy",
           "status",
@@ -13701,6 +13744,16 @@
             ],
             "description": "De dónde salió: chat, sugerencia, correo u otro"
           },
+          "source": {
+            "nullable": true,
+            "description": "Correo de origen con asunto, remitente, fecha y enlace; `null` si no viene de uno. Si el correo ya no existe, el objeto trae los cuatro campos en `null`",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiActionEmailSourceDto"
+              }
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -13764,6 +13817,7 @@
           "targetModule",
           "title",
           "origin",
+          "source",
           "status",
           "outcome",
           "createdAt",
@@ -13855,6 +13909,16 @@
             ],
             "description": "De dónde salió: chat, sugerencia, correo u otro"
           },
+          "source": {
+            "nullable": true,
+            "description": "Correo de origen con asunto, remitente, fecha y enlace; `null` si no viene de uno. Si el correo ya no existe, el objeto trae los cuatro campos en `null`",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiActionEmailSourceDto"
+              }
+            ]
+          },
           "payload": {
             "type": "object",
             "additionalProperties": true
@@ -13926,6 +13990,7 @@
           "outcome",
           "title",
           "origin",
+          "source",
           "payload",
           "result",
           "createdAt",
