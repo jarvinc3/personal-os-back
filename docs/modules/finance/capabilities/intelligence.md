@@ -2,7 +2,36 @@
 
 `FinanceAiCapabilities` implementa el contrato neutral `AiCapabilityProvider` dentro de Finance. Intelligence registra y ejecuta el provider; el runtime no importa `FinanceFacade`.
 
-Las tres acciones se declaran con `defineAiAction` y `financeActionInput`: el esquema zod de cada entrada genera el JSON de la herramienta y su validación. Cada una lleva su título en español y las dos de lectura no declaran reversibilidad ni confirmación porque nunca confirman. El detalle del marco está en [actions.md](../../intelligence/capabilities/actions.md#definición-única-de-una-acción).
+Las diecisiete acciones se declaran con `defineAiAction` y `financeActionInput`: el esquema zod de cada entrada genera el JSON de la herramienta y su validación. Cada una lleva su título en español; las de lectura no declaran reversibilidad ni confirmación porque nunca confirman, y cada escritura declara si es reversible y quién confirma. El detalle del marco está en [actions.md](../../intelligence/capabilities/actions.md#definición-única-de-una-acción).
+
+## Lote 1 — Movimientos del día a día (#637)
+
+Lo que se hace todos los días: leer movimientos, cuentas, tarjetas y categorías para tener los ids, y escribir las operaciones con su forma de deshacer. Todas delegan en `FinanceFacade` y ninguna pide ids al modelo: las lecturas los devuelven.
+
+| Capacidad                      | Efecto | Confirmación                                    | Deshacer                        |
+| ------------------------------ | ------ | ----------------------------------------------- | ------------------------------- |
+| `finance_transaction_list`     | READ   | —                                               | —                               |
+| `finance_transaction_get`      | READ   | —                                               | —                               |
+| `finance_account_list`         | READ   | —                                               | —                               |
+| `finance_card_list`            | READ   | —                                               | —                               |
+| `finance_category_list`        | READ   | —                                               | —                               |
+| `finance_spending_by_category` | READ   | —                                               | —                               |
+| `finance_transaction_create`   | WRITE  | `USER_PREFERENCE`                               | Reversión del movimiento        |
+| `finance_transaction_update`   | WRITE  | `USER_PREFERENCE`                               | Devuelve los valores anteriores |
+| `finance_transaction_confirm`  | WRITE  | `USER_PREFERENCE`                               | `unconfirm`                     |
+| `finance_transfer_create`      | WRITE  | `USER_PREFERENCE`                               | Reversión de las dos patas      |
+| `finance_card_payment_create`  | WRITE  | `USER_PREFERENCE`                               | Reversión de las dos patas      |
+| `finance_balance_adjust`       | WRITE  | `ALWAYS` (mueve saldo, decisión del 9 dic 2026) | Vuelve al saldo anterior        |
+| `finance_category_create`      | WRITE  | `USER_PREFERENCE`                               | Papelera                        |
+| `finance_budget_create`        | WRITE  | `USER_PREFERENCE`                               | Papelera                        |
+
+Jarvin confirmó el 9 dic 2026 que registrar un gasto o ingreso, transferir y pagar la tarjeta siguen `ai.confirmBeforeActions` porque son reversibles. Ajustar el saldo siempre confirma. El nivel de las tres acciones que mueven saldo vive en una sola constante, `REVERSIBLE_WRITE_CONFIRMATION` (`packages/finance/src/ai/finance-ai-confirmation.ts`): cambiarla cambia las tres juntas.
+
+Deshacer nunca borra: registrar un gasto, transferir y pagar la tarjeta se deshacen con la reversión del dominio, que deja los movimientos originales y devuelve el saldo; crear una categoría o un presupuesto se deshace mandándolos a la papelera. Cada inversa comprueba antes que el registro siga como lo dejó la acción y responde `UNDO_TARGET_CHANGED` o `UNDO_TARGET_MISSING` si no.
+
+Las lecturas devuelven resultados acotados: la lista de movimientos va paginada con 20 por defecto y 50 como máximo, y cada movimiento viaja con lo que el modelo necesita para decidir, no con el contrato HTTP completo.
+
+Un id de cuenta, tarjeta, categoría o movimiento de otra cuenta responde `ACCOUNT_OR_CARD_NOT_FOUND`, `CATEGORY_NOT_FOUND` o `TRANSACTION_NOT_FOUND` antes de tocar el dominio.
 
 ## `finance_monthly_summary`
 
@@ -33,10 +62,8 @@ No acepta `userId` en argumentos. Finance deriva el usuario de `AiExecutionConte
 
 El detalle de la propuesta y de la tarjeta que pinta el cliente está en [budget-chat.md](../../intelligence/capabilities/budget-chat.md).
 
-## Qué queda fuera de la definición única en Planificación
+## Qué queda fuera de la definición única
 
-De Planificación solo el tope de un presupuesto y la vista del mes tienen las dos partes: capacidad del agente y controlador REST. Las dos están declaradas con `defineAiAction` y su entrada se valida con el mismo esquema en la propuesta y en la confirmación.
+Del lote 1 solo queda fuera lo que el issue dejó para los lotes siguientes: metas de ahorro, préstamos, cobros y unir movimientos con su cuota, cobro o meta (lote 2), y las acciones masivas o destructivas, entre ellas reversar o borrar entidades desde el agente (lote 5). Esas rutas siguen existiendo solo como REST y no cambian.
 
-Crear un presupuesto y todo lo de metas de ahorro (alta, aportes, retiros y reparto) existen hoy solo como REST. Declararlas como acciones les daría al agente herramientas de escritura que mueven dinero, y eso es una decisión de producto pendiente de aprobación: el detalle vive en el issue de seguimiento con etiqueta `roadmap`. Hasta entonces esas rutas no cambian.
-
-**Código y pruebas:** `packages/finance/src/ai/finance-ai-capabilities.ts`, `finance-budget-overview.ts`, `finance-budget-update-limit.ts` y `finance-budget-ai.spec.ts`.
+**Código y pruebas:** `packages/finance/src/ai/` — `finance-ai-capabilities.ts` registra todo; `finance-transaction-read.ts`, `finance-catalog-read.ts` y `finance-spending-by-category.ts` son las lecturas; `finance-transaction-create.ts`, `finance-transaction-update.ts`, `finance-transaction-confirm.ts`, `finance-movement-writes.ts`, `finance-balance-adjust.ts`, `finance-category-create.ts` y `finance-budget-create.ts` son las escrituras con su inversa. La paridad con las rutas REST se prueba en `apps/api/src/architecture/finance-ai-parity.architecture.spec.ts`.

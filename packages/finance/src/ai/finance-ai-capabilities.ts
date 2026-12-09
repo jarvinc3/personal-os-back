@@ -21,16 +21,79 @@ import type { FinanceEntityType } from '../entities/domain/entity-reference';
 // metadatos de diseño y un tipo borrado deja `Function` en el constructor.
 import { FinanceFacade } from '../finance.facade';
 import {
+  balanceAdjustDefinition,
+  balanceAdjustUndo,
+  balanceAdjustUndoCheck,
+  executeBalanceAdjust,
+} from './finance-balance-adjust';
+import {
   budgetOverviewDefinition,
   executeBudgetOverview,
 } from './finance-budget-overview';
+import {
+  budgetCreateDefinition,
+  budgetCreateUndo,
+  budgetCreateUndoCheck,
+  executeBudgetCreate,
+} from './finance-budget-create';
 import {
   budgetUpdateLimitDefinition,
   budgetUpdateLimitUndo,
   budgetUpdateLimitUndoCheck,
   executeBudgetUpdateLimit,
 } from './finance-budget-update-limit';
+import {
+  accountListDefinition,
+  cardListDefinition,
+  categoryListDefinition,
+  executeAccountList,
+  executeCardList,
+  executeCategoryList,
+} from './finance-catalog-read';
+import {
+  categoryCreateDefinition,
+  categoryCreateUndo,
+  categoryCreateUndoCheck,
+  executeCategoryCreate,
+} from './finance-category-create';
 import { financeActionInput } from './finance-action-input';
+import { currentMonth, monthWindow } from './finance-ai-dates';
+import {
+  cardPaymentCreateDefinition,
+  executeCardPaymentCreate,
+  executeTransferCreate,
+  movementUndo,
+  movementUndoCheck,
+  transferCreateDefinition,
+} from './finance-movement-writes';
+import {
+  executeSpendingByCategory,
+  spendingByCategoryDefinition,
+} from './finance-spending-by-category';
+import {
+  executeTransactionConfirm,
+  transactionConfirmDefinition,
+  transactionConfirmUndo,
+  transactionConfirmUndoCheck,
+} from './finance-transaction-confirm';
+import {
+  executeTransactionCreate,
+  transactionCreateDefinition,
+  transactionCreateUndo,
+  transactionCreateUndoCheck,
+} from './finance-transaction-create';
+import {
+  executeTransactionGet,
+  executeTransactionList,
+  transactionGetDefinition,
+  transactionListDefinition,
+} from './finance-transaction-read';
+import {
+  executeTransactionUpdate,
+  transactionUpdateDefinition,
+  transactionUpdateUndo,
+  transactionUpdateUndoCheck,
+} from './finance-transaction-update';
 
 const monthlySummaryInput = z
   .object({
@@ -73,48 +136,6 @@ const financeEntityTypeByInvocationType: Record<
   institution: 'institution',
 };
 
-function localDateToUtc(
-  year: number,
-  monthIndex: number,
-  day: number,
-  timeZone: string,
-): Date {
-  const target = Date.UTC(year, monthIndex, day);
-  let candidate = target;
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  });
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const parts = Object.fromEntries(
-      formatter
-        .formatToParts(new Date(candidate))
-        .filter((part) => part.type !== 'literal')
-        .map((part) => [part.type, Number(part.value)]),
-    ) as Record<string, number>;
-    const asUtc = Date.UTC(
-      parts.year,
-      parts.month - 1,
-      parts.day,
-      parts.hour,
-      parts.minute,
-      parts.second,
-    );
-    const adjustment = target - asUtc;
-    candidate += adjustment;
-    if (!adjustment) {
-      break;
-    }
-  }
-  return new Date(candidate);
-}
-
 @Injectable()
 export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
   readonly moduleSlug = 'finance';
@@ -136,6 +157,129 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
         handler: (ctx, args) => this.runBudgetUpdateLimit(ctx, args),
         undo: budgetUpdateLimitUndo({ facade: this.facade }),
         undoCheck: budgetUpdateLimitUndoCheck({ facade: this.facade }),
+      }),
+      transactionListDefinition({
+        handler: (ctx, args) => this.runTransactionList(ctx, args),
+      }),
+      transactionGetDefinition({
+        handler: (ctx, args) =>
+          executeTransactionGet({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      accountListDefinition({
+        handler: (ctx, args) =>
+          executeAccountList({ facade: this.facade, userId: ctx.userId, args }),
+      }),
+      cardListDefinition({
+        handler: (ctx, args) =>
+          executeCardList({ facade: this.facade, userId: ctx.userId, args }),
+      }),
+      categoryListDefinition({
+        handler: (ctx, args) =>
+          executeCategoryList({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      spendingByCategoryDefinition({
+        handler: async (ctx, args) =>
+          executeSpendingByCategory({
+            facade: this.facade,
+            userId: ctx.userId,
+            timeZone: await this.userTimeZone(ctx.userId),
+            now: new Date(),
+            args,
+          }),
+      }),
+      transactionCreateDefinition({
+        handler: async (ctx, args) =>
+          executeTransactionCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            timeZone: await this.userTimeZone(ctx.userId),
+            now: new Date(),
+            args,
+          }),
+        undo: transactionCreateUndo({ facade: this.facade }),
+        undoCheck: transactionCreateUndoCheck({ facade: this.facade }),
+      }),
+      transactionUpdateDefinition({
+        handler: (ctx, args) =>
+          executeTransactionUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: transactionUpdateUndo({ facade: this.facade }),
+        undoCheck: transactionUpdateUndoCheck({ facade: this.facade }),
+      }),
+      transactionConfirmDefinition({
+        handler: (ctx, args) =>
+          executeTransactionConfirm({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: transactionConfirmUndo({ facade: this.facade }),
+        undoCheck: transactionConfirmUndoCheck({ facade: this.facade }),
+      }),
+      transferCreateDefinition({
+        handler: async (ctx, args) =>
+          executeTransferCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            timeZone: await this.userTimeZone(ctx.userId),
+            now: new Date(),
+            args,
+          }),
+        undo: movementUndo({ facade: this.facade }),
+        undoCheck: movementUndoCheck({ facade: this.facade }),
+      }),
+      cardPaymentCreateDefinition({
+        handler: async (ctx, args) =>
+          executeCardPaymentCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            timeZone: await this.userTimeZone(ctx.userId),
+            now: new Date(),
+            args,
+          }),
+        undo: movementUndo({ facade: this.facade }),
+        undoCheck: movementUndoCheck({ facade: this.facade }),
+      }),
+      balanceAdjustDefinition({
+        handler: (ctx, args) =>
+          executeBalanceAdjust({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: balanceAdjustUndo({ facade: this.facade }),
+        undoCheck: balanceAdjustUndoCheck({ facade: this.facade }),
+      }),
+      categoryCreateDefinition({
+        handler: (ctx, args) =>
+          executeCategoryCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: categoryCreateUndo({ facade: this.facade }),
+        undoCheck: categoryCreateUndoCheck({ facade: this.facade }),
+      }),
+      budgetCreateDefinition({
+        handler: (ctx, args) =>
+          executeBudgetCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: budgetCreateUndo({ facade: this.facade }),
+        undoCheck: budgetCreateUndoCheck({ facade: this.facade }),
       }),
     ];
   }
@@ -204,12 +348,12 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
       this.userTimeZone(ctx.userId),
       this.facade.getBaseCurrency(ctx.userId),
     ]);
-    const currentMonth = new Intl.DateTimeFormat('en-CA', {
+    return {
+      available: true,
       timeZone,
-      year: 'numeric',
-      month: '2-digit',
-    }).format(new Date());
-    return { available: true, timeZone, currentMonth, baseCurrency };
+      currentMonth: currentMonth(timeZone, new Date()),
+      baseCurrency,
+    };
   }
 
   private async userTimeZone(userId: string): Promise<string> {
@@ -263,25 +407,53 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
     }
   }
 
+  /**
+   * El registry ejecuta el manejador declarado de cada acción; esta ruta queda
+   * para quien llame al proveedor directamente y valida igual que la definición.
+   */
   async execute(
     ctx: AiExecutionContext,
     capabilityId: string,
     args: unknown,
   ): Promise<JsonObject> {
-    if (capabilityId === 'finance_monthly_summary') {
-      return this.runMonthlySummary(ctx, args);
-    }
-    if (capabilityId === 'finance_budget_overview') {
-      return this.runBudgetOverview(ctx, args);
-    }
-    if (capabilityId === 'finance_budget_update_limit') {
-      return this.runBudgetUpdateLimit(ctx, args);
-    }
-    throw new AiCapabilityError(
-      'CAPABILITY_NOT_FOUND',
-      `Unknown finance capability ${capabilityId}`,
-      { capabilityId },
+    const definition = this.describe().find(
+      (candidate) => candidate.id === capabilityId,
     );
+    if (!definition?.handler) {
+      throw new AiCapabilityError(
+        'CAPABILITY_NOT_FOUND',
+        `Unknown finance capability ${capabilityId}`,
+        { capabilityId },
+      );
+    }
+    const output = await definition.handler(
+      ctx,
+      definition.validateInput(args),
+    );
+    if (
+      output === null ||
+      typeof output !== 'object' ||
+      Array.isArray(output)
+    ) {
+      throw new AiCapabilityError(
+        'CAPABILITY_INVALID_OUTPUT',
+        `Finance capability ${capabilityId} must return an object`,
+        { capabilityId },
+      );
+    }
+    return output;
+  }
+
+  private async runTransactionList(
+    ctx: AiExecutionContext,
+    args: unknown,
+  ): Promise<JsonObject> {
+    return executeTransactionList({
+      facade: this.facade,
+      userId: ctx.userId,
+      timeZone: await this.userTimeZone(ctx.userId),
+      args,
+    });
   }
 
   private async runMonthlySummary(
@@ -290,13 +462,11 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
   ): Promise<JsonObject> {
     const { month } = monthlySummaryInput.parse(args);
     const timeZone = await this.userTimeZone(ctx.userId);
-    const [year, monthNumber] = month.split('-').map(Number);
-    const from = localDateToUtc(year, monthNumber - 1, 1, timeZone);
-    const nextMonth = localDateToUtc(year, monthNumber, 1, timeZone);
+    const window = monthWindow({ month, timeZone });
     const summary = await this.analytics.getAnalyticsSummary(
       ctx.userId,
-      from.toISOString(),
-      new Date(nextMonth.getTime() - 1).toISOString(),
+      window.from,
+      window.to,
     );
     return {
       month,

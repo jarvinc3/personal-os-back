@@ -99,6 +99,20 @@ describe('aiToolLabels', () => {
       { capabilityId: 'finance_monthly_summary', effect: 'READ' },
       { capabilityId: 'finance_budget_overview', effect: 'READ' },
       { capabilityId: 'finance_budget_update_limit', effect: 'WRITE' },
+      { capabilityId: 'finance_transaction_list', effect: 'READ' },
+      { capabilityId: 'finance_transaction_get', effect: 'READ' },
+      { capabilityId: 'finance_account_list', effect: 'READ' },
+      { capabilityId: 'finance_card_list', effect: 'READ' },
+      { capabilityId: 'finance_category_list', effect: 'READ' },
+      { capabilityId: 'finance_spending_by_category', effect: 'READ' },
+      { capabilityId: 'finance_transaction_create', effect: 'WRITE' },
+      { capabilityId: 'finance_transaction_update', effect: 'WRITE' },
+      { capabilityId: 'finance_transaction_confirm', effect: 'WRITE' },
+      { capabilityId: 'finance_transfer_create', effect: 'WRITE' },
+      { capabilityId: 'finance_card_payment_create', effect: 'WRITE' },
+      { capabilityId: 'finance_balance_adjust', effect: 'WRITE' },
+      { capabilityId: 'finance_category_create', effect: 'WRITE' },
+      { capabilityId: 'finance_budget_create', effect: 'WRITE' },
     ]);
   });
 });

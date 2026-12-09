@@ -163,7 +163,14 @@ export type AiCapabilityDescriptor = Omit<
  * de la acción (`result.error`) para que el cliente sepa qué pasó sin leer logs.
  */
 export type AiDomainErrorCode =
-  'BUDGET_NOT_FOUND' | 'BUDGET_CURRENCY_MISMATCH' | 'BUDGET_LIMIT_CHANGED';
+  | 'BUDGET_NOT_FOUND'
+  | 'BUDGET_CURRENCY_MISMATCH'
+  | 'BUDGET_LIMIT_CHANGED'
+  | 'TRANSACTION_NOT_FOUND'
+  | 'TRANSACTION_NOT_PENDING'
+  | 'ACCOUNT_OR_CARD_NOT_FOUND'
+  | 'CATEGORY_NOT_FOUND'
+  | 'TRANSFER_NOT_FOUND';
 
 export type AiCapabilityErrorCode =
   | 'CAPABILITY_CONFLICT'

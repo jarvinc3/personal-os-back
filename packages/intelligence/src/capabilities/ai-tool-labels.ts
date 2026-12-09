@@ -79,6 +79,18 @@ function categoryName(value: unknown): string | null {
     : null;
 }
 
+function movementAmountLabel(
+  payload: JsonObject,
+  appliedResult: JsonObject | null,
+): string | null {
+  return moneyLabel(appliedResult?.amount ?? payload.amount);
+}
+
+/** «Gasto», «Ingreso» o el texto genérico, según el tipo del movimiento. */
+function movementKind(value: unknown): string {
+  return value === 'CREDIT' ? 'Ingreso' : 'Gasto';
+}
+
 /**
  * Una etiqueta por capacidad registrada, con el efecto que declara. La prueba
  * de arquitectura compara este registro con el de capacidades: una capacidad
@@ -127,6 +139,141 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
       );
       // Sin los dos importes, la etiqueta nombra el cambio y no inventa cifras.
       return from && to ? `${subject} ${from} → ${to}` : subject;
+    },
+  },
+  finance_transaction_list: {
+    effect: 'READ',
+    subject: (args) => {
+      const month = monthName(args.month);
+      return month ? `los movimientos de ${month}` : 'tus movimientos';
+    },
+    summary: 'Movimientos',
+    applied: (payload) => {
+      const month = monthName(payload.month);
+      return month ? `Movimientos de ${month}` : 'Movimientos';
+    },
+  },
+  finance_transaction_get: {
+    effect: 'READ',
+    subject: () => 'el movimiento',
+    summary: 'Movimiento',
+    applied: () => 'Movimiento',
+  },
+  finance_account_list: {
+    effect: 'READ',
+    subject: () => 'tus cuentas',
+    summary: 'Cuentas',
+    applied: () => 'Cuentas',
+  },
+  finance_card_list: {
+    effect: 'READ',
+    subject: () => 'tus tarjetas',
+    summary: 'Tarjetas',
+    applied: () => 'Tarjetas',
+  },
+  finance_category_list: {
+    effect: 'READ',
+    subject: () => 'tus categorías',
+    summary: 'Categorías',
+    applied: () => 'Categorías',
+  },
+  finance_spending_by_category: {
+    effect: 'READ',
+    subject: (args) => {
+      const month = monthName(args.month);
+      return month
+        ? `el gasto por categoría de ${month}`
+        : 'el gasto por categoría';
+    },
+    summary: 'Gasto por categoría',
+    applied: (payload) => {
+      const month = monthName(payload.month);
+      return month ? `Gasto de ${month}` : 'Gasto por categoría';
+    },
+  },
+  finance_transaction_create: {
+    effect: 'WRITE',
+    subject: (args) => {
+      const merchant = categoryName(args.merchant);
+      const kind = movementKind(args.type).toLowerCase();
+      return merchant ? `el ${kind} en ${merchant}` : `el ${kind}`;
+    },
+    summary: 'Registro de movimiento',
+    applied: (payload, appliedResult) => {
+      const kind = movementKind(payload.type);
+      const merchant = categoryName(payload.merchant);
+      const amount = movementAmountLabel(payload, appliedResult);
+      if (!amount) {
+        return merchant ? `${kind} en ${merchant}` : kind;
+      }
+      return merchant
+        ? `${kind} de ${amount} en ${merchant}`
+        : `${kind} de ${amount}`;
+    },
+  },
+  finance_transaction_update: {
+    effect: 'WRITE',
+    subject: () => 'el movimiento',
+    summary: 'Cambio de movimiento',
+    applied: () => 'Movimiento actualizado',
+  },
+  finance_transaction_confirm: {
+    effect: 'WRITE',
+    subject: () => 'el movimiento pendiente',
+    summary: 'Confirmar movimiento',
+    applied: () => 'Movimiento confirmado',
+  },
+  finance_transfer_create: {
+    effect: 'WRITE',
+    subject: () => 'la transferencia',
+    summary: 'Transferencia',
+    applied: (payload, appliedResult) => {
+      const amount = movementAmountLabel(payload, appliedResult);
+      return amount ? `Transferencia de ${amount}` : 'Transferencia';
+    },
+  },
+  finance_card_payment_create: {
+    effect: 'WRITE',
+    subject: () => 'el pago de tarjeta',
+    summary: 'Pago de tarjeta',
+    applied: (payload, appliedResult) => {
+      const amount = movementAmountLabel(payload, appliedResult);
+      return amount ? `Pago de tarjeta de ${amount}` : 'Pago de tarjeta';
+    },
+  },
+  finance_balance_adjust: {
+    effect: 'WRITE',
+    subject: () => 'el saldo',
+    summary: 'Ajuste de saldo',
+    applied: (payload, appliedResult) => {
+      const amount = moneyLabel(appliedResult?.balance ?? payload.balance);
+      return amount ? `Saldo de ${amount}` : 'Ajuste de saldo';
+    },
+  },
+  finance_category_create: {
+    effect: 'WRITE',
+    subject: () => 'la categoría',
+    summary: 'Nueva categoría',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Categoría ${name}` : 'Categoría nueva';
+    },
+  },
+  finance_budget_create: {
+    effect: 'WRITE',
+    subject: () => 'el presupuesto',
+    summary: 'Nuevo presupuesto',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.categoryName ?? payload.name);
+      const amount = moneyLabel(
+        appliedResult?.amountLimit ?? payload.amountLimit,
+      );
+      if (!amount) {
+        return name ? `Presupuesto de ${name}` : 'Presupuesto nuevo';
+      }
+      return name
+        ? `Presupuesto de ${name}: ${amount}`
+        : `Presupuesto de ${amount}`;
     },
   },
 };

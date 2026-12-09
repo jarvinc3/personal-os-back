@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AnalyticsService } from './analytics/application/analytics.service';
 import { CatalogService } from './catalog/application/catalog.service';
+import type { CreateCategoryDto } from './catalog/presentation/dto/create-category.dto';
 import { ResolveUserBaseCurrencyUseCase } from './fx/application/resolve-user-base-currency';
 import type { AdjustBalanceCommand } from './ledger/application/adjust-balance.use-case';
 import { AdjustBalanceUseCase } from './ledger/application/adjust-balance.use-case';
@@ -17,6 +18,7 @@ import { CreateTransactionUseCase } from './ledger/application/create-transactio
 import { CreateTransferUseCase } from './ledger/application/create-transfer.use-case';
 import { LedgerQueryService } from './ledger/application/ledger-query.service';
 import { ReverseTransactionUseCase } from './ledger/application/reverse-transaction.use-case';
+import { ReverseTransferUseCase } from './ledger/application/reverse-transfer.use-case';
 import { UnconfirmTransactionUseCase } from './ledger/application/unconfirm-transaction.use-case';
 import { UpdateTransactionUseCase } from './ledger/application/update-transaction.use-case';
 import { MerchantsService } from './merchants/application/merchants.service';
@@ -62,6 +64,7 @@ export class FinanceFacade {
     private readonly adjustBalanceTx: AdjustBalanceUseCase,
     private readonly unconfirmTx: UnconfirmTransactionUseCase,
     private readonly reverseTx: ReverseTransactionUseCase,
+    private readonly reverseTransferTx: ReverseTransferUseCase,
     private readonly createTransfer: CreateTransferUseCase,
     private readonly createCardPaymentTx: CreateCardPaymentUseCase,
     private readonly catalog: CatalogService,
@@ -162,6 +165,10 @@ export class FinanceFacade {
   reverseTransaction(userId: string, id: string, aiMetadata?: unknown) {
     return this.reverseTx.execute(userId, id, aiMetadata);
   }
+  /** Reversa las dos patas de una transferencia o de un pago de tarjeta. */
+  reverseTransfer(userId: string, legId: string) {
+    return this.reverseTransferTx.execute(userId, legId);
+  }
   createTransferTransaction(userId: string, command: CreateTransferCommand) {
     return this.createTransfer.execute(userId, command);
   }
@@ -223,6 +230,9 @@ export class FinanceFacade {
   updateBudget(userId: string, id: string, dto: UpdateBudgetDto) {
     return this.planning.updateBudget(userId, id, dto);
   }
+  deleteBudget(userId: string, id: string) {
+    return this.planning.deleteBudget(userId, id);
+  }
   listSavingsGoals(userId: string) {
     return this.planning.listSavingsGoals(userId);
   }
@@ -264,6 +274,12 @@ export class FinanceFacade {
   }
   listCategories(userId: string, type?: 'EXPENSE' | 'INCOME') {
     return this.catalog.listCategories(userId, type);
+  }
+  createCategory(userId: string, dto: CreateCategoryDto) {
+    return this.catalog.createCategory(userId, dto);
+  }
+  deleteCategory(userId: string, id: string) {
+    return this.catalog.deleteCategory(userId, id);
   }
   async listMerchants(userId: string) {
     const page = await this.merchants.list(userId, { limit: 50 });

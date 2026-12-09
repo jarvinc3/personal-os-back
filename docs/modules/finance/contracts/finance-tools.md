@@ -6,7 +6,7 @@ Reglas que valen para todas:
 
 - Solo responden si `user_modules` tiene la fila de `finance` con `isEnabled: true`; si no, el registry responde `CAPABILITY_UNAVAILABLE` y el turno sigue sin esa herramienta.
 - El agente recibe todas las capacidades de Finanzas cuando el chat está en una vista del módulo (`/finance/...`). En el chat general recibe solo las lecturas y pide las escrituras con `request_write_tools({ moduleSlug: "finance" })`, que quedan cargadas el resto de la conversación. Detalle en [alcance de herramientas por módulo](../intelligence/capabilities/tools.md#alcance-de-herramientas-por-módulo-619).
-- Una escritura nunca se ejecuta dentro del turno: se registra como propuesta y el usuario la confirma en `POST /api/intelligence/actions/:actionId/confirm`.
+- Una escritura reversible sigue `ai.confirmBeforeActions`: con `true` —y siempre que la preferencia no se pueda leer— queda como propuesta y el usuario la confirma en `POST /api/intelligence/actions/:actionId/confirm`; con `false` se aplica dentro del turno y queda en el historial con su botón de deshacer. Ajustar saldo y toda escritura irreversible confirman siempre.
 - Los importes viajan como string decimal, igual que en el resto de las respuestas de Finanzas.
 
 ## Capacidades registradas
@@ -51,9 +51,44 @@ Delega en `FinanceFacade.updateBudget`.
 
 Declara su inversa: `POST /api/intelligence/actions/:actionId/undo` vuelve al tope anterior (`previousLimit`) si el presupuesto sigue con el tope que dejó la acción. Si alguien lo cambió después, responde `UNDO_TARGET_CHANGED` y no lo pisa; si ya no existe, `UNDO_TARGET_MISSING`. Reglas de la ventana y de la idempotencia en [actions.md](../intelligence/capabilities/actions.md#deshacer-una-acción-aplicada-ai-13).
 
+## Lote 1 — Movimientos del día a día (#637)
+
+Lecturas primero: una escritura necesita el id de la cuenta, la tarjeta y la categoría, y estos las devuelven.
+
+| Capacidad                      | Efecto | Entrada                                                                                                 | Salida                                                                                     |
+| ------------------------------ | ------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `finance_transaction_list`     | READ   | `month`, `dateFrom`, `dateTo`, `accountId`, `cardId`, `categoryId`, `type`, `status`, `search`, `limit` | `month`, `items[]`, `nextCursor`, `hasMore`                                                |
+| `finance_transaction_get`      | READ   | `transactionId`                                                                                         | un movimiento                                                                              |
+| `finance_account_list`         | READ   | `includeInactive`                                                                                       | `accounts[]` con id, nombre, institución, moneda, saldo y saldo libre                      |
+| `finance_card_list`            | READ   | `includeInactive`                                                                                       | `cards[]` con id, nombre, red, últimos cuatro y saldo por moneda con crédito disponible    |
+| `finance_category_list`        | READ   | `type`                                                                                                  | `categories[]` con id, nombre, tipo, padre y si es del sistema                             |
+| `finance_spending_by_category` | READ   | `month`                                                                                                 | `month`, `baseCurrency`, `total` y `categories[]` con su parte del gasto, de mayor a menor |
+
+La lista de movimientos va paginada: 20 por defecto y 50 como máximo. Cada movimiento lleva `transactionId`, fecha, tipo, importe, moneda, estado, comercio, descripción, categoría (id y nombre), cuenta, tarjeta y destino cuando es una transferencia. `limit` fuera de rango se rechaza.
+
+### Escrituras reversibles
+
+| Capacidad                     | Entrada                                                                                                                   | Deshacer                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `finance_transaction_create`  | `type`, `amount`, `currency`, `accountId` o `cardId`, `transactionDate`, `merchant`, `description`, `notes`, `categoryId` | Reversión del movimiento        |
+| `finance_transaction_update`  | `transactionId` y al menos uno de `categoryId`, `merchant`, `description`, `notes`                                        | Devuelve los valores anteriores |
+| `finance_transaction_confirm` | `transactionId` (tiene que estar `PENDING`)                                                                               | `unconfirm`                     |
+| `finance_transfer_create`     | `fromAccountId`, `toAccountId`, `amount`, `currency`, `transactionDate`, `description`, `notes`                           | Reversión de las dos patas      |
+| `finance_card_payment_create` | `fromAccountId`, `cardId`, `amount`, `currency`, `transactionDate`, `description`                                         | Reversión de las dos patas      |
+| `finance_category_create`     | `name`, `type`, `parentId`, `icon`, `color`                                                                               | Papelera                        |
+| `finance_budget_create`       | `categoryId`, `amountLimit`, `month` o `periodStart`/`periodEnd`, `alertThresholdPct`, `name`                             | Papelera                        |
+
+Registrar un gasto o ingreso, transferir y pagar la tarjeta usan `source: AI` y siguen `ai.confirmBeforeActions`. Deshacer nunca borra: usa la reversión del dominio, que deja los movimientos originales y devuelve el saldo. Crear una categoría o un presupuesto se deshace mandándolo a la papelera.
+
+Cada inversa comprueba antes que el registro siga como lo dejó la acción y responde `UNDO_TARGET_CHANGED` o `UNDO_TARGET_MISSING` cuando no. Un id ajeno responde `TRANSACTION_NOT_FOUND`, `ACCOUNT_OR_CARD_NOT_FOUND` o `CATEGORY_NOT_FOUND` antes de tocar el dominio.
+
+### `finance_balance_adjust` — WRITE, `ALWAYS`
+
+Deja el saldo de una cuenta o tarjeta en el importe indicado con un movimiento de ajuste. Mueve saldo, así que pide confirmación aunque el dueño tenga `ai.confirmBeforeActions` apagado (decisión del 9 dic 2026, #618). Entrada: `accountId` o `cardId` (exactamente uno), `currency` (obligatoria en tarjeta), `balance` y `description` opcional. Devuelve `previousBalance`, `balance`, `adjusted` y el movimiento creado. Se deshace dejando el saldo anterior si nadie lo cambió después.
+
 ## Lo que el agente todavía no puede hacer
 
-El resto del módulo son brechas del issue #619, con la tabla completa, el tipo, la reversibilidad y los lotes propuestos en [paridad de herramientas](../intelligence/capabilities/tool-parity.md). Ahí se ve qué método de `FinanceFacade` ya resuelve cada acción.
+Lo que queda del módulo son las brechas de los lotes 2 a 5 del issue #619, con la tabla completa, el tipo, la reversibilidad y los lotes propuestos en [paridad de herramientas](../intelligence/capabilities/tool-parity.md). Ahí se ve qué método de `FinanceFacade` ya resuelve cada acción.
 
 ## Related
 
