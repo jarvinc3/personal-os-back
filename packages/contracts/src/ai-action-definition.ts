@@ -1,3 +1,4 @@
+import { AiCapabilityError } from './ai-capabilities';
 import type {
   AiActionConfirmation,
   AiActionHandler,
@@ -6,6 +7,7 @@ import type {
   AiActionUndoCheckBatch,
   AiActionUndoHandler,
   AiCapabilityDefinition,
+  AiExecutionContext,
 } from './ai-capabilities';
 import type { AiActionPolicy } from './ai-conversation';
 import type { JsonObject, JsonValue } from './primitives';
@@ -64,4 +66,40 @@ export function defineAiAction(spec: AiActionSpec): AiCapabilityDefinition {
     validateInput: (value: unknown) => input.parse(value),
     validateOutput: validateOutput ?? ((value: unknown) => value as JsonValue),
   };
+}
+
+/**
+ * Ejecuta una capacidad declarada por su id, con la misma validación que el
+ * registry: el proveedor la usa para quien llame al proveedor directamente.
+ */
+export async function executeDeclaredCapability({
+  definitions,
+  ctx,
+  capabilityId,
+  args,
+}: {
+  definitions: readonly AiCapabilityDefinition[];
+  ctx: AiExecutionContext;
+  capabilityId: string;
+  args: unknown;
+}): Promise<JsonObject> {
+  const definition = definitions.find(
+    (candidate) => candidate.id === capabilityId,
+  );
+  if (!definition?.handler) {
+    throw new AiCapabilityError(
+      'CAPABILITY_NOT_FOUND',
+      `Unknown capability ${capabilityId}`,
+      { capabilityId },
+    );
+  }
+  const output = await definition.handler(ctx, definition.validateInput(args));
+  if (output === null || typeof output !== 'object' || Array.isArray(output)) {
+    throw new AiCapabilityError(
+      'CAPABILITY_INVALID_OUTPUT',
+      `Capability ${capabilityId} must return an object`,
+      { capabilityId },
+    );
+  }
+  return output;
 }

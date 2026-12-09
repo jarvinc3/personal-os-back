@@ -145,6 +145,18 @@ describe('aiToolLabels', () => {
       { capabilityId: 'finance_card_statement_list', effect: 'READ' },
       { capabilityId: 'finance_card_statement_get', effect: 'READ' },
       { capabilityId: 'finance_institution_list', effect: 'READ' },
+      { capabilityId: 'finance_base_currency_update', effect: 'WRITE' },
+      { capabilityId: 'finance_exchange_rate_list', effect: 'READ' },
+      {
+        capabilityId: 'finance_notification_preferences_update',
+        effect: 'WRITE',
+      },
+      { capabilityId: 'user_profile_update', effect: 'WRITE' },
+      { capabilityId: 'user_week_start_update', effect: 'WRITE' },
+      { capabilityId: 'user_module_toggle', effect: 'WRITE' },
+      { capabilityId: 'user_module_settings_update', effect: 'WRITE' },
+      { capabilityId: 'notification_preferences_update', effect: 'WRITE' },
+      { capabilityId: 'notification_mark_read', effect: 'WRITE' },
     ]);
   });
 });

@@ -1,4 +1,7 @@
-import type { AiCapabilityDescriptor } from '@personal-os/contracts';
+import {
+  ACCOUNT_SCOPE_MODULE_SLUG,
+  type AiCapabilityDescriptor,
+} from '@personal-os/contracts';
 
 /**
  * Alcance de herramientas de un turno (decisión del owner, 8 dic 2026): dentro
@@ -40,6 +43,11 @@ function isModuleEnabled(
   enabledModuleSlugs: readonly string[] | null,
   moduleSlug: string,
 ): boolean {
+  // Las capacidades de la cuenta no tienen fila en `modules`: no hay interruptor
+  // que las apague, así que el alcance las trata como siempre activas.
+  if (moduleSlug === ACCOUNT_SCOPE_MODULE_SLUG) {
+    return true;
+  }
   if (enabledModuleSlugs === null) {
     return true;
   }

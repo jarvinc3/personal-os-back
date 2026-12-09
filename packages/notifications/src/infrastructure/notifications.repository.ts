@@ -105,6 +105,43 @@ export class NotificationsRepository {
     });
   }
 
+  /** Ids sin leer, del más viejo al más nuevo, para deshacer un marcar todo. */
+  async listUnreadIds(
+    userId: string,
+    channel: NotificationChannel,
+    limit: number,
+  ): Promise<string[]> {
+    const rows = await this.prisma.notification.findMany({
+      where: { userId, channel, isRead: false },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  markManyAsRead(userId: string, ids: readonly string[]) {
+    return this.prisma.notification.updateMany({
+      where: { userId, id: { in: [...ids] } },
+      data: { isRead: true, sentAt: new Date() },
+    });
+  }
+
+  /** La inversa de marcar leídas: no toca `sentAt`, que la lectura ya escribió. */
+  markManyAsUnread(userId: string, ids: readonly string[]) {
+    return this.prisma.notification.updateMany({
+      where: { userId, id: { in: [...ids] } },
+      data: { isRead: false },
+    });
+  }
+
+  readStateByIds(userId: string, ids: readonly string[]) {
+    return this.prisma.notification.findMany({
+      where: { userId, id: { in: [...ids] } },
+      select: { id: true, isRead: true },
+    });
+  }
+
   /**
    * A token is claimed only by its owner or by whoever takes a device its owner
    * released (logout deactivates the token). An active token of another user is

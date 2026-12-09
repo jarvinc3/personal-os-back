@@ -282,4 +282,9 @@ export class UsersService {
   async listEnabledModuleConfigs(slug: string) {
     return this.usersRepository.findEnabledModuleConfigs(slug);
   }
+
+  /** Los módulos con descriptor: los únicos que aceptan un cambio de config. */
+  knownModuleSlugs(): readonly string[] {
+    return this.settingsRegistry.list().map((descriptor) => descriptor.slug);
+  }
 }

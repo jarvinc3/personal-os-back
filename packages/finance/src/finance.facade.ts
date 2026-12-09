@@ -7,6 +7,8 @@ import { CatalogService } from './catalog/application/catalog.service';
 import type { CreateCategoryDto } from './catalog/presentation/dto/create-category.dto';
 import type { CreateMerchantDto } from './merchants/presentation/dto/create-merchant.dto';
 import type { ListMerchantsQueryDto } from './merchants/presentation/dto/list-merchants-query.dto';
+import { ChangeBaseCurrencyUseCase } from './fx/application/change-base-currency.use-case';
+import { GetExchangeRatesUseCase } from './fx/application/get-exchange-rates.use-case';
 import { ResolveUserBaseCurrencyUseCase } from './fx/application/resolve-user-base-currency';
 import type { AdjustBalanceCommand } from './ledger/application/adjust-balance.use-case';
 import { AdjustBalanceUseCase } from './ledger/application/adjust-balance.use-case';
@@ -94,6 +96,8 @@ export class FinanceFacade {
     private readonly unlinkTx: UnlinkTransactionUseCase,
     private readonly wipeFinance: WipeFinanceUserDataUseCase,
     private readonly resolveBaseCurrency: ResolveUserBaseCurrencyUseCase,
+    private readonly changeBaseCurrencyTx: ChangeBaseCurrencyUseCase,
+    private readonly exchangeRates: GetExchangeRatesUseCase,
     private readonly merchants: MerchantsService,
     private readonly recurring: RecurringService,
     private readonly subscriptions: SubscriptionsService,
@@ -101,6 +105,16 @@ export class FinanceFacade {
   ) {}
   getBaseCurrency(userId: string) {
     return this.resolveBaseCurrency.execute(userId);
+  }
+  changeBaseCurrency(userId: string, baseCurrency: string) {
+    return this.changeBaseCurrencyTx.execute(userId, baseCurrency);
+  }
+  getExchangeRates(
+    baseCurrency: string,
+    quotes: readonly string[],
+    asOf: Date,
+  ) {
+    return this.exchangeRates.execute(baseCurrency, quotes, asOf);
   }
   listAccounts(userId: string) {
     return this.catalog.listAccounts(userId);

@@ -2,6 +2,30 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.126.0] - 2026-12-09
+
+### Agregado
+
+- El agente ajusta mi perfil, mis módulos y mis preferencias desde el chat: lote 4 de la paridad de #619 (#640). Nueve capacidades declaradas con `defineAiAction`, cada una con título en español, reversibilidad y forma de deshacer:
+  - Ajustes de la cuenta: `user_profile_update` (nombre, avatar, zona horaria e idioma), `user_week_start_update`, `user_module_toggle`, `user_module_settings_update`, `notification_preferences_update` (canales y horario de silencio) y `notification_mark_read`.
+  - Ajustes de Finanzas: `finance_base_currency_update` y `finance_notification_preferences_update` (los once avisos del módulo con nombre propio), más la lectura `finance_exchange_rate_list` de hasta 20 monedas.
+- **Alcance de la cuenta:** las capacidades que no pertenecen a un módulo de features declaran `moduleSlug: "account"` (`ACCOUNT_SCOPE_MODULE_SLUG`). No tienen fila en `modules`, así que ningún interruptor las apaga y el alcance de herramientas las trata como siempre activas; sus escrituras se conceden con `request_write_tools({ moduleSlug: "account" })`.
+- **Cambiar la moneda base siempre confirma:** es reversible y se deshace volviendo a la moneda anterior con su reconversión, pero declara `ALWAYS` porque mueve todos los totales del módulo (decisión de Jarvin del 9 dic 2026). Los ajustes de un módulo rechazan un patch de Finanzas con `baseCurrency` y responden `MODULE_SETTINGS_REQUIRES_DEDICATED_ACTION`.
+- **Marcar notificaciones como leídas** cubre una o todas las no leídas, hasta 200 por acción, y se deshace devolviendo a no leídas exactamente las que la acción marcó. Con más sin leer responde `NOTIFICATION_BATCH_TOO_LARGE`; una notificación ajena, `NOTIFICATION_NOT_FOUND`.
+- `UsersService` expone `knownModuleSlugs()`, los módulos con descriptor que aceptan un cambio de configuración. `NotificationsService` expone `listUnreadNotificationIds`, `markNotificationsRead`, `markNotificationsUnread` y `notificationReadState`.
+- `FinanceFacade` expone `changeBaseCurrency` y `getExchangeRates`; `FinanceFxModule` exporta `ChangeBaseCurrencyUseCase` y `GetExchangeRatesUseCase`.
+- `@personal-os/contracts` suma `ACCOUNT_SCOPE_MODULE_SLUG`, `asJsonObject` y `executeDeclaredCapability`, que ejecuta una capacidad declarada con la misma validación que el registry.
+- Códigos de dominio nuevos: `USER_NOT_FOUND`, `MODULE_NOT_FOUND`, `MODULE_SETTINGS_REQUIRES_DEDICATED_ACTION`, `NOTIFICATION_NOT_FOUND` y `NOTIFICATION_BATCH_TOO_LARGE`.
+- Pruebas: paridad de cada capacidad con su ruta REST y la misma entrada inválida por las dos vías, tabla de niveles, deshacer de cada ajuste, la moneda base pendiente de confirmación con la preferencia apagada, marcar y devolver notificaciones a no leídas, el aislamiento entre usuarios y el módulo apagado que retira sus escrituras aunque estuvieran concedidas.
+
+### Documentado
+
+- `docs/modules/users/capabilities/agent.md`: las acciones de la cuenta, el alcance `account` y lo que queda fuera.
+- `docs/modules/intelligence/capabilities/tool-parity.md`: el lote 4 queda implementado y con su capacidad declarada por fila; los ajustes de IA y el consentimiento del correo figuran como fuera de alcance.
+- `docs/modules/intelligence/capabilities/tools.md`: el alcance de la cuenta en la tabla del alcance de herramientas.
+- `docs/modules/finance/contracts/finance-tools.md`: la moneda base, los tipos de cambio y los avisos de Finanzas.
+- `docs/modules/intelligence/capabilities/actions.md`: los niveles del lote 4.
+
 ## [0.125.0] - 2026-12-09
 
 ### Agregado
