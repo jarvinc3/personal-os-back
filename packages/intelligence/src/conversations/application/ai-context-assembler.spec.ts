@@ -78,4 +78,52 @@ describe('AiContextAssembler', () => {
     expect(entityPayload.length).toBeLessThanOrEqual(1_500);
     expect(entityPayload).not.toContain('x'.repeat(1_501));
   });
+  it('cambia la instrucción del prompt con el tono que eligió el dueño', async () => {
+    const assembler = new AiContextAssembler({} as AiCapabilityRegistryPort);
+    const systemFor = async (tone: string) =>
+      (
+        await assembler.assemble({
+          ctx: {
+            userId: 'user-1',
+            invocationId: 'invocation-1',
+            correlationId: 'conversation-1',
+          },
+          descriptors: [descriptor],
+          history: [{ role: 'user', content: '¿Cuánto gasté?' }],
+          tone,
+        })
+      )[0].content ?? '';
+
+    const concise = await systemFor('concise');
+    const balanced = await systemFor('balanced');
+    const detailed = await systemFor('detailed');
+
+    expect(concise).toContain('Responde lo más corto posible');
+    expect(detailed).toContain('muestra los números con detalle');
+    expect(balanced).not.toContain('Responde lo más corto posible');
+    expect(balanced).not.toContain('muestra los números con detalle');
+  });
+
+  it('incluye los valores por defecto del usuario en el contexto', async () => {
+    const assembler = new AiContextAssembler({} as AiCapabilityRegistryPort);
+
+    const messages = await assembler.assemble({
+      ctx: {
+        userId: 'user-1',
+        invocationId: 'invocation-1',
+        correlationId: 'conversation-1',
+      },
+      descriptors: [descriptor],
+      history: [{ role: 'user', content: '¿Cuánto gasté?' }],
+      userDefaults: {
+        locale: 'es-DO',
+        timezone: 'America/Santo_Domingo',
+        weekStartsOn: 1,
+      },
+    });
+
+    expect(messages[0].content).toContain('Valores por defecto del usuario');
+    expect(messages[0].content).toContain('America/Santo_Domingo');
+    expect(messages[0].content).toContain('"weekStartsOn":1');
+  });
 });

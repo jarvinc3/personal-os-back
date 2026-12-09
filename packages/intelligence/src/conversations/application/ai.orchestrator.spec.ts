@@ -83,6 +83,20 @@ function setup() {
       content: 'El café va en Comida',
     }),
   };
+  const users = {
+    findById: jest.fn().mockResolvedValue({
+      preferences: {
+        ai: {
+          tone: 'concise',
+          confirmBeforeActions: true,
+          defaultProvider: 'groq',
+        },
+        regional: { weekStartsOn: 1 },
+      },
+      locale: 'es-DO',
+      timezone: 'America/Santo_Domingo',
+    }),
+  };
   const service = new AiOrchestrator(
     store as unknown as AiConversationStore,
     assembler as unknown as AiContextAssembler,
@@ -91,6 +105,7 @@ function setup() {
     actions as never,
     dailyLimit as unknown as AiDailyMessageLimit,
     memories as never,
+    users as never,
   );
   return {
     service,
@@ -98,6 +113,7 @@ function setup() {
     memories,
     store,
     assembler,
+    users,
     inference,
     capabilities,
     actions,
@@ -294,24 +310,29 @@ describe('AiOrchestrator', () => {
       provider: 'Groq',
     });
     // eslint-disable-next-line @typescript-eslint/unbound-method
-    expect(inference.complete).toHaveBeenNthCalledWith(1, expect.any(Array), [
-      {
-        name: readCapability.id,
-        description: readCapability.description,
-        parameters: readCapability.inputSchema,
-        moduleSlug: readCapability.moduleSlug,
-        effect: 'READ',
-      },
-      {
-        name: writeCapability.id,
-        description: `${writeCapability.description} Política de acción: CONFIRM_REQUIRED.`,
-        parameters: writeCapability.inputSchema,
-        moduleSlug: writeCapability.moduleSlug,
-        effect: 'WRITE',
-        actionPolicy: 'CONFIRM_REQUIRED',
-      },
-      expect.objectContaining({ name: 'remember_user_data' }),
-    ]);
+    expect(inference.complete).toHaveBeenNthCalledWith(
+      1,
+      expect.any(Array),
+      [
+        {
+          name: readCapability.id,
+          description: readCapability.description,
+          parameters: readCapability.inputSchema,
+          moduleSlug: readCapability.moduleSlug,
+          effect: 'READ',
+        },
+        {
+          name: writeCapability.id,
+          description: `${writeCapability.description} Política de acción: CONFIRM_REQUIRED.`,
+          parameters: writeCapability.inputSchema,
+          moduleSlug: writeCapability.moduleSlug,
+          effect: 'WRITE',
+          actionPolicy: 'CONFIRM_REQUIRED',
+        },
+        expect.objectContaining({ name: 'remember_user_data' }),
+      ],
+      'groq',
+    );
     // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(capabilities.execute).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -408,6 +429,37 @@ describe('AiOrchestrator', () => {
 
     expect(memories.propose).not.toHaveBeenCalled();
     expect(answer.memoryProposal).toBeUndefined();
+  });
+
+  it('pasa el tono, los valores por defecto y el proveedor del perfil al turno', async () => {
+    const { service, assembler, inference } = setup();
+    inference.stream.mockResolvedValue({
+      content: 'Listo.',
+      toolCalls: [],
+      provider: 'groq',
+      model: 'groq-model',
+    });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: '¿Cuánto gasté?',
+      onEvent: () => {},
+    });
+
+    expect(assembler.assemble).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: 'concise',
+        userDefaults: {
+          locale: 'es-DO',
+          timezone: 'America/Santo_Domingo',
+          weekStartsOn: 1,
+        },
+      }),
+    );
+    expect(inference.stream).toHaveBeenCalledWith(
+      expect.objectContaining({ preferredProvider: 'groq' }),
+    );
   });
 
   it('envía WRITE a la política y devuelve la acción pendiente sin mutar', async () => {

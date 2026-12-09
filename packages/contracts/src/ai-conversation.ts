@@ -41,6 +41,8 @@ export interface AiConversationCompletion {
 export interface AiConversationStreamRequest {
   messages: readonly AiConversationMessage[];
   tools?: readonly AiToolSpec[];
+  /** Proveedor que el dueño de la cuenta eligió en sus ajustes. */
+  preferredProvider?: string | null;
   signal?: AbortSignal;
   onContent: (chunk: string) => void;
   /** El proveedor anterior falló después de emitir texto; limpia lo mostrado. */
@@ -51,6 +53,7 @@ export interface AiConversationInferencePort {
   complete(
     messages: readonly AiConversationMessage[],
     tools?: readonly AiToolSpec[],
+    preferredProvider?: string | null,
   ): Promise<AiConversationCompletion>;
   stream?(
     request: AiConversationStreamRequest,

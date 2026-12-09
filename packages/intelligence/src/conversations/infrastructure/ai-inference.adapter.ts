@@ -79,11 +79,12 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
   async complete(
     messages: readonly AiConversationMessage[],
     tools?: readonly AiToolSpec[],
+    preferredProvider?: string | null,
   ): Promise<AiConversationCompletion> {
     try {
       const completion = await this.inference.chatComplete(
         messages as ChatMessage[],
-        undefined,
+        preferredProvider,
         toProviderTools(tools),
       );
       return toAgentCompletion(completion);
@@ -95,6 +96,7 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
   async stream({
     messages,
     tools,
+    preferredProvider,
     signal,
     onContent,
     onReset,
@@ -103,6 +105,7 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
       const completion = await this.inference.chatStream({
         messages: messages as ChatMessage[],
         tools: toProviderTools(tools),
+        preferredProvider,
         signal,
         onContent,
         onReset,

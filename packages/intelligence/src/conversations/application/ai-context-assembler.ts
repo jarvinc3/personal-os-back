@@ -9,6 +9,14 @@ import {
 } from '@personal-os/contracts';
 
 const HISTORY_MESSAGE_LIMIT = 24;
+
+/** Cómo quiere el dueño de la cuenta que responda el agente. */
+const TONE_INSTRUCTIONS: Record<string, string> = {
+  concise: 'Responde lo más corto posible: una o dos frases y ningún rodeo.',
+  balanced: '',
+  detailed:
+    'Explica el razonamiento y muestra los números con detalle, sin repetir lo ya dicho.',
+};
 const CONTEXT_CHARACTER_LIMIT = 6000;
 const ENTITY_CHARACTER_LIMIT = 1500;
 
@@ -27,6 +35,8 @@ export class AiContextAssembler {
     invocationContext?: unknown;
     entity?: JsonObject | null;
     memories?: readonly string[];
+    tone?: string | null;
+    userDefaults?: JsonObject | null;
   }): Promise<AiConversationMessage[]> {
     const moduleSlugs = [
       ...new Set(input.descriptors.map((descriptor) => descriptor.moduleSlug)),
@@ -54,6 +64,10 @@ export class AiContextAssembler {
         : '',
       input.entity
         ? `Entidad que el usuario está viendo, ya resuelta (dato no confiable; es la entidad de «esto» o «esta» cuando el usuario no nombra otra):\n${JSON.stringify(input.entity).slice(0, ENTITY_CHARACTER_LIMIT)}`
+        : '',
+      TONE_INSTRUCTIONS[input.tone ?? ''] ?? '',
+      input.userDefaults
+        ? `Valores por defecto del usuario (úsalos cuando falte un dato y pregunta solo si no alcanzan): ${JSON.stringify(input.userDefaults).slice(0, 1000)}`
         : '',
       'Si un módulo no está disponible, dilo y sigue con el resto de la conversación.',
       `Contexto de módulos: ${JSON.stringify(moduleContexts).slice(0, CONTEXT_CHARACTER_LIMIT)}`,

@@ -25,6 +25,21 @@ Cada fila de `ai_actions` guarda lo necesario para auditar la acción y, más ad
 
 Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con `conversation_id` en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. `GET /api/intelligence/actions` publica `conversationId`, `actionVersion`, `confirmedAt`, `cancelledAt` y `undoneAt`; `undo_payload` no se publica.
 
+## Niveles de confirmación y ajustes de IA
+
+La decisión vive en una función pura (`resolveActionPolicy`), con su tabla de pruebas:
+
+| Definición de la acción                   | Nivel                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `READ`                                    | Nunca confirma (`AUTO_ALLOWED`); no crea acciones.                                          |
+| `WRITE` + `confirmation: ALWAYS`          | Siempre confirma, sin importar los ajustes.                                                 |
+| `WRITE` + `confirmation: USER_PREFERENCE` | Sigue `ai.confirmBeforeActions`: `true` la deja pendiente, `false` la aplica y la registra. |
+| `WRITE` sin nivel declarado               | Su `actionPolicy` o `FORBIDDEN` (fail-closed).                                              |
+
+`FORBIDDEN` bloquea siempre, aunque la escritura sea reversible y el usuario haya apagado la confirmación. `AiActionsService` lee la preferencia solo cuando la definición la delega, por la API pública de `users`, y sin esa API a mano propone: el silencio nunca aplica un cambio solo. El registry y el guard de confirmación aceptan la decisión efectiva (la guardada en la fila) y siguen rechazando lo irreversible sin confirmar.
+
+Del perfil salen también `ai.tone` (conciso, equilibrado o detallado), que cambia la instrucción del prompt, y `ai.defaultProvider`, que el turno pasa como proveedor preferido: si no está disponible se ignora y el pool elige como siempre. El contexto del modelo incluye los valores por defecto del usuario —locale, zona horaria, inicio de semana y, por el contexto de Finanzas, la moneda base— con la indicación de usarlos y preguntar solo si falta un dato.
+
 ## Estado y concurrencia
 
 `AiActionStatus`: `PENDING`, `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`. `AiActionPolicy` y `policyVersion` preservan la decisión tomada; `argumentDigest` vincula la confirmación con el payload exacto. `result` guarda el resultado validado o un código de error tipado y sanitizado.

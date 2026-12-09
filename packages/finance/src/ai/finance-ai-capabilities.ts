@@ -178,13 +178,16 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
     if (!available) {
       return { available: false };
     }
-    const timeZone = await this.userTimeZone(ctx.userId);
+    const [timeZone, baseCurrency] = await Promise.all([
+      this.userTimeZone(ctx.userId),
+      this.facade.getBaseCurrency(ctx.userId),
+    ]);
     const currentMonth = new Intl.DateTimeFormat('en-CA', {
       timeZone,
       year: 'numeric',
       month: '2-digit',
     }).format(new Date());
-    return { available: true, timeZone, currentMonth };
+    return { available: true, timeZone, currentMonth, baseCurrency };
   }
 
   private async userTimeZone(userId: string): Promise<string> {

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   AI_CONVERSATION_INFERENCE,
   AI_CAPABILITY_REGISTRY,
@@ -15,6 +15,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@personal-os/database';
+import { parseUserPreferences, UsersService } from '@personal-os/users';
 import type { AiInvocationContext } from '@personal-os/core';
 import {
   aiInvocationContextKey,
@@ -156,8 +157,16 @@ type TimedHistoryMessage = { role: string; createdAt: Date };
 type RequestCompletionInput = {
   messages: readonly AiConversationMessage[];
   definitions?: readonly AiToolSpec[];
+  preferredProvider?: string | null;
   onEvent?: (event: AiConversationStreamEvent) => void;
   signal?: AbortSignal;
+};
+
+/** Lo que los ajustes del dueño aportan al turno. */
+type TurnPreferences = {
+  tone: string | null;
+  defaultProvider: string | null;
+  defaults: JsonObject | null;
 };
 
 @Injectable()
@@ -172,7 +181,34 @@ export class AiOrchestrator {
     private readonly actions: AiActionsService,
     private readonly dailyLimit: AiDailyMessageLimit,
     private readonly memories: AiMemoriesService,
+    @Optional()
+    private readonly users?: UsersService,
   ) {}
+
+  /**
+   * Ajustes de IA del dueño y sus valores por defecto para el turno. Sin la API
+   * pública de usuarios a mano se usa el tono equilibrado y el proveedor del
+   * pool, que es el comportamiento de siempre.
+   */
+  private async turnPreferences(userId: string): Promise<TurnPreferences> {
+    if (!this.users) {
+      return { tone: null, defaultProvider: null, defaults: null };
+    }
+    const profile = await this.users.findById(userId);
+    const preferences = parseUserPreferences(profile.preferences, {
+      locale: profile.locale,
+      timezone: profile.timezone,
+    });
+    return {
+      tone: preferences.ai.tone,
+      defaultProvider: preferences.ai.defaultProvider,
+      defaults: {
+        locale: profile.locale,
+        timezone: profile.timezone,
+        weekStartsOn: preferences.regional.weekStartsOn,
+      },
+    };
+  }
 
   async createConversation(userId: string, context?: InvocationContextInput) {
     const resolved = await this.resolveIncomingContext(userId, context);
@@ -374,6 +410,7 @@ export class AiOrchestrator {
       readInvocationContext(context)?.route,
     );
     const memoryViews = await this.memories.contextFor({ userId, moduleSlug });
+    const preferences = await this.turnPreferences(userId);
     const messages = await this.contextAssembler.assemble({
       ctx,
       descriptors,
@@ -382,6 +419,8 @@ export class AiOrchestrator {
       summary,
       invocationContext: context,
       entity,
+      tone: preferences.tone,
+      userDefaults: preferences.defaults,
     });
     const proposedActions: AiActionResult[] = [];
     const memoryProposals: MemoryProposalView[] = [];
@@ -389,6 +428,7 @@ export class AiOrchestrator {
     let completion = await this.requestCompletion({
       messages,
       definitions,
+      preferredProvider: preferences.defaultProvider,
       onEvent,
       signal,
     });
@@ -423,6 +463,7 @@ export class AiOrchestrator {
       completion = await this.requestCompletion({
         messages,
         definitions: round + 1 < MAX_TOOL_ROUNDS ? definitions : undefined,
+        preferredProvider: preferences.defaultProvider,
         onEvent,
         signal,
       });
@@ -661,11 +702,16 @@ export class AiOrchestrator {
   private async requestCompletion({
     messages,
     definitions,
+    preferredProvider,
     onEvent,
     signal,
   }: RequestCompletionInput) {
     if (!onEvent || !this.inference.stream) {
-      const completion = await this.inference.complete(messages, definitions);
+      const completion = await this.inference.complete(
+        messages,
+        definitions,
+        preferredProvider,
+      );
       if (onEvent && completion.content) {
         onEvent({ type: 'chunk', content: completion.content });
       }
@@ -674,6 +720,7 @@ export class AiOrchestrator {
     return this.inference.stream({
       messages,
       tools: definitions,
+      preferredProvider,
       signal,
       onContent: (content) => onEvent({ type: 'chunk', content }),
       onReset: () => onEvent({ type: 'reset' }),
