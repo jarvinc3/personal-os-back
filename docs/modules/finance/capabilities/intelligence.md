@@ -33,4 +33,10 @@ No acepta `userId` en argumentos. Finance deriva el usuario de `AiExecutionConte
 
 El detalle de la propuesta y de la tarjeta que pinta el cliente está en [budget-chat.md](../../intelligence/capabilities/budget-chat.md).
 
+## Qué queda fuera de la definición única en Planificación
+
+De Planificación solo el tope de un presupuesto y la vista del mes tienen las dos partes: capacidad del agente y controlador REST. Las dos están declaradas con `defineAiAction` y su entrada se valida con el mismo esquema en la propuesta y en la confirmación.
+
+Crear un presupuesto y todo lo de metas de ahorro (alta, aportes, retiros y reparto) existen hoy solo como REST. Declararlas como acciones les daría al agente herramientas de escritura que mueven dinero, y eso es una decisión de producto pendiente de aprobación: el detalle vive en el issue de seguimiento con etiqueta `roadmap`. Hasta entonces esas rutas no cambian.
+
 **Código y pruebas:** `packages/finance/src/ai/finance-ai-capabilities.ts`, `finance-budget-overview.ts`, `finance-budget-update-limit.ts` y `finance-budget-ai.spec.ts`.
