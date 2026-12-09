@@ -21,6 +21,9 @@ const LIMITS: EmailClassificationLimits = {
   maxSubjectChars: 1_000,
   maxSenderChars: 320,
   bankSenderDomains: ['bhd.com.do', 'popular.com.do'],
+  // El más caro de los modelos por defecto: Groq `qwen/qwen3.8-27b`.
+  maxInputPriceUsdPerMillionTokens: 0.2,
+  maxOutputPriceUsdPerMillionTokens: 0.6,
 };
 const MAX_CLASSIFICATION_COST_USD = maxClassificationCostUsd(LIMITS);
 
@@ -129,6 +132,9 @@ function buildService() {
           AI_EMAIL_MAX_SUBJECT_CHARS: LIMITS.maxSubjectChars,
           AI_EMAIL_MAX_SENDER_CHARS: LIMITS.maxSenderChars,
           AI_EMAIL_BANK_SENDER_DOMAINS: LIMITS.bankSenderDomains,
+          AI_MODEL_GROQ_EMAIL_CLASSIFICATION: 'qwen/qwen3.8-27b',
+          AI_MODEL_OPENROUTER_EMAIL_CLASSIFICATION:
+            'deepseek/deepseek-v4-flash',
         };
         return values[key];
       },
