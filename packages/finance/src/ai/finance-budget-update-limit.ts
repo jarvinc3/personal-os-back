@@ -6,6 +6,7 @@ import {
   type AiActionUndoBlock,
   type AiActionUndoCheck,
   type AiActionUndoCheckBatch,
+  type AiActionUndoCheckItem,
   type AiActionUndoHandler,
   type AiActionUndoInput,
   type AiCapabilityDefinition,
@@ -301,7 +302,10 @@ function storedAppliedLimit({
   appliedResult,
 }: AiActionUndoInput): string | null {
   const limitAmount = appliedResult?.limitAmount ?? payload.proposedLimit;
-  return typeof limitAmount === 'string' ? limitAmount : null;
+  if (typeof limitAmount !== 'string') {
+    return null;
+  }
+  return limitAmount;
 }
 
 /** El tope que dejó la acción; es lo que tiene que seguir ahí para deshacer. */
@@ -320,7 +324,10 @@ function appliedLimit(input: AiActionUndoInput): string {
 /** El presupuesto guardado en el payload; `null` si no lo trae. */
 function storedBudgetId(payload: JsonObject): string | null {
   const budgetId = payload.budgetId;
-  return typeof budgetId === 'string' && budgetId ? budgetId : null;
+  if (typeof budgetId !== 'string' || !budgetId) {
+    return null;
+  }
+  return budgetId;
 }
 
 function undoBudgetId(payload: JsonObject): string {
@@ -381,9 +388,33 @@ type BudgetLimitRow = {
 };
 
 /**
+ * Las filas de la página que se pueden comparar. Una sin presupuesto o sin tope
+ * guardado se queda fuera: no hay nada que comprobar en ella y el historial la
+ * publica como no comprobable.
+ */
+function budgetLimitRows(
+  items: readonly AiActionUndoCheckItem[],
+): BudgetLimitRow[] {
+  const rows: BudgetLimitRow[] = [];
+  for (const item of items) {
+    const budgetId = storedBudgetId(item.input.payload);
+    const appliedLimitAmount = storedAppliedLimit(item.input);
+    if (budgetId === null || appliedLimitAmount === null) {
+      continue;
+    }
+    rows.push({
+      actionId: item.actionId,
+      budgetId,
+      appliedLimit: appliedLimitAmount,
+    });
+  }
+  return rows;
+}
+
+/**
  * La misma comprobación para una página: lee el tope de todos los presupuestos
  * afectados en una sola consulta, sin el gasto del periodo, y compara en
- * memoria. Una fila sin tope legible se queda sin veredicto.
+ * memoria.
  */
 export function budgetUpdateLimitUndoCheckBatch({
   facade,
@@ -391,19 +422,7 @@ export function budgetUpdateLimitUndoCheckBatch({
   facade: FinanceFacade;
 }): AiActionUndoCheckBatch {
   return async (ctx, items) => {
-    const rows: BudgetLimitRow[] = [];
-    for (const item of items) {
-      const budgetId = storedBudgetId(item.input.payload);
-      const appliedLimitAmount = storedAppliedLimit(item.input);
-      if (budgetId === null || appliedLimitAmount === null) {
-        continue;
-      }
-      rows.push({
-        actionId: item.actionId,
-        budgetId,
-        appliedLimit: appliedLimitAmount,
-      });
-    }
+    const rows = budgetLimitRows(items);
     const limits = await facade.lookupBudgetLimits(ctx.userId, [
       ...new Set(rows.map((row) => row.budgetId)),
     ]);

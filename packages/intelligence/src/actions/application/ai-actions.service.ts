@@ -57,6 +57,13 @@ type ActionHistoryViewInput = {
   source: AiActionEmailSource | null;
 };
 
+/** Las filas de una capacidad que el historial manda comprobar al módulo. */
+type UndoBatchRequest = {
+  userId: string;
+  capabilityId: string;
+  items: readonly AiActionUndoCheckItem[];
+};
+
 function undoContext(userId: string): AiExecutionContext {
   return {
     userId,
@@ -627,7 +634,11 @@ export class AiActionsService {
     const checkedByCapability = await Promise.all(
       [...itemsByCapability].map(async ([capabilityId, items]) => ({
         items,
-        verdicts: await this.checkedUndo(userId, capabilityId, items),
+        verdicts: await this.moduleUndoVerdicts({
+          userId,
+          capabilityId,
+          items,
+        }),
       })),
     );
     for (const { items, verdicts } of checkedByCapability) {
@@ -645,12 +656,15 @@ export class AiActionsService {
     return assessments;
   }
 
-  /** Una comprobación por capacidad, sin una consulta por cada fila. */
-  private async checkedUndo(
-    userId: string,
-    capabilityId: string,
-    items: readonly AiActionUndoCheckItem[],
-  ): Promise<ReadonlyMap<string, AiActionUndoBlock | null>> {
+  /**
+   * Lo que el módulo responde para las filas de una capacidad, en una sola
+   * comprobación.
+   */
+  private async moduleUndoVerdicts({
+    userId,
+    capabilityId,
+    items,
+  }: UndoBatchRequest): Promise<ReadonlyMap<string, AiActionUndoBlock | null>> {
     try {
       return await this.capabilities.undoCheckBatch(
         undoContext(userId),
