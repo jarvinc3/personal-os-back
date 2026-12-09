@@ -5,7 +5,7 @@ Las capacidades de Finanzas viven en `packages/finance/src/ai/` y se registran u
 Reglas que valen para todas:
 
 - Solo responden si `user_modules` tiene la fila de `finance` con `isEnabled: true`; si no, el registry responde `CAPABILITY_UNAVAILABLE` y el turno sigue sin esa herramienta.
-- El agente recibe todas las capacidades de Finanzas cuando el chat está en una vista del módulo (`/finance/...`). En el chat general recibe solo las lecturas y pide las escrituras con `request_write_tools({ moduleSlug: "finance" })`. Detalle en [alcance de herramientas por módulo](../intelligence/capabilities/tools.md#alcance-de-herramientas-por-módulo-619).
+- El agente recibe todas las capacidades de Finanzas cuando el chat está en una vista del módulo (`/finance/...`). En el chat general recibe solo las lecturas y pide las escrituras con `request_write_tools({ moduleSlug: "finance" })`, que quedan cargadas el resto de la conversación. Detalle en [alcance de herramientas por módulo](../intelligence/capabilities/tools.md#alcance-de-herramientas-por-módulo-619).
 - Una escritura nunca se ejecuta dentro del turno: se registra como propuesta y el usuario la confirma en `POST /api/intelligence/actions/:actionId/confirm`.
 - Los importes viajan como string decimal, igual que en el resto de las respuestas de Finanzas.
 

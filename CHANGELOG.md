@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.122.0] - 2026-12-09
+
+### Cambiado
+
+- En el chat general, las escrituras que concede `request_write_tools({ moduleSlug })` siguen cargadas el resto de la conversación: el mensaje siguiente ya las recibe en su primera ronda y no gasta una de las cuatro rondas del turno en volver a pedirlas. La concesión es por conversación y por módulo, no por usuario, y una conversación nueva empieza solo con lecturas. Se lee de los resultados guardados de la herramienta en el historial con `grantedWriteModuleSlugs` (`packages/intelligence/src/capabilities/ai-write-tool-grants.ts`), así que no hay migración ni cambio de contrato HTTP. Un resultado negativo del módulo no concede nada.
+- Cada turno vuelve a comprobar que el módulo siga activo y que el presupuesto de IA permita escrituras: una concesión guardada no reactiva un módulo desactivado después ni salta el freno cuando el presupuesto está agotado. Cargar escrituras no ejecuta nada: cada escritura conserva su nivel de confirmación y una acción con origen en un correo sigue confirmando siempre.
+- El reporte de paridad registra las decisiones del 9 dic 2026: los puntos 2 y 3 de «Decisiones para el owner» y la fila del cobro del Lote 2 quedan con el texto acordado.
+
 ## [0.121.0] - 2026-12-09
 
 ### Agregado
