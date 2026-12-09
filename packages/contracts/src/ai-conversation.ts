@@ -38,6 +38,37 @@ export interface AiConversationCompletion {
   model: string;
 }
 
+/** Tareas que el chat registra en `ai_inferences`. */
+export const AI_CONVERSATION_INFERENCE_TASK = {
+  CHAT: 'AI_CHAT',
+  SUMMARY: 'AI_CHAT_SUMMARY',
+} as const;
+
+export type AiConversationInferenceTask =
+  (typeof AI_CONVERSATION_INFERENCE_TASK)[keyof typeof AI_CONVERSATION_INFERENCE_TASK];
+
+/**
+ * Datos con los que se mide una llamada al modelo del chat. `turnKey` y
+ * `callKey` identifican la llamada: repetir la misma pareja no vuelve a
+ * registrar ni a cobrar el turno.
+ */
+export type AiConversationInferenceContext = {
+  userId: string;
+  conversationId: string;
+  turnKey: string;
+  callKey: string;
+  task: AiConversationInferenceTask;
+};
+
+export interface AiConversationCompleteRequest {
+  messages: readonly AiConversationMessage[];
+  tools?: readonly AiToolSpec[];
+  /** Proveedor que el dueño de la cuenta eligió en sus ajustes. */
+  preferredProvider?: string | null;
+  /** Falta cuando la llamada no se cobra a un turno, como en las pruebas. */
+  inference?: AiConversationInferenceContext;
+}
+
 export interface AiConversationStreamRequest {
   messages: readonly AiConversationMessage[];
   tools?: readonly AiToolSpec[];
@@ -47,16 +78,19 @@ export interface AiConversationStreamRequest {
   onContent: (chunk: string) => void;
   /** El proveedor anterior falló después de emitir texto; limpia lo mostrado. */
   onReset?: () => void;
+  /** Falta cuando la llamada no se cobra a un turno, como en las pruebas. */
+  inference?: AiConversationInferenceContext;
 }
 
 export interface AiConversationInferencePort {
   complete(
-    messages: readonly AiConversationMessage[],
-    tools?: readonly AiToolSpec[],
-    preferredProvider?: string | null,
+    request: AiConversationCompleteRequest,
   ): Promise<AiConversationCompletion>;
   stream?(
     request: AiConversationStreamRequest,
   ): Promise<AiConversationCompletion>;
-  summarize(messages: readonly AiConversationMessage[]): Promise<string>;
+  summarize(
+    messages: readonly AiConversationMessage[],
+    inference?: AiConversationInferenceContext,
+  ): Promise<string>;
 }

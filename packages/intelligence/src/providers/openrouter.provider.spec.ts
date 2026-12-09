@@ -80,6 +80,10 @@ describe('OpenRouter provider', () => {
           },
         ],
       };
+      yield {
+        choices: [],
+        usage: { promptTokens: 9, completionTokens: 2 },
+      };
     }
     sdk.__send.mockResolvedValue(chunks());
     const provider = createOpenRouterProvider('test-key');
@@ -93,6 +97,7 @@ describe('OpenRouter provider', () => {
     ).resolves.toEqual({
       content: 'Hola!',
       toolCalls: [{ id: 'call-1', name: 'buscar', arguments: { q: 'uno' } }],
+      usage: { inputTokens: 9, outputTokens: 2 },
     });
     expect(onContent.mock.calls).toEqual([['Hola'], ['!']]);
     expect(sdk.__send).toHaveBeenCalledWith(

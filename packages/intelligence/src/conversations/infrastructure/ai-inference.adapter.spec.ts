@@ -1,4 +1,31 @@
+import { HttpException, HttpStatus } from '@nestjs/common';
+import type { AiConversationInferenceContext } from '@personal-os/contracts';
 import { AiInferenceAdapter } from './ai-inference.adapter';
+
+const turnContext: AiConversationInferenceContext = {
+  userId: 'user-1',
+  conversationId: 'conversation-1',
+  turnKey: 'turn-1',
+  callKey: '0',
+  task: 'AI_CHAT',
+};
+
+function setup(inference: Record<string, jest.Mock>) {
+  const chatInference = {
+    assertCanSpend: jest.fn().mockResolvedValue(undefined),
+    recordSuccess: jest.fn().mockResolvedValue(undefined),
+    recordFailure: jest.fn().mockResolvedValue(undefined),
+  };
+  return {
+    adapter: new AiInferenceAdapter(inference as never, chatInference as never),
+    chatInference,
+  };
+}
+
+function recordedLatencyMs(recordMock: jest.Mock): number {
+  const input = recordMock.mock.calls[0][0] as { latencyMs: number };
+  return input.latencyMs;
+}
 
 describe('AiInferenceAdapter', () => {
   it('uses the existing provider gateway and maps registered capabilities to tools', async () => {
@@ -14,9 +41,10 @@ describe('AiInferenceAdapter', () => {
         ],
         provider: 'Groq',
         model: 'model-1',
+        usage: { inputTokens: 12, outputTokens: 4 },
       }),
     };
-    const adapter = new AiInferenceAdapter(inference as never);
+    const { adapter, chatInference } = setup(inference);
     const messages = [{ role: 'user' as const, content: 'Gastos del mes' }];
     const tools = [
       {
@@ -36,7 +64,7 @@ describe('AiInferenceAdapter', () => {
       },
     ];
 
-    await expect(adapter.complete(messages, tools)).resolves.toMatchObject({
+    await expect(adapter.complete({ messages, tools })).resolves.toMatchObject({
       content: '',
       provider: 'Groq',
       toolCalls: [
@@ -63,21 +91,73 @@ describe('AiInferenceAdapter', () => {
         targetModule: 'finance',
       },
     ]);
+    expect(chatInference.assertCanSpend).toHaveBeenCalled();
   });
 
-  it('traduce un fallo del proveedor a servicio no disponible', async () => {
+  it('mide la llamada con su turno, proveedor, modelo y uso', async () => {
+    const inference = {
+      chatComplete: jest.fn().mockResolvedValue({
+        content: 'Listo',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+        usage: { inputTokens: 12, outputTokens: 4 },
+      }),
+    };
+    const { adapter, chatInference } = setup(inference);
+
+    await adapter.complete({
+      messages: [{ role: 'user', content: '¿Cuánto gasté?' }],
+      inference: turnContext,
+    });
+
+    expect(chatInference.recordSuccess).toHaveBeenCalledWith({
+      context: turnContext,
+      provider: 'Groq',
+      model: 'model-1',
+      usage: { inputTokens: 12, outputTokens: 4 },
+      latencyMs: recordedLatencyMs(chatInference.recordSuccess),
+    });
+  });
+
+  it('no llama al modelo cuando el freno diario ya está agotado', async () => {
+    const inference = { chatComplete: jest.fn() };
+    const { adapter, chatInference } = setup(inference);
+    const budgetError = new HttpException(
+      { code: 'AI_DAILY_COST_LIMIT_REACHED' },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+    chatInference.assertCanSpend.mockRejectedValueOnce(budgetError);
+
+    await expect(
+      adapter.complete({
+        messages: [{ role: 'user', content: '¿Cuánto gasté?' }],
+        inference: turnContext,
+      }),
+    ).rejects.toBe(budgetError);
+    expect(inference.chatComplete).not.toHaveBeenCalled();
+    expect(chatInference.recordFailure).not.toHaveBeenCalled();
+  });
+
+  it('traduce un fallo del proveedor a servicio no disponible y deja el intento', async () => {
     const providerTimeout = new Error('Request timed out');
     const inference = {
       chatStream: jest.fn().mockRejectedValue(providerTimeout),
     };
-    const adapter = new AiInferenceAdapter(inference as never);
+    const { adapter, chatInference } = setup(inference);
 
     await expect(
       adapter.stream({
         messages: [{ role: 'user', content: '¿Cuánto gasté?' }],
+        inference: turnContext,
         onContent: jest.fn(),
       }),
     ).rejects.toMatchObject({ status: 503, cause: providerTimeout });
+    expect(chatInference.recordFailure).toHaveBeenCalledWith({
+      context: turnContext,
+      errorCode: 'PROVIDER_FAILURE',
+      latencyMs: recordedLatencyMs(chatInference.recordFailure),
+    });
   });
 
   it('deja pasar la cancelación del cliente sin convertirla en fallo del proveedor', async () => {
@@ -86,7 +166,7 @@ describe('AiInferenceAdapter', () => {
     const inference = {
       chatStream: jest.fn().mockRejectedValue(aborted),
     };
-    const adapter = new AiInferenceAdapter(inference as never);
+    const { adapter, chatInference } = setup(inference);
 
     await expect(
       adapter.stream({
@@ -95,5 +175,10 @@ describe('AiInferenceAdapter', () => {
         onContent: jest.fn(),
       }),
     ).rejects.toBe(aborted);
+    expect(chatInference.recordFailure).toHaveBeenCalledWith({
+      context: undefined,
+      errorCode: 'CLIENT_ABORTED',
+      latencyMs: recordedLatencyMs(chatInference.recordFailure),
+    });
   });
 });

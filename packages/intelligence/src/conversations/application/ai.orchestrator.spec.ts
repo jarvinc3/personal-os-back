@@ -12,6 +12,8 @@ import { AiConversationStore } from './ai-conversation.store';
 import { AiDailyMessageLimit } from './ai-daily-message-limit.service';
 import { aiChatDailyLimitError } from './ai-daily-message-limit';
 import { aiInvocationContextKey } from './ai-invocation-context-key';
+import { aiDailyCostLimitError } from '../../inference/application/ai-daily-cost-limit';
+import type { AiChatInferenceService } from '../../inference/application/ai-chat-inference.service';
 
 const readCapability: AiCapabilityDescriptor = {
   id: 'finance_monthly_summary',
@@ -111,6 +113,9 @@ function setup() {
   const dailyLimit = {
     assertCanSend: jest.fn().mockResolvedValue(undefined),
   };
+  const chatInference = {
+    assertCanSpend: jest.fn().mockResolvedValue(undefined),
+  };
   const memories = {
     contextFor: jest.fn().mockResolvedValue([]),
     markUsed: jest.fn().mockResolvedValue(undefined),
@@ -141,12 +146,14 @@ function setup() {
     capabilities,
     actions as never,
     dailyLimit as unknown as AiDailyMessageLimit,
+    chatInference as unknown as AiChatInferenceService,
     memories as never,
     users as never,
   );
   return {
     service,
     dailyLimit,
+    chatInference,
     memories,
     store,
     assembler,
@@ -347,23 +354,36 @@ describe('AiOrchestrator', () => {
       answer: 'Gastaste RD$1,250 este mes.',
       provider: 'Groq',
     });
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    expect(inference.complete).toHaveBeenNthCalledWith(
-      1,
-      expect.any(Array),
-      [
-        {
-          name: readCapability.id,
-          description: readCapability.description,
-          parameters: readCapability.inputSchema,
-          moduleSlug: readCapability.moduleSlug,
-          effect: 'READ',
-        },
-        expect.objectContaining({ name: 'remember_user_data' }),
-        expect.objectContaining({ name: 'request_write_tools' }),
-      ],
-      'groq',
-    );
+    const firstRequest = inference.complete.mock.calls[0][0] as {
+      tools: unknown[];
+      preferredProvider: string | null;
+      inference: {
+        userId: string;
+        conversationId: string;
+        callKey: string;
+        task: string;
+        turnKey: string;
+      };
+    };
+    expect(firstRequest.tools).toEqual([
+      {
+        name: readCapability.id,
+        description: readCapability.description,
+        parameters: readCapability.inputSchema,
+        moduleSlug: readCapability.moduleSlug,
+        effect: 'READ',
+      },
+      expect.objectContaining({ name: 'remember_user_data' }),
+      expect.objectContaining({ name: 'request_write_tools' }),
+    ]);
+    expect(firstRequest.preferredProvider).toBe('groq');
+    expect(firstRequest.inference).toMatchObject({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      callKey: '0',
+      task: 'AI_CHAT',
+    });
+    expect(firstRequest.inference.turnKey.length).toBeGreaterThan(0);
     // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(capabilities.execute).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -576,7 +596,10 @@ describe('AiOrchestrator', () => {
       context: { route: '/finance/transactions' },
     });
 
-    const definitions = inference.complete.mock.calls[0][1] ?? [];
+    const firstRequest = inference.complete.mock.calls[0][0] as {
+      tools: Array<{ name: string }>;
+    };
+    const definitions = firstRequest.tools ?? [];
     expect(definitions.map((definition) => definition.name)).toEqual([
       readCapability.id,
       writeCapability.id,
@@ -678,7 +701,10 @@ describe('AiOrchestrator', () => {
     });
 
     expect(answer.actions).toEqual([]);
-    const second = inference.complete.mock.calls[1][1] ?? [];
+    const secondRequest = inference.complete.mock.calls[1][0] as {
+      tools: Array<{ name: string }>;
+    };
+    const second = secondRequest.tools ?? [];
     expect(second.map((definition) => definition.name)).not.toContain(
       agendaWriteCapability.id,
     );
@@ -723,7 +749,10 @@ describe('AiOrchestrator', () => {
       error: 'MODULE_NOT_ACTIVE',
       message: 'El módulo «agenda» no está activo en tu cuenta.',
     });
-    const second = inference.complete.mock.calls[1][1] ?? [];
+    const secondRequest = inference.complete.mock.calls[1][0] as {
+      tools: Array<{ name: string }>;
+    };
+    const second = secondRequest.tools ?? [];
     expect(second.map((definition) => definition.name)).toEqual([
       readCapability.id,
       'remember_user_data',
@@ -801,12 +830,13 @@ describe('AiOrchestrator', () => {
     });
     // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(inference.complete).toHaveBeenCalledTimes(2);
-    expect(inference.complete.mock.calls[1][0].at(-1)?.content).toContain(
-      'CAPABILITY_UNAVAILABLE',
-    );
-    expect(inference.complete.mock.calls[1][0].at(-1)?.content).not.toContain(
-      'private detail',
-    );
+    const lastMessage = (
+      inference.complete.mock.calls[1][0] as {
+        messages: Array<{ content: string }>;
+      }
+    ).messages.at(-1);
+    expect(lastMessage?.content).toContain('CAPABILITY_UNAVAILABLE');
+    expect(lastMessage?.content).not.toContain('private detail');
   });
 
   it('resume conversaciones largas en un campo privado separado de Knowledge', async () => {
@@ -830,6 +860,21 @@ describe('AiOrchestrator', () => {
 
     // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(inference.summarize).toHaveBeenCalled();
+    const [, summaryInference] = inference.summarize.mock.calls[0] as [
+      unknown[],
+      {
+        userId: string;
+        conversationId: string;
+        callKey: string;
+        task: string;
+      },
+    ];
+    expect(summaryInference).toMatchObject({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      callKey: 'summary:30',
+      task: 'AI_CHAT_SUMMARY',
+    });
     expect(store.saveSummary).toHaveBeenCalledWith(
       'user-1',
       'conversation-1',
@@ -1115,7 +1160,6 @@ describe('AiOrchestrator', () => {
     ).rejects.toMatchObject({
       response: { code: 'AI_CHAT_DAILY_LIMIT_REACHED' },
     });
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(store.append).not.toHaveBeenCalled();
     // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(inference.complete).not.toHaveBeenCalled();
@@ -1142,7 +1186,64 @@ describe('AiOrchestrator', () => {
         clientMessageId: 'client-1',
       }),
     ).resolves.toBeDefined();
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(dailyLimit.assertCanSend).not.toHaveBeenCalled();
+  });
+
+  it('rechaza el turno cuando el gasto diario de IA alcanzó el freno global', async () => {
+    const { service, store, chatInference, inference } = setup();
+    chatInference.assertCanSpend.mockRejectedValueOnce(aiDailyCostLimitError());
+
+    await expect(
+      service.sendMessage({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: '¿Y este mes?',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'AI_DAILY_COST_LIMIT_REACHED' },
+    });
+    expect(store.append).not.toHaveBeenCalled();
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    expect(inference.complete).not.toHaveBeenCalled();
+  });
+
+  it('numera las llamadas del turno para que el reintento no las cobre dos veces', async () => {
+    const { service, inference } = setup();
+    inference.complete
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'call-1',
+            name: readCapability.id,
+            arguments: { month: '2026-11' },
+          },
+        ],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: 'Listo',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: '¿Cuánto gasté?',
+      clientMessageId: 'turn-1',
+    });
+
+    const contexts = inference.complete.mock.calls.map(
+      ([request]) =>
+        (request as { inference: { callKey: string; turnKey: string } })
+          .inference,
+    );
+    expect(contexts.map((context) => context.callKey)).toEqual(['0', '1']);
+    expect(contexts.every((context) => context.turnKey === 'turn-1')).toBe(
+      true,
+    );
   });
 });

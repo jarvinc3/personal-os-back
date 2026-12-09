@@ -1,6 +1,8 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type {
+  AiConversationCompleteRequest,
   AiConversationCompletion,
+  AiConversationInferenceContext,
   AiConversationInferencePort,
   AiConversationMessage,
   AiConversationStreamRequest,
@@ -8,6 +10,7 @@ import type {
   AiToolSpec,
   JsonObject,
 } from '@personal-os/contracts';
+import { AiChatInferenceService } from '../../inference/application/ai-chat-inference.service';
 import { AiService } from '../../inference/application/ai.service';
 import type {
   AiToolDefinition,
@@ -72,23 +75,36 @@ function providerFailure(error: unknown, signal?: AbortSignal): Error {
   });
 }
 
+/**
+ * Adapta el pool de proveedores al puerto del agente y mide cada llamada antes
+ * y después de pedirla: el freno diario corta antes de gastar y la telemetría
+ * guarda lo que el proveedor informó, nunca un costo inventado.
+ */
 @Injectable()
 export class AiInferenceAdapter implements AiConversationInferencePort {
-  constructor(private readonly inference: AiService) {}
+  constructor(
+    private readonly inference: AiService,
+    private readonly chatInference: AiChatInferenceService,
+  ) {}
 
-  async complete(
-    messages: readonly AiConversationMessage[],
-    tools?: readonly AiToolSpec[],
-    preferredProvider?: string | null,
-  ): Promise<AiConversationCompletion> {
+  async complete({
+    messages,
+    tools,
+    preferredProvider,
+    inference,
+  }: AiConversationCompleteRequest): Promise<AiConversationCompletion> {
+    await this.chatInference.assertCanSpend();
+    const startedAt = Date.now();
     try {
       const completion = await this.inference.chatComplete(
         messages as ChatMessage[],
         preferredProvider,
         toProviderTools(tools),
       );
+      await this.recordSuccess({ context: inference, completion, startedAt });
       return toAgentCompletion(completion);
     } catch (error) {
+      await this.recordFailure({ context: inference, startedAt });
       throw providerFailure(error);
     }
   }
@@ -100,7 +116,10 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
     signal,
     onContent,
     onReset,
+    inference,
   }: AiConversationStreamRequest): Promise<AiConversationCompletion> {
+    await this.chatInference.assertCanSpend();
+    const startedAt = Date.now();
     try {
       const completion = await this.inference.chatStream({
         messages: messages as ChatMessage[],
@@ -110,21 +129,67 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
         onContent,
         onReset,
       });
+      await this.recordSuccess({ context: inference, completion, startedAt });
       return toAgentCompletion(completion);
     } catch (error) {
+      await this.recordFailure({
+        context: inference,
+        startedAt,
+        errorCode: signal?.aborted ? 'CLIENT_ABORTED' : 'PROVIDER_FAILURE',
+      });
       throw providerFailure(error, signal);
     }
   }
 
-  async summarize(messages: readonly AiConversationMessage[]): Promise<string> {
-    const completion = await this.complete([
-      {
-        role: 'system',
-        content:
-          'Resume esta conversación para retomarla después. Conserva solo hechos, preferencias y tareas que el usuario aportó. No inventes. No conviertas el resumen en conocimiento global. Devuelve texto breve en español.',
-      },
-      ...messages,
-    ]);
+  async summarize(
+    messages: readonly AiConversationMessage[],
+    inference?: AiConversationInferenceContext,
+  ): Promise<string> {
+    const completion = await this.complete({
+      messages: [
+        {
+          role: 'system',
+          content:
+            'Resume esta conversación para retomarla después. Conserva solo hechos, preferencias y tareas que el usuario aportó. No inventes. No conviertas el resumen en conocimiento global. Devuelve texto breve en español.',
+        },
+        ...messages,
+      ],
+      inference,
+    });
     return completion.content.trim();
+  }
+
+  private async recordSuccess({
+    context,
+    completion,
+    startedAt,
+  }: {
+    context?: AiConversationInferenceContext;
+    completion: ChatCompletionResult & { provider: string; model: string };
+    startedAt: number;
+  }): Promise<void> {
+    await this.chatInference.recordSuccess({
+      context,
+      provider: completion.provider,
+      model: completion.model,
+      usage: completion.usage,
+      latencyMs: Date.now() - startedAt,
+    });
+  }
+
+  private async recordFailure({
+    context,
+    startedAt,
+    errorCode = 'PROVIDER_FAILURE',
+  }: {
+    context?: AiConversationInferenceContext;
+    startedAt: number;
+    errorCode?: string;
+  }): Promise<void> {
+    await this.chatInference.recordFailure({
+      context,
+      errorCode,
+      latencyMs: Date.now() - startedAt,
+    });
   }
 }

@@ -74,6 +74,7 @@ export function createGroqProvider(apiKey: string): AIService {
       );
 
       let content = '';
+      let usage: ChatCompletionResult['usage'];
       const toolCalls = new StreamedToolCallAccumulator();
       for await (const chunk of stream) {
         const delta = chunk.choices[0]?.delta;
@@ -84,9 +85,20 @@ export function createGroqProvider(apiKey: string): AIService {
         if (delta?.tool_calls?.length) {
           toolCalls.add(delta.tool_calls);
         }
+        // El último fragmento trae el uso real; sin él no se inventa un costo.
+        if (chunk.x_groq?.usage) {
+          usage = {
+            inputTokens: chunk.x_groq.usage.prompt_tokens,
+            outputTokens: chunk.x_groq.usage.completion_tokens,
+          };
+        }
       }
 
-      return { content, toolCalls: toolCalls.finish() };
+      return {
+        content,
+        toolCalls: toolCalls.finish(),
+        ...(usage ? { usage } : {}),
+      };
     },
   };
 }

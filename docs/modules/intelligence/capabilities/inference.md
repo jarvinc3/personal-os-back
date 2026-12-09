@@ -1,4 +1,4 @@
-# Inferencia estructurada
+# Inferencia
 
 ## Contrato
 
@@ -7,7 +7,8 @@ importa `packages/intelligence` ni SDK de proveedor. El gateway recibe mensajes,
 tarea, versiones de prompt/esquema y un validador del dueño del dato. Añade el
 JSON Schema a las instrucciones del modelo, extrae JSON, valida y solo devuelve
 un valor tipado validado. Un error de proveedor, JSON o esquema permite probar
-el siguiente proveedor configurado una vez por solicitud.
+el siguiente proveedor configurado una vez por solicitud. El chat del agente
+usa el mismo pool de proveedores y comparte esta telemetría y el freno de gasto.
 
 ## Consumidores vigentes
 
@@ -47,6 +48,37 @@ mensaje del SDK se sanea y se trunca; nunca se registran claves, la cabecera
 `Authorization` ni cuerpos del proveedor. La telemetría del fallo final conserva
 el prefijo `PROVIDER_FAILURE` y añade `cause`, `status` y `retryable` al código;
 no guarda el mensaje crudo.
+
+## Chat del agente
+
+Cada llamada al modelo del chat deja una fila en `ai_inferences` con
+`task: AI_CHAT` y `sourceType: AI_CONVERSATION`; `sourceId` es el id de la
+conversación. Un turno con dos llamadas deja dos filas. El resumen privado de
+una conversación larga se mide aparte con `task: AI_CHAT_SUMMARY`. La fila
+guarda proveedor, modelo, latencia, tokens y `cost_usd`; el costo solo se
+calcula si el proveedor informó tokens de entrada y salida. En streaming se
+leen del último fragmento. Sin uso informado, el costo queda en null: no se
+inventa una estimación.
+
+El costo del chat suma a `ai_email_daily_costs`, la misma fila del día UTC que
+comparten el correo y las sugerencias de vista. El freno se consulta antes de
+guardar el mensaje del turno y antes de cada llamada al modelo. Con 5 USD o más
+en el día, el turno responde `429` con `code: AI_DAILY_COST_LIMIT_REACHED` y no
+llama al modelo. Si el límite aparece con el flujo ya abierto, llega un evento
+`error` y el flujo cierra limpio. El tope de mensajes del chat
+(`AI_CHAT_DAILY_MESSAGE_LIMIT`, default 50) no cambia.
+
+La pareja `turnKey`/`callKey` hace idempotente la medición. `turnKey` es el
+`clientMessageId` del turno, o el id de invocación si el cliente no lo envía;
+`callKey` es el orden de la llamada dentro del turno y `summary:<mensajes>` en
+el resumen. Un reintento con el mismo `clientMessageId` repite esas claves, así
+que no crea filas ni cobros nuevos. La comprobación y la escritura van en una
+transacción con un lock por huella, para que dos reintentos simultáneos en
+réplicas distintas tampoco dupliquen.
+
+Un fallo del proveedor deja una fila `FAILED` con `cost_usd` en null y
+`errorCode` `PROVIDER_FAILURE`, o `CLIENT_ABORTED` si lo canceló el cliente. El
+costo nunca se muestra al usuario; solo se registra.
 
 ## Diagnóstico local
 

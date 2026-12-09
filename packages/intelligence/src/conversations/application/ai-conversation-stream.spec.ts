@@ -14,6 +14,7 @@ import {
   conversationTurnTimeoutError,
   settleConversationTurnWithDeadline,
 } from './ai-conversation-stream';
+import { aiDailyCostLimitError } from '../../inference/application/ai-daily-cost-limit';
 
 describe('settleConversationTurnWithDeadline', () => {
   beforeEach(() => {
@@ -99,6 +100,13 @@ describe('conversationStreamError', () => {
 
     expect(conversationStreamError(error)).toMatchObject({
       code: CONVERSATION_STREAM_ERROR_CODE.AI_CHAT_DAILY_LIMIT_REACHED,
+    });
+  });
+
+  it('separa el freno de gasto del tope de mensajes', () => {
+    expect(conversationStreamError(aiDailyCostLimitError())).toMatchObject({
+      code: CONVERSATION_STREAM_ERROR_CODE.AI_DAILY_COST_LIMIT_REACHED,
+      message: expect.stringContaining('tope diario de gasto'),
     });
   });
 

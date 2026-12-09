@@ -1,0 +1,231 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '@personal-os/config';
+import type { AiConversationInferenceContext } from '@personal-os/contracts';
+import { PrismaService } from '@personal-os/database';
+import { createHmac } from 'node:crypto';
+import { globalCostStatus, startOfUtcDay, utcDayKey } from '../inference-cost';
+import { inferenceCostUsd } from '../inference-pricing';
+import { aiDailyCostLimitError } from './ai-daily-cost-limit';
+
+const CHAT_SOURCE_TYPE = 'AI_CONVERSATION';
+const CHAT_PROMPT_VERSION = 'agent-chat-v1';
+const CHAT_SCHEMA_VERSION = 'agent-tools-v1';
+const RETENTION_DAYS = 90;
+const FINGERPRINT_VERSION = 'v1';
+const FINGERPRINT_PURPOSE = 'personal-os:ai-inference:fingerprint:v1';
+
+type ChatUsage = {
+  inputTokens?: number;
+  outputTokens?: number;
+};
+
+type RecordSuccessInput = {
+  context?: AiConversationInferenceContext;
+  provider: string;
+  model: string;
+  usage?: ChatUsage;
+  latencyMs: number;
+};
+
+type RecordFailureInput = {
+  context?: AiConversationInferenceContext;
+  errorCode: string;
+  latencyMs: number;
+};
+
+type TelemetryRow = {
+  context: AiConversationInferenceContext;
+  provider: string;
+  model: string;
+  status: 'SUCCEEDED' | 'FAILED';
+  errorCode?: string;
+  latencyMs: number;
+  usage?: ChatUsage;
+};
+
+function chatCostUsd({
+  model,
+  usage,
+}: {
+  model: string;
+  usage?: ChatUsage;
+}): number | undefined {
+  if (usage?.inputTokens == null || usage.outputTokens == null) {
+    return undefined;
+  }
+  return Number(
+    inferenceCostUsd({
+      model,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+    }).toFixed(6),
+  );
+}
+
+function addDays(date: Date, days: number): Date {
+  const expiresAt = new Date(date);
+  expiresAt.setUTCDate(expiresAt.getUTCDate() + days);
+  return expiresAt;
+}
+
+/**
+ * Mide y cobra cada llamada al modelo del chat. Una fila en `ai_inferences`
+ * deja el uso, el modelo, el proveedor, la conversación y el costo; el costo
+ * suma al freno global diario de `ai_email_daily_costs`. La pareja
+ * `turnKey`/`callKey` evita registrar y cobrar dos veces el mismo turno.
+ */
+@Injectable()
+export class AiChatInferenceService {
+  private readonly logger = new Logger(AiChatInferenceService.name);
+  private readonly telemetryKey: Buffer;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    config: ConfigService<Env, true>,
+  ) {
+    this.telemetryKey = createHmac(
+      'sha256',
+      config.getOrThrow('DATA_ENCRYPTION_KEY', { infer: true }),
+    )
+      .update(FINGERPRINT_PURPOSE)
+      .digest();
+  }
+
+  /** Bloquea el turno cuando el gasto del día ya alcanzó el tope global. */
+  async assertCanSpend(): Promise<void> {
+    const dailyCost = await this.prisma.aiEmailDailyCost.findUnique({
+      where: { date: startOfUtcDay(new Date()) },
+      select: { costUsd: true },
+    });
+    if (!dailyCost) {
+      return;
+    }
+    if (globalCostStatus({ costUsd: Number(dailyCost.costUsd) }) === 'PAUSED') {
+      throw aiDailyCostLimitError();
+    }
+  }
+
+  /** El proveedor informó tokens: se cobra el costo calculado con su tarifa. */
+  async recordSuccess({
+    context,
+    provider,
+    model,
+    usage,
+    latencyMs,
+  }: RecordSuccessInput): Promise<void> {
+    if (!context) {
+      return;
+    }
+    await this.write({
+      context,
+      provider,
+      model,
+      status: 'SUCCEEDED',
+      latencyMs,
+      usage,
+    });
+  }
+
+  /** Un intento fallido se registra sin costo: el proveedor no informó tokens. */
+  async recordFailure({
+    context,
+    errorCode,
+    latencyMs,
+  }: RecordFailureInput): Promise<void> {
+    if (!context) {
+      return;
+    }
+    await this.write({
+      context,
+      provider: 'none',
+      model: 'none',
+      status: 'FAILED',
+      errorCode,
+      latencyMs,
+    });
+  }
+
+  private async write(row: TelemetryRow): Promise<void> {
+    const inputFingerprint = this.fingerprint(row.context);
+    const costUsd = chatCostUsd({ model: row.model, usage: row.usage });
+    try {
+      await this.prisma.$transaction(async (transaction) => {
+        // El mismo turno se serializa entre réplicas: un reintento que llega
+        // mientras el anterior sigue vivo espera y encuentra la fila escrita.
+        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${inputFingerprint})::bigint)`;
+        const alreadyMeasured = await transaction.aiInference.findFirst({
+          where: {
+            userId: row.context.userId,
+            task: row.context.task,
+            inputFingerprint,
+          },
+          select: { id: true },
+        });
+        if (alreadyMeasured) {
+          return;
+        }
+        const createdAt = new Date();
+        await transaction.aiInference.create({
+          data: {
+            userId: row.context.userId,
+            task: row.context.task,
+            sourceType: CHAT_SOURCE_TYPE,
+            sourceId: row.context.conversationId,
+            provider: row.provider,
+            model: row.model,
+            promptVersion: CHAT_PROMPT_VERSION,
+            schemaVersion: CHAT_SCHEMA_VERSION,
+            inputFingerprint,
+            fingerprintVersion: FINGERPRINT_VERSION,
+            status: row.status,
+            errorCode: row.errorCode,
+            fallbackCount: 0,
+            latencyMs: row.latencyMs,
+            inputTokens: row.usage?.inputTokens,
+            outputTokens: row.usage?.outputTokens,
+            costUsd,
+            createdAt,
+            expiresAt: addDays(createdAt, RETENTION_DAYS),
+          },
+        });
+        if (costUsd !== undefined && costUsd > 0) {
+          await this.addDailyCost(transaction, costUsd);
+        }
+      });
+    } catch {
+      this.logger.warn('AI chat inference telemetry write failed');
+    }
+  }
+
+  private fingerprint(context: AiConversationInferenceContext): string {
+    return createHmac('sha256', this.telemetryKey)
+      .update(
+        JSON.stringify({
+          userId: context.userId,
+          conversationId: context.conversationId,
+          task: context.task,
+          turnKey: context.turnKey,
+          callKey: context.callKey,
+        }),
+      )
+      .digest('hex');
+  }
+
+  /**
+   * Suma el costo con un INSERT ... ON CONFLICT: dos llamadas concurrentes del
+   * mismo día no necesitan leer antes de escribir.
+   */
+  private async addDailyCost(
+    transaction: Pick<PrismaService, '$executeRaw'>,
+    costUsd: number,
+  ): Promise<void> {
+    await transaction.$executeRaw`
+      INSERT INTO ai_email_daily_costs (date, cost_usd)
+      VALUES (${utcDayKey(new Date())}::date, ${costUsd}::numeric)
+      ON CONFLICT (date) DO UPDATE
+        SET cost_usd = ai_email_daily_costs.cost_usd + EXCLUDED.cost_usd,
+            updated_at = now()
+    `;
+  }
+}

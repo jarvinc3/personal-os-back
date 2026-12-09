@@ -8,6 +8,8 @@ El bucle admite hasta cuatro rondas de llamadas a herramientas. Un módulo apaga
 
 La respuesta se puede pedir completa o por partes. Con `stream: true`, el mismo `POST /api/intelligence/conversations/:conversationId/messages` responde `text/event-stream` con `start`, `status`, `tool_start`, `tool_end`, `chunk`, `reset`, `done` y `error`; sin `stream` conserva el JSON. Si una ronda de herramientas invalida el texto que ya se mostró, llega `reset` antes de continuar. Los trozos parciales no se guardan: solo se persiste el turno cuando termina.
 
+Cada llamada al modelo se mide en `ai_inferences` y su costo suma al freno diario global de 5 USD que comparten las tareas de IA; ver [inference.md](inference.md#chat-del-agente). El costo nunca se muestra al usuario.
+
 ## Cierre del stream
 
 El stream siempre cierra con `done` o con un `error` tipado; nunca se corta el socket en silencio.

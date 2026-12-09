@@ -8,6 +8,7 @@ import {
   INFERENCE_COMPLETION,
 } from '@personal-os/contracts';
 import { AiInferenceGateway } from './inference/application/ai-inference.gateway';
+import { AiChatInferenceService } from './inference/application/ai-chat-inference.service';
 import { InferenceCompletionAdapter } from './inference/application/inference-completion.adapter';
 import { AiService } from './inference/application/ai.service';
 import { AiInferenceDataService } from './inference/infrastructure/ai-inference-data.service';
@@ -165,6 +166,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiService,
     AiProviderRateLimiter,
     AiInferenceGateway,
+    AiChatInferenceService,
     InferenceCompletionAdapter,
     AiInferenceDataService,
     AiInferenceRetentionScheduler,

@@ -104,6 +104,7 @@ export function createOpenRouterProvider(apiKey: string): AIService {
       );
 
       let content = '';
+      let usage: ChatCompletionResult['usage'];
       const toolCalls = new StreamedToolCallAccumulator();
       for await (const chunk of stream) {
         const delta = chunk.choices[0]?.delta;
@@ -114,9 +115,25 @@ export function createOpenRouterProvider(apiKey: string): AIService {
         if (delta?.toolCalls?.length) {
           toolCalls.add(delta.toolCalls);
         }
+        // OpenRouter envía el uso completo en el último fragmento del stream.
+        const chunkUsage = (
+          chunk as {
+            usage?: { promptTokens?: number; completionTokens?: number };
+          }
+        ).usage;
+        if (chunkUsage) {
+          usage = {
+            inputTokens: chunkUsage.promptTokens,
+            outputTokens: chunkUsage.completionTokens,
+          };
+        }
       }
 
-      return { content, toolCalls: toolCalls.finish() };
+      return {
+        content,
+        toolCalls: toolCalls.finish(),
+        ...(usage ? { usage } : {}),
+      };
     },
   };
 }

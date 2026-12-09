@@ -1,8 +1,10 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   AI_CONVERSATION_INFERENCE,
+  AI_CONVERSATION_INFERENCE_TASK,
   AI_CAPABILITY_REGISTRY,
   AiCapabilityError,
+  type AiConversationInferenceContext,
   type AiConversationInferencePort,
   type AiConversationMessage,
   type AiToolSpec,
@@ -37,6 +39,7 @@ import {
   toolSummary,
 } from '../../capabilities/ai-tool-labels';
 import { AiDailyMessageLimit } from './ai-daily-message-limit.service';
+import { AiChatInferenceService } from '../../inference/application/ai-chat-inference.service';
 import { AiMemoriesService } from '../../memories/ai-memories.service';
 import {
   memoryContentError,
@@ -205,6 +208,7 @@ type RequestCompletionInput = {
   messages: readonly AiConversationMessage[];
   definitions?: readonly AiToolSpec[];
   preferredProvider?: string | null;
+  inference?: AiConversationInferenceContext;
   onEvent?: (event: AiConversationStreamEvent) => void;
   signal?: AbortSignal;
 };
@@ -229,6 +233,7 @@ export class AiOrchestrator {
     private readonly capabilities: AiCapabilityRegistryPort,
     private readonly actions: AiActionsService,
     private readonly dailyLimit: AiDailyMessageLimit,
+    private readonly chatInference: AiChatInferenceService,
     private readonly memories: AiMemoriesService,
     @Optional()
     private readonly users?: UsersService,
@@ -313,6 +318,9 @@ export class AiOrchestrator {
     if (!previousTurn.user) {
       await this.dailyLimit.assertCanSend({ userId });
     }
+    // El freno global de gasto corre antes de guardar el mensaje: un día sin
+    // presupuesto no consume la cuota de mensajes ni llama al modelo.
+    await this.chatInference.assertCanSpend();
 
     const resolvedContext = previousTurn.user
       ? null
@@ -356,12 +364,13 @@ export class AiOrchestrator {
       userId,
       conversationId,
     );
-    await this.refreshSummary(
+    await this.refreshSummary({
       userId,
       conversationId,
-      conversation.summary,
-      conversation.messages,
-    );
+      clientMessageId,
+      currentSummary: conversation.summary,
+      history: conversation.messages,
+    });
     const latest = await this.conversations.findOwned(userId, conversationId);
     const answer = await this.generateTurn({
       userId,
@@ -457,6 +466,15 @@ export class AiOrchestrator {
       invocationId: randomUUID(),
       correlationId: conversationId,
     };
+    const turnKey = clientMessageId ?? ctx.invocationId;
+    let callIndex = 0;
+    const nextChatInferenceContext = (): AiConversationInferenceContext => ({
+      userId,
+      conversationId,
+      turnKey,
+      callKey: String(callIndex++),
+      task: AI_CONVERSATION_INFERENCE_TASK.CHAT,
+    });
     const moduleSlug = memoryModuleFromRoute(
       readInvocationContext(context)?.route,
     );
@@ -495,6 +513,7 @@ export class AiOrchestrator {
       messages,
       definitions: this.buildDefinitions(tools.scope),
       preferredProvider: profile.defaultProvider,
+      inference: nextChatInferenceContext(),
       onEvent,
       signal,
     });
@@ -538,6 +557,7 @@ export class AiOrchestrator {
             ? this.buildDefinitions(tools.scope)
             : undefined,
         preferredProvider: profile.defaultProvider,
+        inference: nextChatInferenceContext(),
         onEvent,
         signal,
       });
@@ -863,15 +883,17 @@ export class AiOrchestrator {
     messages,
     definitions,
     preferredProvider,
+    inference,
     onEvent,
     signal,
   }: RequestCompletionInput) {
     if (!onEvent || !this.inference.stream) {
-      const completion = await this.inference.complete(
+      const completion = await this.inference.complete({
         messages,
-        definitions,
+        tools: definitions,
         preferredProvider,
-      );
+        inference,
+      });
       if (onEvent && completion.content) {
         onEvent({ type: 'chunk', content: completion.content });
       }
@@ -882,6 +904,7 @@ export class AiOrchestrator {
       tools: definitions,
       preferredProvider,
       signal,
+      inference,
       onContent: (content) => onEvent({ type: 'chunk', content }),
       onReset: () => onEvent({ type: 'reset' }),
     });
@@ -966,12 +989,19 @@ export class AiOrchestrator {
     return [...this.capabilities.discover()];
   }
 
-  private async refreshSummary(
-    userId: string,
-    conversationId: string,
-    currentSummary: string | null,
-    history: readonly AiConversationMessage[],
-  ): Promise<void> {
+  private async refreshSummary({
+    userId,
+    conversationId,
+    clientMessageId,
+    currentSummary,
+    history,
+  }: {
+    userId: string;
+    conversationId: string;
+    clientMessageId?: string;
+    currentSummary: string | null;
+    history: readonly AiConversationMessage[];
+  }): Promise<void> {
     if (history.length < SUMMARY_AFTER_MESSAGES || history.length % 10 !== 0) {
       return;
     }
@@ -979,18 +1009,28 @@ export class AiOrchestrator {
     if (!messagesToSummarize.length) {
       return;
     }
+    const inference: AiConversationInferenceContext = {
+      userId,
+      conversationId,
+      turnKey: clientMessageId ?? conversationId,
+      callKey: `summary:${history.length}`,
+      task: AI_CONVERSATION_INFERENCE_TASK.SUMMARY,
+    };
     try {
-      const summary = await this.inference.summarize([
-        ...(currentSummary
-          ? [
-              {
-                role: 'system' as const,
-                content: `Resumen anterior:\n${currentSummary}`,
-              },
-            ]
-          : []),
-        ...messagesToSummarize,
-      ]);
+      const summary = await this.inference.summarize(
+        [
+          ...(currentSummary
+            ? [
+                {
+                  role: 'system' as const,
+                  content: `Resumen anterior:\n${currentSummary}`,
+                },
+              ]
+            : []),
+          ...messagesToSummarize,
+        ],
+        inference,
+      );
       if (summary) {
         await this.conversations.saveSummary(userId, conversationId, summary);
       }
