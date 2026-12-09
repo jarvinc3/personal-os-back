@@ -178,8 +178,8 @@ export function readResourceId(response: IsolationResponse): string {
 
 /**
  * A foreign id must never return data. The repository answers 404 on most
- * routes, 400 on the ones that go through FinanceOwnershipService and 409 on a
- * proposal that is not pending; this checks the payload and the denial.
+ * routes and 400 on the ones that go through FinanceOwnershipService; this
+ * checks the payload and the denial.
  */
 export function expectNoAccess({ label, step, response }: DenialCheck): void {
   expect({

@@ -106,7 +106,10 @@ nativo y reevalúa las señales. Repetirlo con el mismo producto es idempotente 
 con otro responde 409. Sin cuerpo conserva el comportamiento anterior: crea o
 reutiliza el producto desde el borrador (`duplicate: true` si ya existía) y
 nunca duplica una institución compatible. `POST .../:proposalId/discard`
-descarta una propuesta pendiente. Las rutas responden 404 en producción. Cada
+descarta una propuesta pendiente. Aprobar y descartar responden igual ante el
+mismo id: 404 si la propuesta no existe o es de otra cuenta, y 409 solo si
+existe y ya no está pendiente (aprobada, descartada o aprobándose), porque es
+un conflicto de estado. Las rutas responden 404 en producción. Cada
 propuesta se deduplica por usuario, institución, tipo de producto y últimos
 cuatro, y la evidencia por mensaje es única.
 

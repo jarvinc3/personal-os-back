@@ -1,3 +1,4 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import type {
   EmailProductProposalDraft,
   EmailProductProposalCatalogPort,
@@ -899,5 +900,94 @@ describe('EmailProductProposalsService', () => {
         productId: 'account-1',
       }),
     ).rejects.toThrow('Vincula un producto de una institución, no de Efectivo');
+  });
+
+  it('answers 404 when approving a proposal that does not exist', async () => {
+    const { service } = createService();
+
+    await expect(
+      service.approve({ userId: 'user-1', proposalId: 'proposal-1' }),
+    ).rejects.toThrow(NotFoundException);
+  });
+});
+
+describe('EmailProductProposalsService discard', () => {
+  function proposalRow(
+    overrides?: Record<string, unknown>,
+  ): Record<string, unknown> {
+    return {
+      id: 'proposal-1',
+      userId: 'user-1',
+      productType: 'ACCOUNT',
+      status: 'PENDING',
+      draft: draft(),
+      approvedProductId: null,
+      createdAt: new Date('2026-11-06T16:00:00.000Z'),
+      ...overrides,
+    };
+  }
+
+  it('marks a pending proposal as discarded', async () => {
+    const { service } = createService({ proposal: proposalRow() });
+
+    const discarded = await service.discard('user-1', 'proposal-1');
+
+    expect(discarded.status).toBe('DISCARDED');
+  });
+
+  it('answers 404 for a proposal that does not exist', async () => {
+    const { service } = createService();
+
+    await expect(service.discard('user-1', 'proposal-1')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('answers 404 for a proposal of another user', async () => {
+    const { service } = createService({
+      proposal: proposalRow({ userId: 'user-2' }),
+    });
+
+    await expect(service.discard('user-1', 'proposal-1')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('answers 409 for a proposal that is no longer pending', async () => {
+    const { service } = createService({
+      proposal: proposalRow({ status: 'DISCARDED' }),
+    });
+
+    await expect(service.discard('user-1', 'proposal-1')).rejects.toThrow(
+      ConflictException,
+    );
+  });
+
+  it('answers 409 when another write resolved the proposal first', async () => {
+    const { service, prisma, proposals } = createService({
+      proposal: proposalRow(),
+    });
+    prisma.aiEmailProductProposal.updateMany.mockImplementationOnce(() => {
+      proposals.get('proposal-1')!.status = 'APPROVED';
+      return Promise.resolve({ count: 0 });
+    });
+
+    await expect(service.discard('user-1', 'proposal-1')).rejects.toThrow(
+      ConflictException,
+    );
+  });
+
+  it('answers 404 when the proposal disappears during the discard', async () => {
+    const { service, prisma, proposals } = createService({
+      proposal: proposalRow(),
+    });
+    prisma.aiEmailProductProposal.updateMany.mockImplementationOnce(() => {
+      proposals.delete('proposal-1');
+      return Promise.resolve({ count: 0 });
+    });
+
+    await expect(service.discard('user-1', 'proposal-1')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 });

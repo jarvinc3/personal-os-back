@@ -368,4 +368,29 @@ describe('Email product proposals with PostgreSQL', () => {
 
     expect(response.body.message).toContain('últimos 4');
   });
+
+  it('discards a pending proposal and answers 409 when it is already resolved', async () => {
+    currentUserId = await createUser();
+    const proposalId = await createProposal(currentUserId);
+
+    const discarded = await request(app.getHttpServer())
+      .post(`/intelligence/email/product-proposals/${proposalId}/discard`)
+      .expect(201);
+
+    expect(discarded.body.status).toBe('DISCARDED');
+
+    await request(app.getHttpServer())
+      .post(`/intelligence/email/product-proposals/${proposalId}/discard`)
+      .expect(409);
+  });
+
+  it('answers 404 when discarding a proposal that does not exist', async () => {
+    currentUserId = await createUser();
+
+    const response = await request(app.getHttpServer())
+      .post(`/intelligence/email/product-proposals/${randomUUID()}/discard`)
+      .expect(404);
+
+    expect(response.body.message).toContain('Propuesta no encontrada');
+  });
 });

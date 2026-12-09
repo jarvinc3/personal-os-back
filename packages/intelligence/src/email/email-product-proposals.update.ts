@@ -75,13 +75,32 @@ export class EmailProductProposalUpdate {
   }
 
   async discard(userId: string, proposalId: string): Promise<ProposalView> {
+    const proposal = await this.reader.findProposal(userId, proposalId);
+    if (proposal.status !== 'PENDING') {
+      throw new ConflictException('La propuesta no está pendiente');
+    }
     const changed = await this.prisma.aiEmailProductProposal.updateMany({
       where: { id: proposalId, userId, status: 'PENDING' },
       data: { status: 'DISCARDED' },
     });
     if (changed.count !== 1) {
-      throw new ConflictException('La propuesta no está pendiente');
+      return this.failDiscard({ userId, proposalId });
     }
     return this.reader.get(userId, proposalId);
+  }
+
+  /**
+   * Otra escritura ganó el descarte: manda el estado actual, así que el
+   * recurso que ya no existe es 404 y el que cambió de estado es 409.
+   */
+  private async failDiscard({
+    userId,
+    proposalId,
+  }: {
+    userId: string;
+    proposalId: string;
+  }): Promise<never> {
+    await this.reader.findProposal(userId, proposalId);
+    throw new ConflictException('La propuesta no está pendiente');
   }
 }
