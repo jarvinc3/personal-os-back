@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.119.1] - 2026-12-09
+
+### Corregido
+
+- El inventario de datos enviados al modelo decía que la propuesta proactiva guarda el motivo y el enlace al mensaje. No es así: `ai_proactive_suggestions` guarda el título, el cuerpo, el tipo de señal y `signalId`; el motivo no se persiste y el enlace se resuelve al leer desde la señal. También se precisa cuándo corre la tarea.
+
 ## [0.119.0] - 2026-12-09
 
 ### Cambiado
