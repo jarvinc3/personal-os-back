@@ -44,6 +44,8 @@ El presupuesto no corta el chat. Al llegar a `exhausted`:
   `remember_user_data` tampoco. Si el modelo intenta una escritura de todos
   modos, el orquestador la bloquea antes de proponerla o ejecutarla y le devuelve
   `AI_BUDGET_EXHAUSTED` con una explicación en español.
+- Una concesión de escrituras guardada en la conversación tampoco salta el
+  freno: el turno vuelve a leer el presupuesto y deja solo lecturas.
 - No se responde `429` por este motivo. El freno global de 5 USD del correo y las
   sugerencias de vista sigue aparte y conserva su propio 429
   (`AI_DAILY_COST_LIMIT_REACHED`).

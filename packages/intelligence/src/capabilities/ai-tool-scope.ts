@@ -16,7 +16,10 @@ export type AiToolScopeInput = {
    * conserva el alcance anterior y no se filtra por módulo.
    */
   enabledModuleSlugs: readonly string[] | null;
-  /** Módulos cuyas escrituras ya se cargaron en este turno. */
+  /**
+   * Módulos cuyas escrituras ya se concedieron: antes de este turno en la
+   * conversación o durante él.
+   */
   writeModuleSlugs?: readonly string[];
   /**
    * El presupuesto de IA agotado oculta las escrituras y la herramienta que

@@ -10,13 +10,13 @@ Informe del issue #619. Compara, módulo por módulo, lo que el usuario puede ha
 
 El alcance lo calcula `resolveToolScope` (`packages/intelligence/src/capabilities/ai-tool-scope.ts`):
 
-| Vista del chat                | Herramientas que recibe el modelo                                                            |
-| ----------------------------- | -------------------------------------------------------------------------------------------- |
-| Dentro de un módulo activo    | Todas las capacidades de ese módulo, lecturas y escrituras                                   |
-| Chat general                  | Lecturas de los módulos activos; las escrituras llegan al pedirlas con `request_write_tools` |
-| Módulo inactivo o inexistente | Nada suyo: sus escrituras no se cargan y el pedido responde un motivo en español             |
+| Vista del chat                | Herramientas que recibe el modelo                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Dentro de un módulo activo    | Todas las capacidades de ese módulo, lecturas y escrituras                                                                                 |
+| Chat general                  | Lecturas de los módulos activos; las escrituras llegan al pedirlas con `request_write_tools` y siguen cargadas el resto de la conversación |
+| Módulo inactivo o inexistente | Nada suyo: sus escrituras no se cargan y el pedido responde un motivo en español                                                           |
 
-Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente ahí.
+Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente ahí. La concesión de escrituras de un módulo dura el resto de la conversación (decisión del owner, 9 dic 2026): el mensaje siguiente ya las recibe y no gasta una ronda en volver a pedirlas.
 
 ## Finanzas — lo que el agente ya hace
 
@@ -59,20 +59,20 @@ El lote que más valor entrega: es lo que se hace todos los días. Las lecturas 
 
 ## Lote 2 — Planificación
 
-| Acción                                        | Tipo  | Reversibilidad | Web                                                | Agente hoy | Observaciones                                                                                                         |
-| --------------------------------------------- | ----- | -------------- | -------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| Listar metas de ahorro                        | READ  | —              | `GET /api/finance/savings-goals`                   | falta      | `listSavingsGoals`                                                                                                    |
-| Crear una meta de ahorro                      | WRITE | REVERSIBLE     | `POST /api/finance/savings-goals`                  | falta      | `createSavingsGoal`                                                                                                   |
-| Editar una meta de ahorro                     | WRITE | REVERSIBLE     | `PATCH /api/finance/savings-goals/:id`             | falta      | `updateSavingsGoal`                                                                                                   |
-| Apartar o retirar dinero de una meta          | WRITE | REVERSIBLE     | `POST /api/finance/savings-goals/:id/allocations`  | falta      | `recordSavingsGoalContribution`; no mueve dinero real, marca saldo como apartado                                      |
-| Listar préstamos                              | READ  | —              | `GET /api/finance/loans`                           | falta      | `listLoans`                                                                                                           |
-| Ver el plan de cuotas de un préstamo          | READ  | —              | `GET /api/finance/loans/:id/schedule`              | falta      | `getLoanSchedule`                                                                                                     |
-| Pagar la próxima cuota del préstamo           | WRITE | IRREVERSIBLE   | `POST /api/finance/loans/:id/pay-next-installment` | falta      | `payNextLoanInstallment`; mueve saldo y parte capital e interés, sin deshacer                                         |
-| Prepagar capital de un préstamo               | WRITE | IRREVERSIBLE   | `POST /api/finance/loans/:id/prepayments`          | falta      | `prepayLoan`, con vista previa en `GET .../prepayments/preview`                                                       |
-| Listar cobros                                 | READ  | —              | `GET /api/finance/receivables`                     | falta      | Sin método propio en la fachada                                                                                       |
-| Ver un cobro y sus pagos                      | READ  | —              | `GET /api/finance/receivables/:id`                 | falta      |                                                                                                                       |
-| Registrar el pago de un cobro                 | WRITE | IRREVERSIBLE   | `POST /api/finance/receivables/:id/payments`       | falta      | `recordReceivablePayment`; no hay ruta de deshacer, conviene cerrarla antes de exponerla                              |
-| Unir un movimiento con su cuota, cobro o meta | WRITE | REVERSIBLE     | `POST /api/finance/transactions/:id/link`          | falta      | `linkTransaction`; no crea un movimiento nuevo, aplica el efecto de dominio. Se deshace con `DELETE` de la misma ruta |
+| Acción                                        | Tipo  | Reversibilidad | Web                                                | Agente hoy | Observaciones                                                                                                                  |
+| --------------------------------------------- | ----- | -------------- | -------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Listar metas de ahorro                        | READ  | —              | `GET /api/finance/savings-goals`                   | falta      | `listSavingsGoals`                                                                                                             |
+| Crear una meta de ahorro                      | WRITE | REVERSIBLE     | `POST /api/finance/savings-goals`                  | falta      | `createSavingsGoal`                                                                                                            |
+| Editar una meta de ahorro                     | WRITE | REVERSIBLE     | `PATCH /api/finance/savings-goals/:id`             | falta      | `updateSavingsGoal`                                                                                                            |
+| Apartar o retirar dinero de una meta          | WRITE | REVERSIBLE     | `POST /api/finance/savings-goals/:id/allocations`  | falta      | `recordSavingsGoalContribution`; no mueve dinero real, marca saldo como apartado                                               |
+| Listar préstamos                              | READ  | —              | `GET /api/finance/loans`                           | falta      | `listLoans`                                                                                                                    |
+| Ver el plan de cuotas de un préstamo          | READ  | —              | `GET /api/finance/loans/:id/schedule`              | falta      | `getLoanSchedule`                                                                                                              |
+| Pagar la próxima cuota del préstamo           | WRITE | IRREVERSIBLE   | `POST /api/finance/loans/:id/pay-next-installment` | falta      | `payNextLoanInstallment`; mueve saldo y parte capital e interés, sin deshacer                                                  |
+| Prepagar capital de un préstamo               | WRITE | IRREVERSIBLE   | `POST /api/finance/loans/:id/prepayments`          | falta      | `prepayLoan`, con vista previa en `GET .../prepayments/preview`                                                                |
+| Listar cobros                                 | READ  | —              | `GET /api/finance/receivables`                     | falta      | Sin método propio en la fachada                                                                                                |
+| Ver un cobro y sus pagos                      | READ  | —              | `GET /api/finance/receivables/:id`                 | falta      |                                                                                                                                |
+| Registrar el pago de un cobro                 | WRITE | IRREVERSIBLE   | `POST /api/finance/receivables/:id/payments`       | falta      | `recordReceivablePayment`; decidido por el owner el 9 dic 2026: es IRREVERSIBLE, siempre pide confirmación y no tiene deshacer |
+| Unir un movimiento con su cuota, cobro o meta | WRITE | REVERSIBLE     | `POST /api/finance/transactions/:id/link`          | falta      | `linkTransaction`; no crea un movimiento nuevo, aplica el efecto de dominio. Se deshace con `DELETE` de la misma ruta          |
 
 ## Lote 3 — Suscripciones, comercios y consultas
 
@@ -156,12 +156,13 @@ Se deja fuera a propósito, y no se propone como lote:
 ## Decisiones para el owner
 
 1. **Qué lotes se implementan.** Se recomienda empezar por el lote 1 completo: sin las lecturas de cuentas, tarjetas y categorías, registrar un movimiento desde el chat exige adivinar ids.
-2. **`request_write_tools` carga por turno, no por conversación.** Cada mensaje vuelve a pedir las escrituras del módulo. Es una ronda de las cuatro del turno y deja el alcance explícito; si se prefiere cargarlas para toda la conversación, hay que guardar el permiso en la conversación.
-3. **Cerrar antes la reversibilidad de los cobros.** Registrar el pago de un cobro no tiene ruta de deshacer; exponerla como `IRREVERSIBLE` obliga a confirmar siempre, que es aceptable, pero conviene decidir si se agrega el deshacer.
+2. **`request_write_tools` (decidido el 9 dic 2026).** La concesión de escrituras de un módulo dura toda la conversación, no solo el turno. Siguen igual la confirmación por acción según los niveles de #618 y la regla de #625 de que toda acción con origen en un correo siempre confirma.
+3. **Reversibilidad de los cobros (decidido el 9 dic 2026).** Registrar el pago de un cobro desde el agente es **irreversible**: siempre pide confirmación y no tiene deshacer. No se agrega el deshacer. Sigue en el lote 2, pendiente de aprobación.
 
 ## Evidencia
 
 - `packages/intelligence/src/capabilities/ai-tool-scope.ts` y `.spec.ts`
+- `packages/intelligence/src/capabilities/ai-write-tool-grants.ts` y `.spec.ts`
 - `packages/intelligence/src/conversations/application/ai.orchestrator.ts`
 - `packages/finance/src/ai/finance-ai-capabilities.ts`
 - `packages/finance/src/finance.facade.ts`

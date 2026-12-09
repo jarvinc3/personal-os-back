@@ -1,6 +1,7 @@
 import {
   AiCapabilityError,
   type AiConversationInferencePort,
+  type AiConversationMessage,
   type AiConversationStreamRequest,
   type AiCapabilityDescriptor,
   type AiCapabilityRegistryPort,
@@ -14,6 +15,7 @@ import { aiInvocationContextKey } from './ai-invocation-context-key';
 import { questionToolResult } from './ai-question-rules';
 import { AI_BUDGET_EXHAUSTED_CODE, AI_BUDGET_USAGE_STATE } from './ai-budget';
 import { aiDailyCostLimitError } from '../../inference/application/ai-daily-cost-limit';
+import { REQUEST_WRITE_TOOLS_ID } from '../../capabilities/ai-write-tool-grants';
 import type { AiChatInferenceService } from '../../inference/application/ai-chat-inference.service';
 
 const readCapability: AiCapabilityDescriptor = {
@@ -66,6 +68,20 @@ function toolResult(store: SetupHarness['store'], callId: string): unknown {
   return JSON.parse(stored.message.content);
 }
 
+/** El resultado guardado de una concesión de escrituras, como lo ve el modelo. */
+function grantedToolMessage(moduleSlug: string): AiConversationMessage {
+  return {
+    role: 'tool',
+    name: REQUEST_WRITE_TOOLS_ID,
+    toolCallId: `grant-${moduleSlug}`,
+    content: JSON.stringify({
+      ok: true,
+      moduleSlug,
+      tools: [`${moduleSlug}_write`],
+    }),
+  };
+}
+
 function setup() {
   const conversation = {
     id: 'conversation-1',
@@ -74,10 +90,9 @@ function setup() {
     summaryUpdatedAt: null,
     createdAt: new Date('2026-11-02T10:00:00Z'),
     updatedAt: new Date('2026-11-02T10:00:00Z'),
-    messages: [] as Array<{
-      role: 'user' | 'assistant' | 'tool';
-      content: string;
-    }>,
+    messages: [] as Array<
+      AiConversationMessage & { id?: string; createdAt?: Date }
+    >,
   };
   const store = {
     findOwned: jest.fn().mockResolvedValue(conversation),
@@ -712,6 +727,182 @@ describe('AiOrchestrator', () => {
       moduleSlug: 'finance',
       tools: [writeCapability.id],
     });
+  });
+
+  it('el mensaje siguiente recibe las escrituras concedidas en la conversación', async () => {
+    const { service, inference, conversation } = setup();
+    conversation.messages = [
+      { role: 'user', content: 'Registra el café' },
+      grantedToolMessage('finance'),
+      { role: 'assistant', content: 'Puedo registrarlo cuando lo confirmes.' },
+      { role: 'user', content: 'Sí, regístralo' },
+    ];
+    inference.complete.mockResolvedValue({
+      content: 'Listo.',
+      toolCalls: [],
+      provider: 'Groq',
+      model: 'model-1',
+    });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'Registra el almuerzo',
+    });
+
+    const request = inference.complete.mock.calls[0][0] as {
+      tools: Array<{ name: string }>;
+    };
+    expect(request.tools.map((tool) => tool.name)).toEqual([
+      readCapability.id,
+      writeCapability.id,
+      'remember_user_data',
+      'ask_user',
+    ]);
+  });
+
+  it('una concesión guardada no reactiva las escrituras de un módulo desactivado', async () => {
+    const { service, inference, capabilities, users, conversation } = setup();
+    capabilities.discover.mockReturnValue([
+      readCapability,
+      writeCapability,
+      agendaReadCapability,
+      agendaWriteCapability,
+    ]);
+    users.findById.mockResolvedValue({
+      preferences: {
+        ai: {
+          tone: 'concise',
+          confirmBeforeActions: true,
+          defaultProvider: 'groq',
+        },
+        regional: { weekStartsOn: 1 },
+      },
+      locale: 'es-DO',
+      timezone: 'America/Santo_Domingo',
+      userModules: [{ slug: 'agenda', isEnabled: true }],
+    });
+    conversation.messages = [
+      grantedToolMessage('finance'),
+      { role: 'user', content: 'Sigo con Finanzas' },
+    ];
+    inference.complete.mockResolvedValue({
+      content: 'Finanzas está desactivado.',
+      toolCalls: [],
+      provider: 'Groq',
+      model: 'model-1',
+    });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: '¿Y ahora?',
+    });
+
+    const request = inference.complete.mock.calls[0][0] as {
+      tools: Array<{ name: string }>;
+    };
+    expect(request.tools.map((tool) => tool.name)).toEqual([
+      agendaReadCapability.id,
+      'remember_user_data',
+      'request_write_tools',
+      'ask_user',
+    ]);
+  });
+
+  it('una concesión guardada no salta el presupuesto de IA agotado', async () => {
+    const { service, inference, budget, conversation } = setup();
+    conversation.messages = [
+      grantedToolMessage('finance'),
+      { role: 'user', content: 'Sigo aquí' },
+    ];
+    budget.getUsage.mockResolvedValue({
+      usedPercent: 100,
+      remainingPercent: 0,
+      state: AI_BUDGET_USAGE_STATE.EXHAUSTED,
+      resetAt: '2026-12-09T04:00:00.000Z',
+    });
+    budget.canWrite.mockResolvedValue(false);
+    inference.complete.mockResolvedValue({
+      content: 'Hoy solo puedo consultar.',
+      toolCalls: [],
+      provider: 'Groq',
+      model: 'model-1',
+    });
+
+    await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: '¿Cuánto gasté?',
+    });
+
+    const request = inference.complete.mock.calls[0][0] as {
+      tools: Array<{ name: string }>;
+    };
+    expect(request.tools.map((tool) => tool.name)).toEqual([
+      readCapability.id,
+      'ask_user',
+    ]);
+  });
+
+  it('una escritura concedida antes sigue pendiente de confirmación', async () => {
+    const { service, inference, actions, conversation } = setup();
+    conversation.messages = [
+      grantedToolMessage('finance'),
+      { role: 'user', content: 'Registra el café' },
+    ];
+    actions.propose.mockResolvedValue({
+      outcome: 'PENDING_CONFIRMATION',
+      action: {
+        id: 'action-1',
+        actionType: writeCapability.id,
+        originType: 'AGENT_CONVERSATION',
+        targetModule: 'finance',
+        policy: 'CONFIRM_REQUIRED',
+        status: 'PENDING',
+        payload: { month: '2026-11' },
+        result: null,
+        createdAt: new Date('2026-11-02T10:00:00Z'),
+      },
+    });
+    inference.complete
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'write-call-1',
+            name: writeCapability.id,
+            arguments: { month: '2026-11' },
+          },
+        ],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: 'Queda pendiente de tu confirmación.',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+
+    const answer = await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'Registra el café de 200',
+    });
+
+    expect(actions.propose).toHaveBeenCalledWith(
+      expect.objectContaining({
+        capability: writeCapability,
+        rawArguments: { month: '2026-11' },
+      }),
+    );
+    expect(answer.actions).toEqual([
+      expect.objectContaining({
+        policy: 'CONFIRM_REQUIRED',
+        status: 'PENDING',
+      }),
+    ]);
   });
 
   it('dentro de Finanzas no puede cargar las escrituras de otro módulo', async () => {

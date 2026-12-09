@@ -70,6 +70,10 @@ import {
   toolStartLabel,
   toolSummary,
 } from '../../capabilities/ai-tool-labels';
+import {
+  grantedWriteModuleSlugs,
+  REQUEST_WRITE_TOOLS_ID,
+} from '../../capabilities/ai-write-tool-grants';
 import { AiBudgetService } from './ai-budget.service';
 import {
   AI_BUDGET_EXHAUSTED_CODE,
@@ -120,13 +124,13 @@ const MEMORY_TOOL: AiToolSpec = {
 
 /**
  * Herramienta incorporada del chat general: el agente pide las escrituras de un
- * módulo activo y las recibe en la siguiente iteración del turno.
+ * módulo activo y las recibe en la siguiente iteración del turno. La concesión
+ * sigue cargada el resto de la conversación.
  */
-export const REQUEST_WRITE_TOOLS_ID = 'request_write_tools';
 const REQUEST_WRITE_TOOLS_TOOL: AiToolSpec = {
   name: REQUEST_WRITE_TOOLS_ID,
   description:
-    'Carga las acciones de escritura de un módulo activo del usuario. Úsala solo cuando necesites cambiar datos y la acción no esté en la lista.',
+    'Carga las acciones de escritura de un módulo activo del usuario. Úsala solo cuando necesites cambiar datos y la acción no esté en la lista; la concesión sigue cargada el resto de la conversación.',
   parameters: {
     type: 'object',
     properties: {
@@ -142,7 +146,10 @@ const REQUEST_WRITE_TOOLS_TOOL: AiToolSpec = {
   effect: 'READ',
 };
 
-/** Herramientas del turno: el alcance vigente y las escrituras ya cargadas. */
+/**
+ * Herramientas del turno: el alcance vigente y las escrituras concedidas en la
+ * conversación antes de este turno o durante él.
+ */
 type TurnTools = {
   capabilities: readonly AiCapabilityDescriptor[];
   viewModuleSlug: string | null;
@@ -596,16 +603,20 @@ export class AiOrchestrator {
     const writesAllowed =
       initialUsage.state !== AI_BUDGET_USAGE_STATE.EXHAUSTED;
     const capabilities = this.availableCapabilities();
+    // La concesión de `request_write_tools` dura la conversación: el turno
+    // arranca con lo concedido antes y suma lo que conceda el modelo ahora.
+    const conversationWriteModuleSlugs = grantedWriteModuleSlugs(history);
     const tools: TurnTools = {
       capabilities,
       viewModuleSlug: moduleSlug,
       enabledModuleSlugs: profile.enabledModuleSlugs,
-      writeModuleSlugs: [],
+      writeModuleSlugs: conversationWriteModuleSlugs,
       writesAllowed,
       scope: resolveToolScope({
         capabilities,
         viewModuleSlug: moduleSlug,
         enabledModuleSlugs: profile.enabledModuleSlugs,
+        writeModuleSlugs: conversationWriteModuleSlugs,
         writesAllowed,
       }),
     };
