@@ -137,12 +137,6 @@ describe('Aislamiento entre usuarios: notificaciones y ajustes', () => {
   }, 60_000);
 
   it('desactivar un módulo desde B no apaga el módulo de A', async () => {
-    const aliceModuleBefore = await isolation.prisma.userModule.findFirst({
-      where: { userId: isolation.alice.id, module: { slug: 'ai' } },
-      select: { isEnabled: true },
-    });
-    expect(aliceModuleBefore).toEqual({ isEnabled: true });
-
     const disabledByBob = await isolation.patch({
       token: isolation.bob.token,
       path: `${USERS}/me/modules/ai`,
@@ -151,15 +145,20 @@ describe('Aislamiento entre usuarios: notificaciones y ajustes', () => {
     expect(disabledByBob.status).toBe(200);
 
     const modules = await isolation.prisma.userModule.findMany({
-      where: { module: { slug: 'ai' }, userId: { in: userIds() } },
-      select: { isEnabled: true, user: { select: { email: true } } },
+      where: {
+        module: { slug: 'ai' },
+        userId: { in: [isolation.alice.id, isolation.bob.id] },
+      },
+      select: { userId: true, isEnabled: true },
     });
-    const aliceModule = modules.find((row) =>
-      row.user.email.startsWith('alice-'),
-    );
-    const bobModule = modules.find((row) => row.user.email.startsWith('bob-'));
-    expect(aliceModule).toEqual({ isEnabled: true, user: expect.anything() });
-    expect(bobModule?.isEnabled).toBe(false);
+    expect(modules.find((row) => row.userId === isolation.alice.id)).toEqual({
+      userId: isolation.alice.id,
+      isEnabled: true,
+    });
+    expect(modules.find((row) => row.userId === isolation.bob.id)).toEqual({
+      userId: isolation.bob.id,
+      isEnabled: false,
+    });
   }, 60_000);
 
   it('las ramas de datos de B solo cuentan lo de B', async () => {
@@ -170,8 +169,4 @@ describe('Aislamiento entre usuarios: notificaciones y ajustes', () => {
     expect(readByBob.status).toBe(200);
     expect(JSON.stringify(readByBob.body)).not.toContain(isolation.alice.id);
   }, 60_000);
-
-  function userIds(): string[] {
-    return [isolation.alice.id, isolation.bob.id];
-  }
 });

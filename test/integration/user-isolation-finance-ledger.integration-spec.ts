@@ -13,9 +13,15 @@ import {
 } from './helpers/user-isolation.harness';
 
 const FINANCE = '/api/finance';
+const LEDGER_LABELS = [
+  'movimiento',
+  'transferencia',
+  'pago de tarjeta',
+] as const;
+type LedgerLabel = (typeof LEDGER_LABELS)[number];
 
 type LedgerResource = {
-  label: string;
+  label: LedgerLabel;
   labelPlural: string;
   id: string;
   listPath: string;
@@ -126,7 +132,7 @@ describe('Aislamiento entre usuarios: movimientos de finanzas', () => {
     expect(readIds(listedByBob)).toEqual([]);
   }, 60_000);
 
-  it.each(['movimiento', 'transferencia', 'pago de tarjeta'])(
+  it.each(LEDGER_LABELS)(
     'B no puede leer, editar ni borrar un %s de A',
     async (label) => {
       const resource = findResource(resources, label);
@@ -206,7 +212,7 @@ describe('Aislamiento entre usuarios: movimientos de finanzas', () => {
 
 function findResource(
   resources: LedgerResource[],
-  label: string,
+  label: LedgerLabel,
 ): LedgerResource {
   const resource = resources.find((item) => item.label === label);
   if (!resource) {

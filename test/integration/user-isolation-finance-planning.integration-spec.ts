@@ -12,9 +12,16 @@ import {
 } from './helpers/user-isolation.harness';
 
 const FINANCE = '/api/finance';
+const PLANNED_LABELS = [
+  'presupuesto',
+  'meta de ahorro',
+  'préstamo',
+  'cobro',
+] as const;
+type PlannedLabel = (typeof PLANNED_LABELS)[number];
 
 type PlannedResource = {
-  label: string;
+  label: PlannedLabel;
   id: string;
   collectionPath: string;
   readPath: string;
@@ -141,7 +148,7 @@ describe('Aislamiento entre usuarios: planificación de finanzas', () => {
     }
   }, 60_000);
 
-  it.each(['presupuesto', 'meta de ahorro', 'préstamo', 'cobro'])(
+  it.each(PLANNED_LABELS)(
     'B no ve el %s de A en su propia lista',
     async (label) => {
       const resource = findResource(resources, label);
@@ -155,7 +162,7 @@ describe('Aislamiento entre usuarios: planificación de finanzas', () => {
     60_000,
   );
 
-  it.each(['presupuesto', 'meta de ahorro', 'préstamo', 'cobro'])(
+  it.each(PLANNED_LABELS)(
     'B no puede leer, editar ni borrar el %s de A',
     async (label) => {
       const resource = findResource(resources, label);
@@ -242,7 +249,7 @@ describe('Aislamiento entre usuarios: planificación de finanzas', () => {
 
 function findResource(
   resources: PlannedResource[],
-  label: string,
+  label: PlannedLabel,
 ): PlannedResource {
   const resource = resources.find((item) => item.label === label);
   if (!resource) {

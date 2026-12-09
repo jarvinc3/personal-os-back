@@ -5,6 +5,7 @@ import {
   readResourceId,
   readIds,
   type IsolationHarness,
+  type IsolationResponse,
 } from './helpers/user-isolation.harness';
 
 const INTELLIGENCE = '/api/intelligence';
@@ -238,7 +239,7 @@ describe('Aislamiento entre usuarios: inteligencia', () => {
   }, 60_000);
 });
 
-function suggestionIds(response: { body: unknown }): string[] {
+function suggestionIds(response: IsolationResponse): string[] {
   const payload = (response.body as { data?: { suggestions?: unknown } }).data;
   const suggestions = payload?.suggestions;
   if (!Array.isArray(suggestions)) {

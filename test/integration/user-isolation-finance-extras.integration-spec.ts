@@ -13,9 +13,11 @@ import {
 const FINANCE = '/api/finance';
 const SUBSCRIPTIONS = `${FINANCE}/subscriptions`;
 const RECONCILIATIONS = `${FINANCE}/reconciliations`;
+const EXTRA_LABELS = ['comercio', 'suscripción', 'conciliación'] as const;
+type ExtraLabel = (typeof EXTRA_LABELS)[number];
 
 type ExtraResource = {
-  label: string;
+  label: ExtraLabel;
   id: string;
   listPath: string;
   readPath: string;
@@ -125,7 +127,7 @@ describe('Aislamiento entre usuarios: comercios, suscripciones y conciliaciones'
     }
   }, 60_000);
 
-  it.each(['comercio', 'suscripción', 'conciliación'])(
+  it.each(EXTRA_LABELS)(
     'B no puede leer, editar ni borrar el %s de A',
     async (label) => {
       const resource = findResource(resources, label);
@@ -182,7 +184,7 @@ describe('Aislamiento entre usuarios: comercios, suscripciones y conciliaciones'
 
 function findResource(
   resources: ExtraResource[],
-  label: string,
+  label: ExtraLabel,
 ): ExtraResource {
   const resource = resources.find((item) => item.label === label);
   if (!resource) {

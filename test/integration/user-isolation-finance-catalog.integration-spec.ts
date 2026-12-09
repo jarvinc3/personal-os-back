@@ -7,9 +7,16 @@ import {
 } from './helpers/user-isolation.harness';
 
 const FINANCE = '/api/finance';
+const CATALOG_LABELS = [
+  'instituciones',
+  'cuentas',
+  'tarjetas',
+  'categorías',
+] as const;
+type CatalogLabel = (typeof CATALOG_LABELS)[number];
 
 type CatalogResource = {
-  label: string;
+  label: CatalogLabel;
   id: string;
   collectionPath: string;
   readPath: string | null;
@@ -113,7 +120,7 @@ describe('Aislamiento entre usuarios: catálogo de finanzas', () => {
     }
   }, 60_000);
 
-  it.each(['instituciones', 'cuentas', 'tarjetas', 'categorías'])(
+  it.each(CATALOG_LABELS)(
     'B no ve las %s de A en su propia lista',
     async (label) => {
       const resource = findResource(resources, label);
@@ -127,7 +134,7 @@ describe('Aislamiento entre usuarios: catálogo de finanzas', () => {
     60_000,
   );
 
-  it.each(['instituciones', 'cuentas', 'tarjetas', 'categorías'])(
+  it.each(CATALOG_LABELS)(
     'B no puede leer, editar ni borrar %s de A',
     async (label) => {
       const resource = findResource(resources, label);
@@ -226,7 +233,7 @@ describe('Aislamiento entre usuarios: catálogo de finanzas', () => {
 
 function findResource(
   resources: CatalogResource[],
-  label: string,
+  label: CatalogLabel,
 ): CatalogResource {
   const resource = resources.find((item) => item.label === label);
   if (!resource) {
