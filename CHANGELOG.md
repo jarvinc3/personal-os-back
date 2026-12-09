@@ -10,6 +10,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [Se
 - `GET /api/intelligence/conversations/:conversationId` y `/latest` devuelven en cada mensaje del asistente `toolCalls[]` ya redactadas (`callId`, `capabilityId`, `effect`, `label`, `ok` y `actionId` opcional); una llamada sin resultado guardado se lee como fallida.
 - Toda capacidad registrada declara su etiqueta en español y su efecto; una prueba de arquitectura falla si una capacidad de Finanzas queda sin etiqueta o con otro efecto.
 
+## [0.106.0] - 2026-12-08
+
+### Agregado
+
+- Cada acción del agente guarda de dónde salió y cuándo se resolvió: `ai_actions` suma `conversation_id` (clave foránea a la conversación, en nulo si la propuesta viene de una sugerencia), `action_version` (la versión de la capacidad con la que se propuso), `confirmed_at` al confirmarla, `cancelled_at` al cancelarla, `undone_at` y `undo_payload` para el deshacer. `GET /api/intelligence/actions` publica la conversación, la versión y las fechas; el `undo_payload` no se publica.
+- Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con la conversación en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. Migración aditiva, sin cambios en los datos existentes.
+
 ## [0.105.1] - 2026-12-08
 
 ### Cambiado
