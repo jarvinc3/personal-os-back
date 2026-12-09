@@ -546,6 +546,7 @@ describe('AiOrchestrator', () => {
       action: {
         id: 'action-1',
         actionType: writeCapability.id,
+        originType: 'AGENT_CONVERSATION',
         targetModule: 'finance',
         policy: 'CONFIRM_REQUIRED',
         status: 'PENDING',
@@ -564,7 +565,13 @@ describe('AiOrchestrator', () => {
       }),
     ).resolves.toMatchObject({
       answer: 'Puedo hacerlo cuando lo confirmes.',
-      actions: [{ id: 'action-1', outcome: 'PENDING_CONFIRMATION' }],
+      actions: [
+        {
+          id: 'action-1',
+          origin: 'chat',
+          outcome: 'PENDING_CONFIRMATION',
+        },
+      ],
     });
     expect(actions.propose.mock.calls[0]).toEqual([
       {

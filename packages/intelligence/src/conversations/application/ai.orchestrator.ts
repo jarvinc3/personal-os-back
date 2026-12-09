@@ -33,7 +33,11 @@ import {
   AiActionsService,
   type AiActionResult,
 } from '../../actions/application/ai-actions.service';
-import { AI_ACTION_ORIGIN_TYPE } from '../../actions/application/ai-action-origin';
+import {
+  AI_ACTION_ORIGIN_TYPE,
+  actionOrigin,
+  type AiActionOrigin,
+} from '../../actions/application/ai-action-origin';
 import {
   toolCallLabel,
   toolStartLabel,
@@ -140,6 +144,7 @@ type InvocationContextInput = AiInvocationContext;
 export type AiConversationActionView = {
   id: string;
   actionType: string;
+  origin: AiActionOrigin;
   targetModule: string;
   policy: string;
   status: string;
@@ -607,6 +612,7 @@ export class AiOrchestrator {
       actions: proposedActions.map(({ outcome, action }) => ({
         id: action.id,
         actionType: action.actionType,
+        origin: actionOrigin(action.originType),
         targetModule: action.targetModule,
         policy: action.policy,
         status: action.status,
