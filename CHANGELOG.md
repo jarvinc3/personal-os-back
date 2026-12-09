@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.121.0] - 2026-12-09
+
+### Agregado
+
+- Cada tarea de IA tiene su propio par de modelos: uno de Groq y uno de OpenRouter, en configuración. Se reemplazan los modelos fijos en el código por `AI_MODEL_GROQ_CHAT`, `AI_MODEL_OPENROUTER_CHAT`, `AI_MODEL_GROQ_CHAT_SUMMARY`, `AI_MODEL_OPENROUTER_CHAT_SUMMARY`, `AI_MODEL_GROQ_VIEW_SUGGESTIONS`, `AI_MODEL_OPENROUTER_VIEW_SUGGESTIONS`, `AI_MODEL_GROQ_PROACTIVE_SUGGESTION`, `AI_MODEL_OPENROUTER_PROACTIVE_SUGGESTION`, `AI_MODEL_GROQ_EMAIL_CLASSIFICATION` y `AI_MODEL_OPENROUTER_EMAIL_CLASSIFICATION`. Todas arrancan con el par de hoy (`qwen/qwen3.8-27b` en Groq y `deepseek/deepseek-v4-flash` en OpenRouter), así que el comportamiento no cambia mientras no se configure otra cosa.
+- `AI_MODEL_GROQ_DEFAULT` y `AI_MODEL_OPENROUTER_DEFAULT` son el par de las tareas sin modelo propio, como `finance.quick-entry` y `finance.statement-extraction`.
+- Un identificador de modelo con formato inválido falla al arrancar con el nombre de la variable; un valor vacío usa el default documentado. Las variables y sus valores por defecto quedan en `docs/infrastructure/config.md` y `.env.example`.
+
+### Cambiado
+
+- El round robin de proveedores sigue igual: elige el proveedor, con el mismo orden, respaldo y reintentos, y la tarea decide el modelo dentro de ese proveedor. El gateway pasa la tarea a cada llamada y `ai_inferences` guarda el modelo que resolvió esa tarea, también en los fallos y en el chat.
+- El costo ya no inventa una tarifa: un modelo sin precio publicado en `inference-pricing.ts` deja `ai_inferences.cost_usd` vacío y avisa una vez en el log. La reserva previa del día usa el precio más alto de los modelos configurados para la tarea y, si alguno no tiene tarifa, el más alto de la tabla como techo.
+
 ## [0.120.0] - 2026-12-09
 
 ### Agregado
