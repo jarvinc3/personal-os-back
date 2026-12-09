@@ -79,11 +79,10 @@ describe('Aislamiento entre usuarios: notificaciones y ajustes', () => {
     });
     expect(deactivatedByBob.status).toBe(200);
 
-    const aliceToken = await isolation.prisma.pushToken.findFirst({
-      where: { token: ALICE_PUSH_TOKEN },
-      select: { userId: true, isActive: true },
+    await expectPushTokenOwner({
+      token: ALICE_PUSH_TOKEN,
+      userId: isolation.alice.id,
     });
-    expect(aliceToken).toEqual({ userId: isolation.alice.id, isActive: true });
   }, 60_000);
 
   it('B no puede quedarse con el token push activo de A', async () => {
@@ -104,11 +103,10 @@ describe('Aislamiento entre usuarios: notificaciones y ajustes', () => {
       details: { code: 'PUSH_TOKEN_IN_USE' },
     });
 
-    const aliceToken = await isolation.prisma.pushToken.findFirst({
-      where: { token: ALICE_PUSH_TOKEN },
-      select: { userId: true, isActive: true },
+    await expectPushTokenOwner({
+      token: ALICE_PUSH_TOKEN,
+      userId: isolation.alice.id,
     });
-    expect(aliceToken).toEqual({ userId: isolation.alice.id, isActive: true });
   }, 60_000);
 
   it('A registra su propio token dos veces sin conflicto', async () => {
@@ -119,11 +117,10 @@ describe('Aislamiento entre usuarios: notificaciones y ajustes', () => {
     });
     expect(registered.status).toBe(201);
 
-    const aliceToken = await isolation.prisma.pushToken.findFirst({
-      where: { token: ALICE_PUSH_TOKEN },
-      select: { userId: true, isActive: true },
+    await expectPushTokenOwner({
+      token: ALICE_PUSH_TOKEN,
+      userId: isolation.alice.id,
     });
-    expect(aliceToken).toEqual({ userId: isolation.alice.id, isActive: true });
   }, 60_000);
 
   it('B reclama el token que A liberó al cerrar sesión', async () => {
@@ -140,11 +137,10 @@ describe('Aislamiento entre usuarios: notificaciones y ajustes', () => {
     });
     expect(registeredByBob.status).toBe(201);
 
-    const claimedToken = await isolation.prisma.pushToken.findFirst({
-      where: { token: ALICE_PUSH_TOKEN },
-      select: { userId: true, isActive: true },
+    await expectPushTokenOwner({
+      token: ALICE_PUSH_TOKEN,
+      userId: isolation.bob.id,
     });
-    expect(claimedToken).toEqual({ userId: isolation.bob.id, isActive: true });
   }, 60_000);
 
   it('el token de B se guarda en B sin tocar el otro token de A', async () => {
@@ -238,4 +234,18 @@ describe('Aislamiento entre usuarios: notificaciones y ajustes', () => {
     expect(readByBob.status).toBe(200);
     expect(JSON.stringify(readByBob.body)).not.toContain(isolation.alice.id);
   }, 60_000);
+
+  async function expectPushTokenOwner({
+    token,
+    userId,
+  }: {
+    token: string;
+    userId: string;
+  }): Promise<void> {
+    const storedToken = await isolation.prisma.pushToken.findFirst({
+      where: { token },
+      select: { userId: true, isActive: true },
+    });
+    expect(storedToken).toEqual({ userId, isActive: true });
+  }
 });

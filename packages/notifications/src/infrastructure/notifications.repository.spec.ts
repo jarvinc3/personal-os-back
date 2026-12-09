@@ -71,11 +71,10 @@ describe('NotificationsRepository.registerPushToken', () => {
   });
 
   it('reclama el token inactivo que dejó otra cuenta al cerrar sesión', async () => {
+    const claimed = { ...STORED_TOKEN, userId: 'bob' };
     const { repository, pushToken } = repositoryWith({
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findUnique: jest
-        .fn()
-        .mockResolvedValue({ ...STORED_TOKEN, userId: 'alice' }),
+      findUnique: jest.fn().mockResolvedValue(claimed),
     });
 
     const registration = await repository.registerPushToken({
@@ -83,10 +82,7 @@ describe('NotificationsRepository.registerPushToken', () => {
       userId: 'bob',
     });
 
-    expect(registration).toEqual({
-      kind: 'registered',
-      pushToken: { ...STORED_TOKEN, userId: 'alice' },
-    });
+    expect(registration).toEqual({ kind: 'registered', pushToken: claimed });
     expect(pushToken.updateMany).toHaveBeenCalledWith({
       where: {
         token: 'device-token',

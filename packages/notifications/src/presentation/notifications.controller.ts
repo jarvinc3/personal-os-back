@@ -85,7 +85,7 @@ export class NotificationsController {
   @ApiOperation({
     summary: 'Registra un token push del usuario',
     description:
-      'Un token activo de otra cuenta responde 409 PUSH_TOKEN_IN_USE; solo se reasigna si su dueño lo desactivó (logout).',
+      'Un token activo de otra cuenta responde 409 PUSH_TOKEN_IN_USE; solo se reasigna si su dueño lo desactivó al cerrar sesión.',
   })
   @ApiCreatedResponse({ type: PushTokenResponseDto })
   @ApiConflictResponse({

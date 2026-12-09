@@ -9268,7 +9268,7 @@
     },
     "/api/notifications/push-tokens": {
       "post": {
-        "description": "Un token activo de otra cuenta responde 409 PUSH_TOKEN_IN_USE; solo se reasigna si su dueño lo desactivó (logout).",
+        "description": "Un token activo de otra cuenta responde 409 PUSH_TOKEN_IN_USE; solo se reasigna si su dueño lo desactivó al cerrar sesión.",
         "operationId": "NotificationsController_registerPushToken",
         "parameters": [],
         "requestBody": {
