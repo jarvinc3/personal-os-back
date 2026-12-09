@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.109.0] - 2026-12-08
+
+### Agregado
+
+- El agente respeta los ajustes de IA del dueño de la cuenta en cada turno. `ai.tone` cambia la instrucción del prompt (conciso, equilibrado o detallado), `ai.defaultProvider` se usa como proveedor preferido y, si no está disponible, se ignora y el pool elige como siempre, y el contexto incluye los valores por defecto del usuario —locale, zona horaria, inicio de semana y la moneda base de Finanzas— con la indicación de usarlos y preguntar solo si falta un dato.
+- Tres niveles de confirmación para las acciones: una lectura nunca confirma ni crea acciones; una escritura reversible sigue `ai.confirmBeforeActions` (con `false` se aplica y queda en el historial); lo irreversible o que mueve saldo siempre confirma, sin importar los ajustes, y `FORBIDDEN` sigue bloqueando siempre. La decisión vive en una función pura con su tabla de pruebas, y el registry y el guard de confirmación aceptan la decisión efectiva sin perder el candado de lo irreversible.
+
 ## [0.108.0] - 2026-12-08
 
 ### Agregado
