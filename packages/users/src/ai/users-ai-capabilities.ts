@@ -51,7 +51,12 @@ export class UsersAiCapabilities implements AiCapabilityProvider {
   describe(): readonly AiCapabilityDefinition[] {
     return [
       userProfileUpdateDefinition({
-        handler: (ctx, args) => this.runProfileUpdate(ctx, args),
+        handler: (ctx, args) =>
+          executeUserProfileUpdate({
+            users: this.users,
+            userId: ctx.userId,
+            args,
+          }),
         undo: userProfileUndo({ users: this.users }),
         undoCheck: userProfileUndoCheck({ users: this.users }),
       }),
@@ -120,17 +125,6 @@ export class UsersAiCapabilities implements AiCapabilityProvider {
       definitions: this.describe(),
       ctx,
       capabilityId,
-      args,
-    });
-  }
-
-  private runProfileUpdate(
-    ctx: AiExecutionContext,
-    args: unknown,
-  ): Promise<JsonObject> {
-    return executeUserProfileUpdate({
-      users: this.users,
-      userId: ctx.userId,
       args,
     });
   }

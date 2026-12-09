@@ -183,7 +183,7 @@ function storedSwitchUpdate({
 }: AiActionUndoInput): StoredSwitches {
   const applied = asObject(appliedResult) ?? {};
   const previous = asObject(applied.previous);
-  if (!previous) {
+  if (!previous || !isSwitchMap(previous)) {
     throw new AiCapabilityError(
       'CAPABILITY_INVALID_ARGUMENTS',
       'The stored action has no finance notification switches',
@@ -191,6 +191,19 @@ function storedSwitchUpdate({
     );
   }
   return { applied, previous };
+}
+
+/** Solo los once avisos, cada uno con su booleano. */
+function isSwitchMap(value: JsonObject): boolean {
+  const keys = Object.keys(value);
+  return (
+    keys.length > 0 &&
+    keys.every(
+      (key) =>
+        SWITCH_KEYS.includes(key as SwitchKey) &&
+        typeof value[key] === 'boolean',
+    )
+  );
 }
 
 /** Deshacer solo procede si los avisos tocados siguen como los dejó. */

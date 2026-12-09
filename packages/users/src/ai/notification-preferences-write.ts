@@ -58,7 +58,7 @@ const UPDATE_INPUT = z
   })
   .strict()
   .refine(
-    (value) => changedNotificationFields(value).length > 0,
+    hasNotificationChange,
     'Indica al menos una preferencia de notificaciones',
   );
 
@@ -179,23 +179,16 @@ function notificationPreferencesView(profile: {
   };
 }
 
-/** Las claves que el usuario tocó, con su ruta dentro de notifications. */
-function changedNotificationFields(input: {
+/** Si el usuario tocó al menos una preferencia. */
+function hasNotificationChange(input: {
   channels?: Record<string, unknown>;
   quietHours?: Record<string, unknown>;
-}): string[] {
-  const changed: string[] = [];
-  for (const [key, value] of Object.entries(input.channels ?? {})) {
-    if (value !== undefined) {
-      changed.push(`channels.${key}`);
-    }
-  }
-  for (const [key, value] of Object.entries(input.quietHours ?? {})) {
-    if (value !== undefined) {
-      changed.push(`quietHours.${key}`);
-    }
-  }
-  return changed;
+}): boolean {
+  return [input.channels, input.quietHours].some(
+    (group) =>
+      group !== undefined &&
+      Object.values(group).some((value) => value !== undefined),
+  );
 }
 
 type StoredPreferences = {
@@ -207,28 +200,45 @@ function storedPreferences({
   appliedResult,
 }: AiActionUndoInput): StoredPreferences {
   const applied = asJsonObject(appliedResult) ?? {};
-  const previous = asJsonObject(applied.previous);
-  const channels = asJsonObject(applied.channels);
-  const quietHours = asJsonObject(applied.quietHours);
-  if (!previous || !channels || !quietHours) {
+  const appliedNotifications = readNotifications(applied);
+  const previousNotifications = readNotifications(
+    asJsonObject(applied.previous),
+  );
+  if (!appliedNotifications || !previousNotifications) {
     throw new AiCapabilityError(
       'CAPABILITY_INVALID_ARGUMENTS',
       'The stored action has no notification preferences',
       {},
     );
   }
+  return { applied: appliedNotifications, previous: previousNotifications };
+}
+
+/** Las siete preferencias, o `null` si el resultado guardado está incompleto. */
+function readNotifications(
+  value: JsonObject | null,
+): ParsedUserPreferences['notifications'] | null {
+  const channels = asJsonObject(value?.channels);
+  const quietHours = asJsonObject(value?.quietHours);
+  if (!channels || !quietHours) {
+    return null;
+  }
+  const { push, email, inApp } = channels;
+  const { enabled, start, end, timezone } = quietHours;
+  if (
+    typeof push !== 'boolean' ||
+    typeof email !== 'boolean' ||
+    typeof inApp !== 'boolean' ||
+    typeof enabled !== 'boolean' ||
+    typeof start !== 'string' ||
+    typeof end !== 'string' ||
+    !(typeof timezone === 'string' || timezone === null)
+  ) {
+    return null;
+  }
   return {
-    applied: {
-      channels: channels as ParsedUserPreferences['notifications']['channels'],
-      quietHours:
-        quietHours as ParsedUserPreferences['notifications']['quietHours'],
-    },
-    previous: {
-      channels:
-        previous.channels as ParsedUserPreferences['notifications']['channels'],
-      quietHours:
-        previous.quietHours as ParsedUserPreferences['notifications']['quietHours'],
-    },
+    channels: { push, email, inApp },
+    quietHours: { enabled, start, end, timezone },
   };
 }
 

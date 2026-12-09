@@ -274,7 +274,9 @@ function storedToggle(input: AiActionUndoInput): {
   const applied = asJsonObject(input.appliedResult) ?? {};
   const slug = applied.slug ?? input.payload.slug;
   const isEnabled = applied.isEnabled ?? input.payload.isEnabled;
-  const previousEnabled = applied.previousEnabled ?? !isEnabled;
+  // El estado anterior lo deja el resultado; sin él no se puede deshacer sin
+  // adivinar si el módulo estaba encendido.
+  const previousEnabled = applied.previousEnabled;
   if (
     typeof slug !== 'string' ||
     typeof isEnabled !== 'boolean' ||

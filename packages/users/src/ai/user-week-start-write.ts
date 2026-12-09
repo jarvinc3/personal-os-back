@@ -121,7 +121,8 @@ function storedWeekStart({ payload, appliedResult }: AiActionUndoInput): {
   previous: number;
 } {
   const applied = asJsonObject(appliedResult) ?? {};
-  const previous = applied.previousWeekStartsOn ?? payload.weekStartsOn;
+  // El día anterior lo deja el resultado; el payload solo trae el nuevo.
+  const previous = applied.previousWeekStartsOn;
   const weekStartsOn = applied.weekStartsOn ?? payload.weekStartsOn;
   if (typeof previous !== 'number' || typeof weekStartsOn !== 'number') {
     throw new AiCapabilityError(
