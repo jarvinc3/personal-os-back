@@ -47,7 +47,7 @@ Un fallo del modelo no deja sugerencia ni aviso: se ajusta la reserva al costo c
 
 Con la preferencia apagada el listado responde `suggestions` vacío y los dos límites en cero, sin consultar las tablas de sugerencias.
 
-Cuando la sugerencia trae una acción, su notificación interna publica `data` con `actionId`, `kind: "agent-action"` y `context`: el contexto de invocación del chat, hoy la ruta raíz del módulo que declara la capacidad (`{ "route": "/finance" }`), para que el cliente abra el chat con la tarjeta de confirmar. La acción se lee con `GET /api/intelligence/actions/:actionId` y se resuelve con los `POST` de confirmar o cancelar.
+Cuando la sugerencia trae una acción, su notificación interna publica `data` con `actionId`, `kind: "agent-action"` y `context`: el contexto de invocación del chat, hoy la ruta raíz del módulo que declara la capacidad (`{ "route": "/finance" }`), para que el cliente abra el chat con la tarjeta de confirmar. La acción se lee con `GET /api/intelligence/actions/:actionId` y se resuelve con los `POST` de confirmar o cancelar. Si la sugerencia nació de un correo, esa acción incluye `source` con la referencia mínima al mensaje ([actions.md](actions.md#fuente-del-correo-629)); la notificación no la duplica, porque la tarjeta lee la acción.
 
 ## Límites
 

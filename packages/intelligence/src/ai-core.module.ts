@@ -59,6 +59,8 @@ import { AiMemoriesController } from './memories/ai-memories.controller';
 import { AiActionsRepository } from './actions/infrastructure/ai-actions.repository';
 import { AiActionsReaperService } from './actions/infrastructure/ai-actions-reaper.service';
 import { AiActionsRetentionScheduler } from './actions/infrastructure/ai-actions-retention.scheduler';
+import { AiActionSourceRepository } from './actions/infrastructure/ai-action-source.repository';
+import { AiActionSourceService } from './actions/application/ai-action-source.service';
 import { AiActionPolicyService } from './actions/application/ai-action-policy.service';
 import { AiActionsService } from './actions/application/ai-actions.service';
 import { AiMemoriesService } from './memories/ai-memories.service';
@@ -130,6 +132,8 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     ...(bullMqEnabled ? [AiSignalRoutingProcessor] : []),
     AiCapabilityRegistry,
     AiActionsRepository,
+    AiActionSourceRepository,
+    AiActionSourceService,
     AiActionPolicyService,
     AiActionsService,
     AiMemoriesService,

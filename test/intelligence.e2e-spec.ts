@@ -293,6 +293,12 @@ describe('Intelligence API (e2e)', () => {
     outcome: 'EXECUTED',
     title: 'Tope de Comida 6,500 → 8,000',
     origin: 'chat',
+    source: {
+      subject: 'Cargo en tu tarjeta',
+      sender: 'alertas@banco.test',
+      receivedAt: new Date('2026-11-02T09:00:00Z'),
+      link: 'https://web.test/intelligence?sheet=intelligence-message&sheetId=email-1',
+    },
     payload: { budgetId: 'budget-1' },
     result: null,
     createdAt: new Date('2026-11-02T10:00:00Z'),
@@ -604,6 +610,18 @@ describe('Intelligence API (e2e)', () => {
         expect(body.data.items[0]).not.toHaveProperty('result');
         expect(body.data.items[0]).not.toHaveProperty('userId');
         expect(body.data.items[0]).not.toHaveProperty('argumentDigest');
+        expect(body.data.items[0].source).toEqual({
+          subject: 'Cargo en tu tarjeta',
+          sender: 'alertas@banco.test',
+          receivedAt: '2026-11-02T09:00:00.000Z',
+          link: 'https://web.test/intelligence?sheet=intelligence-message&sheetId=email-1',
+        });
+        expect(Object.keys(body.data.items[0].source)).toEqual([
+          'subject',
+          'sender',
+          'receivedAt',
+          'link',
+        ]);
         expect(body.data).toMatchObject({
           hasMore: false,
           nextCursor: null,
@@ -1238,6 +1256,32 @@ describe('Intelligence API (e2e)', () => {
         origin: { enum: ['chat', 'suggestion', 'email', 'other'] },
       },
     });
+    const sourceSchema = document.components?.schemas
+      ?.AiActionEmailSourceDto as
+      { properties?: Record<string, unknown> } | undefined;
+    expect(sourceSchema?.properties?.subject).toMatchObject({
+      type: 'string',
+      nullable: true,
+    });
+    expect(sourceSchema?.properties?.sender).toMatchObject({
+      type: 'string',
+      nullable: true,
+    });
+    expect(sourceSchema?.properties?.receivedAt).toMatchObject({
+      type: 'string',
+      nullable: true,
+    });
+    expect(sourceSchema?.properties?.link).toMatchObject({
+      type: 'string',
+      nullable: true,
+    });
+    const itemSchema = document.components?.schemas?.AiActionListItemDto as
+      { properties?: Record<string, unknown> } | undefined;
+    expect(itemSchema?.properties?.source).toBeDefined();
+    const conversationActionSchema = document.components?.schemas
+      ?.AiConversationActionDto as
+      { properties?: Record<string, unknown> } | undefined;
+    expect(conversationActionSchema?.properties?.source).toBeDefined();
     expect(
       document.paths?.['/api/intelligence/actions/{actionId}/confirm']?.post,
     ).toBeDefined();

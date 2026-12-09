@@ -47,6 +47,9 @@ const UNDO_BLOCKED_CODES = [
   'UNDO_CHECK_FAILED',
 ] as const;
 
+export const AI_ACTION_EMAIL_SOURCE_DESCRIPTION =
+  'Correo de origen con asunto, remitente, fecha y enlace; `null` si no viene de uno. Si el correo ya no existe, el objeto trae los cuatro campos en `null`';
+
 export class ListAiActionsQueryDto extends CursorQueryDto {
   @ApiPropertyOptional({
     description: 'Módulo que cambió (targetModule)',
@@ -82,6 +85,36 @@ export class ListAiActionsQueryDto extends CursorQueryDto {
   to?: string;
 }
 
+export class AiActionEmailSourceDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Asunto del correo de origen',
+  })
+  subject!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Remitente del correo de origen',
+  })
+  sender!: string | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'Fecha del correo de origen',
+  })
+  receivedAt!: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Enlace a la vista del correo en la web',
+  })
+  link!: string | null;
+}
+
 export class AiActionDto {
   @ApiProperty()
   id!: string;
@@ -115,6 +148,13 @@ export class AiActionDto {
     description: 'De dónde salió: chat, sugerencia, correo u otro',
   })
   origin!: AiActionOrigin;
+
+  @ApiProperty({
+    type: () => AiActionEmailSourceDto,
+    nullable: true,
+    description: AI_ACTION_EMAIL_SOURCE_DESCRIPTION,
+  })
+  source!: AiActionEmailSourceDto | null;
 
   @ApiProperty({ type: 'object', additionalProperties: true })
   payload!: Record<string, unknown>;
@@ -185,6 +225,13 @@ export class AiActionListItemDto {
     description: 'De dónde salió: chat, sugerencia, correo u otro',
   })
   origin!: AiActionOrigin;
+
+  @ApiProperty({
+    type: () => AiActionEmailSourceDto,
+    nullable: true,
+    description: AI_ACTION_EMAIL_SOURCE_DESCRIPTION,
+  })
+  source!: AiActionEmailSourceDto | null;
 
   @ApiProperty({ enum: ACTION_STATUSES })
   status!: string;

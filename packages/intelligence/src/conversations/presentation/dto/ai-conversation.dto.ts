@@ -22,6 +22,10 @@ import {
   AI_ACTION_ORIGINS,
   type AiActionOrigin,
 } from '../../../actions/application/ai-action-origin';
+import {
+  AI_ACTION_EMAIL_SOURCE_DESCRIPTION,
+  AiActionEmailSourceDto,
+} from '../../../actions/presentation/ai-actions.dto';
 
 export class AiInvocationEntityRefDto {
   @ApiProperty({ enum: AI_INVOCATION_ENTITY_TYPES })
@@ -292,6 +296,13 @@ export class AiConversationActionDto {
     description: 'De dónde salió: chat, sugerencia, correo u otro',
   })
   origin!: AiActionOrigin;
+
+  @ApiProperty({
+    type: () => AiActionEmailSourceDto,
+    nullable: true,
+    description: AI_ACTION_EMAIL_SOURCE_DESCRIPTION,
+  })
+  source!: AiActionEmailSourceDto | null;
 
   @ApiProperty()
   targetModule!: string;

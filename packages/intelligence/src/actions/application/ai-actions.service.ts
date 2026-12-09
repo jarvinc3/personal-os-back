@@ -29,6 +29,8 @@ import { isJsonObject } from '../../capabilities/ai-capability-definition';
 import { aiActionArgumentDigest } from './ai-action-argument-digest';
 import type { AiActionListQuery } from './ai-action-list';
 import { AI_ACTION_ORIGIN_TYPE } from './ai-action-origin';
+import type { AiActionEmailSource } from './ai-action-source';
+import { AiActionSourceService } from './ai-action-source.service';
 import { followsUserPreference, isPolicyAllowedFor } from './ai-action-policy';
 import { AiActionPolicyService } from './ai-action-policy.service';
 import {
@@ -45,6 +47,12 @@ import {
 
 /** Código del rechazo cuando la acción ya no se puede deshacer. */
 const ACTION_NOT_UNDOABLE_CODE = 'ACTION_NOT_UNDOABLE';
+
+type ActionHistoryViewInput = {
+  userId: string;
+  action: StoredAiAction;
+  source: AiActionEmailSource | null;
+};
 
 function undoContext(userId: string): AiExecutionContext {
   return {
@@ -124,6 +132,7 @@ export class AiActionsService {
     @Inject(AI_CAPABILITY_REGISTRY)
     private readonly capabilities: AiCapabilityRegistryPort,
     private readonly config: ConfigService<Env, true>,
+    private readonly actionSources: AiActionSourceService,
     @Optional()
     private readonly users?: UsersService,
   ) {}
@@ -269,9 +278,27 @@ export class AiActionsService {
     query: AiActionListQuery,
   ): Promise<AiActionHistoryView[]> {
     const actions = await this.actions.listForUser(userId, query);
-    return Promise.all(
-      actions.map((action) => this.historyView(userId, action)),
+    const sourcesByAction = await this.actionSources.forActions(
+      userId,
+      actions,
     );
+    return Promise.all(
+      actions.map((action) =>
+        this.historyView({
+          userId,
+          action,
+          source: sourcesByAction.get(action.id) ?? null,
+        }),
+      ),
+    );
+  }
+
+  /** Fuente mínima del correo por acción; `null` si no viene de uno. */
+  sourcesForActions(
+    userId: string,
+    actions: readonly StoredAiAction[],
+  ): Promise<ReadonlyMap<string, AiActionEmailSource | null>> {
+    return this.actionSources.forActions(userId, actions);
   }
 
   /** Una acción propia, con su estado actual aunque ya esté resuelta. */
@@ -288,7 +315,12 @@ export class AiActionsService {
     userId: string,
     actionId: string,
   ): Promise<AiActionHistoryView> {
-    return this.historyView(userId, await this.find(userId, actionId));
+    const action = await this.find(userId, actionId);
+    return this.historyView({
+      userId,
+      action,
+      source: await this.sourceForAction(userId, action),
+    });
   }
 
   /** Acciones propuestas dentro de una conversación, listas para pintar. */
@@ -300,7 +332,13 @@ export class AiActionsService {
       userId,
       conversationId,
     );
-    return actions.map(storedActionView);
+    const sourcesByAction = await this.actionSources.forActions(
+      userId,
+      actions,
+    );
+    return actions.map((action) =>
+      storedActionView(action, sourcesByAction.get(action.id) ?? null),
+    );
   }
 
   async confirm(
@@ -448,16 +486,31 @@ export class AiActionsService {
   ): Promise<AiActionOutcomeView> {
     return {
       outcome: result.outcome,
-      action: await this.historyView(userId, result.action),
+      action: await this.historyView({
+        userId,
+        action: result.action,
+        source: await this.sourceForAction(userId, result.action),
+      }),
     };
   }
 
-  private async historyView(
+  private async sourceForAction(
     userId: string,
     action: StoredAiAction,
-  ): Promise<AiActionHistoryView> {
+  ): Promise<AiActionEmailSource | null> {
+    const sourcesByAction = await this.actionSources.forActions(userId, [
+      action,
+    ]);
+    return sourcesByAction.get(action.id) ?? null;
+  }
+
+  private async historyView({
+    userId,
+    action,
+    source,
+  }: ActionHistoryViewInput): Promise<AiActionHistoryView> {
     return {
-      ...storedActionView(action),
+      ...storedActionView(action, source),
       ...(await this.undoAssessment(userId, action)),
     };
   }

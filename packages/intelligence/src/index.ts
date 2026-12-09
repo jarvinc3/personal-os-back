@@ -8,6 +8,7 @@ export type {
   SampleManifestItem,
 } from './email/email-sample-import.service';
 export { AiActionsRepository } from './actions/infrastructure/ai-actions.repository';
+export { AiActionSourceRepository } from './actions/infrastructure/ai-action-source.repository';
 export { AiActionsService } from './actions/application/ai-actions.service';
 export { AiMemoriesService } from './memories/ai-memories.service';
 export { AiActionPolicyService } from './actions/application/ai-action-policy.service';

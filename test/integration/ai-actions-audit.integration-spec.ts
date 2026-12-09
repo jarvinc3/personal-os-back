@@ -4,7 +4,10 @@ import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { getPrismaClientClass } from '@personal-os/database';
 import { decodeCursor, toCursorPage } from '@personal-os/core';
-import { AiActionsRepository } from '@personal-os/intelligence';
+import {
+  AiActionSourceRepository,
+  AiActionsRepository,
+} from '@personal-os/intelligence';
 
 const connectionString = process.env.TEST_DATABASE_URL;
 if (!connectionString) {
@@ -43,6 +46,69 @@ async function createConversation(userId: string): Promise<string> {
     data: { userId },
   });
   return conversation.id;
+}
+
+async function createEmailSource(userId: string, label: string) {
+  const connection = await prisma.aiEmailConnection.create({
+    data: {
+      userId,
+      emailAddress: `${userId}@synthetic-${label}.test`,
+      accessTokenEncrypted: 'synthetic-fixture-token',
+    },
+  });
+  const message = await prisma.aiEmailMessage.create({
+    data: {
+      userId,
+      connectionId: connection.id,
+      providerMessageId: randomUUID(),
+      receivedAt: new Date('2026-11-05T10:00:00.000Z'),
+      fromAddress: 'alertas@banco.test',
+      fromDomain: 'banco.test',
+      subject: `Cargo ${label}`,
+      contentFingerprint: randomUUID().replaceAll('-', ''),
+      processingStatus: 'PROCESSED',
+    },
+  });
+  const signal = await prisma.aiSignal.create({
+    data: {
+      id: `email-${message.id}`,
+      userId,
+      type: 'FINANCE.TRANSACTION_DETECTED',
+      domain: 'FINANCE',
+      sourceType: 'EMAIL_MESSAGE',
+      sourceId: message.id,
+      payload: {},
+      status: 'ROUTED',
+      priority: 10,
+      confidence: 0.9,
+      occurredAt: message.receivedAt,
+      deduplicationKey: `EMAIL_MESSAGE:${message.id}`,
+      correlationKey: `${userId}:email:${message.id}`,
+    },
+  });
+  const suggestion = await prisma.aiProactiveSuggestion.create({
+    data: {
+      userId,
+      signalId: signal.id,
+      signalType: signal.type,
+      title: 'Revisá el cargo',
+      body: 'Hay un cargo que necesita tu confirmación.',
+    },
+  });
+  const action = await prisma.aiAction.create({
+    data: {
+      userId,
+      actionType: 'finance_budget_update_limit',
+      targetModule: 'finance',
+      payload: {},
+      policy: 'CONFIRM_REQUIRED',
+      policyVersion: 'ai-10-v1',
+      argumentDigest: 'source-digest',
+      originType: 'AGENT_SUGGESTION',
+      originReference: suggestion.id,
+    },
+  });
+  return { connection, message, signal, suggestion, action };
 }
 
 function actionFixture(userId: string, conversationId: string) {
@@ -213,5 +279,99 @@ describe('Auditoría de acciones del agente', () => {
       state: 'undone',
     });
     expect(undone.map((row) => row.id)).toEqual([aliceActions[1].id]);
+  });
+
+  it('devuelve la referencia mínima del correo y la vacía si ya no está', async () => {
+    const userId = await createUser();
+    const fixture = await createEmailSource(userId, 'alice');
+    const sources = new AiActionSourceRepository(prisma as never);
+
+    await expect(
+      sources.resolveForActions(userId, [fixture.action]),
+    ).resolves.toEqual(
+      new Map([
+        [
+          fixture.action.id,
+          {
+            availability: 'available',
+            message: {
+              id: fixture.message.id,
+              subject: fixture.message.subject,
+              fromAddress: fixture.message.fromAddress,
+              receivedAt: fixture.message.receivedAt,
+            },
+          },
+        ],
+      ]),
+    );
+
+    await prisma.aiEmailMessage.delete({ where: { id: fixture.message.id } });
+
+    await expect(
+      sources.resolveForActions(userId, [fixture.action]),
+    ).resolves.toEqual(
+      new Map([[fixture.action.id, { availability: 'unavailable' }]]),
+    );
+  });
+
+  it('no inventa fuente para acciones sin correo', async () => {
+    const userId = await createUser();
+    const chat = await prisma.aiAction.create({
+      data: {
+        userId,
+        actionType: 'finance_budget_update_limit',
+        targetModule: 'finance',
+        payload: {},
+        policy: 'CONFIRM_REQUIRED',
+        policyVersion: 'ai-10-v1',
+        argumentDigest: 'chat-digest',
+        originType: 'AGENT_CONVERSATION',
+        originReference: 'conversation-1:invocation-1:call-1',
+      },
+    });
+    const viewSuggestion = await prisma.aiAction.create({
+      data: {
+        userId,
+        actionType: 'finance_budget_update_limit',
+        targetModule: 'finance',
+        payload: {},
+        policy: 'CONFIRM_REQUIRED',
+        policyVersion: 'ai-10-v1',
+        argumentDigest: 'view-digest',
+        originType: 'AGENT_SUGGESTION',
+        originReference: randomUUID(),
+      },
+    });
+
+    const resolutions = await new AiActionSourceRepository(
+      prisma as never,
+    ).resolveForActions(userId, [chat, viewSuggestion]);
+
+    expect(resolutions.size).toBe(0);
+  });
+
+  it('no expone el correo de otro usuario', async () => {
+    const alice = await createUser();
+    const bob = await createUser();
+    const bobSource = await createEmailSource(bob, 'bob');
+    const direct = await prisma.aiAction.create({
+      data: {
+        userId: alice,
+        actionType: 'finance_budget_update_limit',
+        targetModule: 'finance',
+        payload: {},
+        policy: 'CONFIRM_REQUIRED',
+        policyVersion: 'ai-10-v1',
+        argumentDigest: 'direct-digest',
+        originType: 'AGENT_EMAIL',
+        originReference: bobSource.message.id,
+      },
+    });
+
+    const resolutions = await new AiActionSourceRepository(
+      prisma as never,
+    ).resolveForActions(alice, [direct]);
+
+    expect(resolutions.get(direct.id)).toEqual({ availability: 'unavailable' });
   });
 });

@@ -1,6 +1,7 @@
 import type { AiAction as StoredAiAction } from '@personal-os/database';
 import { isJsonObject } from '../../capabilities/ai-capability-definition';
 import { appliedActionLabel } from '../../capabilities/ai-tool-labels';
+import type { AiActionEmailSource } from './ai-action-source';
 import { actionOrigin, type AiActionOrigin } from './ai-action-origin';
 import type { AiActionUndoAssessment } from './ai-action-undo';
 
@@ -28,6 +29,8 @@ export type StoredAiActionView = {
   outcome: StoredAiActionOutcome;
   /** Categoría de origen para el usuario; nunca el tipo interno. */
   origin: AiActionOrigin;
+  /** Referencia mínima al correo; `null` si la acción no viene de uno. */
+  source: AiActionEmailSource | null;
   payload: Record<string, unknown>;
   result: Record<string, unknown> | null;
   createdAt: Date;
@@ -63,7 +66,10 @@ export function agentActionContext(moduleSlug: string): AgentActionContext {
   return { route: `/${moduleSlug}` };
 }
 
-export function storedActionView(action: StoredAiAction): StoredAiActionView {
+export function storedActionView(
+  action: StoredAiAction,
+  source: AiActionEmailSource | null,
+): StoredAiActionView {
   const payload = isJsonObject(action.payload) ? action.payload : {};
   const appliedResult = isJsonObject(action.result) ? action.result : null;
   return {
@@ -76,6 +82,7 @@ export function storedActionView(action: StoredAiAction): StoredAiActionView {
       ? 'UNDONE'
       : actionOutcomeFromStatus(action.status),
     origin: actionOrigin(action.originType),
+    source,
     // El payload se validó como objeto JSON al crear la propuesta y el resultado
     // lo escribe el servicio de acciones; el DTO publica un objeto.
     payload,

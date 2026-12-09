@@ -38,6 +38,7 @@ import {
   actionOrigin,
   type AiActionOrigin,
 } from '../../actions/application/ai-action-origin';
+import type { AiActionEmailSource } from '../../actions/application/ai-action-source';
 import {
   toolCallLabel,
   toolStartLabel,
@@ -145,6 +146,7 @@ export type AiConversationActionView = {
   id: string;
   actionType: string;
   origin: AiActionOrigin;
+  source: AiActionEmailSource | null;
   targetModule: string;
   policy: string;
   status: string;
@@ -602,6 +604,10 @@ export class AiOrchestrator {
       userId,
       memoryViews.map((memory) => memory.id),
     );
+    const actionSources = await this.actions.sourcesForActions(
+      userId,
+      proposedActions.map(({ action }) => action),
+    );
     return {
       conversationId,
       answer: answerText,
@@ -613,6 +619,7 @@ export class AiOrchestrator {
         id: action.id,
         actionType: action.actionType,
         origin: actionOrigin(action.originType),
+        source: actionSources.get(action.id) ?? null,
         targetModule: action.targetModule,
         policy: action.policy,
         status: action.status,

@@ -108,6 +108,7 @@ function setup() {
   };
   const actions = {
     propose: jest.fn(),
+    sourcesForActions: jest.fn().mockResolvedValue(new Map()),
     listForConversation: jest.fn().mockResolvedValue([]),
   };
   const budget = {
@@ -556,6 +557,20 @@ describe('AiOrchestrator', () => {
       },
     });
 
+    actions.sourcesForActions.mockResolvedValueOnce(
+      new Map([
+        [
+          'action-1',
+          {
+            subject: 'Cargo en tu tarjeta',
+            sender: 'alertas@banco.test',
+            receivedAt: new Date('2026-11-02T09:00:00Z'),
+            link: 'https://web.test/intelligence?sheet=intelligence-message&sheetId=email-1',
+          },
+        ],
+      ]),
+    );
+
     await expect(
       service.sendMessage({
         userId: 'user-1',
@@ -569,6 +584,12 @@ describe('AiOrchestrator', () => {
         {
           id: 'action-1',
           origin: 'chat',
+          source: {
+            subject: 'Cargo en tu tarjeta',
+            sender: 'alertas@banco.test',
+            receivedAt: new Date('2026-11-02T09:00:00Z'),
+            link: 'https://web.test/intelligence?sheet=intelligence-message&sheetId=email-1',
+          },
           outcome: 'PENDING_CONFIRMATION',
         },
       ],

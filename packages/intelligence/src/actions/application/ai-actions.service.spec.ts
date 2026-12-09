@@ -184,11 +184,15 @@ function setup(
       timezone: 'America/Santo_Domingo',
     }),
   };
+  const sources = {
+    forActions: jest.fn().mockResolvedValue(new Map()),
+  };
   const service = new AiActionsService(
     repository as unknown as AiActionsRepository,
     new AiActionPolicyService(),
     capabilities,
     config as never,
+    sources as never,
     users as never,
   );
   const ctx = {
@@ -196,7 +200,16 @@ function setup(
     invocationId: 'invocation-1',
     correlationId: 'conversation-1',
   };
-  return { service, repository, capabilities, config, descriptor, ctx, rows };
+  return {
+    service,
+    repository,
+    capabilities,
+    config,
+    descriptor,
+    ctx,
+    rows,
+    sources,
+  };
 }
 
 describe('AiActionsService', () => {
@@ -632,6 +645,7 @@ describe('AiActionsService: deshacer', () => {
       undoBlockedCode: null,
       undoBlockedReason: null,
       title: 'Acción del agente',
+      source: null,
     });
   });
 
@@ -692,6 +706,32 @@ describe('AiActionsService: deshacer', () => {
       from,
       to,
     });
+  });
+
+  it('publica la fuente mínima del correo en el historial y el detalle', async () => {
+    const { service, sources, ctx, descriptor } = setup();
+    const source = {
+      subject: 'Cargo en tu tarjeta',
+      sender: 'alertas@banco.test',
+      receivedAt: new Date('2026-11-02T09:00:00Z'),
+      link: 'https://web.test/intelligence?sheet=intelligence-message&sheetId=email-1',
+    };
+    sources.forActions.mockResolvedValue(new Map([['action-1', source]]));
+
+    await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: { type: 'AGENT_SUGGESTION', reference: 'suggestion-1' },
+    });
+    const [listed] = await service.listForUser('user-1', {
+      limit: 20,
+      after: null,
+    });
+    const detail = await service.findView('user-1', 'action-1');
+
+    expect(listed.source).toEqual(source);
+    expect(detail.source).toEqual(source);
   });
 
   it('publica el origen en categorías para el dueño', async () => {

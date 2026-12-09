@@ -63,7 +63,7 @@ Todas las rutas requieren JWT y consultan por `userId` autenticado. El listado s
 
 La respuesta es `{ items, nextCursor, hasMore }`. El orden es `createdAt` descendente con desempate por `id`, y el cursor usa ese par, así que dos páginas seguidas no repiten ni saltan filas. Un cursor, límite, estado o fecha inválidos responden 400.
 
-Cada ítem publica solo lo necesario para pintar la actividad: `id`, `actionType`, `targetModule`, `title` (el texto con antes y después), `origin`, `status`, `outcome`, `createdAt`, `executedAt`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`. No publica `payload`, `result`, `conversationId` ni la versión: la lista va redactada. El detalle y las rutas de confirmar, cancelar y deshacer conservan `payload` y `result` para la tarjeta del chat.
+Cada ítem publica solo lo necesario para pintar la actividad: `id`, `actionType`, `targetModule`, `title` (el texto con antes y después), `origin`, `source`, `status`, `outcome`, `createdAt`, `executedAt`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`. No publica `payload`, `result`, `conversationId` ni la versión: la lista va redactada. El detalle y las rutas de confirmar, cancelar y deshacer conservan `payload` y `result` para la tarjeta del chat.
 
 `state` traduce el estado que ve el dueño a la fila guardada:
 
@@ -87,6 +87,33 @@ El **origen** sale de `origin_type`, nunca del modelo:
 | Cualquier otro, incluido `AGENT` de filas antiguas | `other`                                      |
 
 El identificador de grupo de los pasos entre módulos depende de #626: `ai_actions` todavía no lo guarda, así que el ítem no lo publica. Cuando exista, se suma al ítem sin cambiar la forma de la página.
+
+## Fuente del correo (#629)
+
+Una acción que nació de un correo publica `source` con la referencia mínima al mensaje:
+
+| Campo        | Contenido                              |
+| ------------ | -------------------------------------- |
+| `subject`    | Asunto del correo                      |
+| `sender`     | Remitente (`from_address`)             |
+| `receivedAt` | Fecha de recepción del correo          |
+| `link`       | Enlace a la vista del correo en la web |
+
+- `source: null`: la acción no viene de un correo.
+- `source` con los cuatro campos en `null`: venía de un correo que ya no existe. La acción sigue válida.
+- Nunca viaja el cuerpo, los destinatarios ni encabezados: el resolver solo lee asunto, remitente y fecha.
+
+La cadena se resuelve al leer y sale de lo que guardó el back:
+
+- `AGENT_SUGGESTION`: `origin_reference` es la sugerencia proactiva. `ai_proactive_suggestions.signal_id` lleva a `ai_signals`; si la señal tiene `source_type = EMAIL_MESSAGE`, su `source_id` es el mensaje. Una sugerencia de vista no está en `ai_proactive_suggestions` y no lleva fuente.
+- `AGENT_EMAIL`: `origin_reference` es el id del mensaje. Es el origen directo reservado; todavía no hay productor.
+- Cualquier otro `origin_type` no lleva fuente.
+
+Si el correo se borró, la clave foránea elimina la señal en cascada. La sugerencia conserva `signalType`, y los tipos que hoy nacen del correo (`FINANCE.TRANSACTION_DETECTED`) permiten devolver la fuente vacía. Si aparece otro tipo de correo, hay que sumarlo a `EMAIL_DERIVED_SIGNAL_TYPES`. La purga de retención del contenido no borra el mensaje ni sus metadatos; la fuente sigue disponible mientras exista la fila del mensaje.
+
+El enlace usa `PUBLIC_WEB_URL` (o el primer `CORS_ORIGIN` si falta) y apunta a `/intelligence?sheet=intelligence-message&sheetId=<messageId>`. Toda la cadena filtra por `userId`, así que un correo de otra cuenta no produce enlace.
+
+Se publica igual en el `done` del turno, en el historial de la conversación, en la lista y el detalle de acciones. La notificación proactiva sigue llevando `actionId`; la tarjeta abre la acción y lee la fuente de su detalle, sin duplicar datos.
 
 No hay capacidades de dominio `WRITE` registradas todavía; AI-10 aporta el límite común y las siguientes capacidades deberán proponer una política concreta. Sin política expresa, el comportamiento es fail-closed.
 

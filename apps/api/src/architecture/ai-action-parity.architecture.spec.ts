@@ -201,6 +201,7 @@ function createHarness({ moduleEnabled }: { moduleEnabled: boolean }): Harness {
       new AiActionPolicyService(),
       registry,
       { get: () => 3 } as never,
+      { forActions: jest.fn().mockResolvedValue(new Map()) } as never,
     ),
     store,
     definition,
