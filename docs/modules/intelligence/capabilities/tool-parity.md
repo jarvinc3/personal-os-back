@@ -26,8 +26,9 @@ Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente a
 | Presupuestos del mes con gasto y porcentaje   | READ         | —              | `finance_budget_overview`     |
 | Cambiar el tope de un presupuesto             | WRITE        | REVERSIBLE     | `finance_budget_update_limit` |
 | Movimientos del día a día                     | READ y WRITE | REVERSIBLE     | lote 1, ver abajo             |
+| Planificación: metas, préstamos y cobros      | READ y WRITE | Mixta          | lote 2, ver abajo             |
 
-El lote 1 está implementado (#637). El contrato de cada herramienta, sus parámetros y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue son las brechas de los lotes 2 a 5.
+El lote 1 está implementado (#637) y el lote 2 (#638). El contrato de cada herramienta, sus parámetros y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue son las brechas de los lotes 3 a 5.
 
 ## Orden de las brechas
 
@@ -62,20 +63,22 @@ Jarvin confirmó el 9 dic 2026 que registrar un gasto o ingreso, transferir y pa
 
 ## Lote 2 — Planificación
 
-| Acción                                        | Tipo  | Reversibilidad | Web                                                | Agente hoy | Observaciones                                                                                                                  |
-| --------------------------------------------- | ----- | -------------- | -------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Listar metas de ahorro                        | READ  | —              | `GET /api/finance/savings-goals`                   | falta      | `listSavingsGoals`                                                                                                             |
-| Crear una meta de ahorro                      | WRITE | REVERSIBLE     | `POST /api/finance/savings-goals`                  | falta      | `createSavingsGoal`                                                                                                            |
-| Editar una meta de ahorro                     | WRITE | REVERSIBLE     | `PATCH /api/finance/savings-goals/:id`             | falta      | `updateSavingsGoal`                                                                                                            |
-| Apartar o retirar dinero de una meta          | WRITE | REVERSIBLE     | `POST /api/finance/savings-goals/:id/allocations`  | falta      | `recordSavingsGoalContribution`; no mueve dinero real, marca saldo como apartado                                               |
-| Listar préstamos                              | READ  | —              | `GET /api/finance/loans`                           | falta      | `listLoans`                                                                                                                    |
-| Ver el plan de cuotas de un préstamo          | READ  | —              | `GET /api/finance/loans/:id/schedule`              | falta      | `getLoanSchedule`                                                                                                              |
-| Pagar la próxima cuota del préstamo           | WRITE | IRREVERSIBLE   | `POST /api/finance/loans/:id/pay-next-installment` | falta      | `payNextLoanInstallment`; mueve saldo y parte capital e interés, sin deshacer                                                  |
-| Prepagar capital de un préstamo               | WRITE | IRREVERSIBLE   | `POST /api/finance/loans/:id/prepayments`          | falta      | `prepayLoan`, con vista previa en `GET .../prepayments/preview`                                                                |
-| Listar cobros                                 | READ  | —              | `GET /api/finance/receivables`                     | falta      | Sin método propio en la fachada                                                                                                |
-| Ver un cobro y sus pagos                      | READ  | —              | `GET /api/finance/receivables/:id`                 | falta      |                                                                                                                                |
-| Registrar el pago de un cobro                 | WRITE | IRREVERSIBLE   | `POST /api/finance/receivables/:id/payments`       | falta      | `recordReceivablePayment`; decidido por el owner el 9 dic 2026: es IRREVERSIBLE, siempre pide confirmación y no tiene deshacer |
-| Unir un movimiento con su cuota, cobro o meta | WRITE | REVERSIBLE     | `POST /api/finance/transactions/:id/link`          | falta      | `linkTransaction`; no crea un movimiento nuevo, aplica el efecto de dominio. Se deshace con `DELETE` de la misma ruta          |
+**Implementado en #638.** La decisión de Jarvin del 9 dic 2026 deja el pago de un cobro como irreversible: siempre confirma y no tiene deshacer. Apartar o retirar de una meta y unir un movimiento siguen la clasificación del reporte y son reversibles; si el owner prefiere otra cosa, se cambia el nivel de la acción sin tocar el resto.
+
+| Acción                                        | Tipo  | Reversibilidad | Web                                                | Capacidad declarada                 | Observaciones                                                                                                                     |
+| --------------------------------------------- | ----- | -------------- | -------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Listar metas de ahorro                        | READ  | —              | `GET /api/finance/savings-goals`                   | `finance_savings_goal_list`         | `listSavingsGoals`; 20 por defecto y 50 como máximo                                                                               |
+| Crear una meta de ahorro                      | WRITE | REVERSIBLE     | `POST /api/finance/savings-goals`                  | `finance_savings_goal_create`       | `createSavingsGoal`; se deshace en la papelera                                                                                    |
+| Editar una meta de ahorro                     | WRITE | REVERSIBLE     | `PATCH /api/finance/savings-goals/:id`             | `finance_savings_goal_update`       | Devuelve los valores anteriores si nadie los cambió                                                                               |
+| Apartar o retirar dinero de una meta          | WRITE | REVERSIBLE     | `POST /api/finance/savings-goals/:id/allocations`  | `finance_savings_goal_allocate`     | No mueve dinero real; se deshace eliminando la asignación. #633 decía irreversible, se aplicó el reporte                          |
+| Listar préstamos                              | READ  | —              | `GET /api/finance/loans`                           | `finance_loan_list`                 | `listLoans`; 20 por defecto y 50 como máximo                                                                                      |
+| Ver el plan de cuotas de un préstamo          | READ  | —              | `GET /api/finance/loans/:id/schedule`              | `finance_loan_schedule`             | `getLoanSchedule`; 24 cuotas por defecto y 60 como máximo, con el total aparte                                                    |
+| Pagar la próxima cuota del préstamo           | WRITE | IRREVERSIBLE   | `POST /api/finance/loans/:id/pay-next-installment` | `finance_loan_pay_installment`      | Mueve saldo y reparte capital e interés; siempre confirma y no tiene deshacer                                                     |
+| Prepagar capital de un préstamo               | WRITE | IRREVERSIBLE   | `POST /api/finance/loans/:id/prepayments`          | `finance_loan_prepay`               | La propuesta copia `finance_loan_prepayment_preview`; la confirmación rechaza con `LOAN_PREPAYMENT_CHANGED` si el préstamo cambió |
+| Listar cobros                                 | READ  | —              | `GET /api/finance/receivables`                     | `finance_receivable_list`           | La fachada ahora expone `listReceivables`                                                                                         |
+| Ver un cobro y sus pagos                      | READ  | —              | `GET /api/finance/receivables/:id`                 | `finance_receivable_get`            | Compone el cobro con sus últimos 20 pagos                                                                                         |
+| Registrar el pago de un cobro                 | WRITE | IRREVERSIBLE   | `POST /api/finance/receivables/:id/payments`       | `finance_receivable_payment_record` | Decidido por el owner el 9 dic 2026: siempre pide confirmación y no tiene deshacer                                                |
+| Unir un movimiento con su cuota, cobro o meta | WRITE | REVERSIBLE     | `POST /api/finance/transactions/:id/link`          | `finance_transaction_link`          | Aplica el efecto de dominio; se deshace con `DELETE` de la misma ruta                                                             |
 
 ## Lote 3 — Suscripciones, comercios y consultas
 

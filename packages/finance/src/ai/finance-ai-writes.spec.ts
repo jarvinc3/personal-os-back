@@ -80,7 +80,9 @@ describe('escrituras de Finanzas para el agente', () => {
         'finance_budget_create',
       ]),
     );
-    for (const definition of writes) {
+    for (const definition of writes.filter(
+      (candidate) => candidate.reversibility === 'REVERSIBLE',
+    )) {
       expect(definition.title).toBeTruthy();
       expect(definition.reversibility).toBe('REVERSIBLE');
       expect(typeof definition.undo).toBe('function');

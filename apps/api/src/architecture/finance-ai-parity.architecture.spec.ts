@@ -30,6 +30,10 @@ const OTHER_ACCOUNT_ID = '22222222-2222-4222-8222-222222222222';
 const CARD_ID = '33333333-3333-4333-8333-333333333333';
 const CATEGORY_ID = '44444444-4444-4444-8444-444444444444';
 const TRANSACTION_ID = '55555555-5555-4555-8555-555555555555';
+const SAVINGS_GOAL_ID = '66666666-6666-4666-8666-666666666666';
+const LOAN_ID = '77777777-7777-4777-8777-777777777777';
+const INSTALLMENT_ID = '88888888-8888-4888-8888-888888888888';
+const RECEIVABLE_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 type ParityCase = {
   capabilityId: string;
@@ -37,6 +41,14 @@ type ParityCase = {
   path: string;
   valid: JsonObject;
   invalid: JsonObject;
+};
+
+const PREVIEW_FIELDS = {
+  expectedNewBalance: '70000.00',
+  expectedTotalInstallments: 10,
+  expectedInstallmentAmount: '8200.00',
+  expectedInterestRemaining: '12000.00',
+  expectedNewEndDate: '2027-10-05',
 };
 
 /**
@@ -150,6 +162,134 @@ const PARITY: readonly ParityCase[] = [
     valid: { categoryId: CATEGORY_ID, amountLimit: '8000', month: '2026-12' },
     invalid: { categoryId: CATEGORY_ID, amountLimit: '0', month: '2026-12' },
   },
+  {
+    capabilityId: 'finance_savings_goal_list',
+    method: 'get',
+    path: '/api/finance/savings-goals',
+    valid: {},
+    invalid: { limit: 0 },
+  },
+  {
+    capabilityId: 'finance_savings_goal_create',
+    method: 'post',
+    path: '/api/finance/savings-goals',
+    valid: {
+      name: 'Viaje a Japón',
+      targetAmount: '5000',
+      accountId: ACCOUNT_ID,
+    },
+    invalid: {
+      name: '',
+      targetAmount: '5000',
+      accountId: ACCOUNT_ID,
+    },
+  },
+  {
+    capabilityId: 'finance_savings_goal_update',
+    method: 'patch',
+    path: '/api/finance/savings-goals/{id}',
+    valid: { savingsGoalId: SAVINGS_GOAL_ID, name: 'Japón' },
+    invalid: { savingsGoalId: SAVINGS_GOAL_ID },
+  },
+  {
+    capabilityId: 'finance_savings_goal_allocate',
+    method: 'post',
+    path: '/api/finance/savings-goals/{id}/allocations',
+    valid: { savingsGoalId: SAVINGS_GOAL_ID, amount: '300' },
+    invalid: { savingsGoalId: SAVINGS_GOAL_ID, amount: '0' },
+  },
+  {
+    capabilityId: 'finance_loan_list',
+    method: 'get',
+    path: '/api/finance/loans',
+    valid: {},
+    invalid: { limit: 0 },
+  },
+  {
+    capabilityId: 'finance_loan_schedule',
+    method: 'get',
+    path: '/api/finance/loans/{id}/schedule',
+    valid: { loanId: LOAN_ID },
+    invalid: { loanId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_loan_prepayment_preview',
+    method: 'get',
+    path: '/api/finance/loans/{id}/prepayments/preview',
+    valid: { loanId: LOAN_ID, amount: '5000', mode: 'REDUCE_TERM' },
+    invalid: { loanId: LOAN_ID, amount: '0', mode: 'REDUCE_TERM' },
+  },
+  {
+    capabilityId: 'finance_loan_pay_installment',
+    method: 'post',
+    path: '/api/finance/loans/{id}/pay-next-installment',
+    valid: { loanId: LOAN_ID },
+    invalid: { loanId: LOAN_ID, amount: 'no-es-un-numero' },
+  },
+  {
+    capabilityId: 'finance_loan_prepay',
+    method: 'post',
+    path: '/api/finance/loans/{id}/prepayments',
+    valid: {
+      loanId: LOAN_ID,
+      amount: '5000',
+      accountId: ACCOUNT_ID,
+      mode: 'REDUCE_TERM',
+      ...PREVIEW_FIELDS,
+    },
+    invalid: {
+      loanId: LOAN_ID,
+      amount: '5000',
+      accountId: ACCOUNT_ID,
+      mode: 'OTRO',
+      ...PREVIEW_FIELDS,
+    },
+  },
+  {
+    capabilityId: 'finance_receivable_list',
+    method: 'get',
+    path: '/api/finance/receivables',
+    valid: {},
+    invalid: { limit: 0 },
+  },
+  {
+    capabilityId: 'finance_receivable_get',
+    method: 'get',
+    path: '/api/finance/receivables/{id}',
+    valid: { receivableId: RECEIVABLE_ID },
+    invalid: { receivableId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_receivable_payment_record',
+    method: 'post',
+    path: '/api/finance/receivables/{id}/payments',
+    valid: {
+      receivableId: RECEIVABLE_ID,
+      amount: '500',
+      accountId: ACCOUNT_ID,
+    },
+    invalid: {
+      receivableId: RECEIVABLE_ID,
+      amount: '0',
+      accountId: ACCOUNT_ID,
+    },
+  },
+  {
+    capabilityId: 'finance_transaction_link',
+    method: 'post',
+    path: '/api/finance/transactions/{id}/link',
+    valid: {
+      transactionId: TRANSACTION_ID,
+      kind: 'LOAN_INSTALLMENT',
+      loanId: LOAN_ID,
+      installmentId: INSTALLMENT_ID,
+    },
+    invalid: {
+      transactionId: TRANSACTION_ID,
+      kind: 'LOAN_INSTALLMENT',
+      loanId: LOAN_ID,
+    },
+  },
 ];
 
 const REVERSIBLE_CONFIRMATIONS = [
@@ -160,6 +300,16 @@ const REVERSIBLE_CONFIRMATIONS = [
   'finance_card_payment_create',
   'finance_category_create',
   'finance_budget_create',
+  'finance_savings_goal_create',
+  'finance_savings_goal_update',
+  'finance_savings_goal_allocate',
+  'finance_transaction_link',
+];
+
+const IRREVERSIBLE_CAPABILITIES = [
+  'finance_loan_pay_installment',
+  'finance_loan_prepay',
+  'finance_receivable_payment_record',
 ];
 
 function createFakeFacade() {
@@ -180,6 +330,92 @@ function createFakeFacade() {
     transactionDate: '2026-12-05T14:30:00.000Z',
     transferToAccountName: null,
     transferToCardName: null,
+    transferGroupId: null,
+    planningLink: null,
+  };
+  const savingsGoal = {
+    id: SAVINGS_GOAL_ID,
+    userId: USER_ID,
+    name: 'Viaje a Japón',
+    description: 'Pasajes y hotel',
+    targetAmount: '5000.00',
+    currentAmount: '1200.00',
+    currency: 'DOP',
+    targetDate: new Date('2027-06-30T00:00:00.000Z'),
+    accountId: ACCOUNT_ID,
+    mode: 'EARMARK',
+    spendReducesProgress: true,
+    isCompleted: false,
+  };
+  const loan = {
+    id: LOAN_ID,
+    name: 'Carro',
+    lenderName: 'Banco Uno',
+    currency: 'DOP',
+    originalAmount: '120000.00',
+    currentBalance: '75000.00',
+    installmentAmount: '8500.00',
+    installmentFreq: 'MONTHLY',
+    totalInstallments: 24,
+    paidInstallments: 5,
+    nextDueDate: new Date('2027-01-05T00:00:00.000Z'),
+    interestRate: '0.1800',
+    accountId: ACCOUNT_ID,
+    account: { id: ACCOUNT_ID, name: 'Ahorro' },
+    institution: { id: 'inst-1', name: 'Banco Uno' },
+  };
+  const installment = {
+    id: INSTALLMENT_ID,
+    loanId: LOAN_ID,
+    installmentNo: 6,
+    dueDate: new Date('2027-01-05T00:00:00.000Z'),
+    amount: '8500.00',
+    principal: '7000.00',
+    interest: '1500.00',
+    insurance: '0.00',
+    fees: '0.00',
+    lateFee: '0.00',
+    paidAmount: '0.00',
+    status: 'PENDING',
+    paidAt: null,
+    transactionId: null,
+  };
+  const receivable = {
+    id: RECEIVABLE_ID,
+    debtorName: 'Carlos',
+    description: 'Préstamo personal',
+    amount: '1500.00',
+    paidAmount: '500.00',
+    currency: 'DOP',
+    dueDate: new Date('2027-01-15T00:00:00.000Z'),
+    status: 'PARTIAL',
+    creditBalance: '0.00',
+    writtenOffAmount: '0.00',
+    notes: null,
+  };
+  const allocation = {
+    id: 'allocation-1',
+    goalId: SAVINGS_GOAL_ID,
+    amount: '300.00',
+    contributedAt: new Date('2026-12-09T14:00:00.000Z'),
+    accountId: ACCOUNT_ID,
+    destinationAccountId: null,
+    transactionId: null,
+    kind: 'CONTRIBUTION',
+    transferGroupId: null,
+    notes: null,
+  };
+  const receivablePayment = {
+    id: 'payment-1',
+    receivableId: RECEIVABLE_ID,
+    amount: '500.00',
+    appliedAmount: '500.00',
+    excessAmount: '0.00',
+    excessHandling: null,
+    paidAt: new Date('2026-12-09T14:00:00.000Z'),
+    accountId: ACCOUNT_ID,
+    transactionId: null,
+    notes: null,
   };
   return {
     getBaseCurrency: jest.fn().mockResolvedValue('DOP'),
@@ -224,6 +460,72 @@ function createFakeFacade() {
     createBudget: jest.fn(),
     deleteBudget: jest.fn(),
     getBudget: jest.fn(),
+    listSavingsGoals: jest.fn().mockResolvedValue([savingsGoal]),
+    getSavingsGoal: jest.fn().mockResolvedValue(savingsGoal),
+    createSavingsGoal: jest.fn().mockResolvedValue(savingsGoal),
+    updateSavingsGoal: jest.fn().mockResolvedValue(savingsGoal),
+    deleteSavingsGoal: jest.fn().mockResolvedValue({ success: true }),
+    getSavingsGoalContribution: jest.fn().mockResolvedValue(allocation),
+    removeSavingsGoalContribution: jest
+      .fn()
+      .mockResolvedValue({ success: true }),
+    recordSavingsGoalContribution: jest.fn().mockResolvedValue(allocation),
+    listLoans: jest.fn().mockResolvedValue([loan]),
+    getLoan: jest.fn().mockResolvedValue(loan),
+    getLoanSchedule: jest.fn().mockResolvedValue([installment]),
+    previewLoanPrepayment: jest.fn().mockResolvedValue({
+      newBalance: 70000,
+      totalInstallments: 10,
+      installmentAmount: 8200,
+      interestRemaining: 12000,
+      newEndDate: new Date('2027-10-05T00:00:00.000Z'),
+    }),
+    payNextLoanInstallment: jest.fn().mockResolvedValue({
+      installmentNo: 6,
+      breakdown: {
+        lateFee: 0,
+        fees: 0,
+        insurance: 0,
+        interest: 1500,
+        principal: 7000,
+        applied: 8500,
+      },
+      paidAmount: 8500,
+      status: 'PAID',
+      currentBalance: 66500,
+    }),
+    prepayLoan: jest.fn().mockResolvedValue({
+      prepayment: {
+        id: 'prepayment-1',
+        loanId: LOAN_ID,
+        amount: '5000.00',
+        penalty: '0.00',
+        mode: 'REDUCE_TERM',
+        paidAt: new Date('2026-12-09T14:00:00.000Z'),
+        transactionId: 'tx-prepayment',
+      },
+      loan: {
+        ...loan,
+        currentBalance: '70000.00',
+        totalInstallments: 10,
+        installmentAmount: '8200.00',
+      },
+      schedulePreview: [installment],
+    }),
+    listReceivables: jest.fn().mockResolvedValue([receivable]),
+    getReceivable: jest.fn().mockResolvedValue(receivable),
+    listReceivablePayments: jest.fn().mockResolvedValue({
+      items: [receivablePayment],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    recordReceivablePayment: jest.fn().mockResolvedValue(receivablePayment),
+    linkTransaction: jest.fn().mockResolvedValue({
+      kind: 'LOAN_INSTALLMENT',
+      targetId: INSTALLMENT_ID,
+      label: 'Cuota 6: Banco Uno',
+    }),
+    unlinkTransaction: jest.fn().mockResolvedValue({ success: true }),
   };
 }
 
@@ -347,7 +649,9 @@ function createFakeActionsRepository(): FakeRepository {
   return { repository: repository as unknown as AiActionsRepository, rows };
 }
 
-function createHarness() {
+function createHarness({
+  confirmBeforeActions = true,
+}: { confirmBeforeActions?: boolean } = {}) {
   const facade = createFakeFacade();
   const { repository, rows } = createFakeActionsRepository();
   const registry = new AiCapabilityRegistry(repository);
@@ -361,6 +665,13 @@ function createHarness() {
     facade as never,
   );
   registry.register(provider);
+  const users = {
+    findById: jest.fn().mockResolvedValue({
+      preferences: { ai: { confirmBeforeActions } },
+      locale: 'es-DO',
+      timezone: 'UTC',
+    }),
+  };
 
   return {
     registry,
@@ -373,6 +684,7 @@ function createHarness() {
       registry,
       { get: () => 3 } as never,
       { forActions: jest.fn().mockResolvedValue(new Map()) } as never,
+      users as never,
     ),
     definition: (capabilityId: string): AiCapabilityDefinition => {
       const definition = provider
@@ -478,6 +790,14 @@ describe('paridad del lote 1 de Finanzas entre el agente y la API', () => {
         expect(descriptor.reversibility).toBeUndefined();
         continue;
       }
+      if (IRREVERSIBLE_CAPABILITIES.includes(parity.capabilityId)) {
+        expect(descriptor).toMatchObject({
+          reversibility: 'IRREVERSIBLE',
+          confirmation: 'ALWAYS',
+          undoable: false,
+        });
+        continue;
+      }
       expect(descriptor).toMatchObject({
         reversibility: 'REVERSIBLE',
         confirmation: REVERSIBLE_CONFIRMATIONS.includes(parity.capabilityId)
@@ -525,6 +845,34 @@ describe('paridad del lote 1 de Finanzas entre el agente y la API', () => {
         confirmBeforeActions: false,
       }),
     ).toBe('CONFIRM_REQUIRED');
+
+    // Lo irreversible confirma siempre, también venga de un correo o de una
+    // preferencia apagada (#618 y #625).
+    for (const capabilityId of IRREVERSIBLE_CAPABILITIES) {
+      const capability = harness.descriptor(capabilityId);
+      expect({
+        capabilityId,
+        asked: harness.policy.decide({
+          capability,
+          confirmBeforeActions: true,
+        }),
+      }).toEqual({ capabilityId, asked: 'CONFIRM_REQUIRED' });
+      expect({
+        capabilityId,
+        alone: harness.policy.decide({
+          capability,
+          confirmBeforeActions: false,
+        }),
+      }).toEqual({ capabilityId, alone: 'CONFIRM_REQUIRED' });
+      expect({
+        capabilityId,
+        fromEmail: harness.policy.decide({
+          capability,
+          confirmBeforeActions: false,
+          emailDerived: true,
+        }),
+      }).toEqual({ capabilityId, fromEmail: 'CONFIRM_REQUIRED' });
+    }
   });
 
   it('rechaza la misma entrada inválida por el agente y por la confirmación REST', async () => {
@@ -627,5 +975,125 @@ describe('paridad del lote 1 de Finanzas entre el agente y la API', () => {
     );
     // El original se conserva: deshacer reversa, nunca borra.
     expect(harness.facade).not.toHaveProperty('deleteTransaction');
+  });
+
+  it('paga la próxima cuota solo con confirmación y sin deshacer', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    const capability = harness.descriptor('finance_loan_pay_installment');
+
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability,
+      rawArguments: { loanId: LOAN_ID },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(harness.facade.payNextLoanInstallment).not.toHaveBeenCalled();
+
+    const confirmed = await harness.actions.confirm(
+      USER_ID,
+      proposal.action.id,
+    );
+    expect(confirmed.outcome).toBe('EXECUTED');
+    expect(harness.facade.payNextLoanInstallment).toHaveBeenCalledWith(
+      USER_ID,
+      LOAN_ID,
+      {},
+    );
+
+    const undoError: unknown = await harness.actions
+      .undo(USER_ID, proposal.action.id)
+      .catch((error: unknown) => error);
+    expect(
+      (undoError as { getResponse(): unknown }).getResponse(),
+    ).toMatchObject({ reason: 'UNDO_IRREVERSIBLE' });
+  });
+
+  it('aparta dinero en una meta y lo deshace eliminando la asignación', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    const capability = harness.descriptor('finance_savings_goal_allocate');
+
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability,
+      rawArguments: {
+        savingsGoalId: SAVINGS_GOAL_ID,
+        amount: '300',
+      },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    expect(proposal.outcome).toBe('EXECUTED');
+    expect(harness.facade.recordSavingsGoalContribution).toHaveBeenCalled();
+
+    const undone = await harness.actions.undo(USER_ID, proposal.action.id);
+    expect(undone.outcome).toBe('UNDONE');
+    expect(harness.facade.removeSavingsGoalContribution).toHaveBeenCalledWith(
+      USER_ID,
+      SAVINGS_GOAL_ID,
+      'allocation-1',
+    );
+  });
+
+  it('une un movimiento con una cuota y lo desune al deshacer', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    const capability = harness.descriptor('finance_transaction_link');
+    harness.facade.getTransaction.mockResolvedValueOnce({
+      id: TRANSACTION_ID,
+      accountId: ACCOUNT_ID,
+      type: 'DEBIT',
+      status: 'CONFIRMED',
+      transferGroupId: null,
+      planningLink: null,
+    });
+
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability,
+      rawArguments: {
+        transactionId: TRANSACTION_ID,
+        kind: 'LOAN_INSTALLMENT',
+        loanId: LOAN_ID,
+        installmentId: INSTALLMENT_ID,
+      },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    expect(proposal.outcome).toBe('EXECUTED');
+    expect(harness.facade.linkTransaction).toHaveBeenCalledWith(
+      USER_ID,
+      TRANSACTION_ID,
+      {
+        kind: 'LOAN_INSTALLMENT',
+        loanId: LOAN_ID,
+        installmentId: INSTALLMENT_ID,
+      },
+    );
+
+    harness.facade.getTransaction.mockResolvedValue({
+      id: TRANSACTION_ID,
+      status: 'CONFIRMED',
+      planningLink: {
+        kind: 'LOAN_INSTALLMENT',
+        targetId: INSTALLMENT_ID,
+        label: 'Cuota 6: Banco Uno',
+      },
+    });
+    const undone = await harness.actions.undo(USER_ID, proposal.action.id);
+    expect(undone.outcome).toBe('UNDONE');
+    expect(harness.facade.unlinkTransaction).toHaveBeenCalledWith(
+      USER_ID,
+      TRANSACTION_ID,
+    );
   });
 });

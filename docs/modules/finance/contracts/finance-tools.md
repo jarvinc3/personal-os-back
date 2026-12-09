@@ -86,9 +86,52 @@ Cada inversa comprueba antes que el registro siga como lo dejó la acción y res
 
 Deja el saldo de una cuenta o tarjeta en el importe indicado con un movimiento de ajuste. Mueve saldo, así que pide confirmación aunque el dueño tenga `ai.confirmBeforeActions` apagado (decisión del 9 dic 2026, #618). Entrada: `accountId` o `cardId` (exactamente uno), `currency` (obligatoria en tarjeta), `balance` y `description` opcional. Devuelve `previousBalance`, `balance`, `adjusted` y el movimiento creado. Se deshace dejando el saldo anterior si nadie lo cambió después.
 
+## Lote 2 — Planificación (#638)
+
+Metas de ahorro, préstamos y cobros. Las lecturas permiten responder cuánto falta para una meta, cómo va un préstamo o quién debe, y dan los ids que las escrituras necesitan. La vista previa del prepago es una lectura porque la propuesta de prepago copia sus números.
+
+| Capacidad                         | Efecto | Entrada                            | Salida                                                                                                                |
+| --------------------------------- | ------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `finance_savings_goal_list`       | READ   | `limit`                            | `items[]` y `hasMore`; cada meta con objetivo, apartado, lo que falta, moneda, fecha, cuenta, modo y si está completa |
+| `finance_loan_list`               | READ   | `limit`                            | `items[]` y `hasMore`; cada préstamo con saldo, cuota, cuotas pagadas, próxima fecha, institución y cuenta            |
+| `finance_loan_schedule`           | READ   | `loanId`, `limit` (24 por defecto) | `loanId`, moneda, cuotas totales y pagadas, `installments[]` con vencimiento, capital, interés y estado, y `hasMore`  |
+| `finance_loan_prepayment_preview` | READ   | `loanId`, `amount`, `mode`         | `newBalance`, `totalInstallments`, `installmentAmount`, `interestRemaining` y `newEndDate`, sin guardar nada          |
+| `finance_receivable_list`         | READ   | `limit`                            | `items[]` y `hasMore`; cada cobro con lo debido, lo cobrado, lo pendiente y su estado                                 |
+| `finance_receivable_get`          | READ   | `receivableId`                     | el cobro y sus últimos 20 `payments[]`                                                                                |
+
+Los importes viajan como string con dos decimales. El plan de cuotas se acota a 60 como máximo para no inflar el contexto; el total de cuotas va aparte, así que el modelo sabe cuántas faltan aunque no las vea todas. Un id ajeno responde `SAVINGS_GOAL_NOT_FOUND`, `LOAN_NOT_FOUND`, `RECEIVABLE_NOT_FOUND` o `TRANSACTION_NOT_FOUND`.
+
+### Escrituras reversibles
+
+| Capacidad                       | Entrada                                                                                                                                        | Deshacer                                    |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `finance_savings_goal_create`   | `name`, `targetAmount`, `accountId`, `description`, `mode`, `currency`, `targetDate`, `currentAmount`, `spendReducesProgress`                  | Papelera                                    |
+| `finance_savings_goal_update`   | `savingsGoalId` y al menos uno de `name`, `description`, `targetAmount`, `targetDate`, `accountId`, `mode`, `currency`, `spendReducesProgress` | Devuelve los valores anteriores             |
+| `finance_savings_goal_allocate` | `savingsGoalId`, `kind` (`CONTRIBUTION` o `WITHDRAWAL`), `amount`, `date`, `notes`, `fromAccountId`, `toAccountId`                             | Elimina la asignación y recalcula el saldo  |
+| `finance_transaction_link`      | `transactionId` y `kind`; `loanId` + `installmentId`, `receivableId` o `goalId` según el tipo                                                  | `DELETE /api/finance/transactions/:id/link` |
+
+- **Apartar o retirar no mueve dinero real**: marca saldo como apartado y se deshace eliminando la asignación, como dice el reporte de paridad. Solo cuando el aporte sale de otra cuenta, o el retiro va a otra, el dominio crea la transferencia y el borrado de la asignación la elimina.
+- **Editar la meta no toca el saldo**: el saldo apartado solo cambia con aportes y retiros. La inversa devuelve cada campo al valor anterior si nadie lo cambió después.
+- **Unir un movimiento aplica el efecto de dominio** de su cuota, cobro o meta y no crea otro movimiento. Sigue siendo reversible porque se deshace con el `DELETE`, que devuelve la cuota, el cobro o la meta a su estado anterior. Si el owner prefiere que unir a un cobro confirme siempre, se cambia su nivel en la definición, sin tocar el resto.
+
+### Escrituras irreversibles
+
+Siempre confirman, aunque `ai.confirmBeforeActions` sea `false`, y no tienen deshacer: el historial las publica como no deshacibles.
+
+| Capacidad                           | Entrada                                                                                               | Al confirmar                                                                                                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `finance_loan_pay_installment`      | `loanId`, `amount`, `accountId`, `excessAsPrepayment`                                                 | Paga la cuota impaga más antigua, mueve saldo y reparte capital e interés                                                           |
+| `finance_loan_prepay`               | `loanId`, `amount`, `accountId`, `mode`, `date`, `penaltyAmount` y los `expected*` de la vista previa | Rechaza con `LOAN_PREPAYMENT_CHANGED` si el préstamo ya no coincide con la vista previa; después aplica y reconstruye el calendario |
+| `finance_receivable_payment_record` | `receivableId`, `amount`, `accountId`, `paidAt`, `notes`, `excessHandling`, `targetReceivableId`      | Acredita el dinero en la cuenta y actualiza el cobro                                                                                |
+
+- **Prepago con vista previa**: el agente llama primero `finance_loan_prepayment_preview` y copia `newBalance`, `totalInstallments`, `installmentAmount`, `interestRemaining` y `newEndDate` en `expected*`. La propuesta los muestra y la confirmación los vuelve a calcular; si cambió el préstamo, no se aplica.
+- **Pago de un cobro**: si el importe supera lo pendiente y falta `excessHandling`, la capacidad rechaza con `RECEIVABLE_EXCESS_UNRESOLVED` y dice cuánto sobra para que el agente pregunte. Jarvin decidió el 9 dic 2026 que registrar el pago es irreversible y no lleva deshacer.
+
+Otros rechazos de dominio nuevos: `SAVINGS_GOAL_WITHDRAWAL_EXCEEDS_AVAILABLE`, `TRANSACTION_LINKED`, `TRANSACTION_LINK_INVALID` y `TRANSACTION_LINK_TARGET_NOT_FOUND`.
+
 ## Lo que el agente todavía no puede hacer
 
-Lo que queda del módulo son las brechas de los lotes 2 a 5 del issue #619, con la tabla completa, el tipo, la reversibilidad y los lotes propuestos en [paridad de herramientas](../intelligence/capabilities/tool-parity.md). Ahí se ve qué método de `FinanceFacade` ya resuelve cada acción.
+Lo que queda del módulo son las brechas de los lotes 3 a 5 del issue #619, con la tabla completa, el tipo, la reversibilidad y los lotes propuestos en [paridad de herramientas](../intelligence/capabilities/tool-parity.md). Ahí se ve qué método de `FinanceFacade` ya resuelve cada acción.
 
 ## Related
 

@@ -23,7 +23,7 @@ export class CreateSavingsGoalDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  description?: string;
+  description?: string | null;
 
   @ApiProperty()
   @Type(() => Number)

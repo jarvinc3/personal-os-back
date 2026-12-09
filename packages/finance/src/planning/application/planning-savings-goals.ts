@@ -125,6 +125,23 @@ export class PlanningSavingsGoals {
     return { ...page, items: page.items.map(mapSavingsGoalContribution) };
   }
 
+  /** Una asignaci\u00f3n propia, para comprobar que sigue intacta antes de deshacer. */
+  async getSavingsGoalContribution(
+    userId: string,
+    goalId: string,
+    contributionId: string,
+  ) {
+    await this.assertSavingsGoalOwned(userId, goalId);
+    const row = await this.repo.findSavingsGoalContribution(
+      goalId,
+      contributionId,
+    );
+    if (!row) {
+      throw new NotFoundException('Aporte no encontrado');
+    }
+    return mapSavingsGoalContribution(row);
+  }
+
   private async assertGoalAccount(
     userId: string,
     accountId: string,

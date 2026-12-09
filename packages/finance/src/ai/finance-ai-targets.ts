@@ -85,6 +85,51 @@ export async function requireOwnedTransaction({
   });
 }
 
+export async function requireOwnedSavingsGoal({
+  facade,
+  userId,
+  savingsGoalId,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  savingsGoalId: string;
+}): Promise<Awaited<ReturnType<FinanceFacade['getSavingsGoal']>>> {
+  return withDomainNotFound({
+    code: 'SAVINGS_GOAL_NOT_FOUND',
+    run: () => facade.getSavingsGoal(userId, savingsGoalId),
+  });
+}
+
+export async function requireOwnedLoan({
+  facade,
+  userId,
+  loanId,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  loanId: string;
+}): Promise<Awaited<ReturnType<FinanceFacade['getLoan']>>> {
+  return withDomainNotFound({
+    code: 'LOAN_NOT_FOUND',
+    run: () => facade.getLoan(userId, loanId),
+  });
+}
+
+export async function requireOwnedReceivable({
+  facade,
+  userId,
+  receivableId,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  receivableId: string;
+}): Promise<Awaited<ReturnType<FinanceFacade['getReceivable']>>> {
+  return withDomainNotFound({
+    code: 'RECEIVABLE_NOT_FOUND',
+    run: () => facade.getReceivable(userId, receivableId),
+  });
+}
+
 /** La misma lectura, sin lanzar: `null` cuando el movimiento no es del usuario. */
 export async function findTransaction({
   facade,

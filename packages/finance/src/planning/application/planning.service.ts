@@ -140,6 +140,18 @@ export class PlanningService {
     return this.savingsGoals.listSavingsGoalContributions(userId, id, query);
   }
 
+  getSavingsGoalContribution(
+    userId: string,
+    goalId: string,
+    contributionId: string,
+  ) {
+    return this.savingsGoals.getSavingsGoalContribution(
+      userId,
+      goalId,
+      contributionId,
+    );
+  }
+
   listLoans(userId: string) {
     return this.loans.listLoans(userId);
   }

@@ -95,6 +95,57 @@ import {
   transactionUpdateUndo,
   transactionUpdateUndoCheck,
 } from './finance-transaction-update';
+import {
+  executeSavingsGoalList,
+  savingsGoalListDefinition,
+} from './finance-savings-goal-read';
+import {
+  executeSavingsGoalCreate,
+  savingsGoalCreateDefinition,
+  savingsGoalCreateUndo,
+  savingsGoalCreateUndoCheck,
+} from './finance-savings-goal-create';
+import {
+  executeSavingsGoalUpdate,
+  savingsGoalUpdateDefinition,
+  savingsGoalUpdateUndo,
+  savingsGoalUpdateUndoCheck,
+} from './finance-savings-goal-update';
+import {
+  executeSavingsGoalAllocate,
+  savingsGoalAllocateDefinition,
+  savingsGoalAllocateUndo,
+  savingsGoalAllocateUndoCheck,
+} from './finance-savings-goal-allocate';
+import {
+  executeLoanList,
+  executeLoanPrepaymentPreview,
+  executeLoanSchedule,
+  loanListDefinition,
+  loanPrepaymentPreviewDefinition,
+  loanScheduleDefinition,
+} from './finance-loan-read';
+import {
+  executeLoanPayInstallment,
+  loanPayInstallmentDefinition,
+} from './finance-loan-pay-installment';
+import { executeLoanPrepay, loanPrepayDefinition } from './finance-loan-prepay';
+import {
+  executeReceivableGet,
+  executeReceivableList,
+  receivableGetDefinition,
+  receivableListDefinition,
+} from './finance-receivable-read';
+import {
+  executeReceivablePayment,
+  receivablePaymentDefinition,
+} from './finance-receivable-payment';
+import {
+  executeTransactionLink,
+  transactionLinkDefinition,
+  transactionLinkUndo,
+  transactionLinkUndoCheck,
+} from './finance-transaction-link';
 
 const monthlySummaryInput = z
   .object({
@@ -295,6 +346,120 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
           }),
         undo: budgetCreateUndo({ facade: this.facade }),
         undoCheck: budgetCreateUndoCheck({ facade: this.facade }),
+      }),
+      savingsGoalListDefinition({
+        handler: (ctx, args) =>
+          executeSavingsGoalList({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      savingsGoalCreateDefinition({
+        handler: (ctx, args) =>
+          executeSavingsGoalCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: savingsGoalCreateUndo({ facade: this.facade }),
+        undoCheck: savingsGoalCreateUndoCheck({ facade: this.facade }),
+      }),
+      savingsGoalUpdateDefinition({
+        handler: (ctx, args) =>
+          executeSavingsGoalUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: savingsGoalUpdateUndo({ facade: this.facade }),
+        undoCheck: savingsGoalUpdateUndoCheck({ facade: this.facade }),
+      }),
+      savingsGoalAllocateDefinition({
+        handler: (ctx, args) =>
+          executeSavingsGoalAllocate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: savingsGoalAllocateUndo({ facade: this.facade }),
+        undoCheck: savingsGoalAllocateUndoCheck({ facade: this.facade }),
+      }),
+      loanListDefinition({
+        handler: (ctx, args) =>
+          executeLoanList({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      loanScheduleDefinition({
+        handler: (ctx, args) =>
+          executeLoanSchedule({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      loanPrepaymentPreviewDefinition({
+        handler: (ctx, args) =>
+          executeLoanPrepaymentPreview({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      loanPayInstallmentDefinition({
+        handler: (ctx, args) =>
+          executeLoanPayInstallment({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      loanPrepayDefinition({
+        handler: (ctx, args) =>
+          executeLoanPrepay({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      receivableListDefinition({
+        handler: (ctx, args) =>
+          executeReceivableList({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      receivableGetDefinition({
+        handler: (ctx, args) =>
+          executeReceivableGet({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      receivablePaymentDefinition({
+        handler: async (ctx, args) =>
+          executeReceivablePayment({
+            facade: this.facade,
+            userId: ctx.userId,
+            timeZone: await this.userTimeZone(ctx.userId),
+            now: new Date(),
+            args,
+          }),
+      }),
+      transactionLinkDefinition({
+        handler: (ctx, args) =>
+          executeTransactionLink({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: transactionLinkUndo({ facade: this.facade }),
+        undoCheck: transactionLinkUndoCheck({ facade: this.facade }),
       }),
     ];
   }
