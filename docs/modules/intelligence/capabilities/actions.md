@@ -10,6 +10,21 @@ Toda capacidad que pueda mutar datos declara `effect: WRITE` y una política exp
 
 El registry rechaza al arrancar una definición `WRITE` sin política. En ejecución exige una fila propia `AiAction` en `RUNNING`, con la misma capacidad, decisión, versión y SHA-256 de argumentos validados. Una llamada directa al registry o un payload cambiado no llega al proveedor del dominio.
 
+## Auditoría: conversación, fechas y versión
+
+Cada fila de `ai_actions` guarda lo necesario para auditar la acción y, más adelante, deshacerla:
+
+| Campo             | Cuándo se llena                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `conversation_id` | Al crear la propuesta desde el chat; queda en nulo si viene de una sugerencia.                   |
+| `action_version`  | Al crear la propuesta, con la `version` de la capacidad.                                         |
+| `confirmed_at`    | Al reclamar la acción para ejecutarla (`PENDING → RUNNING`), que es la confirmación del usuario. |
+| `cancelled_at`    | Al reclamar la cancelación (`PENDING → CANCELLED`).                                              |
+| `undone_at`       | Al deshacerla (lo escribe el deshacer, AI-13).                                                   |
+| `undo_payload`    | Datos para deshacer, redactados; nunca secretos ni datos innecesarios.                           |
+
+Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con `conversation_id` en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. `GET /api/intelligence/actions` publica `conversationId`, `actionVersion`, `confirmedAt`, `cancelledAt` y `undoneAt`; `undo_payload` no se publica.
+
 ## Estado y concurrencia
 
 `AiActionStatus`: `PENDING`, `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`. `AiActionPolicy` y `policyVersion` preservan la decisión tomada; `argumentDigest` vincula la confirmación con el payload exacto. `result` guarda el resultado validado o un código de error tipado y sanitizado.

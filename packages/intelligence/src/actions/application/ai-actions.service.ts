@@ -21,6 +21,14 @@ import { aiActionArgumentDigest } from './ai-action-argument-digest';
 import { AiActionPolicyService } from './ai-action-policy.service';
 import { storedActionView, type StoredAiActionView } from './ai-action-view';
 
+/** Origen de una propuesta: el chat de una conversación o una sugerencia. */
+export type ProposalOrigin = {
+  type: string;
+  reference: string;
+  /** Conversación de la que sale la propuesta; falta si no viene del chat. */
+  conversationId?: string;
+};
+
 export type AiActionResult = {
   outcome:
     | 'PENDING_CONFIRMATION'
@@ -42,18 +50,18 @@ export class AiActionsService {
     private readonly capabilities: AiCapabilityRegistryPort,
   ) {}
 
-  async propose(
-    ctx: AiExecutionContext,
-    capability: AiCapabilityDescriptor,
-    rawArguments: JsonObject,
-    originReference: string,
-  ): Promise<AiActionResult> {
-    return this.createProposal({
-      ctx,
-      capability,
-      rawArguments,
-      origin: { type: 'AGENT_CONVERSATION', reference: originReference },
-    });
+  async propose({
+    ctx,
+    capability,
+    rawArguments,
+    origin,
+  }: {
+    ctx: AiExecutionContext;
+    capability: AiCapabilityDescriptor;
+    rawArguments: JsonObject;
+    origin: ProposalOrigin;
+  }): Promise<AiActionResult> {
+    return this.createProposal({ ctx, capability, rawArguments, origin });
   }
 
   /**
@@ -88,7 +96,7 @@ export class AiActionsService {
     ctx: AiExecutionContext;
     capability: AiCapabilityDescriptor;
     rawArguments: JsonObject;
-    origin: { type: string; reference: string };
+    origin: ProposalOrigin;
   }): Promise<AiActionResult> {
     const decision = this.policy.decide(capability);
     let payload: JsonObject;
@@ -98,9 +106,11 @@ export class AiActionsService {
       const action = await this.actions.create({
         originType: origin.type,
         originReference: origin.reference,
+        conversationId: origin.conversationId,
         userId: ctx.userId,
         actionType: capability.id,
         targetModule: capability.moduleSlug,
+        actionVersion: capability.version,
         payload: rawArguments,
         policy: decision,
         policyVersion: AI_ACTION_POLICY_VERSION,
@@ -116,9 +126,11 @@ export class AiActionsService {
       const action = await this.actions.create({
         originType: origin.type,
         originReference: origin.reference,
+        conversationId: origin.conversationId,
         userId: ctx.userId,
         actionType: capability.id,
         targetModule: capability.moduleSlug,
+        actionVersion: capability.version,
         payload,
         policy: decision,
         policyVersion: AI_ACTION_POLICY_VERSION,
@@ -132,9 +144,11 @@ export class AiActionsService {
     const action = await this.actions.create({
       originType: origin.type,
       originReference: origin.reference,
+      conversationId: origin.conversationId,
       userId: ctx.userId,
       actionType: capability.id,
       targetModule: capability.moduleSlug,
+      actionVersion: capability.version,
       payload,
       policy: decision,
       policyVersion: AI_ACTION_POLICY_VERSION,

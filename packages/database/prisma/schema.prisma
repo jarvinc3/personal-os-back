@@ -122,12 +122,20 @@ model AiAction {
   argumentDigest  String?        @map("argument_digest")
   status          AiActionStatus @default(PENDING)
   result          Json?
+  conversationId  String?        @map("conversation_id")
+  actionVersion   Int?           @map("action_version")
+  undoPayload     Json?          @map("undo_payload")
+  confirmedAt     DateTime?      @map("confirmed_at") @db.Timestamptz(6)
+  cancelledAt     DateTime?      @map("cancelled_at") @db.Timestamptz(6)
+  undoneAt        DateTime?      @map("undone_at") @db.Timestamptz(6)
   executedAt      DateTime?      @map("executed_at") @db.Timestamptz(6)
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   user            User           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  conversation    AiConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@index([userId], map: "ai_actions_user_id_idx")
   @@index([userId, status, createdAt], map: "ai_actions_user_status_created_idx")
+  @@index([userId, conversationId, createdAt], map: "ai_actions_user_conversation_created_idx")
   @@map("ai_actions")
 }
 
@@ -173,6 +181,7 @@ model AiConversation {
   updatedAt         DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   user              User                    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   messages          AiConversationMessage[]
+  actions           AiAction[]
 
   @@unique([id, userId], map: "ai_conversations_id_user_id_key")
   @@index([userId, updatedAt(sort: Desc), id], map: "ai_conversations_user_updated_idx")

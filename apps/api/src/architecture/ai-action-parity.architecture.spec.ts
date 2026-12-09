@@ -257,12 +257,16 @@ describe('paridad de una acción migrada entre el agente y la API', () => {
       .find((candidate) => candidate.id === ACTION_ID)!;
     const invalidArguments = validProposal({ budgetId: 'no-es-un-uuid' });
 
-    const proposal = await harness.actions.propose(
-      CONTEXT,
-      descriptor,
-      invalidArguments,
-      'conversation-1',
-    );
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability: descriptor,
+      rawArguments: invalidArguments,
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
     const pending = storePendingAction(harness, invalidArguments);
     const confirmed = await harness.actions.confirm(USER_ID, pending.id);
 

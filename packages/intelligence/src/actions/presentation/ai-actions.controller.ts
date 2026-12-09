@@ -66,6 +66,11 @@ export class AiActionsController {
     result: unknown;
     createdAt: Date;
     executedAt: Date | null;
+    conversationId: string | null;
+    actionVersion: number | null;
+    confirmedAt: Date | null;
+    cancelledAt: Date | null;
+    undoneAt: Date | null;
   }): AiActionDto {
     return {
       id: action.id,
@@ -77,6 +82,11 @@ export class AiActionsController {
       result: action.result as Record<string, unknown> | null,
       createdAt: action.createdAt,
       executedAt: action.executedAt,
+      conversationId: action.conversationId,
+      actionVersion: action.actionVersion,
+      confirmedAt: action.confirmedAt,
+      cancelledAt: action.cancelledAt,
+      undoneAt: action.undoneAt,
     };
   }
 }

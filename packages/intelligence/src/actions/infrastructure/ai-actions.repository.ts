@@ -13,9 +13,11 @@ export class AiActionsRepository {
   create(data: {
     originType?: string;
     originReference?: string;
+    conversationId?: string;
     userId: string;
     actionType: string;
     targetModule: string;
+    actionVersion?: number;
     payload: Record<string, unknown>;
     policy: AiActionPolicy;
     policyVersion: string;
@@ -27,9 +29,11 @@ export class AiActionsRepository {
       data: {
         originType: data.originType ?? 'AGENT',
         originReference: data.originReference,
+        conversationId: data.conversationId,
         userId: data.userId,
         actionType: data.actionType,
         targetModule: data.targetModule,
+        actionVersion: data.actionVersion,
         payload: data.payload as Prisma.InputJsonValue,
         policy: data.policy,
         policyVersion: data.policyVersion,
@@ -113,6 +117,7 @@ export class AiActionsRepository {
    * Returns the claimed row, or null if already claimed/cancelled/missing.
    */
   async claimForExecution(id: string, userId: string) {
+    const now = new Date();
     const result = await this.prisma.aiAction.updateMany({
       where: {
         id,
@@ -120,7 +125,7 @@ export class AiActionsRepository {
         userId,
       },
       // executedAt marks claim/start so the reaper can age RUNNING rows.
-      data: { status: 'RUNNING', executedAt: new Date() },
+      data: { status: 'RUNNING', executedAt: now, confirmedAt: now },
     });
 
     if (result.count === 0) {
@@ -134,6 +139,7 @@ export class AiActionsRepository {
    * Atomically transitions PENDING → CANCELLED for the given owner.
    */
   async claimForCancel(id: string, userId: string) {
+    const now = new Date();
     const result = await this.prisma.aiAction.updateMany({
       where: {
         id,
@@ -142,7 +148,8 @@ export class AiActionsRepository {
       },
       data: {
         status: 'CANCELLED',
-        executedAt: new Date(),
+        executedAt: now,
+        cancelledAt: now,
       },
     });
 

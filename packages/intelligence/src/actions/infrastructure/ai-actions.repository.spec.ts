@@ -16,7 +16,11 @@ describe('AiActionsRepository', () => {
     ).resolves.toEqual(claimed);
     expect(prisma.aiAction.updateMany).toHaveBeenCalledWith({
       where: { id: 'action-1', status: 'PENDING', userId: 'user-1' },
-      data: { status: 'RUNNING', executedAt: expect.any(Date) },
+      data: {
+        status: 'RUNNING',
+        executedAt: expect.any(Date),
+        confirmedAt: expect.any(Date),
+      },
     });
     expect(prisma.aiAction.findFirst).toHaveBeenCalledWith({
       where: { id: 'action-1', userId: 'user-1' },

@@ -21,6 +21,13 @@ export type StoredAiActionView = {
   payload: Record<string, unknown>;
   result: Record<string, unknown> | null;
   createdAt: Date;
+  /** Conversación de la que salió la propuesta; nula si no vino del chat. */
+  conversationId: string | null;
+  /** Versión de la capacidad con la que se ejecutó. */
+  actionVersion: number | null;
+  confirmedAt: Date | null;
+  cancelledAt: Date | null;
+  undoneAt: Date | null;
 };
 
 /**
@@ -53,6 +60,11 @@ export function storedActionView(action: StoredAiAction): StoredAiActionView {
     payload: action.payload as Record<string, unknown>,
     result: action.result as Record<string, unknown> | null,
     createdAt: action.createdAt,
+    conversationId: action.conversationId,
+    actionVersion: action.actionVersion,
+    confirmedAt: action.confirmedAt,
+    cancelledAt: action.cancelledAt,
+    undoneAt: action.undoneAt,
   };
 }
 

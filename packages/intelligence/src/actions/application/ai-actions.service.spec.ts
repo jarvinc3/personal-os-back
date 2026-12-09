@@ -20,8 +20,13 @@ type MemoryAction = {
   argumentDigest: string;
   status: 'PENDING' | 'RUNNING' | 'SUCCESS' | 'FAILED' | 'CANCELLED';
   result: Record<string, unknown> | null;
+  conversationId: string | null;
+  actionVersion: number | null;
   createdAt: Date;
   executedAt: Date | null;
+  confirmedAt: Date | null;
+  cancelledAt: Date | null;
+  undoneAt: Date | null;
 };
 
 function setup(
@@ -45,8 +50,13 @@ function setup(
         argumentDigest: input.argumentDigest as string,
         status: (input.status as MemoryAction['status']) ?? 'PENDING',
         result: (input.result as MemoryAction['result']) ?? null,
+        conversationId: (input.conversationId as string | undefined) ?? null,
+        actionVersion: (input.actionVersion as number | undefined) ?? null,
         createdAt: new Date('2026-11-02T10:00:00Z'),
         executedAt: null,
+        confirmedAt: null,
+        cancelledAt: null,
+        undoneAt: null,
       };
       rows.set(action.id, action);
       return action;
@@ -137,18 +147,24 @@ function setup(
 describe('AiActionsService', () => {
   it('deja una CONFIRM_REQUIRED pendiente sin tocar el proveedor', async () => {
     const { service, capabilities, ctx, repository, descriptor } = setup();
-    const proposal = await service.propose(
+    const proposal = await service.propose({
       ctx,
-      descriptor,
-      { budgetId: 'budget-1' },
-      'conversation-1:call-1',
-    );
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
 
     expect(proposal).toMatchObject({
       outcome: 'PENDING_CONFIRMATION',
       action: {
         policy: 'CONFIRM_REQUIRED',
         status: 'PENDING',
+        conversationId: 'conversation-1',
+        actionVersion: 1,
         argumentDigest: aiActionArgumentDigest({ budgetId: 'budget-1' }),
       },
     });
@@ -161,12 +177,16 @@ describe('AiActionsService', () => {
 
   it('ejecuta AUTO_ALLOWED pasando por un claim y registra su resultado', async () => {
     const { service, capabilities, ctx, descriptor } = setup('AUTO_ALLOWED');
-    const proposal = await service.propose(
+    const proposal = await service.propose({
       ctx,
-      descriptor,
-      { budgetId: 'budget-1' },
-      'conversation-1:call-1',
-    );
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
 
     expect(proposal).toMatchObject({
       outcome: 'EXECUTED',
@@ -191,12 +211,16 @@ describe('AiActionsService', () => {
 
   it('audita una acción FORBIDDEN y no la ejecuta', async () => {
     const { service, capabilities, ctx, descriptor } = setup('FORBIDDEN');
-    const proposal = await service.propose(
+    const proposal = await service.propose({
       ctx,
-      descriptor,
-      { budgetId: 'budget-1' },
-      'conversation-1:call-1',
-    );
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
 
     expect(proposal).toMatchObject({
       outcome: 'FORBIDDEN',
@@ -211,12 +235,16 @@ describe('AiActionsService', () => {
 
   it('dos confirmaciones concurrentes producen una sola ejecución; la repetida queda informada', async () => {
     const { service, capabilities, ctx, descriptor } = setup();
-    const pending = await service.propose(
+    const pending = await service.propose({
       ctx,
-      descriptor,
-      { budgetId: 'budget-1' },
-      'conversation-1:call-1',
-    );
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
     let resolveExecution!: (value: { budgetId: string }) => void;
     capabilities.execute.mockImplementation(
       () =>
@@ -240,12 +268,16 @@ describe('AiActionsService', () => {
 
   it('no permite confirmar una acción de otro usuario', async () => {
     const { service, ctx, descriptor } = setup();
-    const pending = await service.propose(
+    const pending = await service.propose({
       ctx,
-      descriptor,
-      { budgetId: 'budget-1' },
-      'conversation-1:call-1',
-    );
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
 
     await expect(
       service.confirm('user-2', pending.action.id),
@@ -254,12 +286,16 @@ describe('AiActionsService', () => {
 
   it('devuelve una acción propia con su estado actual', async () => {
     const { service, ctx, descriptor } = setup();
-    const pending = await service.propose(
+    const pending = await service.propose({
       ctx,
-      descriptor,
-      { budgetId: 'budget-1' },
-      'conversation-1:call-1',
-    );
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
     await service.cancel('user-1', pending.action.id);
 
     const found = await service.find('user-1', pending.action.id);
@@ -269,12 +305,16 @@ describe('AiActionsService', () => {
 
   it('no devuelve la acción de otro usuario ni una que no existe', async () => {
     const { service, ctx, descriptor } = setup();
-    const pending = await service.propose(
+    const pending = await service.propose({
       ctx,
-      descriptor,
-      { budgetId: 'budget-1' },
-      'conversation-1:call-1',
-    );
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
 
     await expect(
       service.find('user-2', pending.action.id),
@@ -286,12 +326,16 @@ describe('AiActionsService', () => {
 
   it('falla cerrado si el payload guardado ya no coincide con su digest', async () => {
     const { service, capabilities, ctx, descriptor, rows } = setup();
-    const pending = await service.propose(
+    const pending = await service.propose({
       ctx,
-      descriptor,
-      { budgetId: 'budget-1' },
-      'conversation-1:call-1',
-    );
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
     const stored = rows.get(pending.action.id);
     if (!stored) {
       throw new Error('La propuesta no quedó guardada');
@@ -312,12 +356,16 @@ describe('AiActionsService', () => {
 
   it('falla cerrado si la política de la capacidad cambió desde la propuesta', async () => {
     const { service, capabilities, ctx, descriptor, repository } = setup();
-    const pending = await service.propose(
+    const pending = await service.propose({
       ctx,
-      descriptor,
-      { budgetId: 'budget-1' },
-      'conversation-1:call-1',
-    );
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
     capabilities.discover.mockReturnValue([
       { ...descriptor, actionPolicy: 'AUTO_ALLOWED' },
     ]);

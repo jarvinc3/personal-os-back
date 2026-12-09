@@ -30,6 +30,21 @@ export class AiActionDto {
 
   @ApiProperty({ nullable: true })
   executedAt!: Date | null;
+
+  @ApiProperty({ nullable: true })
+  conversationId!: string | null;
+
+  @ApiProperty({ nullable: true })
+  actionVersion!: number | null;
+
+  @ApiProperty({ nullable: true })
+  confirmedAt!: Date | null;
+
+  @ApiProperty({ nullable: true })
+  cancelledAt!: Date | null;
+
+  @ApiProperty({ nullable: true })
+  undoneAt!: Date | null;
 }
 
 export class AiActionResultDto {
