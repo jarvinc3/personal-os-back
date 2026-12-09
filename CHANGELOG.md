@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.113.0] - 2026-12-09
+
+### Agregado
+
+- Presupuesto diario de IA por usuario, en su zona horaria, calculado sobre el costo medido de todas las tareas en `ai_inferences`. `AiBudgetService.resolveAiBudget` es el único punto que resuelve el monto y el día; hoy lee `AI_DAILY_COST_BUDGET_USD` (default provisional de 1 USD, a fijar tras la medición de #621) y un plan futuro lo reemplaza sin tocar al freno, al endpoint ni al orquestador.
+- `GET /api/intelligence/conversations/usage` devuelve `usedPercent`, `remainingPercent`, `state` (`normal`, `warning` o `exhausted`) y `resetAt` en ISO. El `done` del stream y la respuesta del turno incluyen el mismo `usage` actualizado. No expone importes en dinero ni cantidad de mensajes.
+- Al 100 % el chat sigue respondiendo consultas con herramientas de lectura; las escrituras no se ofrecen, no se proponen ni se ejecutan, y el agente lo explica en español. El aviso empieza al 80 %. No hay 429 por este presupuesto.
+
+### Cambiado
+
+- El tope de 50 mensajes por día (`AI_CHAT_DAILY_MESSAGE_LIMIT`) se reemplazó por el presupuesto diario por costo. Se retiró `AI_CHAT_DAILY_LIMIT_REACHED`. El freno global de 5 USD del correo y las sugerencias sigue igual, con su propio `429` (`AI_DAILY_COST_LIMIT_REACHED`).
+- `swagger-spec.json` y la documentación de Intelligence publican el endpoint de uso, el campo `usage` del turno y el freno de escrituras.
+
 ## [0.112.0] - 2026-12-09
 
 ### Agregado
