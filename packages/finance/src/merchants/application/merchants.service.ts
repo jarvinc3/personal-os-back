@@ -102,6 +102,11 @@ export class MerchantsService {
     return this.duplicateFinder.undoDismiss(userId, id, otherId);
   }
 
+  /** Los pares «no es duplicado» por comercio, para comprobar un deshacer. */
+  dismissedPairsByMerchant(userId: string): Promise<Map<string, Set<string>>> {
+    return this.duplicateFinder.dismissedByMerchant(userId);
+  }
+
   create(
     userId: string,
     dto: CreateMerchantDto,

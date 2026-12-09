@@ -405,6 +405,72 @@ describe('acciones declaradas una sola vez', () => {
     ).toThrow(/Invalid capability definition from finance/);
   });
 
+  it('acepta una acción reversible sin deshacer cuando lo declara', () => {
+    const { registry } = createRegistry();
+
+    expect(() =>
+      registry.register(
+        provider('finance', {
+          definitions: [
+            declaredWrite({
+              title: 'Descartar las alertas',
+              reversibility: 'REVERSIBLE',
+              confirmation: 'USER_PREFERENCE',
+              undoOffered: false,
+            }),
+          ],
+        }).instance,
+      ),
+    ).not.toThrow();
+    expect(
+      registry.discover('finance').map((descriptor) => ({
+        id: descriptor.id,
+        undoable: descriptor.undoable,
+        undoOffered: descriptor.undoOffered,
+      })),
+    ).toEqual([{ id: 'finance.change', undoable: false, undoOffered: false }]);
+  });
+
+  it('rechaza declarar sin deshacer y con inversa a la vez', () => {
+    const { registry } = createRegistry();
+
+    expect(() =>
+      registry.register(
+        provider('finance', {
+          definitions: [
+            declaredWrite({
+              title: 'Descartar las alertas',
+              reversibility: 'REVERSIBLE',
+              confirmation: 'USER_PREFERENCE',
+              undoOffered: false,
+              undo: jest.fn().mockResolvedValue({ result: 'restored' }),
+              undoCheck: jest.fn().mockResolvedValue(null),
+            }),
+          ],
+        }).instance,
+      ),
+    ).toThrow(/Invalid capability definition from finance/);
+  });
+
+  it('rechaza una acción irreversible que dice no ofrecer deshacer', () => {
+    const { registry } = createRegistry();
+
+    expect(() =>
+      registry.register(
+        provider('finance', {
+          definitions: [
+            declaredWrite({
+              title: 'Pagar una cuota',
+              reversibility: 'IRREVERSIBLE',
+              confirmation: 'ALWAYS',
+              undoOffered: false,
+            }),
+          ],
+        }).instance,
+      ),
+    ).toThrow(/Invalid capability definition from finance/);
+  });
+
   it('deshace con la inversa declarada y responde lo que quedó', async () => {
     const { registry } = createRegistry();
     const undo = jest.fn().mockResolvedValue({ result: 'restored' });

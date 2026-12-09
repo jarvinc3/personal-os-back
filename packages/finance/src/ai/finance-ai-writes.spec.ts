@@ -85,6 +85,13 @@ describe('escrituras de Finanzas para el agente', () => {
     )) {
       expect(definition.title).toBeTruthy();
       expect(definition.reversibility).toBe('REVERSIBLE');
+      // Una acción reversible deshace el cambio o declara por qué el historial
+      // no ofrece el botón; nunca queda en el medio.
+      if (definition.undoOffered === false) {
+        expect(definition.undo).toBeUndefined();
+        expect(definition.undoCheck).toBeUndefined();
+        continue;
+      }
       expect(typeof definition.undo).toBe('function');
       expect(typeof definition.undoCheck).toBe('function');
     }

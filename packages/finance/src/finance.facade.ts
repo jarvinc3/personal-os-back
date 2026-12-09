@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { CursorQueryDto } from '@personal-os/core';
 import { AnalyticsService } from './analytics/application/analytics.service';
+import { WeeklySummaryService } from './analytics/application/weekly-summary.service';
+import { BalanceSheetService } from './balance-sheet/application/balance-sheet.service';
 import { CatalogService } from './catalog/application/catalog.service';
 import type { CreateCategoryDto } from './catalog/presentation/dto/create-category.dto';
+import type { CreateMerchantDto } from './merchants/presentation/dto/create-merchant.dto';
+import type { ListMerchantsQueryDto } from './merchants/presentation/dto/list-merchants-query.dto';
 import { ResolveUserBaseCurrencyUseCase } from './fx/application/resolve-user-base-currency';
 import type { AdjustBalanceCommand } from './ledger/application/adjust-balance.use-case';
 import { AdjustBalanceUseCase } from './ledger/application/adjust-balance.use-case';
@@ -49,9 +53,15 @@ import type { CreateReconciliationDto } from './reconciliation/presentation/dto/
 import type { ListReconciliationsQueryDto } from './reconciliation/presentation/dto/list-reconciliations-query.dto';
 import type { PreviewReconciliationDto } from './reconciliation/presentation/dto/preview-reconciliation.dto';
 import { RecurringService } from './recurring/application/recurring.service';
+import type {
+  ListRecurringQueryDto,
+  UpcomingRecurringQueryDto,
+} from './recurring/presentation/dto/list-recurring-query.dto';
 import { WipeFinanceUserDataUseCase } from './shared/application/wipe-finance-user-data.use-case';
 import { CardStatementsService } from './statements/application/card-statements.service';
 import { SubscriptionsService } from './subscriptions/application/subscriptions.service';
+import type { SubscriptionBreakdown } from './subscriptions/presentation/dto/subscription-breakdown-query.dto';
+import type { UpcomingSubscriptionsQueryDto } from './subscriptions/presentation/dto/upcoming-subscriptions-query.dto';
 /**
  * Stable public API for AI tools and external modules.
  * Root composition only — no god service underneath.
@@ -77,6 +87,8 @@ export class FinanceFacade {
     private readonly removeGoalContribution: RemoveSavingsGoalContributionUseCase,
     private readonly recordReceivable: RecordReceivablePaymentUseCase,
     private readonly analytics: AnalyticsService,
+    private readonly weeklySummaryReport: WeeklySummaryService,
+    private readonly balanceSheetReport: BalanceSheetService,
     private readonly statements: CardStatementsService,
     private readonly linkTx: LinkTransactionUseCase,
     private readonly unlinkTx: UnlinkTransactionUseCase,
@@ -114,6 +126,12 @@ export class FinanceFacade {
       dateTo,
       granularity: groupBy,
     });
+  }
+  getWeeklySummary(userId: string, weekStart?: string) {
+    return this.weeklySummaryReport.build(userId, weekStart);
+  }
+  getBalanceSheet(userId: string) {
+    return this.balanceSheetReport.getBalanceSheet(userId);
   }
   listTransactions(userId: string, query: ListTransactionsQuery) {
     return this.ledgerQueries.listTransactions(userId, query);
@@ -186,6 +204,14 @@ export class FinanceFacade {
       now: new Date(),
     });
     return page.items;
+  }
+  listCardStatementPage(userId: string, cardId: string, limit: number) {
+    return this.statements.listCardStatements({
+      userId,
+      cardId,
+      query: { limit },
+      now: new Date(),
+    });
   }
   getCardStatement(userId: string, cardId: string, statementId: string) {
     return this.statements.getStatementDetail({
@@ -340,6 +366,25 @@ export class FinanceFacade {
     const page = await this.merchants.list(userId, { limit: 50 });
     return page.items;
   }
+  listMerchantPage(userId: string, query: ListMerchantsQueryDto) {
+    return this.merchants.list(userId, query);
+  }
+  getMerchant(userId: string, id: string) {
+    return this.merchants.get(userId, id);
+  }
+  createMerchant(userId: string, dto: CreateMerchantDto) {
+    return this.merchants.create(userId, dto);
+  }
+  dismissMerchantDuplicate(userId: string, id: string, otherId: string) {
+    return this.merchants.dismissDuplicate(userId, id, otherId);
+  }
+  undoDismissMerchantDuplicate(userId: string, id: string, otherId: string) {
+    return this.merchants.undoDismissDuplicate(userId, id, otherId);
+  }
+  /** Los pares que el usuario marcó como «no es duplicado», por comercio. */
+  dismissedMerchantPairs(userId: string) {
+    return this.merchants.dismissedPairsByMerchant(userId);
+  }
   async listSubscriptions(userId: string) {
     const [recurringPage, subscriptionPage] = await Promise.all([
       this.recurring.list(userId, { limit: 50 }),
@@ -349,6 +394,39 @@ export class FinanceFacade {
       subscriptions: subscriptionPage.items,
       recurring: recurringPage.items,
     };
+  }
+  listSubscriptionPage(
+    userId: string,
+    query: Parameters<SubscriptionsService['list']>[1],
+  ) {
+    return this.subscriptions.list(userId, query);
+  }
+  getSubscription(userId: string, id: string) {
+    return this.subscriptions.get(userId, id);
+  }
+  getSubscriptionsBreakdown(userId: string, by: SubscriptionBreakdown) {
+    return this.subscriptions.breakdown(userId, by);
+  }
+  getUpcomingSubscriptions(
+    userId: string,
+    query: UpcomingSubscriptionsQueryDto,
+  ) {
+    return this.subscriptions.upcoming(userId, query);
+  }
+  dismissAllSubscriptionAlerts(userId: string) {
+    return this.subscriptions.dismissAllAlerts(userId);
+  }
+  pauseSubscription(userId: string, id: string) {
+    return this.subscriptions.pause(userId, id);
+  }
+  resumeSubscription(userId: string, id: string) {
+    return this.subscriptions.resume(userId, id);
+  }
+  listRecurringPatterns(userId: string, query: ListRecurringQueryDto) {
+    return this.recurring.list(userId, query);
+  }
+  getUpcomingRecurring(userId: string, query: UpcomingRecurringQueryDto) {
+    return this.recurring.upcoming(userId, query);
   }
   getSubscriptionsSummary(userId: string) {
     return this.subscriptions.summary(userId);

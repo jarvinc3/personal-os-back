@@ -150,6 +150,56 @@ export async function requireOwnedReceivable({
   });
 }
 
+export async function requireOwnedSubscription({
+  facade,
+  userId,
+  subscriptionId,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  subscriptionId: string;
+}): Promise<Awaited<ReturnType<FinanceFacade['getSubscription']>>> {
+  return withDomainNotFound({
+    code: 'SUBSCRIPTION_NOT_FOUND',
+    run: () => facade.getSubscription(userId, subscriptionId),
+  });
+}
+
+/** La misma lectura, sin lanzar: `null` cuando la suscripción no existe. */
+export async function findSubscription({
+  facade,
+  userId,
+  subscriptionId,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  subscriptionId: string;
+}): Promise<Awaited<ReturnType<FinanceFacade['getSubscription']>> | null> {
+  return facade
+    .getSubscription(userId, subscriptionId)
+    .catch((error: unknown) => {
+      if (error instanceof NotFoundException) {
+        return null;
+      }
+      throw error;
+    });
+}
+
+export async function requireOwnedMerchant({
+  facade,
+  userId,
+  merchantId,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  merchantId: string;
+}): Promise<Awaited<ReturnType<FinanceFacade['getMerchant']>>> {
+  return withDomainNotFound({
+    code: 'MERCHANT_NOT_FOUND',
+    run: () => facade.getMerchant(userId, merchantId),
+  });
+}
+
 /** La misma lectura, sin lanzar: `null` cuando el movimiento no es del usuario. */
 export async function findTransaction({
   facade,

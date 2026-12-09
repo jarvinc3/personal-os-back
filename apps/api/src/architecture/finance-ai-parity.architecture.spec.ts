@@ -34,6 +34,10 @@ const SAVINGS_GOAL_ID = '66666666-6666-4666-8666-666666666666';
 const LOAN_ID = '77777777-7777-4777-8777-777777777777';
 const INSTALLMENT_ID = '88888888-8888-4888-8888-888888888888';
 const RECEIVABLE_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const SUBSCRIPTION_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const MERCHANT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const OTHER_MERCHANT_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const STATEMENT_ID = 'statement-1';
 
 type ParityCase = {
   capabilityId: string;
@@ -290,6 +294,139 @@ const PARITY: readonly ParityCase[] = [
       loanId: LOAN_ID,
     },
   },
+  {
+    capabilityId: 'finance_subscription_list',
+    method: 'get',
+    path: '/api/finance/subscriptions',
+    valid: { status: 'ACTIVE' },
+    invalid: { status: 'PAUSADA' },
+  },
+  {
+    capabilityId: 'finance_subscription_summary',
+    method: 'get',
+    path: '/api/finance/subscriptions/breakdown',
+    valid: { by: 'category' },
+    invalid: { by: 'semana' },
+  },
+  {
+    capabilityId: 'finance_subscription_upcoming',
+    method: 'get',
+    path: '/api/finance/subscriptions/upcoming',
+    valid: { days: 30 },
+    invalid: { days: 0 },
+  },
+  {
+    capabilityId: 'finance_subscription_alert_list',
+    method: 'get',
+    path: '/api/finance/subscriptions/alerts',
+    valid: {},
+    invalid: { soloActivas: true },
+  },
+  {
+    capabilityId: 'finance_subscription_alert_dismiss',
+    method: 'post',
+    path: '/api/finance/subscriptions/alerts/dismiss-all',
+    valid: {},
+    invalid: { subscriptionId: SUBSCRIPTION_ID },
+  },
+  {
+    capabilityId: 'finance_subscription_pause',
+    method: 'post',
+    path: '/api/finance/subscriptions/{id}/pause',
+    valid: { subscriptionId: SUBSCRIPTION_ID },
+    invalid: { subscriptionId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_subscription_resume',
+    method: 'post',
+    path: '/api/finance/subscriptions/{id}/resume',
+    valid: { subscriptionId: SUBSCRIPTION_ID },
+    invalid: { subscriptionId: 42 },
+  },
+  {
+    capabilityId: 'finance_subscription_payment_record',
+    method: 'post',
+    path: '/api/finance/subscriptions/{id}/payments',
+    valid: { subscriptionId: SUBSCRIPTION_ID, amount: '900.00' },
+    invalid: { subscriptionId: SUBSCRIPTION_ID, amount: '0' },
+  },
+  {
+    capabilityId: 'finance_recurring_list',
+    method: 'get',
+    path: '/api/finance/recurring',
+    valid: { status: 'CONFIRMED' },
+    invalid: { status: 'ACTIVO' },
+  },
+  {
+    capabilityId: 'finance_merchant_list',
+    method: 'get',
+    path: '/api/finance/merchants',
+    valid: { limit: 10 },
+    invalid: { limit: 0 },
+  },
+  {
+    capabilityId: 'finance_merchant_create',
+    method: 'post',
+    path: '/api/finance/merchants',
+    valid: { name: 'Uber' },
+    invalid: { name: '' },
+  },
+  {
+    capabilityId: 'finance_merchant_duplicate_dismiss',
+    method: 'post',
+    path: '/api/finance/merchants/{id}/duplicates/{otherId}/dismiss',
+    valid: { merchantId: MERCHANT_ID, otherMerchantId: OTHER_MERCHANT_ID },
+    invalid: { merchantId: MERCHANT_ID, otherMerchantId: 'otro' },
+  },
+  {
+    capabilityId: 'finance_spending_over_time',
+    method: 'get',
+    path: '/api/finance/analytics/spending-over-time',
+    valid: { groupBy: 'month' },
+    invalid: { groupBy: 'trimestre' },
+  },
+  {
+    capabilityId: 'finance_weekly_summary',
+    method: 'get',
+    path: '/api/finance/analytics/weekly-summary',
+    valid: {},
+    invalid: { weekStart: '2026-13-01' },
+  },
+  {
+    capabilityId: 'finance_balance_sheet',
+    method: 'get',
+    path: '/api/finance/balance-sheet',
+    valid: {},
+    invalid: { asOf: 'ayer' },
+  },
+  {
+    capabilityId: 'finance_bank_charge_list',
+    method: 'get',
+    path: '/api/finance/bank-charges',
+    valid: { groupBy: 'institution' },
+    invalid: { groupBy: 'tarjeta' },
+  },
+  {
+    capabilityId: 'finance_card_statement_list',
+    method: 'get',
+    path: '/api/finance/cards/{id}/statements',
+    valid: { cardId: CARD_ID },
+    invalid: { cardId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_card_statement_get',
+    method: 'get',
+    path: '/api/finance/cards/{id}/statements/{statementId}',
+    valid: { cardId: CARD_ID, statementId: STATEMENT_ID },
+    invalid: { cardId: CARD_ID },
+  },
+  {
+    capabilityId: 'finance_institution_list',
+    method: 'get',
+    path: '/api/finance/institutions',
+    valid: { limit: 20 },
+    invalid: { limit: 500 },
+  },
 ];
 
 const REVERSIBLE_CONFIRMATIONS = [
@@ -304,12 +441,27 @@ const REVERSIBLE_CONFIRMATIONS = [
   'finance_savings_goal_update',
   'finance_savings_goal_allocate',
   'finance_transaction_link',
+  'finance_subscription_pause',
+  'finance_subscription_resume',
+  'finance_subscription_alert_dismiss',
+  'finance_merchant_create',
+  'finance_merchant_duplicate_dismiss',
+];
+
+/**
+ * Acciones reversibles cuyo deshacer no devuelve el estado anterior: el
+ * historial las publica sin botón y no declaran inversa (#639).
+ */
+const REVERSIBLE_WITHOUT_UNDO = [
+  'finance_subscription_alert_dismiss',
+  'finance_merchant_create',
 ];
 
 const IRREVERSIBLE_CAPABILITIES = [
   'finance_loan_pay_installment',
   'finance_loan_prepay',
   'finance_receivable_payment_record',
+  'finance_subscription_payment_record',
 ];
 
 function createFakeFacade() {
@@ -526,6 +678,167 @@ function createFakeFacade() {
       label: 'Cuota 6: Banco Uno',
     }),
     unlinkTransaction: jest.fn().mockResolvedValue({ success: true }),
+    listSubscriptionPage: jest.fn().mockResolvedValue({
+      items: [
+        {
+          id: SUBSCRIPTION_ID,
+          name: 'Netflix',
+          amount: '900.00',
+          currency: 'DOP',
+          billingCycle: 'MONTHLY',
+          billingInterval: 1,
+          nextBillingDate: '2026-12-15',
+          status: 'ACTIVE',
+          trialEndsAt: null,
+          category: { name: 'Streaming' },
+          paymentMethod: { name: 'Visa Oro' },
+          monthlyEquivalent: '900.00',
+          annualEquivalent: '10800.00',
+          daysUntil: 5,
+          lastChargeMismatch: false,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    getSubscription: jest.fn().mockResolvedValue({
+      id: SUBSCRIPTION_ID,
+      name: 'Netflix',
+      amount: '900.00',
+      currency: 'DOP',
+      nextBillingDate: '2026-12-15',
+      status: 'ACTIVE',
+    }),
+    pauseSubscription: jest.fn().mockResolvedValue({
+      id: SUBSCRIPTION_ID,
+      name: 'Netflix',
+      amount: '900.00',
+      currency: 'DOP',
+      nextBillingDate: '2026-12-15',
+      status: 'PAUSED',
+    }),
+    resumeSubscription: jest.fn().mockResolvedValue({
+      id: SUBSCRIPTION_ID,
+      name: 'Netflix',
+      amount: '900.00',
+      currency: 'DOP',
+      nextBillingDate: '2026-12-15',
+      status: 'ACTIVE',
+    }),
+    dismissAllSubscriptionAlerts: jest.fn().mockResolvedValue({ dismissed: 2 }),
+    confirmSubscriptionPayment: jest.fn().mockResolvedValue({
+      id: 'payment-1',
+      amount: '900.00',
+      currency: 'DOP',
+      paidAt: '2026-12-10T00:00:00.000Z',
+    }),
+    getSubscriptionsSummary: jest.fn().mockResolvedValue({
+      baseCurrency: 'DOP',
+      activeCount: 1,
+      monthlyCost: '900.00',
+      annualCost: '10800.00',
+      previousMonthlyCost: '900.00',
+      realSpendThisMonth: '900.00',
+      realSpendPreviousMonth: '900.00',
+      trend: null,
+      cancelledAnnualSavings: '0.00',
+      pendingDetectedCount: 0,
+      byCurrency: [],
+    }),
+    getSubscriptionsBreakdown: jest
+      .fn()
+      .mockResolvedValue({ baseCurrency: 'DOP', by: 'category', items: [] }),
+    getUpcomingSubscriptions: jest.fn().mockResolvedValue({
+      from: '2026-12-10',
+      to: '2027-01-09',
+      items: [],
+    }),
+    getUpcomingRecurring: jest.fn().mockResolvedValue([]),
+    getSubscriptionAlerts: jest.fn().mockResolvedValue([]),
+    listRecurringPatterns: jest
+      .fn()
+      .mockResolvedValue({ items: [], nextCursor: null, hasMore: false }),
+    listMerchantPage: jest.fn().mockResolvedValue({
+      items: [
+        {
+          id: MERCHANT_ID,
+          name: 'Súper Nacional',
+          categoryId: CATEGORY_ID,
+          aliases: [],
+          monthSpend: '4500.00',
+          monthMovements: 12,
+          possibleDuplicates: 1,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    getMerchant: jest.fn().mockResolvedValue({
+      id: MERCHANT_ID,
+      name: 'Súper Nacional',
+    }),
+    createMerchant: jest.fn().mockResolvedValue({
+      id: MERCHANT_ID,
+      name: 'Uber',
+      categoryId: null,
+      aliases: [],
+    }),
+    dismissMerchantDuplicate: jest.fn().mockResolvedValue({ dismissed: true }),
+    undoDismissMerchantDuplicate: jest
+      .fn()
+      .mockResolvedValue({ dismissed: false }),
+    dismissedMerchantPairs: jest.fn().mockResolvedValue(new Map()),
+    getSpendingOverTime: jest.fn().mockResolvedValue({ points: [] }),
+    getWeeklySummary: jest.fn().mockResolvedValue({
+      weekStart: '2026-12-07',
+      weekEnd: '2026-12-13',
+      currency: 'DOP',
+      expenses: '0.00',
+      averageExpenses: '0.00',
+      topCategories: [],
+      budgetsAtRisk: [],
+      upcomingInstallments: [],
+      cardDueDates: [],
+      pendingEmails: 0,
+    }),
+    getBalanceSheet: jest.fn().mockResolvedValue({
+      asOf: '2026-12-10',
+      rateDate: '2026-12-10',
+      baseCurrency: 'DOP',
+      global: {
+        status: 'COMPLETE',
+        assets: { accounts: '0.00', cash: '0.00', receivables: '0.00' },
+        liabilities: { creditCards: '0.00', loans: '0.00' },
+        totalAssets: '0.00',
+        totalLiabilities: '0.00',
+        netWorth: '0.00',
+        byCurrency: [],
+        issues: [],
+      },
+      institutions: [],
+      cash: {},
+      breakdown: { byCurrency: [], totals: {} },
+    }),
+    getBankCharges: jest.fn().mockResolvedValue({
+      from: '2026-12-01',
+      to: '2026-12-31',
+      total: '0.00',
+      count: 0,
+      byMonth: [],
+      byInstitution: [],
+      byKind: [],
+    }),
+    listCardStatementPage: jest
+      .fn()
+      .mockResolvedValue({ items: [], nextCursor: null, hasMore: false }),
+    getCardStatement: jest.fn().mockResolvedValue({
+      statement: { id: STATEMENT_ID },
+      movements: [],
+      payments: [],
+    }),
+    listInstitutions: jest
+      .fn()
+      .mockResolvedValue({ items: [], nextCursor: null, hasMore: false }),
   };
 }
 
@@ -763,7 +1076,7 @@ function storePendingAction(
   return action;
 }
 
-describe('paridad del lote 1 de Finanzas entre el agente y la API', () => {
+describe('paridad de las capacidades de Finanzas entre el agente y la API', () => {
   it('publica cada capacidad nueva con la ruta REST que ya existe', () => {
     const spec = JSON.parse(
       readFileSync(join(process.cwd(), 'swagger-spec.json'), 'utf8'),
@@ -803,7 +1116,7 @@ describe('paridad del lote 1 de Finanzas entre el agente y la API', () => {
         confirmation: REVERSIBLE_CONFIRMATIONS.includes(parity.capabilityId)
           ? 'USER_PREFERENCE'
           : 'ALWAYS',
-        undoable: true,
+        undoable: !REVERSIBLE_WITHOUT_UNDO.includes(parity.capabilityId),
       });
     }
   });
@@ -1095,5 +1408,138 @@ describe('paridad del lote 1 de Finanzas entre el agente y la API', () => {
       USER_ID,
       TRANSACTION_ID,
     );
+  });
+
+  it('pausa una suscripción y la reanuda al deshacer', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    const capability = harness.descriptor('finance_subscription_pause');
+
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability,
+      rawArguments: { subscriptionId: SUBSCRIPTION_ID },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    expect(proposal.outcome).toBe('EXECUTED');
+    expect(harness.facade.pauseSubscription).toHaveBeenCalledWith(
+      USER_ID,
+      SUBSCRIPTION_ID,
+    );
+
+    harness.facade.getSubscription.mockResolvedValue({
+      id: SUBSCRIPTION_ID,
+      status: 'PAUSED',
+    });
+    const undone = await harness.actions.undo(USER_ID, proposal.action.id);
+    expect(undone.outcome).toBe('UNDONE');
+    expect(harness.facade.resumeSubscription).toHaveBeenCalledWith(
+      USER_ID,
+      SUBSCRIPTION_ID,
+    );
+  });
+
+  it('descarta un duplicado de comercio y lo revierte con el DELETE de la ruta', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    const capability = harness.descriptor('finance_merchant_duplicate_dismiss');
+
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability,
+      rawArguments: {
+        merchantId: MERCHANT_ID,
+        otherMerchantId: OTHER_MERCHANT_ID,
+      },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    expect(proposal.outcome).toBe('EXECUTED');
+    expect(harness.facade.dismissMerchantDuplicate).toHaveBeenCalledWith(
+      USER_ID,
+      MERCHANT_ID,
+      OTHER_MERCHANT_ID,
+    );
+
+    harness.facade.dismissedMerchantPairs.mockResolvedValue(
+      new Map([[MERCHANT_ID, new Set([OTHER_MERCHANT_ID])]]),
+    );
+    const undone = await harness.actions.undo(USER_ID, proposal.action.id);
+    expect(undone.outcome).toBe('UNDONE');
+    expect(harness.facade.undoDismissMerchantDuplicate).toHaveBeenCalledWith(
+      USER_ID,
+      MERCHANT_ID,
+      OTHER_MERCHANT_ID,
+    );
+  });
+
+  it('registra el pago de una suscripción solo con confirmación y sin deshacer', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    const capability = harness.descriptor(
+      'finance_subscription_payment_record',
+    );
+
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability,
+      rawArguments: { subscriptionId: SUBSCRIPTION_ID },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(harness.facade.confirmSubscriptionPayment).not.toHaveBeenCalled();
+
+    const confirmed = await harness.actions.confirm(
+      USER_ID,
+      proposal.action.id,
+    );
+    expect(confirmed.outcome).toBe('EXECUTED');
+    expect(harness.facade.confirmSubscriptionPayment).toHaveBeenCalledWith(
+      USER_ID,
+      SUBSCRIPTION_ID,
+      {},
+    );
+
+    const undoError: unknown = await harness.actions
+      .undo(USER_ID, proposal.action.id)
+      .catch((error: unknown) => error);
+    expect(
+      (undoError as { getResponse(): unknown }).getResponse(),
+    ).toMatchObject({ reason: 'UNDO_IRREVERSIBLE' });
+  });
+
+  it('descartar alertas no deja botón de deshacer en el historial', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    const capability = harness.descriptor('finance_subscription_alert_dismiss');
+
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability,
+      rawArguments: {},
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    expect(proposal.outcome).toBe('EXECUTED');
+    expect(harness.facade.dismissAllSubscriptionAlerts).toHaveBeenCalledWith(
+      USER_ID,
+    );
+    expect(
+      harness.descriptor('finance_subscription_alert_dismiss'),
+    ).toMatchObject({
+      reversibility: 'REVERSIBLE',
+      undoable: false,
+      confirmation: 'USER_PREFERENCE',
+    });
   });
 });

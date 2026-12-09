@@ -150,10 +150,23 @@ function hasValidActionMetadata(
 /**
  * Una escritura reversible declara su inversa y su comprobación; una
  * irreversible no declara ninguna. Sin esto, una acción podría decirse
- * reversible y no haber forma de deshacerla.
+ * reversible y no haber forma de deshacerla. La excepción es la acción
+ * reversible cuyo deshacer no devuelve el estado anterior (`undoOffered`
+ * en `false`): no declara inversa y el historial la publica sin botón.
  */
 function hasValidUndo(candidate: Partial<AiCapabilityDefinition>): boolean {
   if (candidate.reversibility === 'IRREVERSIBLE') {
+    return (
+      candidate.undoOffered === undefined &&
+      candidate.undo === undefined &&
+      candidate.undoCheck === undefined &&
+      candidate.undoCheckBatch === undefined
+    );
+  }
+  if (
+    candidate.reversibility === 'REVERSIBLE' &&
+    candidate.undoOffered === false
+  ) {
     return (
       candidate.undo === undefined &&
       candidate.undoCheck === undefined &&
@@ -193,6 +206,7 @@ export function toCapabilityDescriptor(
     ...(definition.confirmation
       ? { confirmation: definition.confirmation }
       : {}),
+    ...(definition.undoOffered === false ? { undoOffered: false } : {}),
     undoable: typeof definition.undo === 'function',
   };
 }
