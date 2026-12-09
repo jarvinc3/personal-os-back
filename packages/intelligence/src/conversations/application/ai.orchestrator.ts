@@ -30,6 +30,11 @@ import {
   AiActionsService,
   type AiActionResult,
 } from '../../actions/application/ai-actions.service';
+import {
+  toolCallLabel,
+  toolStartLabel,
+  toolSummary,
+} from '../../capabilities/ai-tool-labels';
 import { AiDailyMessageLimit } from './ai-daily-message-limit.service';
 
 const MAX_TOOL_ROUNDS = 4;
@@ -64,6 +69,23 @@ export type AiConversationAnswer = {
 export type AiConversationStreamEvent =
   | { type: 'start'; conversationId: string }
   | { type: 'status'; message: string }
+  | {
+      type: 'tool_start';
+      callId: string;
+      capabilityId: string;
+      moduleSlug?: string;
+      effect?: AiCapabilityDescriptor['effect'];
+      label: string;
+    }
+  | {
+      type: 'tool_end';
+      callId: string;
+      capabilityId: string;
+      ok: boolean;
+      label: string;
+      summary: string;
+      actionId?: string;
+    }
   | { type: 'chunk'; content: string }
   | { type: 'reset' }
   | ({ type: 'done' } & AiConversationAnswer)
@@ -354,6 +376,7 @@ export class AiOrchestrator {
           descriptors,
           proposedActions,
           call,
+          onEvent,
         });
         messages.push(toolMessage);
         pendingMessages.push(toolMessage);
@@ -407,67 +430,128 @@ export class AiOrchestrator {
     descriptors,
     proposedActions,
     call,
+    onEvent,
   }: {
     ctx: AiExecutionContext;
     descriptors: readonly AiCapabilityDescriptor[];
     proposedActions: AiActionResult[];
     call: AiToolCall;
+    onEvent?: (event: AiConversationStreamEvent) => void;
   }): Promise<AiConversationMessage> {
     const descriptor = descriptors.find((item) => item.id === call.name);
-    let toolContent: string;
+    onEvent?.({
+      type: 'tool_start',
+      callId: call.id,
+      capabilityId: call.name,
+      ...(descriptor
+        ? { moduleSlug: descriptor.moduleSlug, effect: descriptor.effect }
+        : {}),
+      label: toolStartLabel({
+        capabilityId: call.name,
+        arguments: call.arguments,
+      }),
+    });
+    const outcome = await this.executeToolCall({
+      ctx,
+      descriptor,
+      proposedActions,
+      call,
+    });
+    onEvent?.({
+      type: 'tool_end',
+      callId: call.id,
+      capabilityId: call.name,
+      ok: outcome.ok,
+      label: toolCallLabel({
+        capabilityId: call.name,
+        arguments: call.arguments,
+        ok: outcome.ok,
+      }),
+      summary: toolSummary({
+        capabilityId: call.name,
+        arguments: call.arguments,
+      }),
+      ...(outcome.actionId ? { actionId: outcome.actionId } : {}),
+    });
+    return {
+      role: 'tool',
+      toolCallId: call.id,
+      name: call.name,
+      content: outcome.content,
+    };
+  }
+
+  /** Ejecuta una llamada y devuelve lo que ve el modelo, sin publicar eventos. */
+  private async executeToolCall({
+    ctx,
+    descriptor,
+    proposedActions,
+    call,
+  }: {
+    ctx: AiExecutionContext;
+    descriptor: AiCapabilityDescriptor | undefined;
+    proposedActions: AiActionResult[];
+    call: AiToolCall;
+  }): Promise<{ content: string; ok: boolean; actionId?: string }> {
     if (!descriptor) {
-      toolContent = JSON.stringify({
+      return {
+        content: JSON.stringify({ ok: false, error: 'CAPABILITY_NOT_FOUND' }),
         ok: false,
-        error: 'CAPABILITY_NOT_FOUND',
-      });
-    } else if (descriptor.effect === 'WRITE') {
+      };
+    }
+    if (descriptor.effect === 'WRITE') {
       try {
-        const action = await this.actions.propose(
+        const action = await this.actions.propose({
           ctx,
-          descriptor,
-          call.arguments,
-          `${ctx.correlationId}:${ctx.invocationId}:${call.id}`,
-        );
-        proposedActions.push(action);
-        toolContent = JSON.stringify({
-          ok: !['FORBIDDEN', 'FAILED'].includes(action.outcome),
-          outcome: action.outcome,
-          action: {
-            id: action.action.id,
-            policy: action.action.policy,
-            status: action.action.status,
+          capability: descriptor,
+          rawArguments: call.arguments,
+          origin: {
+            type: 'AGENT_CONVERSATION',
+            reference: `${ctx.correlationId}:${ctx.invocationId}:${call.id}`,
+            conversationId: ctx.correlationId,
           },
-          result: action.action.result,
         });
+        proposedActions.push(action);
+        const ok = !['FORBIDDEN', 'FAILED'].includes(action.outcome);
+        return {
+          content: JSON.stringify({
+            ok,
+            outcome: action.outcome,
+            action: {
+              id: action.action.id,
+              policy: action.action.policy,
+              status: action.action.status,
+            },
+            result: action.action.result,
+          }),
+          ok,
+          actionId: action.action.id,
+        };
       } catch (error) {
         const code =
           error instanceof AiCapabilityError
             ? error.code
             : 'ACTION_POLICY_FAILED';
-        toolContent = JSON.stringify({ ok: false, error: code });
-      }
-    } else {
-      try {
-        const result = await this.capabilities.execute(
-          ctx,
-          descriptor.id,
-          call.arguments,
-        );
-        toolContent = JSON.stringify({ ok: true, data: result });
-      } catch (error) {
-        const code =
-          error instanceof AiCapabilityError
-            ? error.code
-            : 'CAPABILITY_EXECUTION_FAILED';
-        toolContent = JSON.stringify({ ok: false, error: code });
+        return {
+          content: JSON.stringify({ ok: false, error: code }),
+          ok: false,
+        };
       }
     }
-    return {
-      role: 'tool',
-      toolCallId: call.id,
-      name: call.name,
-      content: toolContent,
-    };
+    try {
+      const result = await this.capabilities.execute(
+        ctx,
+        descriptor.id,
+        call.arguments,
+      );
+      return { content: JSON.stringify({ ok: true, data: result }), ok: true };
+    } catch (error) {
+      const code =
+        error instanceof AiCapabilityError
+          ? error.code
+          : 'CAPABILITY_EXECUTION_FAILED';
+      return { content: JSON.stringify({ ok: false, error: code }), ok: false };
+    }
   }
 
   private async requestCompletion({

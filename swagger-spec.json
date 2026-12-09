@@ -13060,6 +13060,42 @@
           "createdAt"
         ]
       },
+      "AiConversationToolCallDto": {
+        "type": "object",
+        "properties": {
+          "callId": {
+            "type": "string"
+          },
+          "capabilityId": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "READ",
+              "WRITE"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "description": "Etiqueta en español ya redactada"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "actionId": {
+            "type": "string",
+            "description": "Acción propuesta por la llamada, si creó una"
+          }
+        },
+        "required": [
+          "callId",
+          "capabilityId",
+          "effect",
+          "label",
+          "ok"
+        ]
+      },
       "AiConversationMessageDto": {
         "type": "object",
         "properties": {
@@ -13082,6 +13118,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AiConversationActionDto"
+            }
+          },
+          "toolCalls": {
+            "description": "Herramientas que usó el agente en ese turno, con etiqueta y resultado redactados",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiConversationToolCallDto"
             }
           }
         },

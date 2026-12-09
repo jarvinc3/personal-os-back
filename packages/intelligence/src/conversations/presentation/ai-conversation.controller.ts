@@ -40,6 +40,10 @@ import {
   type AiConversationAnswer,
 } from '../application/ai.orchestrator';
 import { groupActionsByAssistantMessage } from '../application/ai-conversation-actions';
+import {
+  toolCallsByAssistantMessage,
+  toolResultsByCallId,
+} from '../application/ai-conversation-tools';
 import type { StoredAiActionView } from '../../actions/application/ai-action-view';
 import { AiActionsService } from '../../actions/application/ai-actions.service';
 import {
@@ -127,17 +131,23 @@ function toConversationDetail({
     messages: conversation.messages,
     actions,
   });
+  const toolGroups = toolCallsByAssistantMessage({
+    messages: conversation.messages,
+    results: toolResultsByCallId(conversation.messages),
+  });
   const messages = conversation.messages.flatMap((message, index) => {
     if (!isVisibleMessage(message.role) || message.content.length === 0) {
       return [];
     }
     const turnActions = groups[index] ?? [];
+    const turnToolCalls = toolGroups[index] ?? [];
     return [
       {
         role: message.role,
         content: message.content,
         createdAt: message.createdAt,
         ...(turnActions.length ? { actions: [...turnActions] } : {}),
+        ...(turnToolCalls.length ? { toolCalls: [...turnToolCalls] } : {}),
       },
     ];
   });

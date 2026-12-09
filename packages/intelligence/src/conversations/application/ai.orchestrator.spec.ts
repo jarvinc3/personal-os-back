@@ -372,10 +372,16 @@ describe('AiOrchestrator', () => {
       actions: [{ id: 'action-1', outcome: 'PENDING_CONFIRMATION' }],
     });
     expect(actions.propose.mock.calls[0]).toEqual([
-      expect.objectContaining({ userId: 'user-1' }),
-      writeCapability,
-      { month: '2026-11' },
-      expect.stringContaining('conversation-1:'),
+      {
+        ctx: expect.objectContaining({ userId: 'user-1' }),
+        capability: writeCapability,
+        rawArguments: { month: '2026-11' },
+        origin: {
+          type: 'AGENT_CONVERSATION',
+          reference: expect.stringContaining('conversation-1:'),
+          conversationId: 'conversation-1',
+        },
+      },
     ]);
     expect(capabilities.execute.mock.calls).toHaveLength(0);
   });
@@ -677,9 +683,27 @@ describe('AiOrchestrator', () => {
       'chunk',
       'status',
       'reset',
+      'tool_start',
+      'tool_end',
       'chunk',
       'done',
     ]);
+    expect(events).toContainEqual({
+      type: 'tool_start',
+      callId: 'call-1',
+      capabilityId: 'finance_monthly_summary',
+      moduleSlug: 'finance',
+      effect: 'READ',
+      label: 'Consultando el resumen de noviembre…',
+    });
+    expect(events).toContainEqual({
+      type: 'tool_end',
+      callId: 'call-1',
+      capabilityId: 'finance_monthly_summary',
+      ok: true,
+      label: 'Consulté el resumen de noviembre',
+      summary: 'Resumen del mes',
+    });
     // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(capabilities.execute).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'user-1' }),

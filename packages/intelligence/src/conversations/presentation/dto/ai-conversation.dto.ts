@@ -94,6 +94,28 @@ export class CreateAiConversationDto {
   context?: AiInvocationContextDto;
 }
 
+export class AiConversationToolCallDto {
+  @ApiProperty()
+  callId!: string;
+
+  @ApiProperty()
+  capabilityId!: string;
+
+  @ApiProperty({ enum: ['READ', 'WRITE'] })
+  effect!: 'READ' | 'WRITE';
+
+  @ApiProperty({ description: 'Etiqueta en español ya redactada' })
+  label!: string;
+
+  @ApiProperty()
+  ok!: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Acción propuesta por la llamada, si creó una',
+  })
+  actionId?: string;
+}
+
 export class AiConversationMessageDto {
   @ApiProperty({ enum: ['user', 'assistant'] })
   role!: 'user' | 'assistant';
@@ -110,6 +132,13 @@ export class AiConversationMessageDto {
       'Propuestas del agente creadas durante ese turno, con su estado vigente',
   })
   actions?: AiConversationActionDto[];
+
+  @ApiPropertyOptional({
+    type: () => [AiConversationToolCallDto],
+    description:
+      'Herramientas que usó el agente en ese turno, con etiqueta y resultado redactados',
+  })
+  toolCalls?: AiConversationToolCallDto[];
 }
 
 export class AiConversationSummaryDto {

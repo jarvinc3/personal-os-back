@@ -4,11 +4,15 @@ El backend conserva conversaciones privadas por usuario y ejecuta solo capacidad
 
 El bucle admite hasta cuatro rondas de llamadas a herramientas. Un módulo apagado o una capacidad fallida se devuelve al modelo con un código tipado sanitizado; la conversación puede continuar. Una capacidad `WRITE` nunca se ejecuta dentro del turno: el turno la propone y el usuario la confirma por `POST /api/intelligence/actions/:actionId/confirm`.
 
-La respuesta se puede pedir completa o por partes. Con `stream: true`, el mismo `POST /api/intelligence/conversations/:conversationId/messages` responde `text/event-stream` con `start`, `status`, `chunk`, `reset`, `done` y `error`; sin `stream` conserva el JSON. Si una ronda de herramientas invalida el texto que ya se mostró, llega `reset` antes de continuar. Los trozos parciales no se guardan: solo se persiste el turno cuando termina.
+La respuesta se puede pedir completa o por partes. Con `stream: true`, el mismo `POST /api/intelligence/conversations/:conversationId/messages` responde `text/event-stream` con `start`, `status`, `tool_start`, `tool_end`, `chunk`, `reset`, `done` y `error`; sin `stream` conserva el JSON. Si una ronda de herramientas invalida el texto que ya se mostró, llega `reset` antes de continuar. Los trozos parciales no se guardan: solo se persiste el turno cuando termina.
 
 ## Cierre del stream
 
 El stream siempre cierra con `done` o con un `error` tipado; nunca se corta el socket en silencio.
+
+Cada herramienta que usa el agente emite un par de eventos con el mismo `callId`, en orden: `tool_start` con `capabilityId`, `moduleSlug`, `effect` y una `label` en gerundio («Consultando los presupuestos de diciembre…»), y `tool_end` con `ok`, la `label` en pasado o el fallo en español («No pude leer los presupuestos»), un `summary` corto y `actionId` si la llamada propuso una acción. La etiqueta sale del nombre de la capacidad y de dos parámetros ya visibles en la app (el mes y el nombre de la categoría); ni los argumentos ni los resultados crudos viajan al cliente. El evento `status` se mantiene para los clientes anteriores.
+
+El historial (`GET /api/intelligence/conversations/:conversationId` y `/latest`) devuelve en cada mensaje del asistente `toolCalls[]` con `callId`, `capabilityId`, `effect`, `label`, `ok` y `actionId` opcional, ya redactadas: una llamada sin resultado guardado se lee como fallida.
 
 - El plazo del turno es de 45 s y lo administra el controlador. Al vencer emite `error` con `code: TURN_TIMEOUT` y cierra la respuesta; el turno sigue en segundo plano y, si termina, su respuesta queda guardada.
 - El tope de la ruta sube a 60 s, por encima del plazo del turno, porque el interceptor general (`TimeoutInterceptor`, 5 s por defecto, 30 s en las rutas del agente del PR #490) cortaba a los 30 s y el filtro de excepciones destruía el socket con las cabeceras SSE ya enviadas. Ese era el fallo de «No se pudo completar la respuesta».
