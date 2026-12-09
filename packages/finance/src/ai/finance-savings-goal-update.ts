@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import {
   AiCapabilityError,
   defineAiAction,
@@ -16,7 +15,7 @@ import { isoDay } from '../shared/domain/local-day';
 import { toMoney } from '../shared/domain/money';
 import { financeActionInput } from './finance-action-input';
 import { REVERSIBLE_WRITE_CONFIRMATION } from './finance-ai-confirmation';
-import { requireOwnedSavingsGoal } from './finance-ai-targets';
+import { findSavingsGoal, requireOwnedSavingsGoal } from './finance-ai-targets';
 import { asObject, moneyText } from './finance-ai-views';
 import {
   SAVINGS_GOAL_VIEW_PROPERTIES,
@@ -279,14 +278,11 @@ export function savingsGoalUpdateUndoCheck({
 }): AiActionUndoCheck {
   return async (ctx, input) => {
     const stored = storedUpdate(input);
-    const current = await facade
-      .getSavingsGoal(ctx.userId, stored.savingsGoalId)
-      .catch((error: unknown) => {
-        if (error instanceof NotFoundException) {
-          return null;
-        }
-        throw error;
-      });
+    const current = await findSavingsGoal({
+      facade,
+      userId: ctx.userId,
+      savingsGoalId: stored.savingsGoalId,
+    });
     if (!current) {
       return 'UNDO_TARGET_MISSING';
     }

@@ -1,6 +1,6 @@
 import type { JsonObject } from '@personal-os/contracts';
 import { isoDay } from '../shared/domain/local-day';
-import { toMoney, type MoneyLike } from '../shared/domain/money';
+import { toMoney, type Decimal, type MoneyLike } from '../shared/domain/money';
 import { asObject, moneyText } from './finance-ai-views';
 
 /** Lo que la vista de una meta necesita de la fila ya mapeada por la fachada. */
@@ -178,11 +178,15 @@ export function accountNameMap(
 }
 
 /** Un objeto con todas las claves de la vista, o el error de salida inválida. */
-function requireView(
-  value: unknown,
-  properties: Record<string, JsonObject>,
-  label: string,
-): JsonObject {
+function requireView({
+  value,
+  properties,
+  label,
+}: {
+  value: unknown;
+  properties: Record<string, JsonObject>;
+  label: string;
+}): JsonObject {
   const view = asObject(value);
   if (!view) {
     throw new Error(`${label} is invalid`);
@@ -223,11 +227,11 @@ export function savingsGoalView({
 }
 
 export function validateSavingsGoalView(value: unknown): JsonObject {
-  return requireView(
+  return requireView({
     value,
-    SAVINGS_GOAL_VIEW_PROPERTIES,
-    'Finance savings goal view',
-  );
+    properties: SAVINGS_GOAL_VIEW_PROPERTIES,
+    label: 'Finance savings goal view',
+  });
 }
 
 export function loanView(loan: LoanLike): JsonObject {
@@ -255,7 +259,11 @@ export function loanView(loan: LoanLike): JsonObject {
 }
 
 export function validateLoanView(value: unknown): JsonObject {
-  return requireView(value, LOAN_VIEW_PROPERTIES, 'Finance loan view');
+  return requireView({
+    value,
+    properties: LOAN_VIEW_PROPERTIES,
+    label: 'Finance loan view',
+  });
 }
 
 export function installmentView(installment: LoanInstallmentLike): JsonObject {
@@ -277,24 +285,33 @@ export function installmentView(installment: LoanInstallmentLike): JsonObject {
 }
 
 export function validateInstallmentView(value: unknown): JsonObject {
-  return requireView(
+  return requireView({
     value,
-    LOAN_INSTALLMENT_VIEW_PROPERTIES,
-    'Finance loan installment view',
-  );
+    properties: LOAN_INSTALLMENT_VIEW_PROPERTIES,
+    label: 'Finance loan installment view',
+  });
+}
+
+/** Lo pendiente de un cobro, sin bajar de cero. */
+export function outstandingAmount({
+  amount,
+  paidAmount,
+}: {
+  amount: MoneyLike;
+  paidAmount: MoneyLike;
+}): Decimal {
+  const outstanding = toMoney(amount).minus(toMoney(paidAmount));
+  return outstanding.isNegative() ? toMoney(0) : outstanding;
 }
 
 export function receivableView(receivable: ReceivableLike): JsonObject {
-  const outstanding = toMoney(receivable.amount).minus(
-    toMoney(receivable.paidAmount),
-  );
   return {
     receivableId: receivable.id,
     debtorName: receivable.debtorName,
     description: receivable.description,
     amount: moneyText(receivable.amount),
     paidAmount: moneyText(receivable.paidAmount),
-    outstanding: moneyText(outstanding.isNegative() ? 0 : outstanding),
+    outstanding: moneyText(outstandingAmount(receivable)),
     currency: receivable.currency,
     dueDate: receivable.dueDate ? isoDay(receivable.dueDate) : null,
     status: receivable.status,
@@ -305,11 +322,11 @@ export function receivableView(receivable: ReceivableLike): JsonObject {
 }
 
 export function validateReceivableView(value: unknown): JsonObject {
-  return requireView(
+  return requireView({
     value,
-    RECEIVABLE_VIEW_PROPERTIES,
-    'Finance receivable view',
-  );
+    properties: RECEIVABLE_VIEW_PROPERTIES,
+    label: 'Finance receivable view',
+  });
 }
 
 export function receivablePaymentView(
@@ -330,9 +347,9 @@ export function receivablePaymentView(
 }
 
 export function validateReceivablePaymentView(value: unknown): JsonObject {
-  return requireView(
+  return requireView({
     value,
-    RECEIVABLE_PAYMENT_VIEW_PROPERTIES,
-    'Finance receivable payment view',
-  );
+    properties: RECEIVABLE_PAYMENT_VIEW_PROPERTIES,
+    label: 'Finance receivable payment view',
+  });
 }

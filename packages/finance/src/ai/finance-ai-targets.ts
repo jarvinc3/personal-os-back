@@ -100,6 +100,26 @@ export async function requireOwnedSavingsGoal({
   });
 }
 
+/** La misma lectura, sin lanzar: `null` cuando la meta no existe. */
+export async function findSavingsGoal({
+  facade,
+  userId,
+  savingsGoalId,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  savingsGoalId: string;
+}): Promise<Awaited<ReturnType<FinanceFacade['getSavingsGoal']>> | null> {
+  return facade
+    .getSavingsGoal(userId, savingsGoalId)
+    .catch((error: unknown) => {
+      if (error instanceof NotFoundException) {
+        return null;
+      }
+      throw error;
+    });
+}
+
 export async function requireOwnedLoan({
   facade,
   userId,

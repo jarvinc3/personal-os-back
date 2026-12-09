@@ -24,6 +24,7 @@ const MONEY_PATTERN = /^\d+(\.\d{1,2})?$/;
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const NOTES_MAX_CHARS = 500;
 const ALLOCATION_KINDS = ['CONTRIBUTION', 'WITHDRAWAL'] as const;
+const DEFAULT_ALLOCATION_KIND = 'CONTRIBUTION';
 
 const ALLOCATE_INPUT = z
   .object({
@@ -134,7 +135,7 @@ export async function executeSavingsGoalAllocate({
     userId,
     savingsGoalId: input.savingsGoalId,
   });
-  const kind = input.kind ?? 'CONTRIBUTION';
+  const kind = input.kind ?? DEFAULT_ALLOCATION_KIND;
   if (
     kind === 'WITHDRAWAL' &&
     toMoney(input.amount).greaterThan(toMoney(goal.currentAmount))
@@ -252,7 +253,9 @@ export function savingsGoalAllocateUndoCheck({
     }
     const appliedAmount = input.appliedResult?.amount ?? input.payload.amount;
     const appliedKind =
-      input.appliedResult?.kind ?? input.payload.kind ?? 'CONTRIBUTION';
+      input.appliedResult?.kind ??
+      input.payload.kind ??
+      DEFAULT_ALLOCATION_KIND;
     const sameAmount =
       typeof appliedAmount === 'string' &&
       toMoney(allocation.amount).equals(toMoney(appliedAmount));

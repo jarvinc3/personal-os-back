@@ -221,58 +221,114 @@ async function resolveLinkCommand({
   transaction: LinkableTransaction;
 }): Promise<LinkTransactionCommand> {
   if (input.kind === TRANSACTION_LINK_KIND.LOAN_INSTALLMENT) {
-    assertMovementSide(transaction, 'DEBIT');
-    const loanId = input.loanId;
-    const installmentId = input.installmentId;
-    if (!loanId || !installmentId) {
-      throw new AiCapabilityError(
-        TRANSACTION_LINK_TARGET_NOT_FOUND,
-        'The link needs a loan and an installment',
-        {},
-      );
-    }
-    await requireOwnedLoan({ facade, userId, loanId });
-    const schedule = await facade.getLoanSchedule(userId, loanId);
-    const installment = schedule.find(
-      (candidate) => candidate.id === installmentId,
-    );
-    if (!installment) {
-      throw new AiCapabilityError(
-        TRANSACTION_LINK_TARGET_NOT_FOUND,
-        'The installment does not belong to the loan',
-        { loanId, installmentId },
-      );
-    }
-    if (installment.transactionId || installment.paidAt) {
-      throw new AiCapabilityError(
-        TRANSACTION_LINKED,
-        'The installment already has a payment',
-        { loanId, installmentId },
-      );
-    }
-    return {
-      kind: TRANSACTION_LINK_KIND.LOAN_INSTALLMENT,
-      loanId,
-      installmentId,
-    };
+    return resolveInstallmentLink({
+      facade,
+      userId,
+      transaction,
+      loanId: input.loanId,
+      installmentId: input.installmentId,
+    });
   }
   if (input.kind === TRANSACTION_LINK_KIND.RECEIVABLE_PAYMENT) {
-    assertMovementSide(transaction, 'CREDIT');
-    const receivableId = input.receivableId;
-    if (!receivableId) {
-      throw new AiCapabilityError(
-        TRANSACTION_LINK_TARGET_NOT_FOUND,
-        'The link needs a receivable',
-        {},
-      );
-    }
-    await requireOwnedReceivable({ facade, userId, receivableId });
-    return {
-      kind: TRANSACTION_LINK_KIND.RECEIVABLE_PAYMENT,
-      receivableId,
-    };
+    return resolveReceivableLink({
+      facade,
+      userId,
+      transaction,
+      receivableId: input.receivableId,
+    });
   }
-  const goalId = input.goalId;
+  return resolveGoalLink({
+    facade,
+    userId,
+    transaction,
+    goalId: input.goalId,
+  });
+}
+
+async function resolveInstallmentLink({
+  facade,
+  userId,
+  transaction,
+  loanId,
+  installmentId,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  transaction: LinkableTransaction;
+  loanId: string | undefined;
+  installmentId: string | undefined;
+}): Promise<LinkTransactionCommand> {
+  assertMovementSide(transaction, 'DEBIT');
+  if (!loanId || !installmentId) {
+    throw new AiCapabilityError(
+      TRANSACTION_LINK_TARGET_NOT_FOUND,
+      'The link needs a loan and an installment',
+      {},
+    );
+  }
+  await requireOwnedLoan({ facade, userId, loanId });
+  const schedule = await facade.getLoanSchedule(userId, loanId);
+  const installment = schedule.find(
+    (candidate) => candidate.id === installmentId,
+  );
+  if (!installment) {
+    throw new AiCapabilityError(
+      TRANSACTION_LINK_TARGET_NOT_FOUND,
+      'The installment does not belong to the loan',
+      { loanId, installmentId },
+    );
+  }
+  if (installment.transactionId || installment.paidAt) {
+    throw new AiCapabilityError(
+      TRANSACTION_LINKED,
+      'The installment already has a payment',
+      { loanId, installmentId },
+    );
+  }
+  return {
+    kind: TRANSACTION_LINK_KIND.LOAN_INSTALLMENT,
+    loanId,
+    installmentId,
+  };
+}
+
+async function resolveReceivableLink({
+  facade,
+  userId,
+  transaction,
+  receivableId,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  transaction: LinkableTransaction;
+  receivableId: string | undefined;
+}): Promise<LinkTransactionCommand> {
+  assertMovementSide(transaction, 'CREDIT');
+  if (!receivableId) {
+    throw new AiCapabilityError(
+      TRANSACTION_LINK_TARGET_NOT_FOUND,
+      'The link needs a receivable',
+      {},
+    );
+  }
+  await requireOwnedReceivable({ facade, userId, receivableId });
+  return {
+    kind: TRANSACTION_LINK_KIND.RECEIVABLE_PAYMENT,
+    receivableId,
+  };
+}
+
+async function resolveGoalLink({
+  facade,
+  userId,
+  transaction,
+  goalId,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  transaction: LinkableTransaction;
+  goalId: string | undefined;
+}): Promise<LinkTransactionCommand> {
   if (!goalId) {
     throw new AiCapabilityError(
       TRANSACTION_LINK_TARGET_NOT_FOUND,
@@ -323,13 +379,7 @@ type StoredLink = {
 function storedLink({ payload, appliedResult }: AiActionUndoInput): StoredLink {
   const transactionId = payload.transactionId;
   const kind = appliedResult?.kind ?? payload.kind;
-  const targetId =
-    appliedResult?.targetId ??
-    (kind === TRANSACTION_LINK_KIND.LOAN_INSTALLMENT
-      ? payload.installmentId
-      : kind === TRANSACTION_LINK_KIND.RECEIVABLE_PAYMENT
-        ? payload.receivableId
-        : payload.goalId);
+  const targetId = appliedResult?.targetId ?? linkTargetId({ kind, payload });
   if (
     typeof transactionId !== 'string' ||
     typeof kind !== 'string' ||
@@ -350,6 +400,23 @@ function storedLink({ payload, appliedResult }: AiActionUndoInput): StoredLink {
         ? appliedResult.linkRowId
         : null,
   };
+}
+
+/** El destino del comando, para acciones guardadas sin resultado. */
+function linkTargetId({
+  kind,
+  payload,
+}: {
+  kind: unknown;
+  payload: AiActionUndoInput['payload'];
+}): unknown {
+  if (kind === TRANSACTION_LINK_KIND.LOAN_INSTALLMENT) {
+    return payload.installmentId;
+  }
+  if (kind === TRANSACTION_LINK_KIND.RECEIVABLE_PAYMENT) {
+    return payload.receivableId;
+  }
+  return payload.goalId;
 }
 
 /** Se deshace solo si el movimiento sigue con el mismo vínculo. */

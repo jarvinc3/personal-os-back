@@ -18,6 +18,7 @@ import {
 import { asObject, moneyText } from './finance-ai-views';
 import {
   RECEIVABLE_PAYMENT_VIEW_PROPERTIES,
+  outstandingAmount,
   receivablePaymentView,
 } from './finance-planning-views';
 
@@ -147,23 +148,13 @@ export async function executeReceivablePayment({
     userId,
     accountId: input.accountId,
   });
-  const outstanding = toMoney(receivable.amount).minus(
-    toMoney(receivable.paidAmount),
-  );
-  const excess = toMoney(input.amount).minus(
-    outstanding.isNegative() ? 0 : outstanding,
-  );
-  if (excess.greaterThan(0) && !input.excessHandling) {
-    throw new AiCapabilityError(
-      'RECEIVABLE_EXCESS_UNRESOLVED',
-      `The payment exceeds the outstanding amount by ${excess.toFixed(2)}`,
-      {
-        receivableId: receivable.id,
-        outstanding: moneyText(outstanding),
-        excess: excess.toFixed(2),
-      },
-    );
-  }
+  const outstanding = outstandingAmount(receivable);
+  assertExcessResolved({
+    receivableId: receivable.id,
+    outstanding,
+    amount: input.amount,
+    excessHandling: input.excessHandling,
+  });
   if (input.targetReceivableId) {
     await requireOwnedReceivable({
       facade,
@@ -187,9 +178,35 @@ export async function executeReceivablePayment({
       : {}),
   });
   const updated = await facade.getReceivable(userId, receivable.id);
-  const remaining = toMoney(updated.amount).minus(toMoney(updated.paidAmount));
   return {
     ...receivablePaymentView(payment),
-    outstanding: moneyText(remaining.isNegative() ? 0 : remaining),
+    outstanding: moneyText(outstandingAmount(updated)),
   };
+}
+
+/** La diferencia solo se acepta si el usuario eligió qué hacer con ella. */
+function assertExcessResolved({
+  receivableId,
+  outstanding,
+  amount,
+  excessHandling,
+}: {
+  receivableId: string;
+  outstanding: ReturnType<typeof outstandingAmount>;
+  amount: string;
+  excessHandling: string | undefined;
+}): void {
+  const excess = toMoney(amount).minus(outstanding);
+  if (!excess.greaterThan(0) || excessHandling) {
+    return;
+  }
+  throw new AiCapabilityError(
+    'RECEIVABLE_EXCESS_UNRESOLVED',
+    `The payment exceeds the outstanding amount by ${excess.toFixed(2)}`,
+    {
+      receivableId,
+      outstanding: moneyText(outstanding),
+      excess: excess.toFixed(2),
+    },
+  );
 }
