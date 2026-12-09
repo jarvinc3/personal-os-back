@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { INFERENCE_COMPLETION } from '@personal-os/contracts';
 import type { InferenceCompletionPort } from '@personal-os/contracts';
 import { PrismaService } from '@personal-os/database';
+import { UsersService } from '@personal-os/users';
 import { AiCoreModule } from './ai-core.module';
 import { AI_PROVIDER } from './shared/ai-provider.token';
 import { InferenceCompletionAdapter } from './inference/application/inference-completion.adapter';
@@ -36,8 +37,12 @@ import { InferenceCompletionAdapter } from './inference/application/inference-co
       provide: PrismaService,
       useValue: { aiInference: { create: jest.fn() } },
     },
+    {
+      provide: UsersService,
+      useValue: { findById: jest.fn() },
+    },
   ],
-  exports: [ConfigService, PrismaService],
+  exports: [ConfigService, PrismaService, UsersService],
 })
 class AiTestDependenciesModule {}
 
