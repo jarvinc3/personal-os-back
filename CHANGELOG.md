@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.115.1] - 2026-12-09
+
+### Corregido
+
+- El turno del chat devuelve `origin` en sus acciones, como ya declaraba el contrato; antes el evento `done` y la respuesta sin stream lo omitían. El historial de acciones no cambia.
+
 ## [0.115.0] - 2026-12-09
 
 ### Agregado
