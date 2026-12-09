@@ -24,17 +24,17 @@ escritura, dato faltante, pedido sin herramienta) y por forma de escribir
 
 `VERIFICADO` (código y pruebas):
 
-- Conjunto: `packages/intelligence/src/evaluation/agent-evaluation-cases-finance.ts`, **92 casos** de Finanzas que cubren las **17 capacidades registradas** hoy: el resumen del mes, los presupuestos y su tope, la lista y el detalle de movimientos, las cuentas, las tarjetas, las categorías, el gasto por categoría, registrar y clasificar un movimiento, confirmarlo, transferir, pagar la tarjeta, ajustar un saldo y crear una categoría o un presupuesto.
+- Conjunto: `packages/intelligence/src/evaluation/agent-evaluation-cases-finance.ts`, **92 casos** de Finanzas que cubren las **17 capacidades que tenía el registro cuando se escribió el conjunto** (lote 1 de #637): el resumen del mes, los presupuestos y su tope, la lista y el detalle de movimientos, las cuentas, las tarjetas, las categorías, el gasto por categoría, registrar y clasificar un movimiento, confirmarlo, transferir, pagar la tarjeta, ajustar un saldo y crear una categoría o un presupuesto. Las trece capacidades del lote 2 de #638 todavía no tienen casos.
 - Reglas de comparación: `agent-evaluation-matcher.ts`.
 - Ejecutor, alcance de herramientas y turno: `agent-evaluation-runner.ts`, `agent-evaluation-turn.ts` con `resolveToolScope`.
 - Informe y comparación: `agent-evaluation-report.ts` y `agent-evaluation-markdown.ts`.
 - Comando: `pnpm ai:eval` (`scripts/ai/evaluate-agent.ts`).
 
 **Decisión de diseño.** El issue pedía unos 50 pedidos por módulo; hay 92 para
-que cada capacidad registrada tenga al menos dos casos. Un conjunto de 50 con 17
-herramientas dejaría capacidades sin medir, y la precisión de selección no
-significaría nada con una sola opción por pedido. Una ejecución completa sigue
-costando centavos.
+que cada capacidad del registro de ese momento tuviera al menos dos casos. Un
+conjunto de 50 con 17 herramientas dejaría capacidades sin medir, y la precisión
+de selección no significaría nada con una sola opción por pedido. Una ejecución
+completa sigue costando centavos.
 
 ## Reglas del conjunto
 
