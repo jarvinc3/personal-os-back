@@ -21,6 +21,7 @@ export class CreateReviewGroupVerificationDto extends HumanVerificationLabelsDto
   fromAddress!: string;
 
   @ApiPropertyOptional({
+    type: String,
     description:
       'Huella de la plantilla de asunto del grupo. Null agrupa los correos del remitente sin huella.',
     nullable: true,

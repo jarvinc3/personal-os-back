@@ -165,22 +165,22 @@ export class AiActionDto {
   @ApiProperty()
   createdAt!: Date;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Date, nullable: true })
   executedAt!: Date | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   conversationId!: string | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   actionVersion!: number | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Date, nullable: true })
   confirmedAt!: Date | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Date, nullable: true })
   cancelledAt!: Date | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Date, nullable: true })
   undoneAt!: Date | null;
 
   @ApiProperty({
@@ -197,6 +197,7 @@ export class AiActionDto {
   undoBlockedCode!: string | null;
 
   @ApiProperty({
+    type: String,
     nullable: true,
     description: 'El mismo motivo en español, para deshabilitar y explicar',
   })
@@ -245,7 +246,7 @@ export class AiActionListItemDto {
   @ApiProperty()
   createdAt!: Date;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Date, nullable: true })
   executedAt!: Date | null;
 
   @ApiProperty({
@@ -262,6 +263,7 @@ export class AiActionListItemDto {
   undoBlockedCode!: string | null;
 
   @ApiProperty({
+    type: String,
     nullable: true,
     description: 'El mismo motivo en español, para deshabilitar y explicar',
   })

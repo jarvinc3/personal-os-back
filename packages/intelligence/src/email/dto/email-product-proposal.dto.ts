@@ -76,7 +76,7 @@ export class UpdateEmailProductProposalDto {
   @Matches(/^\d{4}$/)
   lastFour?: string;
 
-  @ApiPropertyOptional({ nullable: true, maxLength: 48 })
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 48 })
   @IsOptional()
   @IsString()
   @MaxLength(48)
@@ -90,7 +90,7 @@ export class UpdateEmailProductProposalDto {
   @IsIn(['VISA', 'MASTERCARD', 'AMEX', 'DISCOVER', 'OTHER'])
   network?: 'VISA' | 'MASTERCARD' | 'AMEX' | 'DISCOVER' | 'OTHER';
 
-  @ApiPropertyOptional({ nullable: true, format: 'uuid' })
+  @ApiPropertyOptional({ type: String, nullable: true, format: 'uuid' })
   @IsOptional()
   @IsUUID()
   accountId?: string | null;
@@ -108,7 +108,7 @@ export class UpdateEmailProductProposalDto {
   @IsIn(['bank', 'credit_union', 'digital_wallet', 'broker', 'other'])
   institutionType?: string;
 
-  @ApiPropertyOptional({ nullable: true, maxLength: 253 })
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 253 })
   @IsOptional()
   @IsString()
   @MaxLength(253)
@@ -130,13 +130,14 @@ export class EmailProductProposalInstitutionResponseDto {
   })
   type!: string;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   domain!: string | null;
 
   @ApiProperty()
   country!: string;
 
   @ApiProperty({
+    type: String,
     nullable: true,
     format: 'uuid',
     description:
@@ -177,7 +178,7 @@ export class EmailProductProposalDraftResponseDto {
   })
   network!: 'VISA' | 'MASTERCARD' | 'AMEX' | 'DISCOVER' | 'OTHER' | null;
 
-  @ApiProperty({ nullable: true, format: 'uuid' })
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
   accountId!: string | null;
 
   @ApiProperty({ type: EmailProductProposalInstitutionResponseDto })
@@ -220,6 +221,7 @@ export class EmailProductProposalResponseDto {
   status!: 'PENDING' | 'APPROVING' | 'APPROVED' | 'DISCARDED';
 
   @ApiProperty({
+    type: String,
     nullable: true,
     format: 'uuid',
     description:
@@ -237,7 +239,7 @@ export class EmailProductProposalResponseDto {
   @ApiProperty({ type: EmailProductProposalDraftResponseDto })
   draft!: EmailProductProposalDraftResponseDto;
 
-  @ApiProperty({ nullable: true, format: 'uuid' })
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
   approvedProductId!: string | null;
 
   @ApiProperty({ format: 'date-time' })

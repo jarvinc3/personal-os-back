@@ -28,7 +28,11 @@ export class AiMemoryDto {
   @ApiProperty()
   id!: string;
 
-  @ApiPropertyOptional({ nullable: true, description: 'Vacío = general' })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Vacío = general',
+  })
   moduleSlug!: string | null;
 
   @ApiProperty()
@@ -37,7 +41,7 @@ export class AiMemoryDto {
   @ApiProperty()
   confirmed!: boolean;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   lastUsedAt!: string | null;
 
   @ApiProperty({

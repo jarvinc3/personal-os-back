@@ -8,6 +8,8 @@ import { AiConversationStore } from './conversations/application/ai-conversation
 import { AiBudgetService } from './conversations/application/ai-budget.service';
 import { AiOrchestrator } from './conversations/application/ai.orchestrator';
 import { AiConversationController } from './conversations/presentation/ai-conversation.controller';
+import { AiActionsController } from './actions/presentation/ai-actions.controller';
+import { AiMemoriesController } from './memories/ai-memories.controller';
 import { AiActionsService } from './actions/application/ai-actions.service';
 import { AiMemoriesService } from './memories/ai-memories.service';
 import { AiEmailSourceService } from './email/ai-email-source.service';
@@ -48,6 +50,8 @@ async function buildDocument(): Promise<OpenApiDocument> {
     controllers: [
       AiConsentController,
       AiConversationController,
+      AiActionsController,
+      AiMemoriesController,
       AiIntelligenceController,
       EmailProductProposalsController,
       AiEvidenceController,
@@ -326,5 +330,119 @@ describe('OpenAPI response schemas of intelligence', () => {
     expect(
       document.components?.schemas?.AiEmailClassificationResponseDto,
     ).toBeDefined();
+  });
+
+  it('publica el tipo real de los campos nulables', () => {
+    const nullableFields = [
+      { schema: 'AiMemoryDto', field: 'moduleSlug', type: 'string' },
+      {
+        schema: 'AiMemoryDto',
+        field: 'lastUsedAt',
+        type: 'string',
+        format: 'date-time',
+      },
+      {
+        schema: 'AiActionDto',
+        field: 'executedAt',
+        type: 'string',
+        format: 'date-time',
+      },
+      { schema: 'AiActionDto', field: 'conversationId', type: 'string' },
+      { schema: 'AiActionDto', field: 'actionVersion', type: 'number' },
+      {
+        schema: 'AiActionDto',
+        field: 'confirmedAt',
+        type: 'string',
+        format: 'date-time',
+      },
+      {
+        schema: 'AiActionDto',
+        field: 'cancelledAt',
+        type: 'string',
+        format: 'date-time',
+      },
+      {
+        schema: 'AiActionDto',
+        field: 'undoneAt',
+        type: 'string',
+        format: 'date-time',
+      },
+      { schema: 'AiActionDto', field: 'undoBlockedReason', type: 'string' },
+      {
+        schema: 'AiActionListItemDto',
+        field: 'executedAt',
+        type: 'string',
+        format: 'date-time',
+      },
+      {
+        schema: 'AiActionListItemDto',
+        field: 'undoBlockedReason',
+        type: 'string',
+      },
+      {
+        schema: 'EmailProductProposalInstitutionResponseDto',
+        field: 'domain',
+        type: 'string',
+      },
+      {
+        schema: 'EmailProductProposalInstitutionResponseDto',
+        field: 'matchedInstitutionId',
+        type: 'string',
+        format: 'uuid',
+      },
+      {
+        schema: 'EmailProductProposalDraftResponseDto',
+        field: 'accountId',
+        type: 'string',
+        format: 'uuid',
+      },
+      {
+        schema: 'EmailProductProposalResponseDto',
+        field: 'matchedProductId',
+        type: 'string',
+        format: 'uuid',
+      },
+      {
+        schema: 'EmailProductProposalResponseDto',
+        field: 'approvedProductId',
+        type: 'string',
+        format: 'uuid',
+      },
+      {
+        schema: 'UpdateEmailProductProposalDto',
+        field: 'accountNumber',
+        type: 'string',
+      },
+      {
+        schema: 'UpdateEmailProductProposalDto',
+        field: 'accountId',
+        type: 'string',
+        format: 'uuid',
+      },
+      {
+        schema: 'UpdateEmailProductProposalDto',
+        field: 'institutionDomain',
+        type: 'string',
+      },
+      {
+        schema: 'CreateReviewGroupVerificationDto',
+        field: 'templateFingerprint',
+        type: 'string',
+      },
+    ] as const;
+
+    for (const { schema, field, type, ...rest } of nullableFields) {
+      const properties = (
+        document.components?.schemas?.[schema] as
+          { properties?: Record<string, Record<string, unknown>> } | undefined
+      )?.properties;
+      expect({ schema, field, ...properties?.[field] }).toMatchObject({
+        schema,
+        field,
+        type,
+        ...('format' in rest ? { format: rest.format } : {}),
+        nullable: true,
+      });
+    }
   });
 });
