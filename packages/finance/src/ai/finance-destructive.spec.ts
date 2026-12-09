@@ -443,7 +443,7 @@ describe('acciones masivas o destructivas del agente', () => {
     expect(facade.writeOffReceivable).toHaveBeenCalledWith(
       'user-1',
       RECEIVABLE_ID,
-      {},
+      { amount: 1000 },
     );
 
     await expect(

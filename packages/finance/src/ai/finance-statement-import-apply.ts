@@ -20,6 +20,12 @@ import {
 /** Estados en los que la importación todavía se puede aplicar. */
 const READY = 'READY';
 
+/** La decisión de una línea que crea un movimiento al aplicar. */
+const CREATED = 'CREATE';
+
+/** La decisión de una línea que ya tiene su movimiento. */
+const MATCHED = 'MATCH';
+
 const APPLY_INPUT = z
   .object({
     importId: z
@@ -95,8 +101,8 @@ async function executeStatementImportApply({
   return {
     importId: applied.id,
     status: applied.status,
-    created: view.lines.filter((line) => line.decision === 'CREATE').length,
-    matched: view.lines.filter((line) => line.decision === 'MATCH').length,
+    created: createdLines(view).length,
+    matched: view.lines.filter((line) => line.decision === MATCHED).length,
     adjust: input.adjust === true,
   };
 }
@@ -112,31 +118,39 @@ async function previewStatementImportApply({
 }): Promise<AiActionPreview> {
   const input = APPLY_INPUT.parse(args);
   const view = await requireApplicableImport({ facade, ctx, input });
-  const created = view.lines.filter((line) => line.decision === 'CREATE');
+  const created = createdLines(view);
   const adjust = input.adjust === true && view.difference !== null;
-  const examples = created.slice(0, adjust ? 9 : 10).map((line) => ({
-    label: line.description,
-    detail: `${previewMoney(line.amount, line.currency)} · ${line.date}`,
-  }));
   return financePreview({
     summary: `Se aplican ${created.length} movimientos del estado de cuenta de ${view.target.name}${adjust ? ' y se crea el ajuste por la diferencia' : ''}`,
     total: created.length + (adjust ? 1 : 0),
     examples: [
-      ...examples,
-      ...(adjust
-        ? [
-            {
-              label: 'Ajuste por diferencia',
-              detail: previewMoney(
-                view.difference ?? '0.00',
-                view.target.currency,
-              ),
-            },
-          ]
-        : []),
+      ...(adjust ? [adjustmentExample(view)] : []),
+      ...created.map(lineExample),
     ],
     warnings: [IRREVERSIBLE_WARNING],
   });
+}
+
+/** Las líneas que la aplicación convierte en movimientos nuevos. */
+function createdLines(view: ImportView) {
+  return view.lines.filter((line) => line.decision === CREATED);
+}
+
+type ImportLine = ImportView['lines'][number];
+
+function lineExample(line: ImportLine) {
+  return {
+    label: line.description,
+    detail: `${previewMoney(line.amount, line.currency)} · ${line.date}`,
+  };
+}
+
+/** El ajuste por la diferencia que aplica la importación cuando se pide. */
+function adjustmentExample(view: ImportView) {
+  return {
+    label: 'Ajuste por diferencia',
+    detail: previewMoney(view.difference ?? '0.00', view.target.currency),
+  };
 }
 
 /** Solo una importación analizada se aplica: las demás respuestas no sirven. */

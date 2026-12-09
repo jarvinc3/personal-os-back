@@ -236,7 +236,7 @@ type MovementRow = {
 };
 
 /** El nombre del movimiento para la tarjeta: el comercio o la descripción. */
-export function movementLabel(row: MovementRow): string {
+function movementLabel(row: MovementRow): string {
   return row.merchant?.trim() || row.description?.trim() || 'Movimiento';
 }
 

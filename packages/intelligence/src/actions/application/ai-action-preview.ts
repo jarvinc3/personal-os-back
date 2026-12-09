@@ -1,7 +1,6 @@
-import {
-  AI_ACTION_PREVIEW_EXAMPLE_LIMIT,
-  type AiActionPreview,
-  type AiActionPreviewExample,
+import type {
+  AiActionPreview,
+  AiActionPreviewExample,
 } from '@personal-os/contracts';
 import { digestOf } from './ai-action-argument-digest';
 
@@ -59,11 +58,4 @@ function readExample(value: unknown): AiActionPreviewExample[] {
       ? { label: example.label, detail: example.detail }
       : { label: example.label },
   ];
-}
-
-/** Los ejemplos que se publican: el tope del contrato, nunca más. */
-export function limitPreviewExamples(
-  examples: readonly AiActionPreviewExample[],
-): readonly AiActionPreviewExample[] {
-  return examples.slice(0, AI_ACTION_PREVIEW_EXAMPLE_LIMIT);
 }

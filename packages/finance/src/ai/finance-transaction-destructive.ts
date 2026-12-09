@@ -16,7 +16,6 @@ import {
   previewMoney,
 } from './finance-ai-preview';
 import { requireOwnedTransaction } from './finance-ai-targets';
-import { asObject } from './finance-ai-views';
 
 const CONFIRMED = 'CONFIRMED';
 
@@ -203,13 +202,7 @@ async function executeTransactionReverse({
   ctx: AiExecutionContext;
   args: unknown;
 }): Promise<JsonObject> {
-  const input = TRANSACTION_INPUT.parse(args);
-  const transaction = await requireOwnedTransaction({
-    facade,
-    userId: ctx.userId,
-    transactionId: input.transactionId,
-  });
-  assertReversible(transaction);
+  const transaction = await resolveReversibleMovement({ facade, ctx, args });
   await facade.reverseTransaction(ctx.userId, transaction.id);
   return { transactionId: transaction.id, status: 'REVERSED' };
 }
@@ -223,13 +216,7 @@ async function previewTransactionReverse({
   ctx: AiExecutionContext;
   args: unknown;
 }) {
-  const input = TRANSACTION_INPUT.parse(args);
-  const transaction = await requireOwnedTransaction({
-    facade,
-    userId: ctx.userId,
-    transactionId: input.transactionId,
-  });
-  assertReversible(transaction);
+  const transaction = await resolveReversibleMovement({ facade, ctx, args });
   return financePreview({
     summary: `Se revierte ${movementLabel(transaction)}: el saldo y el presupuesto vuelven atrás`,
     total: 1,
@@ -247,13 +234,7 @@ async function executeTransferReverse({
   ctx: AiExecutionContext;
   args: unknown;
 }): Promise<JsonObject> {
-  const input = TRANSACTION_INPUT.parse(args);
-  const leg = await requireOwnedTransaction({
-    facade,
-    userId: ctx.userId,
-    transactionId: input.transactionId,
-  });
-  assertTransferLeg(leg);
+  const leg = await resolveTransferLeg({ facade, ctx, args });
   await facade.reverseTransfer(ctx.userId, leg.id);
   return { transactionId: leg.id, status: 'REVERSED' };
 }
@@ -267,13 +248,7 @@ async function previewTransferReverse({
   ctx: AiExecutionContext;
   args: unknown;
 }) {
-  const input = TRANSACTION_INPUT.parse(args);
-  const leg = await requireOwnedTransaction({
-    facade,
-    userId: ctx.userId,
-    transactionId: input.transactionId,
-  });
-  assertTransferLeg(leg);
+  const leg = await resolveTransferLeg({ facade, ctx, args });
   const destination =
     leg.transferToAccountName ?? leg.transferToCardName ?? 'la otra cuenta';
   return financePreview({
@@ -300,16 +275,7 @@ async function executeTransactionMerge({
   args: unknown;
 }): Promise<JsonObject> {
   const input = MERGE_INPUT.parse(args);
-  await requireOwnedTransaction({
-    facade,
-    userId: ctx.userId,
-    transactionId: input.intoId,
-  });
-  await requireOwnedTransaction({
-    facade,
-    userId: ctx.userId,
-    transactionId: input.transactionId,
-  });
+  await resolveMerge({ facade, ctx, args });
   await facade.mergeTransaction(ctx.userId, input.transactionId, input.intoId);
   return { duplicateId: input.transactionId, keptId: input.intoId };
 }
@@ -323,19 +289,7 @@ async function previewTransactionMerge({
   ctx: AiExecutionContext;
   args: unknown;
 }) {
-  const input = MERGE_INPUT.parse(args);
-  const [duplicate, kept] = await Promise.all([
-    requireOwnedTransaction({
-      facade,
-      userId: ctx.userId,
-      transactionId: input.transactionId,
-    }),
-    requireOwnedTransaction({
-      facade,
-      userId: ctx.userId,
-      transactionId: input.intoId,
-    }),
-  ]);
+  const { duplicate, kept } = await resolveMerge({ facade, ctx, args });
   return financePreview({
     summary: `Se une ${movementLabel(duplicate)} a ${movementLabel(kept)}; el duplicado se borra`,
     total: 2,
@@ -353,13 +307,11 @@ async function executeTransactionUnlink({
   ctx: AiExecutionContext;
   args: unknown;
 }): Promise<JsonObject> {
-  const input = UNLINK_INPUT.parse(args);
-  const transaction = await requireOwnedTransaction({
+  const { transaction, link } = await resolveLinkedMovement({
     facade,
-    userId: ctx.userId,
-    transactionId: input.transactionId,
+    ctx,
+    args,
   });
-  const link = requireLink(transaction);
   await facade.unlinkTransaction(ctx.userId, transaction.id);
   return {
     transactionId: transaction.id,
@@ -378,19 +330,102 @@ async function previewTransactionUnlink({
   ctx: AiExecutionContext;
   args: unknown;
 }) {
-  const input = UNLINK_INPUT.parse(args);
-  const transaction = await requireOwnedTransaction({
+  const { transaction, link } = await resolveLinkedMovement({
     facade,
-    userId: ctx.userId,
-    transactionId: input.transactionId,
+    ctx,
+    args,
   });
-  const link = requireLink(transaction);
   return financePreview({
     summary: `Se desvincula ${movementLabel(transaction)} de ${link.label ?? 'su planificación'}; la cuota, el cobro o la meta vuelven a su estado anterior`,
     total: 1,
     examples: [movementExample(transaction)],
     warnings: [],
   });
+}
+
+/** El movimiento que se revierte de forma suelta, ya validado. */
+async function resolveReversibleMovement({
+  facade,
+  ctx,
+  args,
+}: {
+  facade: FinanceFacade;
+  ctx: AiExecutionContext;
+  args: unknown;
+}): Promise<TransactionLike> {
+  const input = TRANSACTION_INPUT.parse(args);
+  const transaction = await requireOwnedTransaction({
+    facade,
+    userId: ctx.userId,
+    transactionId: input.transactionId,
+  });
+  assertReversible(transaction);
+  return transaction;
+}
+
+/** La pata de una transferencia, ya validada, por el id que la identifica. */
+async function resolveTransferLeg({
+  facade,
+  ctx,
+  args,
+}: {
+  facade: FinanceFacade;
+  ctx: AiExecutionContext;
+  args: unknown;
+}): Promise<TransactionLike> {
+  const input = TRANSACTION_INPUT.parse(args);
+  const leg = await requireOwnedTransaction({
+    facade,
+    userId: ctx.userId,
+    transactionId: input.transactionId,
+  });
+  assertTransferLeg(leg);
+  return leg;
+}
+
+/** El duplicado y el movimiento que queda, los dos del usuario. */
+async function resolveMerge({
+  facade,
+  ctx,
+  args,
+}: {
+  facade: FinanceFacade;
+  ctx: AiExecutionContext;
+  args: unknown;
+}): Promise<{ duplicate: TransactionLike; kept: TransactionLike }> {
+  const input = MERGE_INPUT.parse(args);
+  const [duplicate, kept] = await Promise.all([
+    requireOwnedTransaction({
+      facade,
+      userId: ctx.userId,
+      transactionId: input.transactionId,
+    }),
+    requireOwnedTransaction({
+      facade,
+      userId: ctx.userId,
+      transactionId: input.intoId,
+    }),
+  ]);
+  return { duplicate, kept };
+}
+
+/** El movimiento con su vínculo de planificación, ya validado. */
+async function resolveLinkedMovement({
+  facade,
+  ctx,
+  args,
+}: {
+  facade: FinanceFacade;
+  ctx: AiExecutionContext;
+  args: unknown;
+}) {
+  const input = UNLINK_INPUT.parse(args);
+  const transaction = await requireOwnedTransaction({
+    facade,
+    userId: ctx.userId,
+    transactionId: input.transactionId,
+  });
+  return { transaction, link: requireLink(transaction) };
 }
 
 /** Solo un movimiento confirmado y suelto se revierte por su cuenta. */
@@ -447,9 +482,4 @@ function movementExample(transaction: TransactionLike) {
     label: movementLabel(transaction),
     detail: `${previewMoney(transaction.amount, transaction.currency)} · ${previewDay(transaction.transactionDate)}`,
   };
-}
-
-/** El objeto que el cliente pinta de una respuesta ya aplicada. */
-export function transactionResult(value: unknown): JsonObject | null {
-  return asObject(value);
 }

@@ -98,15 +98,13 @@ async function executeReceivableWriteOff({
   args: unknown;
 }): Promise<JsonObject> {
   const input = WRITE_OFF_INPUT.parse(args);
-  const receivable = await requireOwnedReceivable({
+  const { receivable, writtenOff } = await resolveWriteOff({
     facade,
     userId: ctx.userId,
-    receivableId: input.receivableId,
+    input,
   });
-  const writtenOff = forgivenAmount({ receivable, amount: input.amount });
-  assertForgivable({ receivable, writtenOff });
   await facade.writeOffReceivable(ctx.userId, receivable.id, {
-    ...(input.amount ? { amount: toMoney(input.amount).toNumber() } : {}),
+    amount: toMoney(writtenOff).toNumber(),
     ...(input.reason ? { reason: input.reason } : {}),
   });
   return {
@@ -127,13 +125,11 @@ async function previewReceivableWriteOff({
   args: unknown;
 }): Promise<AiActionPreview> {
   const input = WRITE_OFF_INPUT.parse(args);
-  const receivable = await requireOwnedReceivable({
+  const { receivable, writtenOff } = await resolveWriteOff({
     facade,
     userId: ctx.userId,
-    receivableId: input.receivableId,
+    input,
   });
-  const writtenOff = forgivenAmount({ receivable, amount: input.amount });
-  assertForgivable({ receivable, writtenOff });
   return financePreview({
     summary: `Se castiga el cobro de ${receivable.debtorName} por ${previewMoney(writtenOff, receivable.currency)}: la deuda se perdona y el cobro queda cerrado`,
     total: 1,
@@ -145,6 +141,29 @@ async function previewReceivableWriteOff({
     ],
     warnings: [IRREVERSIBLE_WARNING],
   });
+}
+
+/**
+ * El cobro propio y lo que se perdona, ya validado. La vista previa y la
+ * aplicación leen lo mismo, así que no pueden discrepar.
+ */
+async function resolveWriteOff({
+  facade,
+  userId,
+  input,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  input: z.infer<typeof WRITE_OFF_INPUT>;
+}): Promise<{ receivable: Receivable; writtenOff: string }> {
+  const receivable = await requireOwnedReceivable({
+    facade,
+    userId,
+    receivableId: input.receivableId,
+  });
+  const writtenOff = forgivenAmount({ receivable, amount: input.amount });
+  assertForgivable({ receivable, writtenOff });
+  return { receivable, writtenOff };
 }
 
 /** Lo que se perdona: el importe pedido o toda la deuda pendiente. */

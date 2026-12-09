@@ -3,6 +3,8 @@ import {
   defineAiAction,
   type AiActionPreview,
   type AiActionUndoCheckItem,
+  type AiActionUndoBlock,
+  type AiActionUndoInput,
   type AiCapabilityDefinition,
   type AiDomainErrorCode,
   type AiExecutionContext,
@@ -126,11 +128,8 @@ function definitionFor({
       executeEntityDelete({ facade, kind: spec.kind, ctx, args }),
     preview: (ctx, args) =>
       previewEntityDelete({ facade, kind: spec.kind, ctx, args }),
-    undo: async (ctx, input) => {
-      const id = readEntityId({ args: input.payload, kind: spec.kind });
-      await facade.restoreEntity(ctx.userId, { kind: spec.kind, id });
-      return { kind: spec.kind, id, restored: true };
-    },
+    undo: (ctx, input) =>
+      restoreEntityDelete({ facade, kind: spec.kind, ctx, input }),
     undoCheck: async (ctx, input) => {
       const id = readEntityId({ args: input.payload, kind: spec.kind });
       const pending = await facade.pendingDeletions(ctx.userId, [
@@ -164,7 +163,7 @@ async function pendingVerdicts({
   ctx: AiExecutionContext;
   kind: DeletionImpactKind;
   items: readonly AiActionUndoCheckItem[];
-}): Promise<ReadonlyMap<string, 'UNDO_TARGET_MISSING' | null>> {
+}): Promise<ReadonlyMap<string, AiActionUndoBlock | null>> {
   const ids = items.map((item) =>
     readEntityId({ args: item.input.payload, kind }),
   );
@@ -191,8 +190,7 @@ async function previewEntityDelete({
   ctx: AiExecutionContext;
   args: unknown;
 }): Promise<AiActionPreview> {
-  const id = readEntityId({ args, kind });
-  const impact = await requireImpact({ facade, ctx, kind, id });
+  const { impact } = await resolveDeletion({ facade, ctx, kind, args });
   return deletionPreview(impact);
 }
 
@@ -207,24 +205,41 @@ async function executeEntityDelete({
   ctx: AiExecutionContext;
   args: unknown;
 }): Promise<JsonObject> {
-  const id = readEntityId({ args, kind });
-  const impact = await requireImpact({ facade, ctx, kind, id });
+  const { id, impact } = await resolveDeletion({ facade, ctx, kind, args });
   await facade.deleteEntity(ctx.userId, { kind, id });
   return { kind, id, name: impact.name, total: deletionImpactTotal(impact) };
 }
 
-/** El impacto del borrado y las reglas que la tarjeta debe respetar. */
-async function requireImpact({
+/** Deshace el borrado trayendo la entidad desde la papelera. */
+async function restoreEntityDelete({
+  facade,
+  kind,
+  ctx,
+  input,
+}: {
+  facade: FinanceFacade;
+  kind: DeletionImpactKind;
+  ctx: AiExecutionContext;
+  input: AiActionUndoInput;
+}): Promise<JsonObject> {
+  const id = readEntityId({ args: input.payload, kind });
+  await facade.restoreEntity(ctx.userId, { kind, id });
+  return { kind, id, restored: true };
+}
+
+/** La entidad pedida y lo que su borrado se lleva, con las reglas del lote. */
+async function resolveDeletion({
   facade,
   ctx,
   kind,
-  id,
+  args,
 }: {
   facade: FinanceFacade;
   ctx: AiExecutionContext;
   kind: DeletionImpactKind;
-  id: string;
-}): Promise<DeletionImpact> {
+  args: unknown;
+}): Promise<{ id: string; impact: DeletionImpact }> {
+  const id = readEntityId({ args, kind });
   const impact = await facade.describeDeletion(ctx.userId, { kind, id });
   if (!impact) {
     throw notFound(kind, id);
@@ -236,7 +251,7 @@ async function requireImpact({
       transactionId: id,
     });
   }
-  return impact;
+  return { id, impact };
 }
 
 /**

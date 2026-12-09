@@ -200,14 +200,12 @@ async function previewRecycleBinRestore({
   args: unknown;
 }): Promise<AiActionPreview> {
   const input = RESTORE_INPUT.parse(args);
-  const entry = await findTrashed({ facade, ctx, input });
+  const label = await requireTrashedLabel({ facade, ctx, input });
   const noun = KIND_NOUN[input.kind];
   return financePreview({
-    summary: `Se restaura ${entry.label ? `${noun} ${entry.label}` : noun} desde la papelera`,
+    summary: `Se restaura ${label ? `${noun} ${label}` : noun} desde la papelera`,
     total: 1,
-    examples: [
-      { label: entry.label ?? noun, detail: `${input.kind} que vuelve` },
-    ],
+    examples: [{ label: label ?? noun, detail: `${input.kind} que vuelve` }],
     warnings: [],
   });
 }
@@ -222,18 +220,13 @@ async function executeRecycleBinRestore({
   args: unknown;
 }): Promise<JsonObject> {
   const input = RESTORE_INPUT.parse(args);
-  const entry = await findTrashed({ facade, ctx, input });
+  const label = await requireTrashedLabel({ facade, ctx, input });
   await facade.restoreEntity(ctx.userId, input);
-  return {
-    kind: input.kind,
-    id: input.id,
-    label: entry.label,
-    restored: true,
-  };
+  return { kind: input.kind, id: input.id, label, restored: true };
 }
 
 /** El registro tiene que estar en la papelera: si no, no hay nada que traer. */
-async function findTrashed({
+async function requireTrashedLabel({
   facade,
   ctx,
   input,
@@ -241,7 +234,7 @@ async function findTrashed({
   facade: FinanceFacade;
   ctx: AiExecutionContext;
   input: { kind: DeletionEntity; id: string };
-}): Promise<{ label: string | null }> {
+}): Promise<string | null> {
   const view = await facade.getRecycleBin(ctx.userId, { limit: MAX_LIMIT });
   const entry = view.items.find(
     (item) =>
@@ -255,7 +248,7 @@ async function findTrashed({
       { kind: input.kind, id: input.id },
     );
   }
-  return { label: entry.label };
+  return entry.label;
 }
 
 /** La referencia guardada en la acción, para su deshacer. */

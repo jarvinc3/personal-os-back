@@ -77,7 +77,7 @@ function capabilityContext(userId: string): AiExecutionContext {
 }
 
 /** La vista previa tal como se guarda: el mismo objeto que verá el cliente. */
-function previewRecord(preview: AiActionPreview): JsonObject {
+function previewForStorage(preview: AiActionPreview): JsonObject {
   return {
     summary: preview.summary,
     total: preview.total,
@@ -373,7 +373,7 @@ export class AiActionsService {
       actionVersion: capability.version,
       groupId,
       payload,
-      preview: preview ? previewRecord(preview) : undefined,
+      preview: preview ? previewForStorage(preview) : undefined,
       policy: decision,
       policyVersion: AI_ACTION_POLICY_VERSION,
       argumentDigest,
@@ -602,7 +602,7 @@ export class AiActionsService {
     const updated = await this.actions.replacePreview({
       id: action.id,
       userId,
-      preview: previewRecord(current),
+      preview: previewForStorage(current),
     });
     if (!updated) {
       throw new ConflictException(`La acción está ${action.status}`);

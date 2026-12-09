@@ -176,10 +176,10 @@ async function executeReconciliationPreview({
   args: unknown;
 }): Promise<JsonObject> {
   const input = TARGET_INPUT.parse(args);
-  const preview = await facade.previewReconciliation(ctx.userId, {
-    ...reconciliationTarget(input),
-    realBalance: toMoney(input.realBalance).toNumber(),
-  });
+  const preview = await facade.previewReconciliation(
+    ctx.userId,
+    previewQuery(input),
+  );
   return {
     accountId: preview.accountId,
     cardId: preview.cardId,
@@ -205,17 +205,17 @@ async function previewReconciliationCreate({
   args: unknown;
 }) {
   const input = CREATE_INPUT.parse(args);
-  const preview = await facade.previewReconciliation(ctx.userId, {
-    ...reconciliationTarget(input),
-    realBalance: toMoney(input.realBalance).toNumber(),
-  });
+  const preview = await facade.previewReconciliation(
+    ctx.userId,
+    previewQuery(input),
+  );
   const adjustments = input.adjustments ?? [];
   return financePreview({
     summary: `Se concilia ${preview.name} con ${previewMoney(preview.realBalance, preview.currency)} y ${adjustments.length === 1 ? 'un ajuste' : `${adjustments.length} ajustes`} por ${previewMoney(preview.difference, preview.currency)}`,
     total: 1 + adjustments.length,
     examples: [
       ...adjustments.map((adjustment) => ({
-        label: adjustmentLabel(adjustment.kind),
+        label: ADJUSTMENT_LABEL[adjustment.kind],
         detail: previewMoney(adjustment.amount, preview.currency),
       })),
     ],
@@ -262,11 +262,21 @@ const ADJUSTMENT_LABEL: Record<ReconciliationAdjustmentKind, string> = {
   OTRO: 'Otro cargo bancario',
 };
 
-function adjustmentLabel(kind: ReconciliationAdjustmentKind): string {
-  return ADJUSTMENT_LABEL[kind];
+/** Lo que la lectura de la conciliación necesita: el producto y el saldo real. */
+function previewQuery(input: {
+  accountId?: string;
+  cardId?: string;
+  currency?: string;
+  asOfDate?: string;
+  realBalance: string;
+}): PreviewReconciliationDto {
+  return {
+    ...reconciliationTarget(input),
+    realBalance: toMoney(input.realBalance).toNumber(),
+  };
 }
 
-/** El producto y el saldo del banco: lo que la conciliación necesita para leer. */
+/** El producto de la conciliación, con su moneda y su día de corte. */
 function reconciliationTarget(input: {
   accountId?: string;
   cardId?: string;

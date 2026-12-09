@@ -45,12 +45,3 @@ export function deletionImpactTotal(impact: DeletionImpact): number {
   const { accounts, cards, loans, transactions, installments } = impact.counts;
   return 1 + accounts + cards + loans + transactions + installments;
 }
-
-export function isDeletionImpactKind(
-  value: unknown,
-): value is DeletionImpactKind {
-  return (
-    typeof value === 'string' &&
-    (DELETION_IMPACT_KINDS as readonly string[]).includes(value)
-  );
-}

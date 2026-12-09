@@ -9,6 +9,9 @@ import {
   type DeletionEntity,
 } from '../domain/deletion-snapshot';
 
+/** La referencia de una entidad que se borra a la papelera. */
+type DeletedEntityRef = { kind: DeletionEntity; id: string };
+
 /** Una entidad de Finanzas que se borra a la papelera y se restaura de ella. */
 type EntityLifecycle = {
   delete(userId: string, id: string): Promise<unknown>;
@@ -93,5 +96,3 @@ export class DeletionLifecycleService {
     return this.lifecycle[kind];
   }
 }
-
-type DeletedEntityRef = { kind: DeletionEntity; id: string };

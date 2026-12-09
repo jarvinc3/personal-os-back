@@ -127,22 +127,9 @@ export class AiKnowledgeAiCapabilities implements AiCapabilityProvider {
     ctx: AiExecutionContext,
   ): Promise<AiActionPreview> {
     const counts = await this.counts(ctx.userId);
-    const parts = [
-      countPhrase(counts.conversations, 'conversación', 'conversaciones'),
-      countPhrase(counts.memories, 'memoria', 'memorias'),
-      countPhrase(counts.messages, 'correo analizado', 'correos analizados'),
-      countPhrase(
-        counts.knowledge,
-        'dato de conocimiento',
-        'datos de conocimiento',
-      ),
-      countPhrase(counts.actions, 'acción del agente', 'acciones del agente'),
-    ].filter((part) => !part.startsWith('0 '));
+    const parts = listedCounts(counts);
     return {
-      summary:
-        parts.length === 0
-          ? 'Se borran tus datos de IA; no queda nada que borrar'
-          : `Se borran tus datos de IA: ${listPhrase(parts)}`,
+      summary: deletionSummary(parts),
       total:
         counts.conversations +
         counts.memories +
@@ -184,7 +171,36 @@ export class AiKnowledgeAiCapabilities implements AiCapabilityProvider {
   }
 }
 
-function countPhrase(count: number, singular: string, plural: string): string {
+/** Lo que se borra, contado con su sustantivo; un tipo sin filas no se nombra. */
+function listedCounts(counts: KnowledgeCounts): readonly string[] {
+  return [
+    countPhrase(counts.conversations, 'conversación', 'conversaciones'),
+    countPhrase(counts.memories, 'memoria', 'memorias'),
+    countPhrase(counts.messages, 'correo analizado', 'correos analizados'),
+    countPhrase(
+      counts.knowledge,
+      'dato de conocimiento',
+      'datos de conocimiento',
+    ),
+    countPhrase(counts.actions, 'acción del agente', 'acciones del agente'),
+  ].flatMap((phrase) => (phrase === null ? [] : [phrase]));
+}
+
+function deletionSummary(parts: readonly string[]): string {
+  if (parts.length === 0) {
+    return 'Se borran tus datos de IA; no queda nada que borrar';
+  }
+  return `Se borran tus datos de IA: ${listPhrase(parts)}`;
+}
+
+function countPhrase(
+  count: number,
+  singular: string,
+  plural: string,
+): string | null {
+  if (count === 0) {
+    return null;
+  }
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
