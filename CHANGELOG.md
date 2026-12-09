@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.117.0] - 2026-12-09
+
+### Agregado
+
+- El agente pide el dato que le falta en vez de inventarlo. La herramienta incorporada `ask_user` recibe `prompt` en español, `field`, `kind` (`choice`, `text`, `amount`, `date` o `entity`), `options` opcionales con `value` y `label`, y `allowFreeText`; el turno termina esperando la respuesta, sin otra llamada al modelo. El prompt del sistema indica preguntar solo cuando el dato no está en la conversación ni en los valores por defecto de los ajustes.
+- El stream emite `question` con `{ questionId, prompt, field, kind, entityType?, options, allowFreeText }` antes de `done`, y `done` repite la pregunta con `status: PENDING`. El mensaje visible del asistente es el `prompt`.
+- Con `kind: entity` las opciones salen de los datos del usuario y nunca del modelo: el proveedor del módulo las arma y Finance responde cuentas, tarjetas, categorías y la primera página de instituciones con solo `value` y `label`, sin números de cuenta, saldos ni datos ajenos. Si no hay ninguna, el modelo recibe el motivo y sigue el turno.
+- El envío siguiente acepta `answerToQuestionId` con el valor elegido o escrito en `content`. La pregunta del historial vuelve con `status` (`PENDING` o `ANSWERED`) y `answer`, y el reintento con el mismo `clientMessageId` la devuelve junto con sus `actions`.
+
+### Cambiado
+
+- Una respuesta a una pregunta ajena o inexistente responde 404, una ya respondida o que quedó atrás en el hilo responde 409 —en el stream, `code: QUESTION_UNAVAILABLE`— y un valor fuera de las opciones responde 400; en los tres casos no se guarda el mensaje ni se ejecuta nada. Las opciones de entidad se resuelven con un método opcional nuevo del contrato de capacidades (`listEntityOptions`).
+- `swagger-spec.json` y la documentación de Intelligence publican el campo `answerToQuestionId`, la pregunta del turno y del historial, el evento `question` y el código de error nuevo. Sin migración: la pregunta se guarda en el resultado de la herramienta.
+
 ## [0.116.0] - 2026-12-09
 
 ### Agregado

@@ -2240,7 +2240,7 @@
         },
         "responses": {
           "200": {
-            "description": "Flujo text/event-stream con start, status, chunk, reset, done y error cuando stream=true"
+            "description": "Flujo text/event-stream con start, status, tool_start, tool_end, question, chunk, reset, done y error cuando stream=true"
           },
           "201": {
             "description": "",
@@ -9762,7 +9762,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.116.0",
+    "version": "0.117.0",
     "contact": {}
   },
   "tags": [
@@ -13507,6 +13507,89 @@
           "content"
         ]
       },
+      "AiQuestionOptionDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "Lo que vuelve en la respuesta"
+          },
+          "label": {
+            "type": "string",
+            "description": "Lo que el usuario lee"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ]
+      },
+      "AiConversationQuestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identidad de la pregunta para responderla"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string",
+            "description": "Dato que falta, en camelCase"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "choice",
+              "text",
+              "amount",
+              "date",
+              "entity"
+            ]
+          },
+          "entityType": {
+            "type": "string",
+            "enum": [
+              "account",
+              "card",
+              "category",
+              "institution"
+            ],
+            "description": "Tipo de entidad del usuario que se elige"
+          },
+          "options": {
+            "description": "Opciones del propio usuario; nunca datos sensibles",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiQuestionOptionDto"
+            }
+          },
+          "allowFreeText": {
+            "type": "boolean",
+            "description": "Si además se puede escribir la respuesta"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ANSWERED"
+            ]
+          },
+          "answer": {
+            "type": "string",
+            "description": "Valor elegido o escrito"
+          }
+        },
+        "required": [
+          "id",
+          "prompt",
+          "field",
+          "kind",
+          "allowFreeText",
+          "status"
+        ]
+      },
       "AiConversationMessageDto": {
         "type": "object",
         "properties": {
@@ -13543,6 +13626,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/AiMemoryProposalDto"
+              }
+            ]
+          },
+          "question": {
+            "description": "Pregunta que el agente hizo en ese turno, con su estado y la respuesta si la hubo",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiConversationQuestionDto"
               }
             ]
           }
@@ -13665,6 +13756,11 @@
           },
           "context": {
             "$ref": "#/components/schemas/AiInvocationContextDto"
+          },
+          "answerToQuestionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Pregunta del turno anterior a la que responde este mensaje; el valor elegido o escrito va en `content`"
           }
         },
         "required": [
@@ -13705,6 +13801,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/AiMemoryProposalDto"
+              }
+            ]
+          },
+          "question": {
+            "description": "Pregunta que espera la respuesta: el turno terminó sin llamar de nuevo al modelo",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiConversationQuestionDto"
               }
             ]
           }
