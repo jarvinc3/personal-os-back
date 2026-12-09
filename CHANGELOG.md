@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.103.0] - 2026-12-08
+
+### Corregido
+
+- Descartar una propuesta de producto de correo inexistente o de otra cuenta responde `404`, igual que aprobarla, en lugar de `409`. El descarte se resolvía con un `updateMany` filtrado por estado, así que no distinguía «no existe» de «no está pendiente» y el cliente leía un conflicto de estado donde faltaba el recurso. Ahora lee la propuesta primero y el `409` queda solo para el conflicto real: una propuesta que existe, es del usuario y ya no está pendiente (aprobada, descartada o aprobándose). Si otra escritura gana la carrera entre la lectura y el descarte, la respuesta la decide el estado actual: `404` si la fila ya no existe y `409` si dejó de estar pendiente. Cambio de contrato en beta, sin migración.
+
 ## [0.102.0] - 2026-12-08
 
 ### Corregido
