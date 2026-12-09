@@ -108,26 +108,27 @@ const EMPTY_TURN_REASON = {
   TOOL_UNAVAILABLE: 'TOOL_UNAVAILABLE',
   PROVIDER_FAILURE: 'PROVIDER_FAILURE',
 } as const;
-type EmptyTurnReason =
-  (typeof EMPTY_TURN_REASON)[keyof typeof EMPTY_TURN_REASON];
+
+/** Un turno sin llamada: la herramienta no existe, o el proveedor falló. */
+type EmptyTurn =
+  | { reason: typeof EMPTY_TURN_REASON.TOOL_UNAVAILABLE }
+  | { reason: typeof EMPTY_TURN_REASON.PROVIDER_FAILURE; failure: unknown };
 
 /**
- * Un caso sin llamada decisiva: su herramienta no está registrada o el turno
- * falló. El primer motivo no cuesta nada y no cuenta; el segundo es un fallo.
+ * Un caso sin llamada decisiva. El motivo sin herramienta no cuesta nada y no
+ * cuenta contra la precisión; el fallo del proveedor sí queda como fallo.
  */
 function emptyTurnOutcome({
   testCase,
-  reason,
+  emptyTurn,
   latencyMs,
-  failure,
 }: {
   testCase: AiEvaluationCase;
-  reason: EmptyTurnReason;
+  emptyTurn: EmptyTurn;
   latencyMs: number;
-  failure?: unknown;
 }): AiEvaluationCaseOutcome {
   const toolMatch = classifyToolMatch({ testCase, actualTool: null });
-  const skipped = reason === EMPTY_TURN_REASON.TOOL_UNAVAILABLE;
+  const skipped = emptyTurn.reason === EMPTY_TURN_REASON.TOOL_UNAVAILABLE;
   return {
     ...outcomeIdentity({ testCase }),
     actualTool: null,
@@ -136,7 +137,10 @@ function emptyTurnOutcome({
     toolMatch,
     argsMatch: classifyArgsMatch({ testCase, toolMatch, actualArgs: null }),
     toolUnavailable: skipped,
-    error: skipped ? null : errorMessage(failure),
+    error:
+      emptyTurn.reason === EMPTY_TURN_REASON.PROVIDER_FAILURE
+        ? errorMessage(emptyTurn.failure)
+        : null,
     model: null,
     provider: null,
     rounds: 0,
@@ -201,7 +205,7 @@ async function evaluateCase({
   if (expectedToolUnavailable({ testCase, toolSpecs })) {
     return emptyTurnOutcome({
       testCase,
-      reason: EMPTY_TURN_REASON.TOOL_UNAVAILABLE,
+      emptyTurn: { reason: EMPTY_TURN_REASON.TOOL_UNAVAILABLE },
       latencyMs: 0,
     });
   }
@@ -217,8 +221,7 @@ async function evaluateCase({
   } catch (error) {
     return emptyTurnOutcome({
       testCase,
-      reason: EMPTY_TURN_REASON.PROVIDER_FAILURE,
-      failure: error,
+      emptyTurn: { reason: EMPTY_TURN_REASON.PROVIDER_FAILURE, failure: error },
       latencyMs: now() - startedAt,
     });
   }
