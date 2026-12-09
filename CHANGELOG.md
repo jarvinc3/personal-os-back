@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.110.0] - 2026-12-09
+
+### Agregado
+
+- El chat dentro de un módulo recibe todas las capacidades de ese módulo, lecturas y escrituras, y ninguna de otro. El chat general recibe solo las lecturas de los módulos activos del usuario. El alcance lo calcula `resolveToolScope`, una función pura con tabla de pruebas, a partir del primer segmento de la ruta de la vista y de los módulos con fila activa en `user_modules`; una vista de un módulo inactivo, inexistente o sin capacidades se lee como chat general.
+- La herramienta incorporada `request_write_tools({ moduleSlug })` carga bajo demanda las escrituras de un módulo activo en la siguiente iteración del turno, dentro del tope de cuatro llamadas al modelo por mensaje. Un módulo inactivo responde `MODULE_NOT_ACTIVE`, uno inexistente `MODULE_NOT_FOUND` y uno sin escrituras `MODULE_WITHOUT_WRITE_TOOLS`, con un mensaje en español y sin sumar herramientas; la llamada emite sus eventos `tool_start` y `tool_end` y queda en el historial como cualquier otra. Al cargar escrituras, el turno rearma el bloque de contexto de ese módulo para que el modelo vea sus datos cortos.
+- Informe de paridad del agente con la web (`docs/modules/intelligence/capabilities/tool-parity.md`): tabla por módulo con la acción, el tipo, la reversibilidad, el endpoint de la web y el método de `FinanceFacade` que ya la resuelve, ordenada por uso diario estimado y agrupada en cinco lotes —movimientos, planificación, suscripciones y consultas, configuración, y masivas o destructivas— para que el owner elija qué se implementa. No se agregó ninguna capacidad nueva fuera de este alcance.
+
+### Cambiado
+
+- La documentación de herramientas de Finanzas (`docs/modules/finance/contracts/finance-tools.md`) se reescribió con las tres capacidades reales; la versión anterior describía herramientas que ya no existen. El alcance de herramientas por módulo queda en `docs/modules/intelligence/capabilities/tools.md`.
+
 ## [0.109.0] - 2026-12-08
 
 ### Agregado
