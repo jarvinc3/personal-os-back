@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.105.1] - 2026-12-08
+
+### Cambiado
+
+- Cada acción del agente se declara una sola vez con `defineAiAction`: el esquema zod del dominio genera el JSON que ve el modelo y la validación de la entrada, y la definición suma título en español, versión, reversibilidad, confirmación y manejador. El registry rechaza al arrancar una acción declarada sin título, una escritura sin reversibilidad o sin confirmación y una irreversible que deje la confirmación a la preferencia del usuario; ejecuta el manejador de la definición cuando existe. Las acciones sin migrar conservan su forma y su contrato.
+- Las tres capacidades de Finanzas (resumen del mes, presupuestos del mes y cambio de tope) pasan a la definición única: sus esquemas JSON dejan de estar escritos a mano. El cambio de tope declara que es reversible y que la confirmación sigue la preferencia del usuario. Una prueba de paridad comprueba que una entrada inválida y el módulo apagado se rechazan igual por el agente y por la confirmación REST. El contrato HTTP no cambia.
+
 ## [0.105.0] - 2026-12-08
 
 ### Agregado
