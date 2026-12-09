@@ -115,6 +115,7 @@ describe('AiDataDeletionService', () => {
       aiKnowledge: { findMany: jest.fn().mockResolvedValue([]) },
       aiConsentEvent: { findMany: jest.fn().mockResolvedValue([]) },
       aiInference: { findMany: jest.fn().mockResolvedValue([]) },
+      aiMemory: { findMany: jest.fn().mockResolvedValue([]) },
       userAiSettings: {
         findUnique: jest.fn(() =>
           Promise.resolve({ contributeToGlobalKnowledge: consentEnabled }),

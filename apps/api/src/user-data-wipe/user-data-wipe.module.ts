@@ -9,6 +9,7 @@ import { AiActionsDataBranchWiper } from './wipers/ai-actions-data-branch.wiper'
 import { AiConversationDataBranchWiper } from './wipers/ai-conversation-data-branch.wiper';
 import { AiInferenceDataBranchWiper } from './wipers/ai-inference-data-branch.wiper';
 import { AiViewSuggestionsDataBranchWiper } from './wipers/ai-view-suggestions-data-branch.wiper';
+import { AiMemoriesDataBranchWiper } from './wipers/ai-memories-data-branch.wiper';
 import { FinanceDataBranchWiper } from './wipers/finance-data-branch.wiper';
 import { NotificationsDataBranchWiper } from './wipers/notifications-data-branch.wiper';
 
@@ -19,6 +20,7 @@ const DATA_BRANCH_WIPER_PROVIDERS = [
   AiInferenceDataBranchWiper,
   AiActionsDataBranchWiper,
   AiViewSuggestionsDataBranchWiper,
+  AiMemoriesDataBranchWiper,
 ];
 
 @Global()

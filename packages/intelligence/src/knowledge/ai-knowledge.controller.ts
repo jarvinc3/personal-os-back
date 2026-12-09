@@ -113,6 +113,7 @@ export class AiKnowledgeController {
         connection: { type: 'object', nullable: true },
         messages: { type: 'array', items: { type: 'object' } },
         datasetItems: { type: 'array', items: { type: 'object' } },
+        memories: { type: 'array', items: { type: 'object' } },
         runs: { type: 'array', items: { type: 'object' } },
         observations: { type: 'array', items: { type: 'object' } },
         verifications: { type: 'array', items: { type: 'object' } },

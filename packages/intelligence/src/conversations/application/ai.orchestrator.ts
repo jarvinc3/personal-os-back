@@ -36,6 +36,12 @@ import {
   toolSummary,
 } from '../../capabilities/ai-tool-labels';
 import { AiDailyMessageLimit } from './ai-daily-message-limit.service';
+import { AiMemoriesService } from '../../memories/ai-memories.service';
+import {
+  memoryContentError,
+  memoryContextLines,
+  memoryModuleFromRoute,
+} from '../../memories/ai-memory-rules';
 
 const MAX_TOOL_ROUNDS = 4;
 const SUMMARY_AFTER_MESSAGES = 24;
@@ -43,6 +49,29 @@ const SUMMARY_RECENT_MESSAGES = 12;
 const EMPTY_ANSWER =
   'No pude completar una respuesta con los datos disponibles. Inténtalo de nuevo.';
 const TOOL_STATUS = 'Consultando tus datos…';
+
+/** Herramienta incorporada: el agente propone un dato y el usuario lo confirma. */
+export const MEMORY_TOOL_ID = 'remember_user_data';
+const MEMORY_TOOL: AiToolSpec = {
+  name: MEMORY_TOOL_ID,
+  description:
+    'Propone un dato corto del usuario para recordarlo entre conversaciones. Queda pendiente hasta que él lo confirme en Ajustes.',
+  parameters: {
+    type: 'object',
+    properties: {
+      content: {
+        type: 'string',
+        description: 'El dato, en una frase corta y sin datos sensibles.',
+      },
+    },
+    required: ['content'],
+  },
+  moduleSlug: 'intelligence',
+  effect: 'WRITE',
+  actionPolicy: 'CONFIRM_REQUIRED',
+};
+
+export type MemoryProposalView = { id: string; content: string };
 
 type InvocationContextInput = AiInvocationContext;
 
@@ -64,6 +93,7 @@ export type AiConversationAnswer = {
   provider: string;
   model: string;
   actions: AiConversationActionView[];
+  memoryProposal?: MemoryProposalView;
 };
 
 export type AiConversationStreamEvent =
@@ -141,6 +171,7 @@ export class AiOrchestrator {
     private readonly capabilities: AiCapabilityRegistryPort,
     private readonly actions: AiActionsService,
     private readonly dailyLimit: AiDailyMessageLimit,
+    private readonly memories: AiMemoriesService,
   ) {}
 
   async createConversation(userId: string, context?: InvocationContextInput) {
@@ -339,15 +370,21 @@ export class AiOrchestrator {
       invocationId: randomUUID(),
       correlationId: conversationId,
     };
+    const moduleSlug = memoryModuleFromRoute(
+      readInvocationContext(context)?.route,
+    );
+    const memoryViews = await this.memories.contextFor({ userId, moduleSlug });
     const messages = await this.contextAssembler.assemble({
       ctx,
       descriptors,
       history,
+      memories: memoryContextLines(memoryViews.map((memory) => memory.content)),
       summary,
       invocationContext: context,
       entity,
     });
     const proposedActions: AiActionResult[] = [];
+    const memoryProposals: MemoryProposalView[] = [];
     const pendingMessages: AiConversationMessage[] = [];
     let completion = await this.requestCompletion({
       messages,
@@ -375,6 +412,8 @@ export class AiOrchestrator {
           ctx,
           descriptors,
           proposedActions,
+          memoryProposals,
+          moduleSlug,
           call,
           onEvent,
         });
@@ -406,11 +445,16 @@ export class AiOrchestrator {
         },
       ],
     });
+    await this.memories.markUsed(
+      userId,
+      memoryViews.map((memory) => memory.id),
+    );
     return {
       conversationId,
       answer: answerText,
       provider: completion.provider,
       model: completion.model,
+      ...(memoryProposals[0] ? { memoryProposal: memoryProposals[0] } : {}),
       actions: proposedActions.map(({ outcome, action }) => ({
         id: action.id,
         actionType: action.actionType,
@@ -429,12 +473,16 @@ export class AiOrchestrator {
     ctx,
     descriptors,
     proposedActions,
+    memoryProposals,
+    moduleSlug,
     call,
     onEvent,
   }: {
     ctx: AiExecutionContext;
     descriptors: readonly AiCapabilityDescriptor[];
     proposedActions: AiActionResult[];
+    memoryProposals: MemoryProposalView[];
+    moduleSlug: string | null;
     call: AiToolCall;
     onEvent?: (event: AiConversationStreamEvent) => void;
   }): Promise<AiConversationMessage> {
@@ -455,6 +503,8 @@ export class AiOrchestrator {
       ctx,
       descriptor,
       proposedActions,
+      memoryProposals,
+      moduleSlug,
       call,
     });
     onEvent?.({
@@ -486,13 +536,25 @@ export class AiOrchestrator {
     ctx,
     descriptor,
     proposedActions,
+    memoryProposals,
+    moduleSlug,
     call,
   }: {
     ctx: AiExecutionContext;
     descriptor: AiCapabilityDescriptor | undefined;
     proposedActions: AiActionResult[];
+    memoryProposals: MemoryProposalView[];
+    moduleSlug: string | null;
     call: AiToolCall;
   }): Promise<{ content: string; ok: boolean; actionId?: string }> {
+    if (call.name === MEMORY_TOOL_ID) {
+      return this.proposeMemory({
+        ctx,
+        memoryProposals,
+        moduleSlug,
+        call,
+      });
+    }
     if (!descriptor) {
       return {
         content: JSON.stringify({ ok: false, error: 'CAPABILITY_NOT_FOUND' }),
@@ -554,6 +616,48 @@ export class AiOrchestrator {
     }
   }
 
+  /** La propuesta de memoria no toca el modelo: solo deja el dato pendiente. */
+  private async proposeMemory({
+    ctx,
+    memoryProposals,
+    moduleSlug,
+    call,
+  }: {
+    ctx: AiExecutionContext;
+    memoryProposals: MemoryProposalView[];
+    moduleSlug: string | null;
+    call: AiToolCall;
+  }): Promise<{ content: string; ok: boolean }> {
+    const content =
+      typeof call.arguments.content === 'string' ? call.arguments.content : '';
+    const error = memoryContentError(content);
+    if (error) {
+      return {
+        content: JSON.stringify({
+          ok: false,
+          error: 'MEMORY_REJECTED',
+          message: error,
+        }),
+        ok: false,
+      };
+    }
+    const memory = await this.memories.propose({
+      userId: ctx.userId,
+      moduleSlug,
+      conversationId: ctx.correlationId,
+      content,
+    });
+    memoryProposals.push({ id: memory.id, content: memory.content });
+    return {
+      content: JSON.stringify({
+        ok: true,
+        memoryId: memory.id,
+        pendingConfirmation: true,
+      }),
+      ok: true,
+    };
+  }
+
   private async requestCompletion({
     messages,
     definitions,
@@ -579,7 +683,7 @@ export class AiOrchestrator {
   private buildDefinitions(
     descriptors: readonly AiCapabilityDescriptor[],
   ): AiToolSpec[] {
-    return descriptors.map((descriptor) => ({
+    const capabilityTools = descriptors.map((descriptor) => ({
       name: descriptor.id,
       description:
         descriptor.effect === 'WRITE'
@@ -592,6 +696,7 @@ export class AiOrchestrator {
         ? { actionPolicy: descriptor.actionPolicy }
         : {}),
     }));
+    return [...capabilityTools, MEMORY_TOOL];
   }
 
   private async resolveIncomingContext(

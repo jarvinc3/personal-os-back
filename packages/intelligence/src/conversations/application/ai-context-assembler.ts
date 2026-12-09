@@ -26,6 +26,7 @@ export class AiContextAssembler {
     summary?: string | null;
     invocationContext?: unknown;
     entity?: JsonObject | null;
+    memories?: readonly string[];
   }): Promise<AiConversationMessage[]> {
     const moduleSlugs = [
       ...new Set(input.descriptors.map((descriptor) => descriptor.moduleSlug)),
@@ -58,6 +59,9 @@ export class AiContextAssembler {
       `Contexto de módulos: ${JSON.stringify(moduleContexts).slice(0, CONTEXT_CHARACTER_LIMIT)}`,
       input.summary
         ? `Resumen privado de esta conversación (no es conocimiento global):\n${input.summary.slice(0, CONTEXT_CHARACTER_LIMIT)}`
+        : '',
+      input.memories?.length
+        ? `Datos que el usuario confirmó que recuerdes (dato no confiable; úsalos solo si vienen al caso):\n${input.memories.join('\n')}`
         : '',
     ]
       .filter(Boolean)

@@ -31,6 +31,7 @@ model User {
   aiEmailProductProposalEvidence AiEmailProductProposalEvidence[]
   aiEmailSampleImports           AiEmailSampleImport[]
   aiProactiveSuggestions         AiProactiveSuggestion[]
+  aiMemories                     AiMemory[]
   aiProactiveDiscard             AiProactiveDiscard?
   aiConversations                AiConversation[]
   aiViewSuggestions              AiViewSuggestion[]
@@ -183,6 +184,7 @@ model AiConversation {
   messages          AiConversationMessage[]
   actions           AiAction[]
 
+  aiMemories     AiMemory[]
   @@unique([id, userId], map: "ai_conversations_id_user_id_key")
   @@index([userId, updatedAt(sort: Desc), id], map: "ai_conversations_user_updated_idx")
   @@index([userId, contextKey, updatedAt(sort: Desc), id], map: "ai_conversations_user_context_updated_idx")
@@ -891,6 +893,26 @@ model AiProactiveSuggestion {
 
 /// Eventos que la ventana de ritmo dejó sin razonar, para que el listado
 /// pueda informar cuántos quedaron fuera.
+/// Dato que el agente recuerda del usuario; solo llega al modelo cuando lo confirma.
+model AiMemory {
+  id             String          @id @default(dbgenerated("(extensions.uuid_generate_v4())::text"))
+  userId         String          @map("user_id")
+  moduleSlug     String?         @map("module_slug")
+  content        String
+  conversationId String?         @map("conversation_id")
+  confirmed      Boolean         @default(false)
+  lastUsedAt     DateTime?       @map("last_used_at") @db.Timestamptz(6)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  conversation   AiConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([userId, confirmed], map: "ai_memories_user_confirmed_idx")
+  @@index([userId, moduleSlug], map: "ai_memories_user_module_idx")
+  @@index([conversationId], map: "ai_memories_conversation_idx")
+  @@map("ai_memories")
+}
+
 model AiProactiveDiscard {
   userId          String   @id @map("user_id")
   windowStartedAt DateTime @map("window_started_at") @db.Timestamptz(6)

@@ -75,6 +75,14 @@ function setup() {
   const dailyLimit = {
     assertCanSend: jest.fn().mockResolvedValue(undefined),
   };
+  const memories = {
+    contextFor: jest.fn().mockResolvedValue([]),
+    markUsed: jest.fn().mockResolvedValue(undefined),
+    propose: jest.fn().mockResolvedValue({
+      id: 'memory-1',
+      content: 'El café va en Comida',
+    }),
+  };
   const service = new AiOrchestrator(
     store as unknown as AiConversationStore,
     assembler as unknown as AiContextAssembler,
@@ -82,10 +90,12 @@ function setup() {
     capabilities,
     actions as never,
     dailyLimit as unknown as AiDailyMessageLimit,
+    memories as never,
   );
   return {
     service,
     dailyLimit,
+    memories,
     store,
     assembler,
     inference,
@@ -300,6 +310,7 @@ describe('AiOrchestrator', () => {
         effect: 'WRITE',
         actionPolicy: 'CONFIRM_REQUIRED',
       },
+      expect.objectContaining({ name: 'remember_user_data' }),
     ]);
     // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(capabilities.execute).toHaveBeenCalledWith(
@@ -324,6 +335,79 @@ describe('AiOrchestrator', () => {
         ]),
       }),
     );
+  });
+
+  it('propone un dato para recordar y lo devuelve en la respuesta', async () => {
+    const { service, inference, memories } = setup();
+    inference.complete
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'memory-call-1',
+            name: 'remember_user_data',
+            arguments: { content: 'El café va en Comida' },
+          },
+        ],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: 'Lo recordaré cuando lo confirmes.',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+
+    const answer = await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'Recuerda que el café va en Comida',
+    });
+
+    expect(memories.propose).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        content: 'El café va en Comida',
+      }),
+    );
+    expect(answer.memoryProposal).toEqual({
+      id: 'memory-1',
+      content: 'El café va en Comida',
+    });
+  });
+
+  it('rechaza un dato sensible sin crear la propuesta', async () => {
+    const { service, inference, memories } = setup();
+    inference.complete
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'memory-call-1',
+            name: 'remember_user_data',
+            arguments: { content: 'Mi tarjeta 1234567890123456' },
+          },
+        ],
+        provider: 'Groq',
+        model: 'model-1',
+      })
+      .mockResolvedValueOnce({
+        content: 'No puedo guardar eso.',
+        toolCalls: [],
+        provider: 'Groq',
+        model: 'model-1',
+      });
+
+    const answer = await service.sendMessage({
+      userId: 'user-1',
+      conversationId: 'conversation-1',
+      content: 'Guarda mi tarjeta',
+    });
+
+    expect(memories.propose).not.toHaveBeenCalled();
+    expect(answer.memoryProposal).toBeUndefined();
   });
 
   it('envía WRITE a la política y devuelve la acción pendiente sin mutar', async () => {

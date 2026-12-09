@@ -54,10 +54,12 @@ import { AiInferenceAdapter } from './conversations/infrastructure/ai-inference.
 import { AiConversationDataService } from './conversations/application/ai-conversation-data.service';
 import { AiContextAssembler } from './conversations/application/ai-context-assembler';
 import { AiActionsController } from './actions/presentation/ai-actions.controller';
+import { AiMemoriesController } from './memories/ai-memories.controller';
 import { AiActionsRepository } from './actions/infrastructure/ai-actions.repository';
 import { AiActionsReaperService } from './actions/infrastructure/ai-actions-reaper.service';
 import { AiActionPolicyService } from './actions/application/ai-action-policy.service';
 import { AiActionsService } from './actions/application/ai-actions.service';
+import { AiMemoriesService } from './memories/ai-memories.service';
 import { AiSignalConsumerRegistry } from './signals/ai-signal-consumer.registry';
 import { AiSignalRoutingProcessor } from './signals/ai-signal-routing.processor';
 import { ViewSuggestionsController } from './suggestions/presentation/view-suggestions.controller';
@@ -101,6 +103,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiSignalsController,
     AiConversationController,
     AiActionsController,
+    AiMemoriesController,
     ViewSuggestionsController,
     ProactiveSuggestionsController,
   ],
@@ -127,6 +130,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiActionsRepository,
     AiActionPolicyService,
     AiActionsService,
+    AiMemoriesService,
     AiActionsReaperService,
     { provide: AI_CAPABILITY_REGISTRY, useExisting: AiCapabilityRegistry },
     AiConversationStore,
@@ -172,6 +176,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
   exports: [
     AiCapabilityRegistry,
     AiActionsService,
+    AiMemoriesService,
     AiActionsRepository,
     AI_CAPABILITY_REGISTRY,
     AI_CONVERSATION_INFERENCE,

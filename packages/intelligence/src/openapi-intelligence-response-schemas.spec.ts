@@ -8,6 +8,7 @@ import { AiConversationStore } from './conversations/application/ai-conversation
 import { AiOrchestrator } from './conversations/application/ai.orchestrator';
 import { AiConversationController } from './conversations/presentation/ai-conversation.controller';
 import { AiActionsService } from './actions/application/ai-actions.service';
+import { AiMemoriesService } from './memories/ai-memories.service';
 import { AiEmailSourceService } from './email/ai-email-source.service';
 import { GmailSyncService } from './email/gmail-sync.service';
 import { EmailSampleImportService } from './email/email-sample-import.service';
@@ -57,6 +58,7 @@ async function buildDocument(): Promise<OpenApiDocument> {
       { provide: AiConversationStore, useValue: {} },
       { provide: AiOrchestrator, useValue: {} },
       { provide: AiActionsService, useValue: {} },
+      { provide: AiMemoriesService, useValue: {} },
       { provide: AiEmailSourceService, useValue: {} },
       { provide: GmailSyncService, useValue: {} },
       { provide: EmailSampleImportService, useValue: {} },

@@ -105,6 +105,14 @@ export class AiDataDeletionService {
         take,
       }),
     );
+    await writeArray('memories', (skip, take) =>
+      this.prisma.aiMemory.findMany({
+        where: { userId },
+        orderBy: { id: 'asc' },
+        skip,
+        take,
+      }),
+    );
     await writeArray('runs', (skip, take) =>
       this.prisma.aiAnalysisRun.findMany({
         where: { userId },

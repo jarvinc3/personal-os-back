@@ -9,6 +9,7 @@ export type {
 } from './email/email-sample-import.service';
 export { AiActionsRepository } from './actions/infrastructure/ai-actions.repository';
 export { AiActionsService } from './actions/application/ai-actions.service';
+export { AiMemoriesService } from './memories/ai-memories.service';
 export { AiActionPolicyService } from './actions/application/ai-action-policy.service';
 export { aiActionArgumentDigest } from './actions/application/ai-action-argument-digest';
 export { AiCapabilityRegistry } from './capabilities/ai-capability.registry';

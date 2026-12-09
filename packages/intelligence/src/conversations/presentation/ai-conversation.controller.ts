@@ -46,6 +46,7 @@ import {
 } from '../application/ai-conversation-tools';
 import type { StoredAiActionView } from '../../actions/application/ai-action-view';
 import { AiActionsService } from '../../actions/application/ai-actions.service';
+import { AiMemoriesService } from '../../memories/ai-memories.service';
 import {
   conversationStreamError,
   conversationTurnTimeoutError,
@@ -123,9 +124,11 @@ function toConversationSummary(
 function toConversationDetail({
   conversation,
   actions,
+  memoryProposals,
 }: {
   conversation: Awaited<ReturnType<AiConversationStore['findOwned']>>;
   actions: readonly StoredAiActionView[];
+  memoryProposals: readonly { id: string; content: string; createdAt: Date }[];
 }): AiConversationDetailDto {
   const groups = groupActionsByAssistantMessage({
     messages: conversation.messages,
@@ -135,12 +138,17 @@ function toConversationDetail({
     messages: conversation.messages,
     results: toolResultsByCallId(conversation.messages),
   });
+  const memoryGroups = groupActionsByAssistantMessage({
+    messages: conversation.messages,
+    actions: memoryProposals,
+  });
   const messages = conversation.messages.flatMap((message, index) => {
     if (!isVisibleMessage(message.role) || message.content.length === 0) {
       return [];
     }
     const turnActions = groups[index] ?? [];
     const turnToolCalls = toolGroups[index] ?? [];
+    const turnMemory = memoryGroups[index]?.[0];
     return [
       {
         role: message.role,
@@ -148,6 +156,14 @@ function toConversationDetail({
         createdAt: message.createdAt,
         ...(turnActions.length ? { actions: [...turnActions] } : {}),
         ...(turnToolCalls.length ? { toolCalls: [...turnToolCalls] } : {}),
+        ...(turnMemory
+          ? {
+              memoryProposal: {
+                id: turnMemory.id,
+                content: turnMemory.content,
+              },
+            }
+          : {}),
       },
     ];
   });
@@ -172,6 +188,7 @@ export class AiConversationController {
     private readonly conversations: AiConversationStore,
     private readonly orchestrator: AiOrchestrator,
     private readonly actions: AiActionsService,
+    private readonly memories: AiMemoriesService,
   ) {}
 
   @Post()
@@ -252,6 +269,10 @@ export class AiConversationController {
           userId,
           conversation.id,
         ),
+        memoryProposals: await this.memories.listPendingForConversation(
+          userId,
+          conversation.id,
+        ),
       }),
     };
   }
@@ -271,6 +292,10 @@ export class AiConversationController {
     return toConversationDetail({
       conversation,
       actions: await this.actions.listForConversation(userId, conversationId),
+      memoryProposals: await this.memories.listPendingForConversation(
+        userId,
+        conversationId,
+      ),
     });
   }
 

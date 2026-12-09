@@ -116,6 +116,14 @@ export class AiConversationToolCallDto {
   actionId?: string;
 }
 
+export class AiMemoryProposalDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  content!: string;
+}
+
 export class AiConversationMessageDto {
   @ApiProperty({ enum: ['user', 'assistant'] })
   role!: 'user' | 'assistant';
@@ -139,6 +147,12 @@ export class AiConversationMessageDto {
       'Herramientas que usó el agente en ese turno, con etiqueta y resultado redactados',
   })
   toolCalls?: AiConversationToolCallDto[];
+
+  @ApiPropertyOptional({
+    type: () => AiMemoryProposalDto,
+    description: 'Dato que el agente propuso recordar en ese turno',
+  })
+  memoryProposal?: AiMemoryProposalDto;
 }
 
 export class AiConversationSummaryDto {
@@ -216,6 +230,12 @@ export class AiConversationAnswerDto {
 
   @ApiPropertyOptional({ type: () => [AiConversationActionDto] })
   actions?: AiConversationActionDto[];
+
+  @ApiPropertyOptional({
+    type: () => AiMemoryProposalDto,
+    description: 'Dato que el agente propuso recordar en ese turno',
+  })
+  memoryProposal?: AiMemoryProposalDto;
 }
 
 export class AiConversationActionDto {

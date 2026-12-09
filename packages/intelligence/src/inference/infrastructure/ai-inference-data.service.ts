@@ -32,6 +32,13 @@ export const AI_DATA_BRANCHES: readonly DataBranchDescriptor[] = [
     includes: ['etiquetas, prompts y descartes por vista'],
     order: 5,
   },
+  {
+    id: 'ai.memories',
+    app: DATA_APP.AI,
+    label: 'Datos que el agente recuerda',
+    includes: ['frases confirmadas y propuestas pendientes'],
+    order: 6,
+  },
 ];
 
 @Injectable()

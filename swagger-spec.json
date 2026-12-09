@@ -9415,6 +9415,195 @@
           "notifications"
         ]
       }
+    },
+    "/api/intelligence/memories": {
+      "get": {
+        "operationId": "AiMemoriesController_list",
+        "parameters": [
+          {
+            "name": "moduleSlug",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "CONFIRMED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiMemoryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Listar los datos que el agente recuerda",
+        "tags": [
+          "intelligence-memories"
+        ]
+      }
+    },
+    "/api/intelligence/memories/{memoryId}": {
+      "patch": {
+        "operationId": "AiMemoriesController_update",
+        "parameters": [
+          {
+            "name": "memoryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAiMemoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiMemoryDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Editar un dato recordado; queda confirmado",
+        "tags": [
+          "intelligence-memories"
+        ]
+      },
+      "delete": {
+        "operationId": "AiMemoriesController_remove",
+        "parameters": [
+          {
+            "name": "memoryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sin contenido"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Borrar un dato recordado",
+        "tags": [
+          "intelligence-memories"
+        ]
+      }
+    },
+    "/api/intelligence/memories/{memoryId}/confirm": {
+      "post": {
+        "operationId": "AiMemoriesController_confirm",
+        "parameters": [
+          {
+            "name": "memoryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiMemoryDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Confirmar un dato propuesto por el agente",
+        "tags": [
+          "intelligence-memories"
+        ]
+      }
+    },
+    "/api/intelligence/memories/{memoryId}/discard": {
+      "post": {
+        "operationId": "AiMemoriesController_discard",
+        "parameters": [
+          {
+            "name": "memoryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sin contenido"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Descartar un dato propuesto por el agente",
+        "tags": [
+          "intelligence-memories"
+        ]
+      }
     }
   },
   "info": {
@@ -13096,6 +13285,88 @@
           "ok"
         ]
       },
+      "AiMemoryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "moduleSlug": {
+            "type": "string",
+            "nullable": true,
+            "description": "Vacío = general"
+          },
+          "content": {
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "content",
+          "confirmed",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ListAiMemoriesQueryDto": {
+        "type": "object",
+        "properties": {
+          "moduleSlug": {
+            "type": "string",
+            "description": "Módulo del dato; vacío = general"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "CONFIRMED"
+            ]
+          }
+        }
+      },
+      "UpdateAiMemoryDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "maxLength": 280
+          }
+        },
+        "required": [
+          "content"
+        ]
+      },
+      "AiMemoryProposalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "content"
+        ]
+      },
       "AiConversationMessageDto": {
         "type": "object",
         "properties": {
@@ -13126,6 +13397,14 @@
             "items": {
               "$ref": "#/components/schemas/AiConversationToolCallDto"
             }
+          },
+          "memoryProposal": {
+            "description": "Dato que el agente propuso recordar en ese turno",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiMemoryProposalDto"
+              }
+            ]
           }
         },
         "required": [
@@ -13235,6 +13514,14 @@
             "items": {
               "$ref": "#/components/schemas/AiConversationActionDto"
             }
+          },
+          "memoryProposal": {
+            "description": "Dato que el agente propuso recordar en ese turno",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiMemoryProposalDto"
+              }
+            ]
           }
         },
         "required": [
