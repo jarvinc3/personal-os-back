@@ -2,6 +2,26 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.124.0] - 2026-12-09
+
+### Agregado
+
+- El agente opera mis metas de ahorro, mis préstamos y mis cobros desde el chat: lote 2 de la paridad de #619 (#638). Finanzas suma trece capacidades declaradas con `defineAiAction`, cada una con título en español, reversibilidad y forma de deshacer:
+  - Lecturas, nunca piden confirmación ni crean acciones: `finance_savings_goal_list`, `finance_loan_list`, `finance_loan_schedule` (24 cuotas por defecto, 60 como máximo), `finance_loan_prepayment_preview`, `finance_receivable_list` y `finance_receivable_get` con sus últimos pagos.
+  - Escrituras reversibles: `finance_savings_goal_create`, `finance_savings_goal_update`, `finance_savings_goal_allocate` y `finance_transaction_link`.
+  - Escrituras irreversibles que siempre confirman: `finance_loan_pay_installment`, `finance_loan_prepay` y `finance_receivable_payment_record`.
+- Deshacer de las cuatro escrituras reversibles: crear una meta la manda a la papelera; editarla devuelve los valores anteriores si nadie los cambió; apartar o retirar elimina la asignación y recalcula el saldo de la meta; unir un movimiento se deshace con `DELETE /api/finance/transactions/:id/link`. Cada inversa comprueba antes que el registro siga como lo dejó la acción.
+- El prepago incluye la vista previa: el agente lee `finance_loan_prepayment_preview`, copia sus números en la propuesta y la confirmación rechaza con `LOAN_PREPAYMENT_CHANGED` si el préstamo cambió. Registrar el pago de un cobro es irreversible por decisión de Jarvin del 9 dic 2026: siempre confirma y no tiene deshacer.
+- `FinanceFacade` expone `getSavingsGoal`, `getSavingsGoalContribution`, `removeSavingsGoalContribution`, `deleteSavingsGoal`, `listReceivables`, `getReceivable`, `listReceivablePayments`, `getLoan` y `previewLoanPrepayment`, que las capacidades necesitan.
+- Códigos de dominio nuevos: `SAVINGS_GOAL_NOT_FOUND`, `SAVINGS_GOAL_WITHDRAWAL_EXCEEDS_AVAILABLE`, `LOAN_NOT_FOUND`, `LOAN_PREPAYMENT_CHANGED`, `RECEIVABLE_NOT_FOUND`, `RECEIVABLE_EXCESS_UNRESOLVED`, `TRANSACTION_LINKED`, `TRANSACTION_LINK_INVALID` y `TRANSACTION_LINK_TARGET_NOT_FOUND`.
+- Pruebas: tabla de niveles por acción, paridad de cada capacidad con su ruta REST, deshacer de metas y del vínculo, aislamiento entre usuarios y el flujo de pagar una cuota con confirmación obligatoria.
+
+### Cambiado
+
+- El contrato HTTP no cambia: las rutas son las mismas y las capacidades las reutilizan. El plan de cuotas y las listas de metas, préstamos y cobros devuelven al modelo solo lo necesario para decidir, con importes como texto decimal.
+- Apartar o retirar de una meta y unir un movimiento siguen la clasificación del reporte de paridad como reversibles; el pago de un cobro, la cuota y el prepago siempre confirman. Si el owner prefiere otra cosa, el nivel se cambia en la definición de la acción.
+- La documentación de las herramientas queda al día en `docs/modules/finance/contracts/finance-tools.md`, `docs/modules/finance/capabilities/intelligence.md`, `docs/modules/intelligence/capabilities/actions.md` y el reporte de paridad marca el lote 2 como implementado.
+
 ## [0.123.2] - 2026-12-09
 
 ### Cambiado
