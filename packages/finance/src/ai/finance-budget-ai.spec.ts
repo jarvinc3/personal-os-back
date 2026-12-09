@@ -9,6 +9,7 @@ import {
   budgetUpdateLimitDefinition,
   budgetUpdateLimitUndo,
   budgetUpdateLimitUndoCheck,
+  budgetUpdateLimitUndoCheckBatch,
   executeBudgetUpdateLimit,
 } from './finance-budget-update-limit';
 
@@ -22,6 +23,7 @@ function limitDefinition() {
     handler: unusedHandler,
     undo: jest.fn().mockResolvedValue({ budgetId: BUDGET_ID }),
     undoCheck: jest.fn().mockResolvedValue(null),
+    undoCheckBatch: jest.fn().mockResolvedValue(new Map()),
   });
 }
 
@@ -367,5 +369,96 @@ describe('deshacer finance_budget_update_limit', () => {
     expect(updateBudget).toHaveBeenCalledWith('user-1', BUDGET_ID, {
       amountLimit: 6500,
     });
+  });
+});
+
+describe('comprobar el deshacer de una página de topes', () => {
+  const applied = {
+    payload: validProposal(),
+    appliedResult: { limitAmount: '8000.00', previousLimit: '6500.00' },
+    executedAt: new Date('2026-12-09T10:00:00.000Z'),
+  };
+
+  function item(actionId: string, budgetId = BUDGET_ID) {
+    return {
+      actionId,
+      input: {
+        ...applied,
+        payload: { ...applied.payload, budgetId },
+      },
+    };
+  }
+
+  it('lee los topes de la página en una consulta y compara en memoria', async () => {
+    const lookupBudgetLimits = jest.fn().mockResolvedValue(
+      new Map([
+        ['budget-1', '8000.00'],
+        ['budget-2', '9000.00'],
+      ]),
+    );
+    const getBudget = jest.fn();
+    const facade = { lookupBudgetLimits, getBudget };
+
+    const undoCheckBatch = budgetUpdateLimitUndoCheckBatch({
+      facade: facade as never,
+    });
+    const verdicts = await undoCheckBatch({ userId: 'user-1' } as never, [
+      item('action-1', 'budget-1'),
+      item('action-2', 'budget-2'),
+      item('action-3', 'budget-3'),
+    ]);
+
+    expect(lookupBudgetLimits).toHaveBeenCalledTimes(1);
+    expect(lookupBudgetLimits).toHaveBeenCalledWith('user-1', [
+      'budget-1',
+      'budget-2',
+      'budget-3',
+    ]);
+    expect(getBudget).not.toHaveBeenCalled();
+    expect(verdicts).toEqual(
+      new Map([
+        ['action-1', null],
+        ['action-2', 'UNDO_TARGET_CHANGED'],
+        ['action-3', 'UNDO_TARGET_MISSING'],
+      ]),
+    );
+  });
+
+  it('no repite el presupuesto en la consulta cuando varias filas lo tocan', async () => {
+    const lookupBudgetLimits = jest
+      .fn()
+      .mockResolvedValue(new Map([[BUDGET_ID, '8000.00']]));
+    const undoCheckBatch = budgetUpdateLimitUndoCheckBatch({
+      facade: { lookupBudgetLimits } as never,
+    });
+
+    await undoCheckBatch({ userId: 'user-1' } as never, [
+      item('action-1'),
+      item('action-2'),
+    ]);
+
+    expect(lookupBudgetLimits).toHaveBeenCalledWith('user-1', [BUDGET_ID]);
+  });
+
+  it('deja sin veredicto la fila guardada sin tope aplicable', async () => {
+    const lookupBudgetLimits = jest
+      .fn()
+      .mockResolvedValue(new Map([[BUDGET_ID, '8000.00']]));
+    const undoCheckBatch = budgetUpdateLimitUndoCheckBatch({
+      facade: { lookupBudgetLimits } as never,
+    });
+
+    const verdicts = await undoCheckBatch({ userId: 'user-1' } as never, [
+      {
+        actionId: 'action-1',
+        input: {
+          ...applied,
+          appliedResult: null,
+          payload: { budgetId: BUDGET_ID },
+        },
+      },
+    ]);
+
+    expect(verdicts.size).toBe(0);
   });
 });

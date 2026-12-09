@@ -15,6 +15,8 @@ import {
   AI_CAPABILITY_REGISTRY,
   AiCapabilityError,
   type AiActionPolicy,
+  type AiActionUndoBlock,
+  type AiActionUndoCheckItem,
   type AiActionUndoInput,
   type AiCapabilityDescriptor,
   type AiCapabilityRegistryPort,
@@ -53,6 +55,13 @@ type ActionHistoryViewInput = {
   userId: string;
   action: StoredAiAction;
   source: AiActionEmailSource | null;
+};
+
+/** Las filas de una capacidad que el historial manda comprobar al módulo. */
+type UndoBatchRequest = {
+  userId: string;
+  capabilityId: string;
+  items: readonly AiActionUndoCheckItem[];
 };
 
 function undoContext(userId: string): AiExecutionContext {
@@ -95,6 +104,14 @@ function actionNotUndoable(blocked: AiActionUndoBlocked): HttpException {
     },
     HttpStatus.CONFLICT,
   );
+}
+
+/** El veredicto de una fila; sin veredicto se publica como no comprobable. */
+function assessmentOf(
+  assessments: ReadonlyMap<string, AiActionUndoAssessment>,
+  actionId: string,
+): AiActionUndoAssessment {
+  return assessments.get(actionId) ?? undoBlocked('UNDO_CHECK_FAILED');
 }
 
 /** Origen de una propuesta: el chat de una conversación o una sugerencia. */
@@ -360,19 +377,14 @@ export class AiActionsService {
     query: AiActionListQuery,
   ): Promise<AiActionHistoryView[]> {
     const actions = await this.actions.listForUser(userId, query);
-    const sourcesByAction = await this.actionSources.forActions(
-      userId,
-      actions,
-    );
-    return Promise.all(
-      actions.map((action) =>
-        this.historyView({
-          userId,
-          action,
-          source: sourcesByAction.get(action.id) ?? null,
-        }),
-      ),
-    );
+    const [sourcesByAction, assessments] = await Promise.all([
+      this.actionSources.forActions(userId, actions),
+      this.undoAssessments(userId, actions),
+    ]);
+    return actions.map((action) => ({
+      ...storedActionView(action, sourcesByAction.get(action.id) ?? null),
+      ...assessmentOf(assessments, action.id),
+    }));
   }
 
   /** Fuente mínima del correo por acción; `null` si no viene de uno. */
@@ -591,35 +603,78 @@ export class AiActionsService {
     action,
     source,
   }: ActionHistoryViewInput): Promise<AiActionHistoryView> {
+    const assessments = await this.undoAssessments(userId, [action]);
     return {
       ...storedActionView(action, source),
-      ...(await this.undoAssessment(userId, action)),
+      ...assessmentOf(assessments, action.id),
     };
   }
 
   /**
-   * Estado del deshacer: la regla pura y, si la acción todavía entra, la
-   * comprobación del módulo de que el registro sigue como lo dejó.
+   * El estado del deshacer de una página: la regla pura fila por fila y, para
+   * las acciones que siguen en juego, una comprobación agrupada por capacidad.
+   * Así las consultas al módulo no crecen con las filas de la página.
    */
-  private async undoAssessment(
+  private async undoAssessments(
     userId: string,
-    action: StoredAiAction,
-  ): Promise<AiActionUndoAssessment> {
-    const { descriptor, assessment } = this.undoState(action);
-    if (!assessment.undoable || !descriptor) {
-      return assessment;
+    actions: readonly StoredAiAction[],
+  ): Promise<ReadonlyMap<string, AiActionUndoAssessment>> {
+    const assessments = new Map<string, AiActionUndoAssessment>();
+    const itemsByCapability = new Map<string, AiActionUndoCheckItem[]>();
+    for (const action of actions) {
+      const { descriptor, assessment } = this.undoState(action);
+      assessments.set(action.id, assessment);
+      if (!assessment.undoable || !descriptor) {
+        continue;
+      }
+      const items = itemsByCapability.get(descriptor.id) ?? [];
+      items.push({ actionId: action.id, input: actionUndoInput(action) });
+      itemsByCapability.set(descriptor.id, items);
     }
+    const checkedByCapability = await Promise.all(
+      [...itemsByCapability].map(async ([capabilityId, items]) => ({
+        items,
+        verdicts: await this.moduleUndoVerdicts({
+          userId,
+          capabilityId,
+          items,
+        }),
+      })),
+    );
+    for (const { items, verdicts } of checkedByCapability) {
+      for (const { actionId } of items) {
+        if (!verdicts.has(actionId)) {
+          assessments.set(actionId, undoBlocked('UNDO_CHECK_FAILED'));
+          continue;
+        }
+        const blocked = verdicts.get(actionId);
+        if (blocked) {
+          assessments.set(actionId, undoBlocked(blocked));
+        }
+      }
+    }
+    return assessments;
+  }
+
+  /**
+   * Lo que el módulo responde para las filas de una capacidad, en una sola
+   * comprobación.
+   */
+  private async moduleUndoVerdicts({
+    userId,
+    capabilityId,
+    items,
+  }: UndoBatchRequest): Promise<ReadonlyMap<string, AiActionUndoBlock | null>> {
     try {
-      const blocked = await this.capabilities.undoCheck(
+      return await this.capabilities.undoCheckBatch(
         undoContext(userId),
-        descriptor.id,
-        actionUndoInput(action),
+        capabilityId,
+        items,
       );
-      return blocked ? undoBlocked(blocked) : assessment;
     } catch {
-      // El historial no se cae porque un módulo no responda la comprobación:
-      // esa fila se pinta como no deshacible y el deshacer sí da el error.
-      return undoBlocked('UNDO_CHECK_FAILED');
+      // Sin respuesta del módulo no hay veredicto: sus filas se publican como
+      // no comprobables y el resto del historial se sirve igual.
+      return new Map();
     }
   }
 

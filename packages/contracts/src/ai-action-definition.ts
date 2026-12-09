@@ -3,6 +3,7 @@ import type {
   AiActionHandler,
   AiActionReversibility,
   AiActionUndoCheck,
+  AiActionUndoCheckBatch,
   AiActionUndoHandler,
   AiCapabilityDefinition,
 } from './ai-capabilities';
@@ -40,6 +41,8 @@ export type AiActionSpec = {
    */
   undo?: AiActionUndoHandler;
   undoCheck?: AiActionUndoCheck;
+  /** La misma comprobación para una página; solo cambia cuántas lecturas hace. */
+  undoCheckBatch?: AiActionUndoCheckBatch;
 };
 
 /**

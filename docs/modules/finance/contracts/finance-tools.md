@@ -49,7 +49,7 @@ Cambia el tope de un presupuesto existente. Declara `reversibility: REVERSIBLE` 
 
 Delega en `FinanceFacade.updateBudget`.
 
-Declara su inversa: `POST /api/intelligence/actions/:actionId/undo` vuelve al tope anterior (`previousLimit`) si el presupuesto sigue con el tope que dejó la acción. Si alguien lo cambió después, responde `UNDO_TARGET_CHANGED` y no lo pisa; si ya no existe, `UNDO_TARGET_MISSING`. Reglas de la ventana y de la idempotencia en [actions.md](../intelligence/capabilities/actions.md#deshacer-una-acción-aplicada-ai-13).
+Declara su inversa: `POST /api/intelligence/actions/:actionId/undo` vuelve al tope anterior (`previousLimit`) si el presupuesto sigue con el tope que dejó la acción. Si alguien lo cambió después, responde `UNDO_TARGET_CHANGED` y no lo pisa; si ya no existe, `UNDO_TARGET_MISSING`. El historial comprueba una página entera con una sola lectura: `FinanceFacade.lookupBudgetLimits` trae el tope de los presupuestos afectados por id, sin el gasto del periodo, y la comparación se hace en memoria (`#636`). Reglas de la ventana y de la idempotencia en [actions.md](../intelligence/capabilities/actions.md#deshacer-una-acción-aplicada-ai-13).
 
 ## Lote 1 — Movimientos del día a día (#637)
 

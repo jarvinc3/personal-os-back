@@ -4,6 +4,8 @@ import {
   AiCapabilityError,
   type AiActionUndoBlock,
   type AiActionUndoCheck,
+  type AiActionUndoCheckBatch,
+  type AiActionUndoCheckItem,
   type AiActionUndoHandler,
   type AiActionUndoInput,
   type AiActionUndoResult,
@@ -163,6 +165,28 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
   }
 
   /**
+   * Lo mismo para una página del historial. La capacidad que no declara su
+   * comprobación agrupada se pregunta fila por fila, como antes.
+   */
+  async undoCheckBatch(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    items: readonly AiActionUndoCheckItem[],
+  ): Promise<ReadonlyMap<string, AiActionUndoBlock | null>> {
+    const { undoCheck, undoCheckBatch } = this.undoHandlers(capabilityId);
+    if (!undoCheckBatch) {
+      const verdicts = await Promise.all(
+        items.map(
+          async (item) =>
+            [item.actionId, await undoCheck(ctx, item.input)] as const,
+        ),
+      );
+      return new Map(verdicts);
+    }
+    return undoCheckBatch(ctx, items);
+  }
+
+  /**
    * Deshace una acción aplicada: primero comprueba que el registro sigue
    * intacto y después aplica la inversa. Un dominio que cambió responde el
    * motivo en vez de pisar el cambio ajeno.
@@ -207,6 +231,7 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
   private undoHandlers(capabilityId: string): {
     undo: AiActionUndoHandler;
     undoCheck: AiActionUndoCheck;
+    undoCheckBatch?: AiActionUndoCheckBatch;
   } {
     const registered = this.capabilities.get(capabilityId);
     if (!registered) {
@@ -216,7 +241,7 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
         { capabilityId },
       );
     }
-    const { undo, undoCheck } = registered.definition;
+    const { undo, undoCheck, undoCheckBatch } = registered.definition;
     if (!undo || !undoCheck) {
       throw new AiCapabilityError(
         'CAPABILITY_UNDO_NOT_DECLARED',
@@ -224,7 +249,7 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
         { capabilityId },
       );
     }
-    return { undo, undoCheck };
+    return { undo, undoCheck, undoCheckBatch };
   }
 
   async readContext(

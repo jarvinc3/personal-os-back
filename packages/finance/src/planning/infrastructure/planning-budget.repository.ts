@@ -74,6 +74,14 @@ export class PlanningBudgetRepository {
     });
   }
 
+  /** Solo el tope de cada presupuesto: una lectura, sin categorías ni gasto. */
+  findBudgetLimitsByIds(userId: string, ids: readonly string[]) {
+    return this.prisma.finBudget.findMany({
+      where: { id: { in: [...ids] }, userId },
+      select: { id: true, amountLimit: true },
+    });
+  }
+
   createBudget(
     userId: string,
     data: Omit<Prisma.FinBudgetUncheckedCreateInput, 'userId'>,

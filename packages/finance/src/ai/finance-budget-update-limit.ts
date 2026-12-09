@@ -3,7 +3,10 @@ import {
   AiCapabilityError,
   defineAiAction,
   type AiActionHandler,
+  type AiActionUndoBlock,
   type AiActionUndoCheck,
+  type AiActionUndoCheckBatch,
+  type AiActionUndoCheckItem,
   type AiActionUndoHandler,
   type AiActionUndoInput,
   type AiCapabilityDefinition,
@@ -94,10 +97,12 @@ export function budgetUpdateLimitDefinition({
   handler,
   undo,
   undoCheck,
+  undoCheckBatch,
 }: {
   handler: AiActionHandler;
   undo: AiActionUndoHandler;
   undoCheck: AiActionUndoCheck;
+  undoCheckBatch: AiActionUndoCheckBatch;
 }): AiCapabilityDefinition {
   return defineAiAction({
     id: 'finance_budget_update_limit',
@@ -120,6 +125,7 @@ export function budgetUpdateLimitDefinition({
     handler,
     undo,
     undoCheck,
+    undoCheckBatch,
     validateOutput(value) {
       const output = value as JsonObject | null;
       if (
@@ -290,22 +296,43 @@ function restorableLimit({
   return previousLimit;
 }
 
-/** El tope que dejó la acción; es lo que tiene que seguir ahí para deshacer. */
-function appliedLimit({ payload, appliedResult }: AiActionUndoInput): string {
+/** El tope que dejó la acción; `null` si el payload no lo trae. */
+function storedAppliedLimit({
+  payload,
+  appliedResult,
+}: AiActionUndoInput): string | null {
   const limitAmount = appliedResult?.limitAmount ?? payload.proposedLimit;
   if (typeof limitAmount !== 'string') {
+    return null;
+  }
+  return limitAmount;
+}
+
+/** El tope que dejó la acción; es lo que tiene que seguir ahí para deshacer. */
+function appliedLimit(input: AiActionUndoInput): string {
+  const limitAmount = storedAppliedLimit(input);
+  if (limitAmount === null) {
     throw new AiCapabilityError(
       'CAPABILITY_INVALID_OUTPUT',
       'The stored action has no applied limit',
-      { budgetId: payload.budgetId },
+      { budgetId: input.payload.budgetId },
     );
   }
   return limitAmount;
 }
 
-function undoBudgetId(payload: JsonObject): string {
+/** El presupuesto guardado en el payload; `null` si no lo trae. */
+function storedBudgetId(payload: JsonObject): string | null {
   const budgetId = payload.budgetId;
   if (typeof budgetId !== 'string' || !budgetId) {
+    return null;
+  }
+  return budgetId;
+}
+
+function undoBudgetId(payload: JsonObject): string {
+  const budgetId = storedBudgetId(payload);
+  if (budgetId === null) {
     throw new AiCapabilityError(
       'CAPABILITY_INVALID_ARGUMENTS',
       'The stored action has no budgetId',
@@ -313,6 +340,22 @@ function undoBudgetId(payload: JsonObject): string {
     );
   }
   return budgetId;
+}
+
+/**
+ * El veredicto de un presupuesto ya leído: sin fila, el registro ya no existe;
+ * con otro tope, alguien lo cambió después de la acción.
+ */
+function budgetUndoBlocker(
+  storedLimit: string | undefined,
+  appliedLimitAmount: string,
+): AiActionUndoBlock | null {
+  if (storedLimit === undefined) {
+    return 'UNDO_TARGET_MISSING';
+  }
+  return toMoney(storedLimit).equals(toMoney(appliedLimitAmount))
+    ? null
+    : 'UNDO_TARGET_CHANGED';
 }
 
 /**
@@ -333,12 +376,65 @@ export function budgetUpdateLimitUndoCheck({
         }
         throw error;
       });
-    if (!budget) {
-      return 'UNDO_TARGET_MISSING';
+    return budgetUndoBlocker(budget?.amountLimit, appliedLimit(input));
+  };
+}
+
+/** Una fila a comparar: el presupuesto y el tope que dejó la acción. */
+type BudgetLimitRow = {
+  actionId: string;
+  budgetId: string;
+  appliedLimit: string;
+};
+
+/**
+ * Las filas de la página que se pueden comparar. Una sin presupuesto o sin tope
+ * guardado se queda fuera: no hay nada que comprobar en ella y el historial la
+ * publica como no comprobable.
+ */
+function budgetLimitRows(
+  items: readonly AiActionUndoCheckItem[],
+): BudgetLimitRow[] {
+  const rows: BudgetLimitRow[] = [];
+  for (const item of items) {
+    const budgetId = storedBudgetId(item.input.payload);
+    const appliedLimitAmount = storedAppliedLimit(item.input);
+    if (budgetId === null || appliedLimitAmount === null) {
+      continue;
     }
-    return toMoney(budget.amountLimit).equals(toMoney(appliedLimit(input)))
-      ? null
-      : 'UNDO_TARGET_CHANGED';
+    rows.push({
+      actionId: item.actionId,
+      budgetId,
+      appliedLimit: appliedLimitAmount,
+    });
+  }
+  return rows;
+}
+
+/**
+ * La misma comprobación para una página: lee el tope de todos los presupuestos
+ * afectados en una sola consulta, sin el gasto del periodo, y compara en
+ * memoria.
+ */
+export function budgetUpdateLimitUndoCheckBatch({
+  facade,
+}: {
+  facade: FinanceFacade;
+}): AiActionUndoCheckBatch {
+  return async (ctx, items) => {
+    const rows = budgetLimitRows(items);
+    const limits = await facade.lookupBudgetLimits(ctx.userId, [
+      ...new Set(rows.map((row) => row.budgetId)),
+    ]);
+    return new Map(
+      rows.map(
+        (row) =>
+          [
+            row.actionId,
+            budgetUndoBlocker(limits.get(row.budgetId), row.appliedLimit),
+          ] as const,
+      ),
+    );
   };
 }
 

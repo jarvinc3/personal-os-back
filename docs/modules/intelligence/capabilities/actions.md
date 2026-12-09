@@ -140,16 +140,17 @@ No hay capacidades de dominio `WRITE` registradas todavía; AI-10 aporta el lím
 
 Una acción migrada se declara una sola vez con `defineAiAction` (`packages/contracts/src/ai-action-definition.ts`): el esquema zod del dominio genera el JSON que ve el modelo y, con el mismo `parse`, la validación de la entrada. No hay un segundo esquema escrito a mano.
 
-| Campo           | Regla                                                                              |
-| --------------- | ---------------------------------------------------------------------------------- |
-| `title`         | Título en español de la acción, obligatorio en una acción declarada.               |
-| `version`       | Entero desde 1; por defecto 1.                                                     |
-| `effect`        | `READ` o `WRITE`.                                                                  |
-| `reversibility` | Obligatorio en una escritura declarada: `REVERSIBLE` o `IRREVERSIBLE`.             |
-| `confirmation`  | Obligatorio en una escritura declarada: `USER_PREFERENCE` (reversible) o `ALWAYS`. |
-| `handler`       | Ejecuta la acción; el registry lo usa en lugar del `execute` del proveedor.        |
-| `undo`          | Aplica la inversa; obligatorio si la acción se declara `REVERSIBLE`.               |
-| `undoCheck`     | Dice si el registro tocado sigue intacto; obligatorio si es `REVERSIBLE`.          |
+| Campo            | Regla                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| `title`          | Título en español de la acción, obligatorio en una acción declarada.                                        |
+| `version`        | Entero desde 1; por defecto 1.                                                                              |
+| `effect`         | `READ` o `WRITE`.                                                                                           |
+| `reversibility`  | Obligatorio en una escritura declarada: `REVERSIBLE` o `IRREVERSIBLE`.                                      |
+| `confirmation`   | Obligatorio en una escritura declarada: `USER_PREFERENCE` (reversible) o `ALWAYS`.                          |
+| `handler`        | Ejecuta la acción; el registry lo usa en lugar del `execute` del proveedor.                                 |
+| `undo`           | Aplica la inversa; obligatorio si la acción se declara `REVERSIBLE`.                                        |
+| `undoCheck`      | Dice si el registro tocado sigue intacto; obligatorio si es `REVERSIBLE`.                                   |
+| `undoCheckBatch` | La misma comprobación para una página de acciones, opcional; sin ella, el historial pregunta fila por fila. |
 
 El registry rechaza al arrancar una acción declarada sin título, una escritura sin reversibilidad o sin confirmación, y una escritura `REVERSIBLE` que no declare su inversa y su comprobación. También rechaza una acción `IRREVERSIBLE` que deje la confirmación a la preferencia del usuario: lo irreversible siempre confirma. Una acción sin `handler` conserva la forma anterior y sigue ejecutándose por `execute`, así que las capacidades sin migrar no cambian su contrato. El descriptor que se publica lleva `title`, `reversibility`, `confirmation` y `undoable`, y nunca el `handler`.
 
@@ -192,9 +193,10 @@ Una acción se conserva completa 12 meses. Después, un trabajo diario la deja c
 
 - **Ventana:** `AI_ACTION_UNDO_WINDOW_DAYS` (default 3) cuenta desde `executed_at`; sin esa fecha se usa `created_at`, así que la ventana nunca se alarga por un dato que falta.
 - **Registro intacto:** lo comprueba el propio módulo con `undoCheck`, en una lectura, y otra vez dentro de `undo` justo antes de aplicar la inversa. Un cambio posterior se respeta: no se pisa y se responde el motivo.
+- **Una comprobación por capacidad en el historial:** el listado aplica primero la regla pura a toda la página y agrupa las filas que siguen en juego por capacidad. Con `undoCheckBatch`, cada capacidad responde en una sola lectura (`#636`); sin él, el registro pregunta fila por fila. Lo que se publica no cambia: mismos campos, mismos códigos y mismos motivos. El deshacer sigue comprobando el registro en el momento de la petición.
 - **Nunca borra para deshacer.** Una acción que mueve saldo declara como inversa un movimiento compensatorio, igual que una reversión del dominio; el movimiento original queda intacto.
 - **Idempotente:** la marca `undone_at` se escribe con un `update` condicionado a `status = SUCCESS` y `undone_at IS NULL`. Un segundo deshacer responde `ALREADY_UNDONE` sin volver a llamar al dominio. Las inversas declaran ser idempotentes porque dos peticiones simultáneas pueden ejecutar la misma antes de marcar.
 - **Sin comprobar disponibilidad del módulo:** deshacer es la reparación de un cambio ya aplicado, no una acción nueva del modelo; si el módulo está apagado, el error del dominio se informa igual.
 - **Un paso, un ítem:** cada paso de una acción entre módulos es una fila propia del historial y se deshace por separado.
 
-El historial (`GET /api/intelligence/actions`) publica el texto `title` con antes y después, el `origin`, el estado y si es deshacible; el detalle (`GET /:actionId`) añade `undoable` y, cuando no lo es, `undoBlockedCode` y `undoBlockedReason` en español. `outcome` pasa a `UNDONE` al deshacerla. El motivo del historial es la regla pura más la comprobación del módulo, así que la web puede deshabilitar el botón antes de que el usuario lo intente. Si la comprobación de una fila falla, esa fila se publica como `UNDO_CHECK_FAILED` y el resto del historial se sirve igual.
+El historial (`GET /api/intelligence/actions`) publica el texto `title` con antes y después, el `origin`, el estado y si es deshacible; el detalle (`GET /:actionId`) añade `undoable` y, cuando no lo es, `undoBlockedCode` y `undoBlockedReason` en español. `outcome` pasa a `UNDONE` al deshacerla. El motivo del historial es la regla pura más la comprobación del módulo, así que la web puede deshabilitar el botón antes de que el usuario lo intente. Si la comprobación de una fila falla, esa fila se publica como `UNDO_CHECK_FAILED` y el resto del historial se sirve igual. Una fila sin veredicto del módulo se publica con ese mismo motivo.

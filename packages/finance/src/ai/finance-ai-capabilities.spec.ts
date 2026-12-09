@@ -82,6 +82,16 @@ describe('FinanceAiCapabilities', () => {
     });
   });
 
+  it('declara la comprobación agrupada del cambio de tope', () => {
+    const { service } = setup();
+    const definition = service
+      .describe()
+      .find((candidate) => candidate.id === 'finance_budget_update_limit');
+
+    expect(definition?.undoCheck).toBeInstanceOf(Function);
+    expect(definition?.undoCheckBatch).toBeInstanceOf(Function);
+  });
+
   it('resuelve savings_goal del contrato de chat con el tipo de lookup Finance', async () => {
     const { service, entities } = setup();
     await expect(

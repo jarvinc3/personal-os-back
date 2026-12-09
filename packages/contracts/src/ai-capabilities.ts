@@ -35,6 +35,8 @@ export interface AiCapabilityDefinition {
   undo?: AiActionUndoHandler;
   /** Si el registro tocado sigue intacto; obligatoria si se declara reversible. */
   undoCheck?: AiActionUndoCheck;
+  /** La misma comprobación para una página de acciones de esta capacidad. */
+  undoCheckBatch?: AiActionUndoCheckBatch;
 }
 
 /** Si una escritura aplicada puede volver al valor que tenía. */
@@ -108,6 +110,23 @@ export type AiActionUndoCheck = (
   ctx: AiExecutionContext,
   input: AiActionUndoInput,
 ) => Promise<AiActionUndoBlock | null>;
+
+/** Una fila del historial que la capacidad debe comprobar. */
+export type AiActionUndoCheckItem = {
+  actionId: string;
+  input: AiActionUndoInput;
+};
+
+/**
+ * Comprueba en una lectura todas las acciones de una misma capacidad que
+ * todavía se pueden deshacer, para que el historial no consulte una vez por
+ * fila. Devuelve el veredicto por `actionId`: `null` permite deshacer y una
+ * fila sin veredicto se publica como `UNDO_CHECK_FAILED`.
+ */
+export type AiActionUndoCheckBatch = (
+  ctx: AiExecutionContext,
+  items: readonly AiActionUndoCheckItem[],
+) => Promise<ReadonlyMap<string, AiActionUndoBlock | null>>;
 
 export type AiActionUndoResult =
   { undone: JsonObject } | { blocked: AiActionUndoBlock };
@@ -211,6 +230,15 @@ export interface AiCapabilityRegistryPort {
     capabilityId: string,
     input: AiActionUndoInput,
   ): Promise<AiActionUndoBlock | null>;
+  /**
+   * La misma comprobación para varias acciones de una capacidad. Sin
+   * `undoCheckBatch` en la definición, el registro pregunta fila por fila.
+   */
+  undoCheckBatch(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    items: readonly AiActionUndoCheckItem[],
+  ): Promise<ReadonlyMap<string, AiActionUndoBlock | null>>;
   /** Aplica la inversa declarada, después de comprobar el registro tocado. */
   undo(
     ctx: AiExecutionContext,

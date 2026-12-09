@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.123.2] - 2026-12-09
+
+### Cambiado
+
+- El historial de acciones del agente calcula si cada acción se puede deshacer con una consulta por capacidad en lugar de una por fila: primero aplica la regla pura a toda la página, agrupa las filas que siguen en juego y cada capacidad responde en una sola lectura con `undoCheckBatch`. Una capacidad que no la declara se sigue preguntando fila por fila. Lo que se publica no cambia: mismos campos (`undoable`, `undoBlockedCode`, `undoBlockedReason`), mismos códigos y mismos motivos (#636).
+- `finance_budget_update_limit` responde esa comprobación con `FinanceFacade.lookupBudgetLimits`, que trae el tope de los presupuestos de la página en una consulta. La comprobación ya no suma el gasto del periodo, que no usaba, y el deshacer sigue comprobando el registro en el momento de la petición.
+
 ## [0.123.1] - 2026-12-09
 
 ### Cambiado
