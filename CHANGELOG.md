@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.104.0] - 2026-12-08
+
+### Seguridad
+
+- `POST /api/notifications/push-tokens` ya no cambia de dueño un token push ajeno. Antes hacía `upsert` por `token` y reescribía `userId` con quien llamaba: quien conocía el token de otra cuenta dejaba sin push al dueño y ponía sus propias notificaciones en el dispositivo de la víctima. Ahora el token solo lo reclama su dueño (idempotente) o quien toma un dispositivo que el dueño anterior liberó al cerrar sesión, porque el logout desactiva el token; un token activo de otra cuenta responde `409` con `details.code=PUSH_TOKEN_IN_USE` y no se escribe nada. La decisión es atómica: dos peticiones simultáneas no pueden dejar dos dueños. Cambio incompatible de contrato en beta, sin migración.
+
 ## [0.103.0] - 2026-12-08
 
 ### Corregido
