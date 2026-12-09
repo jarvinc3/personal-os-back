@@ -28,6 +28,31 @@ fencing de workers viejos y caídas antes/después del commit. Jest se ejecuta c
 
 Auth e2e: `test/helpers/auth-test.providers.ts` (HS256 overrides). **Nunca** `NODE_ENV=test` sobre el path de auth de production.
 
+## Aislamiento entre usuarios
+
+Seis suites `test/integration/user-isolation-*.integration-spec.ts` prueban que
+un usuario B no alcanza los datos de un usuario A. Levantan la aplicación real
+(overrides de auth HS256 y de servicios externos, igual que E2E) contra
+`TEST_DATABASE_URL` con un Prisma real: un mock no puede detectar un filtro
+`userId` ausente. El throttle se sustituye por uno que no bloquea porque la
+matriz hace muchas peticiones por segundo.
+
+A crea cada recurso por HTTP y B intenta listar, leer, editar y borrar por ID. Se
+exige que B reciba una negativa sin datos (400, 403, 404 o 409) o una lista sin
+el ID de A, y que el recurso de A siga intacto. Cubre catálogo de finanzas
+(cuentas, tarjetas, categorías, instituciones), movimientos (transacciones,
+transferencias, pagos de tarjeta), planificación (presupuestos, metas,
+préstamos, cobros), comercios, suscripciones, conciliaciones, la papelera,
+referencias cruzadas al crear (usar la cuenta, la institución o la categoría de
+A), inteligencia (conversaciones, sugerencias de vista, propuestas de correo,
+consentimiento), notificaciones y ajustes (`/users/me` y módulos).
+
+Los usuarios de prueba se crean con Prisma y se borran al terminar; sus correos
+llevan el sufijo `@user-isolation.integration.test`. Quedan fuera los recursos
+sin endpoint por ID (comercios y suscripciones no tienen `DELETE`), los que
+exigen un proveedor externo (mensajes del agente, importación de estados de
+cuenta) y los que solo admiten rol admin.
+
 Finance HTTP smoke: `pnpm smoke:finance` recorre con `GET` los endpoints clave de finanzas contra `SMOKE_BASE_URL` (default `http://localhost:3100`) con un `SMOKE_ACCESS_TOKEN`. Sustituye la corrida histórica `prisma/scripts/smoke-finance-http.ts` (REV-BACK-005/011). Sustituto automatizado sin API levantada: `pnpm test:e2e --testPathPatterns=finance`.
 
 ## Requisito por cambio

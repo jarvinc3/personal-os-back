@@ -15,5 +15,6 @@ Checklist verificable en `main.ts` + guards:
 - Gmail: tokens cifrados con `AI_GMAIL_TOKEN_ENCRYPTION_KEY`; scope read-only; state HMAC con `OAUTH_STATE_SECRET`
 - Cuentas: número cifrado con `DATA_ENCRYPTION_KEY` (AES-256-GCM) + hash HMAC para unicidad; la API solo expone `accountNumberLast4`. Ambas claves son independientes: rotar una no afecta a la otra.
 - Finance REST y tools: `EnabledModuleGuard` / `assertModuleEnabled`
+- Datos por usuario: cada consulta filtra por `userId`; `pnpm test:integration` incluye las suites `user-isolation-*` que prueban que un segundo usuario no lista, lee, edita ni borra recursos ajenos por ID (ver [testing.md](../operations/testing.md#aislamiento-entre-usuarios)).
 
 Límites de chat: el throttle global (5 peticiones por segundo, 30 por 10 s y 100 por minuto, contadas por usuario o por IP en `CustomThrottlerGuard`) y el tope por defecto de 5 s de `TimeoutInterceptor`. Las rutas que llaman al modelo declaran su propio `@Timeout` de 30 s —`POST /api/intelligence/conversations`, `POST /api/intelligence/conversations/:id/messages` y `GET /api/intelligence/view-suggestions`— porque un turno hace hasta cuatro rondas de herramientas y el límite global lo cortaba a los 5 s. El resto de las rutas conserva los 5 s.
