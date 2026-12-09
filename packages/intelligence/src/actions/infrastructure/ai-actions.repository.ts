@@ -1,7 +1,35 @@
 import { Injectable } from '@nestjs/common';
 import type { AiActionPolicy, AiActionStatus } from '@personal-os/database';
 import { Prisma, PrismaService } from '@personal-os/database';
+import type {
+  AiActionListFilters,
+  AiActionListQuery,
+  AiActionListState,
+} from '../application/ai-action-list';
+import { AI_ACTION_ORIGIN_TYPE } from '../application/ai-action-origin';
 import type { AiActionSummary } from '../application/ai-action-retention';
+
+/** Traducción del estado que ve el dueño a las filas de `ai_actions`. */
+const ACTION_STATE_WHERE: Record<AiActionListState, Prisma.AiActionWhereInput> =
+  {
+    pending: { status: 'PENDING' },
+    applied: { status: 'SUCCESS', undoneAt: null },
+    failed: { status: 'FAILED' },
+    cancelled: { status: 'CANCELLED' },
+    undone: { undoneAt: { not: null } },
+  };
+
+function actionDateFilter(
+  query: AiActionListFilters,
+): Prisma.DateTimeFilter<'AiAction'> | null {
+  if (!query.from && !query.to) {
+    return null;
+  }
+  return {
+    ...(query.from ? { gte: query.from } : {}),
+    ...(query.to ? { lte: query.to } : {}),
+  };
+}
 
 @Injectable()
 export class AiActionsRepository {
@@ -24,7 +52,7 @@ export class AiActionsRepository {
   }) {
     return this.prisma.aiAction.create({
       data: {
-        originType: data.originType ?? 'AGENT',
+        originType: data.originType ?? AI_ACTION_ORIGIN_TYPE.DEFAULT,
         originReference: data.originReference,
         conversationId: data.conversationId,
         userId: data.userId,
@@ -75,11 +103,30 @@ export class AiActionsRepository {
     });
   }
 
-  listForUser(userId: string) {
+  listForUser(userId: string, query: AiActionListQuery) {
+    const dateFilter = actionDateFilter(query);
+    const conditions: Prisma.AiActionWhereInput[] = [];
+    if (dateFilter) {
+      conditions.push({ createdAt: dateFilter });
+    }
+    if (query.after) {
+      conditions.push({
+        OR: [
+          { createdAt: { lt: query.after.createdAt } },
+          { createdAt: query.after.createdAt, id: { lt: query.after.id } },
+        ],
+      });
+    }
     return this.prisma.aiAction.findMany({
-      where: { userId },
+      where: {
+        userId,
+        ...(query.module ? { targetModule: query.module } : {}),
+        ...(query.state ? ACTION_STATE_WHERE[query.state] : {}),
+        ...(conditions.length > 0 ? { AND: conditions } : {}),
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: 100,
+      // Una fila de más para saber si hay página siguiente.
+      take: query.limit + 1,
     });
   }
 

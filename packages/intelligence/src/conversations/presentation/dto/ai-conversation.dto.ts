@@ -18,6 +18,10 @@ import {
   AI_BUDGET_USAGE_STATE,
   type AiBudgetUsageState,
 } from '../../application/ai-budget';
+import {
+  AI_ACTION_ORIGINS,
+  type AiActionOrigin,
+} from '../../../actions/application/ai-action-origin';
 
 export class AiInvocationEntityRefDto {
   @ApiProperty({ enum: AI_INVOCATION_ENTITY_TYPES })
@@ -282,6 +286,12 @@ export class AiConversationActionDto {
 
   @ApiProperty()
   actionType!: string;
+
+  @ApiProperty({
+    enum: AI_ACTION_ORIGINS,
+    description: 'De dónde salió: chat, sugerencia, correo u otro',
+  })
+  origin!: AiActionOrigin;
 
   @ApiProperty()
   targetModule!: string;

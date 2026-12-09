@@ -356,15 +356,15 @@ El descarte es por usuario, vista y sugerencia: no oculta las sugerencias de otr
 
 # Acciones (AI-10)
 
-| Método | Ruta                                          | Respuesta                                                                                           |
-| ------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/intelligence/actions`                   | Hasta 100 acciones propias recientes, sin `userId` ni digest interno.                               |
-| `GET`  | `/api/intelligence/actions/:actionId`         | Una acción propia con su estado actual; 404 si no existe o es de otra cuenta.                       |
-| `POST` | `/api/intelligence/actions/:actionId/confirm` | Reclama y ejecuta una acción `CONFIRM_REQUIRED`, o informa `ALREADY_CLAIMED` / `ALREADY_EXECUTED`.  |
-| `POST` | `/api/intelligence/actions/:actionId/cancel`  | Cancela una acción propia `PENDING` con claim atómico.                                              |
-| `POST` | `/api/intelligence/actions/:actionId/undo`    | Deshace una acción propia aplicada y dentro de la ventana; 409 con `details.reason` si no se puede. |
+| Método | Ruta                                          | Respuesta                                                                                                   |
+| ------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/intelligence/actions`                   | Página de acciones propias (`cursor`, `limit`, `module`, `state`, `from`, `to`), sin `payload` ni `result`. |
+| `GET`  | `/api/intelligence/actions/:actionId`         | Una acción propia con su estado actual; 404 si no existe o es de otra cuenta.                               |
+| `POST` | `/api/intelligence/actions/:actionId/confirm` | Reclama y ejecuta una acción `CONFIRM_REQUIRED`, o informa `ALREADY_CLAIMED` / `ALREADY_EXECUTED`.          |
+| `POST` | `/api/intelligence/actions/:actionId/cancel`  | Cancela una acción propia `PENDING` con claim atómico.                                                      |
+| `POST` | `/api/intelligence/actions/:actionId/undo`    | Deshace una acción propia aplicada y dentro de la ventana; 409 con `details.reason` si no se puede.         |
 
-El listado y la lectura de una acción incluyen `title`, `outcome` (`UNDONE` cuando ya se deshizo), `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason` en español. Un deshacer imposible responde `409` con `code: ACTION_NOT_UNDOABLE`, el motivo en `message` y `details.reason` con el mismo código. Un doble deshacer responde `ALREADY_UNDONE` sin repetir el efecto. Detalle y motivos en [actions.md](../capabilities/actions.md#deshacer-una-acción-aplicada-ai-13).
+El listado devuelve `{ items, nextCursor, hasMore }` con `title`, `origin`, `outcome` (`UNDONE` cuando ya se deshizo) y `undoable`; si no se puede deshacer, `undoBlockedCode` y `undoBlockedReason` en español. No publica `payload` ni `result`: la lista va redactada. El detalle y las rutas de confirmar, cancelar y deshacer sí conservan `payload` y `result` para la tarjeta del chat. Un deshacer imposible responde `409` con `code: ACTION_NOT_UNDOABLE`, el motivo en `message` y `details.reason` con el mismo código. Un doble deshacer responde `ALREADY_UNDONE` sin repetir el efecto. Filtros, estados y mapa de origen en [actions.md](../capabilities/actions.md#historial-paginado-y-filtrable-628).
 
 Solo la decisión `AUTO_ALLOWED` ejecuta sin confirmación. `CONFIRM_REQUIRED` no muta hasta confirmación. `FORBIDDEN` se audita como `FAILED` y no invoca el dominio. El registry bloquea `WRITE` si no hay una acción propia en `RUNNING` y el hash del payload validado no coincide. Una mutación fallida conserva el código tipado en el resultado; no se reintenta con una confirmación posterior.
 

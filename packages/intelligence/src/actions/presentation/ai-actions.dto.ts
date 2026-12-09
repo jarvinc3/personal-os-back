@@ -1,5 +1,86 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CursorQueryDto } from '@personal-os/core';
 import type { AiActionPolicy } from '@personal-os/contracts';
+import {
+  IsDateString,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
+import {
+  AI_ACTION_LIST_STATES,
+  type AiActionListState,
+} from '../application/ai-action-list';
+import {
+  AI_ACTION_ORIGINS,
+  type AiActionOrigin,
+} from '../application/ai-action-origin';
+
+const ACTION_STATUSES = [
+  'PENDING',
+  'RUNNING',
+  'SUCCESS',
+  'FAILED',
+  'CANCELLED',
+] as const;
+
+const ACTION_OUTCOMES = [
+  'PENDING_CONFIRMATION',
+  'EXECUTED',
+  'ALREADY_EXECUTED',
+  'ALREADY_CLAIMED',
+  'FORBIDDEN',
+  'FAILED',
+  'CANCELLED',
+  'UNDONE',
+] as const;
+
+const UNDO_BLOCKED_CODES = [
+  'UNDO_ALREADY_DONE',
+  'UNDO_NOT_APPLIED',
+  'UNDO_CAPABILITY_MISSING',
+  'UNDO_IRREVERSIBLE',
+  'UNDO_WINDOW_EXPIRED',
+  'UNDO_TARGET_CHANGED',
+  'UNDO_TARGET_MISSING',
+  'UNDO_CHECK_FAILED',
+] as const;
+
+export class ListAiActionsQueryDto extends CursorQueryDto {
+  @ApiPropertyOptional({
+    description: 'Módulo que cambió (targetModule)',
+    example: 'finance',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  module?: string;
+
+  @ApiPropertyOptional({
+    enum: AI_ACTION_LIST_STATES,
+    description: 'Estado del historial',
+  })
+  @IsOptional()
+  @IsIn(AI_ACTION_LIST_STATES)
+  state?: AiActionListState;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Desde, inclusive (ISO 8601)',
+  })
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Hasta, inclusive (ISO 8601)',
+  })
+  @IsOptional()
+  @IsDateString()
+  to?: string;
+}
 
 export class AiActionDto {
   @ApiProperty()
@@ -14,22 +95,11 @@ export class AiActionDto {
   @ApiProperty({ enum: ['AUTO_ALLOWED', 'CONFIRM_REQUIRED', 'FORBIDDEN'] })
   policy!: AiActionPolicy;
 
-  @ApiProperty({
-    enum: ['PENDING', 'RUNNING', 'SUCCESS', 'FAILED', 'CANCELLED'],
-  })
+  @ApiProperty({ enum: ACTION_STATUSES })
   status!: string;
 
   @ApiProperty({
-    enum: [
-      'PENDING_CONFIRMATION',
-      'EXECUTED',
-      'ALREADY_EXECUTED',
-      'ALREADY_CLAIMED',
-      'FORBIDDEN',
-      'FAILED',
-      'CANCELLED',
-      'UNDONE',
-    ],
+    enum: ACTION_OUTCOMES,
     description: 'Estado de la acción; `UNDONE` cuando ya se deshizo.',
   })
   outcome!: string;
@@ -39,6 +109,12 @@ export class AiActionDto {
     example: 'Tope de Comida 6,500 → 8,000',
   })
   title!: string;
+
+  @ApiProperty({
+    enum: AI_ACTION_ORIGINS,
+    description: 'De dónde salió: chat, sugerencia, correo u otro',
+  })
+  origin!: AiActionOrigin;
 
   @ApiProperty({ type: 'object', additionalProperties: true })
   payload!: Record<string, unknown>;
@@ -75,16 +151,7 @@ export class AiActionDto {
 
   @ApiProperty({
     nullable: true,
-    enum: [
-      'UNDO_ALREADY_DONE',
-      'UNDO_NOT_APPLIED',
-      'UNDO_CAPABILITY_MISSING',
-      'UNDO_IRREVERSIBLE',
-      'UNDO_WINDOW_EXPIRED',
-      'UNDO_TARGET_CHANGED',
-      'UNDO_TARGET_MISSING',
-      'UNDO_CHECK_FAILED',
-    ],
+    enum: UNDO_BLOCKED_CODES,
     description: 'Motivo tipado cuando no se puede deshacer',
   })
   undoBlockedCode!: string | null;
@@ -94,6 +161,75 @@ export class AiActionDto {
     description: 'El mismo motivo en español, para deshabilitar y explicar',
   })
   undoBlockedReason!: string | null;
+}
+
+export class AiActionListItemDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  actionType!: string;
+
+  @ApiProperty()
+  targetModule!: string;
+
+  @ApiProperty({
+    description:
+      'Texto legible con antes y después, ya armado por el back; sin argumentos crudos',
+    example: 'Tope de Comida 6,500 → 8,000',
+  })
+  title!: string;
+
+  @ApiProperty({
+    enum: AI_ACTION_ORIGINS,
+    description: 'De dónde salió: chat, sugerencia, correo u otro',
+  })
+  origin!: AiActionOrigin;
+
+  @ApiProperty({ enum: ACTION_STATUSES })
+  status!: string;
+
+  @ApiProperty({
+    enum: ACTION_OUTCOMES,
+    description: 'Estado de la acción; `UNDONE` cuando ya se deshizo.',
+  })
+  outcome!: string;
+
+  @ApiProperty()
+  createdAt!: Date;
+
+  @ApiProperty({ nullable: true })
+  executedAt!: Date | null;
+
+  @ApiProperty({
+    description:
+      'Si la acción se puede deshacer ahora mismo; lo decide el back, no el cliente',
+  })
+  undoable!: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    enum: UNDO_BLOCKED_CODES,
+    description: 'Motivo tipado cuando no se puede deshacer',
+  })
+  undoBlockedCode!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    description: 'El mismo motivo en español, para deshabilitar y explicar',
+  })
+  undoBlockedReason!: string | null;
+}
+
+export class AiActionPageDto {
+  @ApiProperty({ type: () => [AiActionListItemDto] })
+  items!: AiActionListItemDto[];
+
+  @ApiProperty({ nullable: true, type: String })
+  nextCursor!: string | null;
+
+  @ApiProperty()
+  hasMore!: boolean;
 }
 
 export class AiActionResultDto {

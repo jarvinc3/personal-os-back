@@ -24,7 +24,7 @@ Cada fila de `ai_actions` guarda lo necesario para auditar la acción y, más ad
 | `undo_payload`    | Datos para deshacer, redactados; nunca secretos ni datos innecesarios.                           |
 | `redacted_at`     | Al resumir la acción pasados 12 meses; desde ahí ya no guarda el antes ni el después.            |
 
-Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con `conversation_id` en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. `GET /api/intelligence/actions` publica `conversationId`, `actionVersion`, `confirmedAt`, `cancelledAt`, `undoneAt`, el texto legible `title`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`; `undo_payload` no se publica.
+Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con `conversation_id` en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. `GET /api/intelligence/actions/:actionId` publica `conversationId`, `actionVersion`, `confirmedAt`, `cancelledAt`, `undoneAt`, el texto legible `title`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`; `undo_payload` no se publica.
 
 ## Niveles de confirmación y ajustes de IA
 
@@ -47,7 +47,46 @@ Del perfil salen también `ai.tone` (conciso, equilibrado o detallado), que camb
 
 `POST /api/intelligence/actions/:actionId/confirm` hace compare-and-set `PENDING → RUNNING`. Solo quien gana el claim llama una vez a la capacidad. Las confirmaciones posteriores devuelven `ALREADY_CLAIMED` mientras sigue en curso o `ALREADY_EXECUTED` después del éxito. La cancelación también reclama `PENDING` con compare-and-set. La reaper marca `RUNNING` por más de 15 minutos como `FAILED`, cada 5 minutos.
 
-Todas las rutas requieren JWT y consultan por `userId` autenticado. El listado devuelve hasta 100 acciones propias recientes. `GET /api/intelligence/actions/:actionId` devuelve una sola acción propia con el mismo formato que el listado, incluido su `status` final cuando ya se confirmó, canceló o venció; una acción ajena o inexistente responde 404. El export AI incluye payload y resultado; la rama `ai.actions` permite contarlos y borrarlos.
+Todas las rutas requieren JWT y consultan por `userId` autenticado. El listado se pagina por cursor y acepta filtros por módulo, estado y fechas ([Historial paginado y filtrable](#historial-paginado-y-filtrable-628)). `GET /api/intelligence/actions/:actionId` devuelve una sola acción propia con su estado final cuando ya se confirmó, canceló o venció; una acción ajena o inexistente responde 404. El export AI incluye payload y resultado; la rama `ai.actions` permite contarlos y borrarlos.
+
+## Historial paginado y filtrable (#628)
+
+`GET /api/intelligence/actions` devuelve una página de acciones propias, de la más nueva a la más vieja:
+
+| Parámetro    | Regla                                                                          |
+| ------------ | ------------------------------------------------------------------------------ |
+| `cursor`     | Opaco, de la página anterior. No guarda los filtros: repítelos en cada página. |
+| `limit`      | 1 a 100; 20 por defecto.                                                       |
+| `module`     | Slug del módulo que cambió (`targetModule`), por ejemplo `finance`.            |
+| `state`      | `pending`, `applied`, `failed`, `cancelled` o `undone`.                        |
+| `from`, `to` | Rango ISO 8601 sobre `createdAt`, inclusive.                                   |
+
+La respuesta es `{ items, nextCursor, hasMore }`. El orden es `createdAt` descendente con desempate por `id`, y el cursor usa ese par, así que dos páginas seguidas no repiten ni saltan filas. Un cursor, límite, estado o fecha inválidos responden 400.
+
+Cada ítem publica solo lo necesario para pintar la actividad: `id`, `actionType`, `targetModule`, `title` (el texto con antes y después), `origin`, `status`, `outcome`, `createdAt`, `executedAt`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`. No publica `payload`, `result`, `conversationId` ni la versión: la lista va redactada. El detalle y las rutas de confirmar, cancelar y deshacer conservan `payload` y `result` para la tarjeta del chat.
+
+`state` traduce el estado que ve el dueño a la fila guardada:
+
+| `state`     | Filas                                                 |
+| ----------- | ----------------------------------------------------- |
+| `pending`   | `PENDING`                                             |
+| `applied`   | `SUCCESS` sin deshacer                                |
+| `failed`    | `FAILED` (incluye las prohibidas, que se guardan así) |
+| `cancelled` | `CANCELLED`                                           |
+| `undone`    | `undone_at` no nulo                                   |
+
+`RUNNING` es transitorio y no es un estado del historial: solo aparece si no se filtra por `state`.
+
+El **origen** sale de `origin_type`, nunca del modelo:
+
+| `origin_type` guardado                             | `origin` publicado                           |
+| -------------------------------------------------- | -------------------------------------------- |
+| `AGENT_CONVERSATION`                               | `chat`                                       |
+| `AGENT_SUGGESTION`                                 | `suggestion` (el chip o sugerencia de vista) |
+| `AGENT_EMAIL`                                      | `email`                                      |
+| Cualquier otro, incluido `AGENT` de filas antiguas | `other`                                      |
+
+El identificador de grupo de los pasos entre módulos depende de #626: `ai_actions` todavía no lo guarda, así que el ítem no lo publica. Cuando exista, se suma al ítem sin cambiar la forma de la página.
 
 No hay capacidades de dominio `WRITE` registradas todavía; AI-10 aporta el límite común y las siguientes capacidades deberán proponer una política concreta. Sin política expresa, el comportamiento es fail-closed.
 
@@ -112,4 +151,4 @@ Una acción se conserva completa 12 meses. Después, un trabajo diario la deja c
 - **Sin comprobar disponibilidad del módulo:** deshacer es la reparación de un cambio ya aplicado, no una acción nueva del modelo; si el módulo está apagado, el error del dominio se informa igual.
 - **Un paso, un ítem:** cada paso de una acción entre módulos es una fila propia del historial y se deshace por separado.
 
-El historial (`GET /api/intelligence/actions` y `GET /:actionId`) añade `title` («Tope de Comida 6,500 → 8,000»), `undoable` y, cuando no lo es, `undoBlockedCode` y `undoBlockedReason` en español; `outcome` pasa a `UNDONE` al deshacerla. El motivo del historial es la regla pura más la comprobación del módulo, así que la web puede deshabilitar el botón antes de que el usuario lo intente. Si la comprobación de una fila falla, esa fila se publica como `UNDO_CHECK_FAILED` y el resto del historial se sirve igual.
+El historial (`GET /api/intelligence/actions`) publica el texto `title` con antes y después, el `origin`, el estado y si es deshacible; el detalle (`GET /:actionId`) añade `undoable` y, cuando no lo es, `undoBlockedCode` y `undoBlockedReason` en español. `outcome` pasa a `UNDONE` al deshacerla. El motivo del historial es la regla pura más la comprobación del módulo, así que la web puede deshabilitar el botón antes de que el usuario lo intente. Si la comprobación de una fila falla, esa fila se publica como `UNDO_CHECK_FAILED` y el resto del historial se sirve igual.

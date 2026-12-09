@@ -292,6 +292,7 @@ describe('Intelligence API (e2e)', () => {
     status: 'SUCCESS',
     outcome: 'EXECUTED',
     title: 'Tope de Comida 6,500 → 8,000',
+    origin: 'chat',
     payload: { budgetId: 'budget-1' },
     result: null,
     createdAt: new Date('2026-11-02T10:00:00Z'),
@@ -589,20 +590,33 @@ describe('Intelligence API (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
       .expect(({ body }) => {
-        expect(body.data[0]).toMatchObject({
+        expect(body.data.items[0]).toMatchObject({
           id: 'action-1',
-          policy: 'CONFIRM_REQUIRED',
           status: 'SUCCESS',
           outcome: 'EXECUTED',
           title: 'Tope de Comida 6,500 → 8,000',
+          origin: 'chat',
           undoable: true,
           undoBlockedCode: null,
           undoBlockedReason: null,
         });
-        expect(body.data[0]).not.toHaveProperty('userId');
-        expect(body.data[0]).not.toHaveProperty('argumentDigest');
+        expect(body.data.items[0]).not.toHaveProperty('payload');
+        expect(body.data.items[0]).not.toHaveProperty('result');
+        expect(body.data.items[0]).not.toHaveProperty('userId');
+        expect(body.data.items[0]).not.toHaveProperty('argumentDigest');
+        expect(body.data).toMatchObject({
+          hasMore: false,
+          nextCursor: null,
+        });
       });
-    expect(actions.listForUser).toHaveBeenCalledWith('user-123');
+    expect(actions.listForUser).toHaveBeenCalledWith('user-123', {
+      limit: 20,
+      after: null,
+      module: undefined,
+      state: undefined,
+      from: undefined,
+      to: undefined,
+    });
 
     await request(app.getHttpServer())
       .post('/api/intelligence/actions/action-1/confirm')
@@ -642,6 +656,81 @@ describe('Intelligence API (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/intelligence/actions/action-1/confirm')
       .expect(401);
+  });
+
+  it('pages and filters own actions with an opaque cursor', async () => {
+    const secondAction = {
+      ...actionRecord,
+      id: 'action-2',
+      createdAt: new Date('2026-11-01T10:00:00Z'),
+    };
+    actions.listForUser.mockResolvedValueOnce([actionRecord, secondAction]);
+
+    const from = '2026-11-01T00:00:00.000Z';
+    const to = '2026-11-30T23:59:59.999Z';
+    const firstPage = await request(app.getHttpServer())
+      .get(
+        `/api/intelligence/actions?limit=1&module=finance&state=applied&from=${from}&to=${to}`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(firstPage.body.data.items).toHaveLength(1);
+    expect(firstPage.body.data.items[0].id).toBe('action-1');
+    expect(firstPage.body.data.hasMore).toBe(true);
+    expect(firstPage.body.data.nextCursor).toEqual(expect.any(String));
+    expect(actions.listForUser).toHaveBeenLastCalledWith('user-123', {
+      limit: 1,
+      after: null,
+      module: 'finance',
+      state: 'applied',
+      from: new Date(from),
+      to: new Date(to),
+    });
+
+    actions.listForUser.mockResolvedValueOnce([secondAction]);
+    await request(app.getHttpServer())
+      .get(
+        `/api/intelligence/actions?limit=1&module=finance&state=applied&from=${from}&to=${to}&cursor=${firstPage.body.data.nextCursor}`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.data.items[0].id).toBe('action-2');
+        expect(body.data.hasMore).toBe(false);
+      });
+    expect(actions.listForUser).toHaveBeenLastCalledWith('user-123', {
+      limit: 1,
+      after: {
+        createdAt: actionRecord.createdAt,
+        id: 'action-1',
+      },
+      module: 'finance',
+      state: 'applied',
+      from: new Date(from),
+      to: new Date(to),
+    });
+  });
+
+  it('rejects an invalid actions cursor, limit, state or date', async () => {
+    const forgedKey = Buffer.from(
+      JSON.stringify({ key: 'sin fecha', id: 'action-1' }),
+    ).toString('base64url');
+
+    for (const query of [
+      '?cursor=no-es-base64',
+      `?cursor=${forgedKey}`,
+      '?limit=0',
+      '?state=otro',
+      '?from=ayer',
+    ]) {
+      await request(app.getHttpServer())
+        .get(`/api/intelligence/actions${query}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(400);
+    }
+
+    expect(actions.listForUser).not.toHaveBeenCalled();
   });
 
   it('lists and dismisses view suggestions for the authenticated owner', async () => {
@@ -1118,6 +1207,37 @@ describe('Intelligence API (e2e)', () => {
       },
     });
     expect(document.paths?.['/api/intelligence/actions']?.get).toBeDefined();
+    const actionList = document.paths?.['/api/intelligence/actions']?.get as {
+      parameters?: Array<{ name: string; schema?: Record<string, unknown> }>;
+      responses?: Record<string, { content?: Record<string, unknown> }>;
+    };
+    const actionListParameter = (name: string) =>
+      (actionList.parameters ?? []).find(
+        (parameter) => parameter.name === name,
+      );
+    for (const name of ['cursor', 'limit', 'module', 'state', 'from', 'to']) {
+      expect(actionListParameter(name)).toBeDefined();
+    }
+    expect(actionListParameter('state')?.schema).toMatchObject({
+      enum: ['pending', 'applied', 'failed', 'cancelled', 'undone'],
+    });
+    expect(
+      actionList.responses?.['200']?.content?.['application/json'],
+    ).toMatchObject({
+      schema: { $ref: '#/components/schemas/AiActionPageDto' },
+    });
+    expect(document.components?.schemas?.AiActionPageDto).toMatchObject({
+      properties: {
+        items: { type: 'array' },
+        nextCursor: { type: 'string', nullable: true },
+        hasMore: { type: 'boolean' },
+      },
+    });
+    expect(document.components?.schemas?.AiActionListItemDto).toMatchObject({
+      properties: {
+        origin: { enum: ['chat', 'suggestion', 'email', 'other'] },
+      },
+    });
     expect(
       document.paths?.['/api/intelligence/actions/{actionId}/confirm']?.post,
     ).toBeDefined();

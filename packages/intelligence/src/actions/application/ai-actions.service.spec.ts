@@ -13,6 +13,7 @@ type MemoryAction = {
   userId: string;
   actionType: string;
   targetModule: string;
+  originType: string;
   originReference: string | null;
   payload: Record<string, unknown>;
   policy: 'AUTO_ALLOWED' | 'CONFIRM_REQUIRED' | 'FORBIDDEN';
@@ -49,6 +50,7 @@ function setup(
         userId: input.userId as string,
         actionType: input.actionType as string,
         targetModule: input.targetModule as string,
+        originType: (input.originType as string | undefined) ?? 'AGENT',
         originReference: input.originReference as string,
         payload: input.payload as Record<string, unknown>,
         policy: input.policy as MemoryAction['policy'],
@@ -618,7 +620,10 @@ describe('AiActionsService: deshacer', () => {
   it('el historial dice si se puede deshacer, por qué no y el texto legible', async () => {
     const { service, proposal } = await applied();
 
-    const [listed] = await service.listForUser('user-1');
+    const [listed] = await service.listForUser('user-1', {
+      limit: 20,
+      after: null,
+    });
 
     expect(listed).toMatchObject({
       id: proposal.action.id,
@@ -634,7 +639,10 @@ describe('AiActionsService: deshacer', () => {
     const { service, capabilities } = await applied();
     capabilities.undoCheck.mockResolvedValue('UNDO_TARGET_CHANGED');
 
-    const [listed] = await service.listForUser('user-1');
+    const [listed] = await service.listForUser('user-1', {
+      limit: 20,
+      after: null,
+    });
 
     expect(listed).toMatchObject({
       undoable: false,
@@ -647,11 +655,59 @@ describe('AiActionsService: deshacer', () => {
     const { service, capabilities } = await applied();
     capabilities.undoCheck.mockRejectedValue(new Error('módulo caído'));
 
-    const [listed] = await service.listForUser('user-1');
+    const [listed] = await service.listForUser('user-1', {
+      limit: 20,
+      after: null,
+    });
 
     expect(listed).toMatchObject({
       undoable: false,
       undoBlockedCode: 'UNDO_CHECK_FAILED',
     });
+  });
+
+  it('pasa al repositorio la página y los filtros pedidos', async () => {
+    const { service, repository } = setup();
+    const after = {
+      createdAt: new Date('2026-11-02T10:00:00Z'),
+      id: 'action-1',
+    };
+    const from = new Date('2026-11-01T00:00:00Z');
+    const to = new Date('2026-11-30T23:59:59.999Z');
+
+    await service.listForUser('user-1', {
+      limit: 5,
+      after,
+      module: 'finance',
+      state: 'failed',
+      from,
+      to,
+    });
+
+    expect(repository.listForUser).toHaveBeenCalledWith('user-1', {
+      limit: 5,
+      after,
+      module: 'finance',
+      state: 'failed',
+      from,
+      to,
+    });
+  });
+
+  it('publica el origen en categorías para el dueño', async () => {
+    const { service, ctx, descriptor } = setup();
+
+    await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: { type: 'AGENT_EMAIL', reference: 'email-1' },
+    });
+    const [listed] = await service.listForUser('user-1', {
+      limit: 20,
+      after: null,
+    });
+
+    expect(listed.origin).toBe('email');
   });
 });

@@ -125,4 +125,80 @@ describe('AiActionsRepository', () => {
       },
     });
   });
+
+  it('pide una fila de más para saber si hay página siguiente', async () => {
+    const prisma = {
+      aiAction: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const repository = new AiActionsRepository(prisma as never);
+
+    await repository.listForUser('user-1', { limit: 20, after: null });
+
+    expect(prisma.aiAction.findMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 21,
+    });
+  });
+
+  it('combina módulo, estado, fechas y cursor sin pisar el where', async () => {
+    const prisma = {
+      aiAction: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const repository = new AiActionsRepository(prisma as never);
+    const after = {
+      createdAt: new Date('2026-11-02T10:00:00Z'),
+      id: 'action-5',
+    };
+    const from = new Date('2026-11-01T00:00:00Z');
+    const to = new Date('2026-11-30T23:59:59.999Z');
+
+    await repository.listForUser('user-1', {
+      limit: 10,
+      after,
+      module: 'finance',
+      state: 'applied',
+      from,
+      to,
+    });
+
+    expect(prisma.aiAction.findMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        targetModule: 'finance',
+        status: 'SUCCESS',
+        undoneAt: null,
+        AND: [
+          { createdAt: { gte: from, lte: to } },
+          {
+            OR: [
+              { createdAt: { lt: after.createdAt } },
+              { createdAt: after.createdAt, id: { lt: after.id } },
+            ],
+          },
+        ],
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 11,
+    });
+  });
+
+  it('filtra las deshechas por su marca', async () => {
+    const prisma = {
+      aiAction: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const repository = new AiActionsRepository(prisma as never);
+
+    await repository.listForUser('user-1', {
+      limit: 20,
+      after: null,
+      state: 'undone',
+    });
+
+    expect(prisma.aiAction.findMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', undoneAt: { not: null } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 21,
+    });
+  });
 });

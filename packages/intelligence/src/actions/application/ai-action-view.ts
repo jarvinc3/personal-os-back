@@ -1,6 +1,7 @@
 import type { AiAction as StoredAiAction } from '@personal-os/database';
 import { isJsonObject } from '../../capabilities/ai-capability-definition';
 import { appliedActionLabel } from '../../capabilities/ai-tool-labels';
+import { actionOrigin, type AiActionOrigin } from './ai-action-origin';
 import type { AiActionUndoAssessment } from './ai-action-undo';
 
 /** Texto de una acción sin etiqueta: solo pasa en filas de capacidades retiradas. */
@@ -25,6 +26,8 @@ export type StoredAiActionView = {
   policy: StoredAiAction['policy'];
   status: StoredAiAction['status'];
   outcome: StoredAiActionOutcome;
+  /** Categoría de origen para el usuario; nunca el tipo interno. */
+  origin: AiActionOrigin;
   payload: Record<string, unknown>;
   result: Record<string, unknown> | null;
   createdAt: Date;
@@ -72,6 +75,7 @@ export function storedActionView(action: StoredAiAction): StoredAiActionView {
     outcome: action.undoneAt
       ? 'UNDONE'
       : actionOutcomeFromStatus(action.status),
+    origin: actionOrigin(action.originType),
     // El payload se validó como objeto JSON al crear la propuesta y el resultado
     // lo escribe el servicio de acciones; el DTO publica un objeto.
     payload,

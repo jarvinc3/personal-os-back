@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { getPrismaClientClass } from '@personal-os/database';
+import { decodeCursor, toCursorPage } from '@personal-os/core';
 import { AiActionsRepository } from '@personal-os/intelligence';
 
 const connectionString = process.env.TEST_DATABASE_URL;
@@ -124,5 +125,93 @@ describe('Auditoría de acciones del agente', () => {
       conversationId: null,
       actionVersion: 1,
     });
+  });
+
+  it('pagina y filtra el historial sin duplicados ni saltos', async () => {
+    const alice = await createUser();
+    const bob = await createUser();
+    const aliceConversation = await createConversation(alice);
+    const bobConversation = await createConversation(bob);
+    const base = new Date('2026-11-01T10:00:00.000Z');
+    const aliceActions = await Promise.all(
+      Array.from({ length: 23 }, (_, index) =>
+        prisma.aiAction.create({
+          data: {
+            ...actionFixture(alice, aliceConversation),
+            originType: index === 0 ? 'AGENT_EMAIL' : 'AGENT_CONVERSATION',
+            targetModule: index < 15 ? 'finance' : 'agenda',
+            status: index % 3 === 0 ? 'FAILED' : 'SUCCESS',
+            result:
+              index % 3 === 0
+                ? { ok: false, error: 'ACTION_FAILED' }
+                : { ok: true },
+            undoneAt: index === 1 ? new Date('2026-11-01T11:00:00.000Z') : null,
+            createdAt: new Date(base.getTime() + index * 60_000),
+          },
+        }),
+      ),
+    );
+    const bobAction = await prisma.aiAction.create({
+      data: {
+        ...actionFixture(bob, bobConversation),
+        status: 'SUCCESS',
+        result: { ok: true },
+        createdAt: new Date('2026-11-30T10:00:00.000Z'),
+      },
+    });
+
+    const firstPageRows = await repository.listForUser(alice, {
+      limit: 20,
+      after: null,
+    });
+    const firstPage = toCursorPage(firstPageRows, 20, (row) =>
+      row.createdAt.toISOString(),
+    );
+    expect(firstPage.items).toHaveLength(20);
+    expect(firstPage.hasMore).toBe(true);
+    expect(firstPage.items.every((row) => row.userId === alice)).toBe(true);
+    expect(firstPage.items.map((row) => row.id)).not.toContain(bobAction.id);
+
+    if (!firstPage.nextCursor) {
+      throw new Error('La primera página debía traer cursor');
+    }
+    const cursor = decodeCursor(firstPage.nextCursor);
+    const secondPageRows = await repository.listForUser(alice, {
+      limit: 20,
+      after: { createdAt: new Date(cursor.key), id: cursor.id },
+    });
+    const secondPage = toCursorPage(secondPageRows, 20, (row) =>
+      row.createdAt.toISOString(),
+    );
+    expect(secondPage.items).toHaveLength(3);
+    expect(secondPage.hasMore).toBe(false);
+
+    const listedIds = [...firstPage.items, ...secondPage.items].map(
+      (row) => row.id,
+    );
+    expect(new Set(listedIds)).toEqual(
+      new Set(aliceActions.map((row) => row.id)),
+    );
+    expect(new Set(listedIds).size).toBe(23);
+
+    const failedFinance = await repository.listForUser(alice, {
+      limit: 100,
+      after: null,
+      module: 'finance',
+      state: 'failed',
+    });
+    expect(failedFinance).toHaveLength(5);
+    expect(
+      failedFinance.every(
+        (row) => row.targetModule === 'finance' && row.status === 'FAILED',
+      ),
+    ).toBe(true);
+
+    const undone = await repository.listForUser(alice, {
+      limit: 100,
+      after: null,
+      state: 'undone',
+    });
+    expect(undone.map((row) => row.id)).toEqual([aliceActions[1].id]);
   });
 });

@@ -33,6 +33,7 @@ import {
   AiActionsService,
   type AiActionResult,
 } from '../../actions/application/ai-actions.service';
+import { AI_ACTION_ORIGIN_TYPE } from '../../actions/application/ai-action-origin';
 import {
   toolCallLabel,
   toolStartLabel,
@@ -773,7 +774,7 @@ export class AiOrchestrator {
           capability: descriptor,
           rawArguments: call.arguments,
           origin: {
-            type: 'AGENT_CONVERSATION',
+            type: AI_ACTION_ORIGIN_TYPE.CONVERSATION,
             reference: `${ctx.correlationId}:${ctx.invocationId}:${call.id}`,
             conversationId: ctx.correlationId,
           },

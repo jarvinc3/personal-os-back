@@ -27,6 +27,8 @@ import { randomUUID } from 'node:crypto';
 import { AiActionsRepository } from '../infrastructure/ai-actions.repository';
 import { isJsonObject } from '../../capabilities/ai-capability-definition';
 import { aiActionArgumentDigest } from './ai-action-argument-digest';
+import type { AiActionListQuery } from './ai-action-list';
+import { AI_ACTION_ORIGIN_TYPE } from './ai-action-origin';
 import { followsUserPreference, isPolicyAllowedFor } from './ai-action-policy';
 import { AiActionPolicyService } from './ai-action-policy.service';
 import {
@@ -159,7 +161,10 @@ export class AiActionsService {
       ctx,
       capability,
       rawArguments,
-      origin: { type: 'AGENT_SUGGESTION', reference: suggestionId },
+      origin: {
+        type: AI_ACTION_ORIGIN_TYPE.SUGGESTION,
+        reference: suggestionId,
+      },
     });
   }
 
@@ -259,8 +264,11 @@ export class AiActionsService {
     }).ai.confirmBeforeActions;
   }
 
-  async listForUser(userId: string): Promise<AiActionHistoryView[]> {
-    const actions = await this.actions.listForUser(userId);
+  async listForUser(
+    userId: string,
+    query: AiActionListQuery,
+  ): Promise<AiActionHistoryView[]> {
+    const actions = await this.actions.listForUser(userId, query);
     return Promise.all(
       actions.map((action) => this.historyView(userId, action)),
     );
