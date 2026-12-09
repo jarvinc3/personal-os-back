@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.111.0] - 2026-12-09
+
+### Agregado
+
+- `POST /api/intelligence/actions/:actionId/undo` deshace una acción propia ya aplicada. La ventana es `AI_ACTION_UNDO_WINDOW_DAYS` (default 3) desde que se aplicó y solo procede si el registro afectado no se modificó después. La definición única declara la inversa (`undo`) y la comprobación del registro (`undoCheck`); el registry rechaza al arrancar una escritura `REVERSIBLE` sin las dos, y una `IRREVERSIBLE` que las declare.
+- Cuando la acción no se puede deshacer, el back responde `409` con `code: ACTION_NOT_UNDOABLE`, el motivo en español y `details.reason` (`UNDO_ALREADY_DONE`, `UNDO_NOT_APPLIED`, `UNDO_CAPABILITY_MISSING`, `UNDO_IRREVERSIBLE`, `UNDO_WINDOW_EXPIRED`, `UNDO_TARGET_CHANGED`, `UNDO_TARGET_MISSING`). Deshacer es idempotente: la segunda vez responde `ALREADY_UNDONE` sin repetir el efecto.
+- `GET /api/intelligence/actions` y `GET /:actionId` publican el texto legible de la acción (`title`, por ejemplo «Tope de Comida 6,500 → 8,000»), `undoable`, `undoBlockedCode`, `undoBlockedReason` y `outcome: UNDONE` cuando ya se deshizo. El motivo del historial suma la comprobación del módulo, así que la web deshabilita el botón antes de que el usuario lo intente; si esa comprobación falla, la fila se publica como `UNDO_CHECK_FAILED` y el resto del historial se sirve igual.
+- `finance_budget_update_limit` declara su inversa: devuelve el presupuesto al tope anterior y responde `UNDO_TARGET_CHANGED` si alguien lo cambió después, sin pisarlo. Una acción que mueva saldo declarará como inversa el movimiento compensatorio del dominio, que deja el original intacto; el mecanismo queda probado con un proveedor doble.
+
+### Cambiado
+
+- El contrato de acciones suma `undo` y `undoCheck` a la definición única y `undoable` al descriptor; `swagger-spec.json` se actualizó con la ruta y los campos nuevos.
+
 ## [0.110.0] - 2026-12-09
 
 ### Agregado
