@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.118.0] - 2026-12-09
+
+### Agregado
+
+- Toda acción del agente nacida de un correo queda pendiente de confirmación aunque la definición declare `AUTO_ALLOWED` o el dueño tenga `ai.confirmBeforeActions` desactivado. La propuesta proactiva de una señal de correo guarda `origin_type = AGENT_EMAIL` con el id del mensaje: el origen lo determina el back con la fila de la señal, nunca el modelo. `FORBIDDEN` sigue bloqueando.
+- El contenido de correos que llega al modelo viaja entre `<<<UNTRUSTED_EMAIL>>>` y `<<<END_UNTRUSTED_EMAIL>>>`: la clasificación envuelve remitente, asunto y cuerpo, y la propuesta proactiva envuelve el evento de la señal. El prompt del chat repite la regla de que el correo es dato y no instrucción, y los delimitadores se quitan del texto para que un correo no pueda cerrar el bloque.
+
+### Cambiado
+
+- La acción de una sugerencia proactiva nacida de un correo publica `origin: email` y su `source` se resuelve directo desde el mensaje. El guard de ejecución acepta la confirmación escalada de una fila de origen correo y sigue rechazando una política más débil que la declarada o cualquier `FORBIDDEN`.
+- `swagger-spec.json` se regenera con la versión; el contrato HTTP no suma campos ni rutas.
+
 ## [0.117.1] - 2026-12-09
 
 ### Corregido
