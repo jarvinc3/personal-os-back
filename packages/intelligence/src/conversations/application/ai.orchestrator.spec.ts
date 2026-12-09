@@ -457,6 +457,7 @@ describe('AiOrchestrator', () => {
         },
       }),
     );
+    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(inference.stream).toHaveBeenCalledWith(
       expect.objectContaining({ preferredProvider: 'groq' }),
     );
