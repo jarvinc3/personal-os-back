@@ -38,6 +38,16 @@ export type PrismaMock = {
     count: MockFn;
     deleteMany: MockFn;
   };
+  aiMemory: {
+    findFirst: MockFn;
+    findMany: MockFn;
+    create: MockFn;
+    update: MockFn;
+    updateMany: MockFn;
+    count: MockFn;
+    delete: MockFn;
+    deleteMany: MockFn;
+  };
   aiViewSuggestion: {
     findMany: MockFn;
     createManyAndReturn: MockFn;
@@ -858,6 +868,16 @@ export function createPrismaMock(): PrismaMock {
       findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       count: jest.fn().mockResolvedValue(0),
+      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    aiMemory: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn().mockResolvedValue({ id: 'memory-1' }),
+      update: jest.fn().mockResolvedValue({ id: 'memory-1' }),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      count: jest.fn().mockResolvedValue(0),
+      delete: jest.fn().mockResolvedValue({}),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
     aiViewSuggestion: {
