@@ -39,7 +39,7 @@ import {
   AiOrchestrator,
   type AiConversationAnswer,
 } from '../application/ai.orchestrator';
-import { groupActionsByAssistantMessage } from '../application/ai-conversation-actions';
+import { groupByAssistantMessage } from '../application/ai-conversation-attachments';
 import {
   toolCallsByAssistantMessage,
   toolResultsByCallId,
@@ -130,17 +130,17 @@ function toConversationDetail({
   actions: readonly StoredAiActionView[];
   memoryProposals: readonly { id: string; content: string; createdAt: Date }[];
 }): AiConversationDetailDto {
-  const groups = groupActionsByAssistantMessage({
+  const groups = groupByAssistantMessage({
     messages: conversation.messages,
-    actions,
+    items: actions,
   });
   const toolGroups = toolCallsByAssistantMessage({
     messages: conversation.messages,
     results: toolResultsByCallId(conversation.messages),
   });
-  const memoryGroups = groupActionsByAssistantMessage({
+  const memoryGroups = groupByAssistantMessage({
     messages: conversation.messages,
-    actions: memoryProposals,
+    items: memoryProposals,
   });
   const messages = conversation.messages.flatMap((message, index) => {
     if (!isVisibleMessage(message.role) || message.content.length === 0) {

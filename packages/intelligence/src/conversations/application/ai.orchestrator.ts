@@ -22,7 +22,7 @@ import {
   readInvocationContext,
 } from './ai-invocation-context-key';
 import { AiContextAssembler } from './ai-context-assembler';
-import { groupActionsByAssistantMessage } from './ai-conversation-actions';
+import { groupByAssistantMessage } from './ai-conversation-attachments';
 import {
   AiConversationStore,
   type StoredTurnMessage,
@@ -376,9 +376,9 @@ export class AiOrchestrator {
     if (!actions.length) {
       return [];
     }
-    const groups = groupActionsByAssistantMessage({
+    const groups = groupByAssistantMessage({
       messages: history,
-      actions,
+      items: actions,
     });
     const index = history.findIndex(
       (message) =>
