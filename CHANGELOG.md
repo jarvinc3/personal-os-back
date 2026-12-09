@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.117.1] - 2026-12-09
+
+### Corregido
+
+- El contrato publica el tipo real de los campos nulables de los DTO de IA, que salían como `object` porque el decorador `nullable` no declaraba `type`. `AiMemoryDto.moduleSlug` y `lastUsedAt`, `AiActionDto` (`conversationId`, `actionVersion`, `executedAt`, `confirmedAt`, `cancelledAt`, `undoneAt` y `undoBlockedReason`), los mismos campos de `AiActionListItemDto` y los identificadores nulables de propuestas de correo y verificación por grupo publican `string`, `number` o `date-time` con `nullable: true`.
+- La forma en ejecución no cambia: el API ya devolvía esos valores con su tipo. Solo se corrige el esquema publicado, que obligaba a los clientes a parchear los tipos.
+
+### Cambiado
+
+- `swagger-spec.json` se regenera y una prueba de contrato exige `string`, `number` o `date-time` en esos campos, para que un `nullable` sin `type` no vuelva a publicarse como objeto.
+
 ## [0.117.0] - 2026-12-09
 
 ### Agregado

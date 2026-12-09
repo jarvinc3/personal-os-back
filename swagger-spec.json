@@ -9762,7 +9762,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.117.0",
+    "version": "0.117.1",
     "contact": {}
   },
   "tags": [
@@ -11600,14 +11600,14 @@
             ]
           },
           "domain": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "country": {
             "type": "string"
           },
           "matchedInstitutionId": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "format": "uuid",
             "description": "Institución compatible del usuario (dominio o nombre normalizado); solo cuando hay exactamente una."
@@ -11678,7 +11678,7 @@
             "nullable": true
           },
           "accountId": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "format": "uuid"
           },
@@ -11762,7 +11762,7 @@
             ]
           },
           "matchedProductId": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "format": "uuid",
             "description": "Producto activo compatible que ya existe; se vincula con approve { productId }. Solo cuando hay exactamente uno."
@@ -11778,7 +11778,7 @@
             "$ref": "#/components/schemas/EmailProductProposalDraftResponseDto"
           },
           "approvedProductId": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "format": "uuid"
           },
@@ -11899,7 +11899,7 @@
             "example": "5678"
           },
           "accountNumber": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "maxLength": 48
           },
@@ -11914,7 +11914,7 @@
             ]
           },
           "accountId": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "format": "uuid"
           },
@@ -11933,7 +11933,7 @@
             ]
           },
           "institutionDomain": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "maxLength": 253
           },
@@ -12386,7 +12386,7 @@
             "example": "notifications@github.com"
           },
           "templateFingerprint": {
-            "type": "object",
+            "type": "string",
             "description": "Huella de la plantilla de asunto del grupo. Null agrupa los correos del remitente sin huella.",
             "nullable": true
           }
@@ -13887,7 +13887,8 @@
             "type": "string"
           },
           "executedAt": {
-            "type": "object",
+            "format": "date-time",
+            "type": "string",
             "nullable": true
           },
           "undoable": {
@@ -13910,7 +13911,7 @@
             "description": "Motivo tipado cuando no se puede deshacer"
           },
           "undoBlockedReason": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "description": "El mismo motivo en español, para deshabilitar y explicar"
           }
@@ -14037,27 +14038,31 @@
             "type": "string"
           },
           "executedAt": {
-            "type": "object",
+            "format": "date-time",
+            "type": "string",
             "nullable": true
           },
           "conversationId": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "actionVersion": {
-            "type": "object",
+            "type": "number",
             "nullable": true
           },
           "confirmedAt": {
-            "type": "object",
+            "format": "date-time",
+            "type": "string",
             "nullable": true
           },
           "cancelledAt": {
-            "type": "object",
+            "format": "date-time",
+            "type": "string",
             "nullable": true
           },
           "undoneAt": {
-            "type": "object",
+            "format": "date-time",
+            "type": "string",
             "nullable": true
           },
           "undoable": {
@@ -14080,7 +14085,7 @@
             "description": "Motivo tipado cuando no se puede deshacer"
           },
           "undoBlockedReason": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "description": "El mismo motivo en español, para deshabilitar y explicar"
           }
@@ -14142,7 +14147,7 @@
             "type": "string"
           },
           "moduleSlug": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "description": "Vacío = general"
           },
@@ -14153,7 +14158,8 @@
             "type": "boolean"
           },
           "lastUsedAt": {
-            "type": "object",
+            "type": "string",
+            "format": "date-time",
             "nullable": true
           },
           "unused": {
