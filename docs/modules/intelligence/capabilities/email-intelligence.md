@@ -31,7 +31,7 @@ Endpoints:
 
 The messages list accepts two optional filters that combine with the cursor and the authenticated account: `q` matches the subject or the sender address without distinguishing case, and `status` keeps the messages in one processing state (`INGESTED`, `QUEUED`, `PROCESSED`, `REVIEW_REQUIRED` or `FAILED`). A search covers the whole imported history, not only the first page, and the client resends `q` and `status` with the cursor to keep those filters on the next page. `CLASSIFYING` and `DISCARDED` stay out of the public filter. An unknown state responds 400 with the allowed values, and a malformed cursor keeps responding 400. Response shape and oldest-first order do not change. Issue: [#414](https://github.com/jarvinc3/personal-os-back/issues/414).
 
-Raw message bodies are purged 30 days after ingestion in DEV and 7 days after ingestion in PROD; canonical and sanitized representations remain available for this phase. New tables enable RLS and revoke `PUBLIC`, `anon`, and `authenticated` access where those roles exist. The backend accesses them through Prisma.
+Raw message bodies are purged 7 days after ingestion in every environment, except while the message is still pending in the review queue: a message not yet verified and not `PROCESSED` or `DISCARDED` keeps its raw body past those 7 days, and the next purge after it leaves the queue deletes it. The rule lives in `packages/intelligence/src/email/ai-email-retention.ts` and both the persister and the purge read it; canonical and sanitized representations remain available for this phase. New tables enable RLS and revoke `PUBLIC`, `anon`, and `authenticated` access where those roles exist. The backend accesses them through Prisma.
 
 ## Clasificación (AI-5)
 

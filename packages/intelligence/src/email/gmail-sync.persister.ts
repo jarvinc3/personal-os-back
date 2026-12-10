@@ -1,11 +1,6 @@
-import type { ConfigService } from '@nestjs/config';
-import type { Env } from '@personal-os/config';
 import type { PrismaService } from '@personal-os/database';
 import { createHash } from 'node:crypto';
-import {
-  RAW_RETENTION_DEV_DAYS,
-  RAW_RETENTION_PROD_DAYS,
-} from './gmail-sync.constants';
+import { rawBodyRetentionExpiresAt } from './ai-email-retention';
 import {
   isWithinImportScope,
   readMessageEnvelope,
@@ -31,17 +26,14 @@ type StoredMessageContent = {
 
 type GmailMessagePersisterDependencies = {
   prisma: PrismaService;
-  config: ConfigService<Env, true>;
 };
 
 /** Guarda el correo saneado, sus huellas y su retención. */
 export class GmailMessagePersister {
   private readonly prisma: PrismaService;
-  private readonly config: ConfigService<Env, true>;
 
-  constructor({ prisma, config }: GmailMessagePersisterDependencies) {
+  constructor({ prisma }: GmailMessagePersisterDependencies) {
     this.prisma = prisma;
-    this.config = config;
   }
 
   async persist({
@@ -61,8 +53,7 @@ export class GmailMessagePersister {
       return 0;
     }
     const stored = buildStoredMessage({ message, payload, envelope });
-    const retentionDays = this.retentionDays();
-    const retentionExpiresAt = new Date(Date.now() + retentionDays * 86400_000);
+    const retentionExpiresAt = rawBodyRetentionExpiresAt(new Date());
 
     try {
       await this.prisma.aiEmailMessage.create({
@@ -96,13 +87,6 @@ export class GmailMessagePersister {
       }
       throw error;
     }
-  }
-
-  private retentionDays(): number {
-    if (this.config.get('NODE_ENV', { infer: true }) === 'production') {
-      return RAW_RETENTION_PROD_DAYS;
-    }
-    return RAW_RETENTION_DEV_DAYS;
   }
 }
 

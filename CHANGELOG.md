@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.134.1] - 2026-12-09
+
+### Cambiado
+
+- El cuerpo crudo de un correo se borra 7 días después de importarlo en todos los entornos, no solo en producción. La purga diaria conserva el cuerpo mientras el correo siga pendiente en la cola de revisión —sin verificación humana y fuera de `PROCESSED` y `DISCARDED`— y lo borra en la primera corrida posterior a su salida. El cuerpo canónico, el saneado, la clasificación, la evidencia y los movimientos se conservan. Sin cambio de contrato ni migración.
+- La regla vive en un solo sitio, `packages/intelligence/src/email/ai-email-retention.ts`: el guardado del correo fecha el vencimiento con `rawBodyRetentionExpiresAt` y la purga filtra con `purgeableRawBodyFilter`. Desaparecen `RAW_RETENTION_DEV_DAYS`, `RAW_RETENTION_PROD_DAYS` y el `NODE_ENV` del persister; «pendiente» usa el mismo filtro que `GET /api/intelligence/review-queue` (`reviewQueuePendingMessageFilter`).
+- `.env.example`, `docs/modules/intelligence/capabilities/email-intelligence.md` y los documentos 03, 06 y 10 del programa de Intelligence dicen 7 días en todos los entornos y explican la excepción de revisión ([#656](https://github.com/jarvinc3/personal-os-back/issues/656)).
+
 ## [0.134.0] - 2026-12-09
 
 ### Agregado

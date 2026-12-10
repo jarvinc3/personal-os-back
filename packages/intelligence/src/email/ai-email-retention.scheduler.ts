@@ -1,34 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import type { Env } from '@personal-os/config';
 import { PrismaService } from '@personal-os/database';
+import { REVIEW_TARGET_TYPE } from '../evidence/email-evidence.constants';
+import { purgeableRawBodyFilter } from './ai-email-retention';
 
 @Injectable()
 export class AiEmailRetentionScheduler {
   private readonly logger = new Logger(AiEmailRetentionScheduler.name);
 
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly config: ConfigService<Env, true>,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
-  async purgeExpiredRawContent(): Promise<void> {
-    const nodeEnv = this.config.get('NODE_ENV', { infer: true });
-    const retentionDays = nodeEnv === 'production' ? 7 : 30;
-    const cutoff = new Date(Date.now() - retentionDays * 86400_000);
+  async purgeExpiredRawContent(now = new Date()): Promise<number> {
+    const reviewedMessageIds = await this.reviewedMessageIds();
     const result = await this.prisma.aiEmailMessageContent.updateMany({
-      where: {
-        rawBody: { not: null },
-        OR: [
-          { retentionExpiresAt: { lte: new Date() } },
-          {
-            retentionExpiresAt: null,
-            message: { receivedAt: { lte: cutoff } },
-          },
-        ],
-      },
+      where: purgeableRawBodyFilter({ now, reviewedMessageIds }),
       data: { rawBody: null, retentionExpiresAt: null },
     });
     if (result.count) {
@@ -36,5 +22,17 @@ export class AiEmailRetentionScheduler {
         `Purged raw content from ${result.count} AI email messages`,
       );
     }
+    return result.count;
+  }
+
+  private async reviewedMessageIds(): Promise<string[]> {
+    const verifications = await this.prisma.aiHumanVerification.findMany({
+      where: { targetType: REVIEW_TARGET_TYPE, targetId: { not: null } },
+      select: { targetId: true },
+      distinct: ['targetId'],
+    });
+    return verifications.flatMap(({ targetId }) =>
+      targetId ? [targetId] : [],
+    );
   }
 }
