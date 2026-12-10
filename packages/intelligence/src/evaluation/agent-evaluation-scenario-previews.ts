@@ -229,3 +229,20 @@ export const EVALUATION_KNOWLEDGE_COUNTS = {
   knowledge: 40,
   actions: 8,
 } as const;
+
+/**
+ * Los conteos del escenario como doble del cliente Prisma: la vista previa del
+ * borrado los lee con `count()` y la evaluación no toca la base.
+ */
+export function createEvaluationKnowledgeCountsReader(): Readonly<
+  Record<string, { count: () => Promise<number> }>
+> {
+  const delegate = (value: number) => ({ count: () => Promise.resolve(value) });
+  return {
+    aiKnowledge: delegate(EVALUATION_KNOWLEDGE_COUNTS.knowledge),
+    aiMemory: delegate(EVALUATION_KNOWLEDGE_COUNTS.memories),
+    aiEmailMessage: delegate(EVALUATION_KNOWLEDGE_COUNTS.messages),
+    aiConversation: delegate(EVALUATION_KNOWLEDGE_COUNTS.conversations),
+    aiAction: delegate(EVALUATION_KNOWLEDGE_COUNTS.actions),
+  };
+}

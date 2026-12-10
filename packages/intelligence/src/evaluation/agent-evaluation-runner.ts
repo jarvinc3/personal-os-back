@@ -183,10 +183,7 @@ function completedOutcome({
   testCase: AiEvaluationCase;
   turn: EvaluationTurnResult;
   latencyMs: number;
-  preview: { actualPreview: AiActionPreview | null } & {
-    previewMatch: AiEvaluationPreviewMatch;
-    previewError: string | null;
-  };
+  preview: GradedPreview;
 }): AiEvaluationCaseOutcome {
   const actualTool = turn.graded?.name ?? null;
   const actualArgs = turn.graded?.arguments ?? null;
@@ -217,6 +214,13 @@ function completedOutcome({
   };
 }
 
+/** La vista previa de la llamada decisiva y cómo quedó frente a la esperada. */
+type GradedPreview = {
+  actualPreview: AiActionPreview | null;
+  previewMatch: AiEvaluationPreviewMatch;
+  previewError: string | null;
+};
+
 /**
  * La vista previa de la llamada calificada, calculada por el back. Un caso sin
  * vista previa declarada, o con otra herramienta, no se califica: el fallo de
@@ -232,12 +236,7 @@ async function gradedPreview({
   graded: AiEvaluationCall | null;
   previews: EvaluationPreviewResults | undefined;
   toolMatch: AiEvaluationToolMatch;
-}): Promise<
-  { actualPreview: AiActionPreview | null } & {
-    previewMatch: AiEvaluationPreviewMatch;
-    previewError: string | null;
-  }
-> {
+}): Promise<GradedPreview> {
   const notGraded = {
     actualPreview: null,
     previewMatch: AI_EVALUATION_PREVIEW_MATCH.NOT_GRADED,

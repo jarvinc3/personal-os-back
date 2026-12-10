@@ -115,41 +115,70 @@ function ratio({ correct, total }: { correct: number; total: number }) {
 }
 
 /** Un caso no cuenta cuando su herramienta esperada no se ofreció al modelo. */
+/** La precisión de una dimensión: lo que contó, lo que acertó y su proporción. */
+type DimensionScore = {
+  evaluated: number;
+  correct: number;
+  accuracy: number | null;
+};
+
+/**
+ * Una dimensión califica solo los casos que declaran algo que comparar: los
+ * argumentos de una alternativa aceptada, o la vista previa de un caso sin
+ * tarjeta, no se puntúan.
+ */
+function scoreDimension({
+  outcomes,
+  isCorrect,
+  isGraded,
+}: {
+  outcomes: readonly AiEvaluationCaseOutcome[];
+  isCorrect: (outcome: AiEvaluationCaseOutcome) => boolean;
+  isGraded?: (outcome: AiEvaluationCaseOutcome) => boolean;
+}): DimensionScore {
+  const graded = isGraded ? outcomes.filter(isGraded) : [...outcomes];
+  const correct = graded.filter(isCorrect).length;
+  return {
+    evaluated: graded.length,
+    correct,
+    accuracy: ratio({ correct, total: graded.length }),
+  };
+}
+
 export function scoreOutcomes(
   outcomes: readonly AiEvaluationCaseOutcome[],
 ): AiEvaluationScore {
   const evaluated = outcomes.filter((outcome) => !outcome.toolUnavailable);
-  const toolCorrect = evaluated.filter(
-    (outcome) => outcome.toolMatch !== AI_EVALUATION_TOOL_MATCH.MISS,
-  ).length;
-  const gradedArgs = evaluated.filter(
-    (outcome) => outcome.argsMatch !== AI_EVALUATION_ARGS_MATCH.NOT_GRADED,
-  );
-  const argsCorrect = gradedArgs.filter(
-    (outcome) => outcome.argsMatch === AI_EVALUATION_ARGS_MATCH.MATCH,
-  ).length;
-  const gradedPreviews = evaluated.filter(
-    (outcome) =>
+  const tool = scoreDimension({
+    outcomes: evaluated,
+    isCorrect: (outcome) => outcome.toolMatch !== AI_EVALUATION_TOOL_MATCH.MISS,
+  });
+  const args = scoreDimension({
+    outcomes: evaluated,
+    isGraded: (outcome) =>
+      outcome.argsMatch !== AI_EVALUATION_ARGS_MATCH.NOT_GRADED,
+    isCorrect: (outcome) =>
+      outcome.argsMatch === AI_EVALUATION_ARGS_MATCH.MATCH,
+  });
+  const preview = scoreDimension({
+    outcomes: evaluated,
+    isGraded: (outcome) =>
       outcome.previewMatch !== AI_EVALUATION_PREVIEW_MATCH.NOT_GRADED,
-  );
-  const previewCorrect = gradedPreviews.filter(
-    (outcome) => outcome.previewMatch === AI_EVALUATION_PREVIEW_MATCH.MATCH,
-  ).length;
+    isCorrect: (outcome) =>
+      outcome.previewMatch === AI_EVALUATION_PREVIEW_MATCH.MATCH,
+  });
   return {
     cases: outcomes.length,
-    evaluated: evaluated.length,
-    toolCorrect,
-    toolAccuracy: ratio({ correct: toolCorrect, total: evaluated.length }),
-    argsEvaluated: gradedArgs.length,
-    argsCorrect,
-    argsAccuracy: ratio({ correct: argsCorrect, total: gradedArgs.length }),
-    previewEvaluated: gradedPreviews.length,
-    previewCorrect,
-    previewAccuracy: ratio({
-      correct: previewCorrect,
-      total: gradedPreviews.length,
-    }),
-    toolUnavailable: outcomes.length - evaluated.length,
+    evaluated: tool.evaluated,
+    toolCorrect: tool.correct,
+    toolAccuracy: tool.accuracy,
+    argsEvaluated: args.evaluated,
+    argsCorrect: args.correct,
+    argsAccuracy: args.accuracy,
+    previewEvaluated: preview.evaluated,
+    previewCorrect: preview.correct,
+    previewAccuracy: preview.accuracy,
+    toolUnavailable: outcomes.length - tool.evaluated,
     failed: outcomes.filter((outcome) => outcome.error !== null).length,
   };
 }

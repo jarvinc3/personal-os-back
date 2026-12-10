@@ -5,7 +5,6 @@ import {
 } from './agent-evaluation-case';
 import { EVALUATION_CARD_ID } from './agent-evaluation-scenario';
 import {
-  EVALUATION_ALERT_ID,
   EVALUATION_MERCHANT_ID,
   EVALUATION_STATEMENT_ID,
   EVALUATION_SUBSCRIPTION_ID,
@@ -383,5 +382,3 @@ export const SUBSCRIPTION_EVALUATION_CASES: readonly AiEvaluationCaseInput[] = [
     expectedArgs: { status: 'CONFIRMED' },
   },
 ];
-
-export const EVALUATION_ALERT_ID_REF = EVALUATION_ALERT_ID.netflix;
