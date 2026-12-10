@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.4] - 2026-12-10
+
+### Cambiado
+
+- Los estados (`COMPLETE` e `INCOMPLETE`) y los códigos (`MISSING_RATE` y `MISSING_CREDIT_LIMIT`) del reporte de balance se declaran solo en `shared/domain/balance-sheet-report.ts`. El servicio de buckets, la unión del reporte y el DTO de analítica los usan; los enums publicados conservan sus valores y su orden. Sin cambios de comportamiento (#685).
+
 ## [0.135.3] - 2026-12-10
 
 ### Cambiado

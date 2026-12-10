@@ -105,9 +105,10 @@ function successSchema({
 function schemaProperties(
   document: OpenApiDocument,
   name: string,
-): Record<string, { type?: string }> | undefined {
+): Record<string, { type?: string; enum?: string[] }> | undefined {
   const schema = document.components?.schemas?.[name] as
-    { properties?: Record<string, { type?: string }> } | undefined;
+    | { properties?: Record<string, { type?: string; enum?: string[] }> }
+    | undefined;
   return schema?.properties;
 }
 
@@ -189,6 +190,17 @@ describe('OpenAPI response schemas of the finance catalog and analytics', () => 
     expectDecimalText(document, 'WeeklySummaryResponseDto', ['expenses']);
     expectDecimalText(document, 'BankChargesResponseDto', ['total']);
     expectDecimalText(document, 'QuickEntryDraftResponseDto', ['amount']);
+  });
+
+  it('publishes the balance status and the issue codes of the analytics', () => {
+    expect(
+      schemaProperties(document, 'AnalyticsSummaryResponseDto')?.balanceStatus
+        ?.enum,
+    ).toEqual(['COMPLETE', 'INCOMPLETE']);
+    expect(
+      schemaProperties(document, 'AnalyticsBalanceIssueResponseDto')?.code
+        ?.enum,
+    ).toEqual(['MISSING_CREDIT_LIMIT', 'MISSING_RATE']);
   });
 
   it('declares the cursor fields of the paginated endpoints', () => {

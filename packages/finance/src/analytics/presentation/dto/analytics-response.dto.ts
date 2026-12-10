@@ -1,12 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BUDGET_PERIOD_TYPE } from '../../../planning/domain/budget-period';
-
-const BALANCE_STATUSES = ['COMPLETE', 'INCOMPLETE'] as const;
-const BALANCE_ISSUE_CODES = ['MISSING_CREDIT_LIMIT', 'MISSING_RATE'] as const;
+import {
+  BALANCE_SHEET_ISSUE_CODE,
+  BALANCE_SHEET_STATUS,
+  type BalanceSheetIssueCode,
+  type BalanceSheetStatus,
+} from '../../../shared/domain/balance-sheet-report';
 
 export class AnalyticsBalanceIssueResponseDto {
-  @ApiProperty({ enum: BALANCE_ISSUE_CODES })
-  code!: string;
+  @ApiProperty({ enum: Object.values(BALANCE_SHEET_ISSUE_CODE) })
+  code!: BalanceSheetIssueCode;
 
   @ApiPropertyOptional({ type: String })
   cardId?: string;
@@ -39,8 +42,8 @@ export class AnalyticsSummaryResponseDto {
   @ApiProperty({ example: 'DOP' })
   baseCurrency!: string;
 
-  @ApiProperty({ enum: BALANCE_STATUSES })
-  balanceStatus!: string;
+  @ApiProperty({ enum: Object.values(BALANCE_SHEET_STATUS) })
+  balanceStatus!: BalanceSheetStatus;
 
   @ApiProperty({ type: () => [AnalyticsBalanceIssueResponseDto] })
   balanceIssues!: AnalyticsBalanceIssueResponseDto[];
