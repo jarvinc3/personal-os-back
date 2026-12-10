@@ -1,3 +1,4 @@
+import { DAY_MS } from '@personal-os/contracts';
 import type {
   FinTransactionTypeValue,
   ManualTransactionType,
@@ -47,8 +48,6 @@ export type StatementMatchResult = {
   missingLineIds: string[];
   extraTransactionIds: string[];
 };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function normalizeText(value: string): string {
   return value

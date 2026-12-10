@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { DAY_MS } from '@personal-os/contracts';
 import { UsersService } from '@personal-os/users';
 import { resolveCardDueDaysBefore } from '../../settings/finance-settings';
 import { isoDay, localDayStart } from '../../shared/domain/local-day';
@@ -11,7 +12,6 @@ import { CardStatementsRepository } from '../infrastructure/card-statements.repo
 import { CardPaymentReminderOutbox } from './card-payment-reminder-outbox';
 
 const FINANCE_MODULE_SLUG = 'finance';
-const MS_PER_DAY = 86_400_000;
 
 type DueStatement = Awaited<
   ReturnType<CardStatementsRepository['listDueStatements']>
@@ -56,7 +56,7 @@ export class CardPaymentRemindersService {
     const dueStatements = await this.repo.listDueStatements({
       userId,
       from: today,
-      to: new Date(today.getTime() + windowDays * MS_PER_DAY),
+      to: new Date(today.getTime() + windowDays * DAY_MS),
     });
     for (const statement of dueStatements) {
       await this.remindStatement(userId, statement, today);
@@ -105,9 +105,7 @@ export class CardPaymentRemindersService {
         remaining: view.remaining,
         minimumPayment: view.minimumPayment,
         dueDate: isoDay(dueDate),
-        daysUntil: Math.round(
-          (dueDate.getTime() - today.getTime()) / MS_PER_DAY,
-        ),
+        daysUntil: Math.round((dueDate.getTime() - today.getTime()) / DAY_MS),
       },
     });
   }

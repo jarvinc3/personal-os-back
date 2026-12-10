@@ -4,12 +4,11 @@
  * ±3 days of the expected next billing date. Pure: no DB, no clock.
  */
 
+import { DAY_MS } from '@personal-os/contracts';
 import { normalizeMerchant } from '../../merchants/domain/normalize-merchant';
 
 export const MATCH_AMOUNT_TOLERANCE_PCT = 5;
 export const MATCH_DATE_TOLERANCE_DAYS = 3;
-
-const MS_PER_DAY = 86_400_000;
 
 function utcDayStart(date: Date): number {
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
@@ -57,5 +56,5 @@ export function matchesSubscription(input: {
     utcDayStart(input.transaction.transactionDate) -
       utcDayStart(input.subscription.nextBillingDate),
   );
-  return dayGap / MS_PER_DAY <= MATCH_DATE_TOLERANCE_DAYS;
+  return dayGap / DAY_MS <= MATCH_DATE_TOLERANCE_DAYS;
 }

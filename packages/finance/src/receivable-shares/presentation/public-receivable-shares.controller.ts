@@ -1,12 +1,12 @@
 import { Controller, Get, Header, Param } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { MINUTE_MS } from '@personal-os/contracts';
 import { Public } from '@personal-os/core';
 import { PublicReceivableSharesService } from '../application/public-receivable-shares.service';
 import { PublicReceivableShareResponseDto } from './dto/public-receivable-share-response.dto';
 
 const PUBLIC_SHARE_REQUESTS_PER_MINUTE = 30;
-const ONE_MINUTE_MS = 60_000;
 
 @ApiTags('public')
 @Controller('public/receivable-shares')
@@ -15,7 +15,7 @@ export class PublicReceivableSharesController {
 
   @Public()
   @Throttle({
-    long: { limit: PUBLIC_SHARE_REQUESTS_PER_MINUTE, ttl: ONE_MINUTE_MS },
+    long: { limit: PUBLIC_SHARE_REQUESTS_PER_MINUTE, ttl: MINUTE_MS },
   })
   @Header('X-Robots-Tag', 'noindex')
   @Get(':token')

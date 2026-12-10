@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { DAY_MS } from '@personal-os/contracts';
 import { randomUUID } from 'node:crypto';
 import { STATEMENT_IMPORT_ERROR } from '../domain/statement-import-errors';
 import { resolveStatementCategoryId } from '../domain/statement-category';
@@ -36,8 +37,6 @@ type ParsedLine = {
   type: StatementLineType;
   reference: string | null;
 };
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function parseDay(value: string): Date | null {
   const parsed = new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
@@ -266,7 +265,7 @@ export class ProcessStatementImportUseCase {
       return null;
     }
     const latest = Math.max(...parsedLines.map((line) => line.date.getTime()));
-    return new Date(latest + MS_PER_DAY - 1);
+    return new Date(latest + DAY_MS - 1);
   }
 
   private async fail(

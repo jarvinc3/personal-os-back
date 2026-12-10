@@ -1,4 +1,5 @@
 import type { ManualTransactionType } from '../../shared/domain/transaction-status';
+import { HOUR_MS } from '@personal-os/contracts';
 import { PrismaService } from '@personal-os/database';
 import { IMPORT_DUPLICATE_DATE_TOLERANCE_MS } from '../../shared/domain/import-dedupe';
 import type { FinTxStatus } from '../application/commands/ledger.commands';
@@ -123,7 +124,7 @@ export class PrismaLedgerCandidateReadRepository {
       transactionDate: Date;
     },
   ) {
-    const windowMs = 48 * 60 * 60 * 1000;
+    const windowMs = 48 * HOUR_MS;
     return this.prisma.finTransaction.findFirst({
       where: {
         userId,

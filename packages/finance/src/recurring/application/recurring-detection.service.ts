@@ -1,5 +1,6 @@
 import type { ManualTransactionType } from '../../shared/domain/transaction-status';
 import { Injectable } from '@nestjs/common';
+import { DAY_MS } from '@personal-os/contracts';
 import { ResolveUserBaseCurrencyUseCase } from '../../fx/application/resolve-user-base-currency';
 import {
   DEFAULT_AMOUNT_TOLERANCE_PCT,
@@ -22,7 +23,6 @@ export const DETECTION_LOOKBACK_DAYS = 1100;
 /** A confirmed pattern accepts any amount, so a price change refreshes it
  * instead of dropping it. The stored tolerance keeps the alert band. */
 const CONFIRMED_DETECTION_TOLERANCE_PCT = 100;
-const MS_PER_DAY = 86_400_000;
 
 type ChargeGroup = {
   merchantId: string;
@@ -44,9 +44,7 @@ export class RecurringDetectionService {
     userId: string,
     now = new Date(),
   ): Promise<RecurringDetectionOutcome> {
-    const since = new Date(
-      now.getTime() - DETECTION_LOOKBACK_DAYS * MS_PER_DAY,
-    );
+    const since = new Date(now.getTime() - DETECTION_LOOKBACK_DAYS * DAY_MS);
     const charges = await this.repo.findChargesForDetection(userId, since);
     const currency = await this.baseCurrency.execute(userId);
     const priceChanges: RecurringPriceChange[] = [];

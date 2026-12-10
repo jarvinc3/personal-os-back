@@ -3,6 +3,7 @@
  * went up, whether the next one is late, and its monthly/annual equivalent.
  */
 
+import { DAY_MS } from '@personal-os/contracts';
 import {
   roundDecimal,
   toMoney,
@@ -11,7 +12,6 @@ import {
 } from '../../shared/domain/money';
 import type { RecurringPeriodicity } from './recurring-detection';
 
-const MS_PER_DAY = 86_400_000;
 const DAYS_PER_MONTH = 30;
 const DAYS_PER_YEAR = 365;
 
@@ -22,7 +22,7 @@ export const UPCOMING_REMINDER_DAYS = 3;
 export const DEFAULT_UPCOMING_DAYS = 30;
 
 export function daysUntil(target: Date, today: Date): number {
-  return Math.round((target.getTime() - today.getTime()) / MS_PER_DAY);
+  return Math.round((target.getTime() - today.getTime()) / DAY_MS);
 }
 
 export function priceIncreasePct(

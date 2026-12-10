@@ -1,8 +1,10 @@
+import { DAY_MS } from '@personal-os/contracts';
+
 /** System expense category a transfer fee posts to. */
 export const TRANSFER_FEE_CATEGORY_NAME = 'Comisiones bancarias';
 
 /** Dos correos con la misma referencia se comparan dentro de este margen. */
-export const TRANSFER_REFERENCE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+export const TRANSFER_REFERENCE_WINDOW_MS = 7 * DAY_MS;
 
 export const OPERATION_LEG_ROLE = {
   SOURCE: 'SOURCE',

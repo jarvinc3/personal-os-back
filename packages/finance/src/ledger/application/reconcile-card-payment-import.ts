@@ -4,8 +4,11 @@
  * siete días de ventana; sin referencia solo compiten pagos sin referencia,
  * con tres días, para no enlazar una operación que ya trae su propia referencia.
  */
-export const CARD_PAYMENT_REFERENCE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-export const CARD_PAYMENT_SIMILAR_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+
+import { DAY_MS } from '@personal-os/contracts';
+
+export const CARD_PAYMENT_REFERENCE_WINDOW_MS = 7 * DAY_MS;
+export const CARD_PAYMENT_SIMILAR_WINDOW_MS = 3 * DAY_MS;
 
 export type CardPaymentOperation = {
   transferGroupId: string;

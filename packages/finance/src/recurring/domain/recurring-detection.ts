@@ -5,6 +5,8 @@
  * testable without a database.
  */
 
+import { DAY_MS } from '@personal-os/contracts';
+
 export const RECURRING_PERIODICITIES = [7, 14, 30, 365] as const;
 export type RecurringPeriodicity = (typeof RECURRING_PERIODICITIES)[number];
 
@@ -21,8 +23,6 @@ export const DETECTION_MIN_OCCURRENCES = 3;
 /** A user-confirmed annual pattern survives with two charges. */
 export const CONFIRMED_ANNUAL_MIN_OCCURRENCES = 2;
 export const DEFAULT_AMOUNT_TOLERANCE_PCT = 10;
-
-const MS_PER_DAY = 86_400_000;
 
 export type MerchantCharge = {
   id: string;
@@ -57,7 +57,7 @@ export type DetectRecurringInput = {
 };
 
 function daysBetween(from: Date, to: Date): number {
-  return Math.round((to.getTime() - from.getTime()) / MS_PER_DAY);
+  return Math.round((to.getTime() - from.getTime()) / DAY_MS);
 }
 
 function median(values: number[]): number {
@@ -154,9 +154,7 @@ export function detectRecurringPattern(
   }
 
   const last = charges[charges.length - 1];
-  const nextExpectedDate = new Date(
-    last.date.getTime() + periodicity * MS_PER_DAY,
-  );
+  const nextExpectedDate = new Date(last.date.getTime() + periodicity * DAY_MS);
 
   return {
     merchantId: input.merchantId,

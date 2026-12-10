@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
+import { DAY_MS } from '@personal-os/contracts';
 import { PrismaService } from '@personal-os/database';
 import { normalizeCurrencyCode } from '../../shared/domain/money';
 import type {
@@ -198,9 +199,7 @@ export class ExchangeRateHostAdapter implements ExchangeRatePort {
       daysBack <= LAST_PUBLISHED_LOOKBACK_DAYS;
       daysBack += 1
     ) {
-      const previousDate = new Date(
-        requested.getTime() - daysBack * 24 * 60 * 60 * 1000,
-      )
+      const previousDate = new Date(requested.getTime() - daysBack * DAY_MS)
         .toISOString()
         .slice(0, 10);
       const previous = await this.getHistoricalRate({
