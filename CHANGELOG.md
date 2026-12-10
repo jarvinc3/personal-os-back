@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.5] - 2026-12-10
+
+### Cambiado
+
+- Las unidades de tiempo se declaran en `@personal-os/contracts` (`SECOND_MS`, `MINUTE_MS`, `HOUR_MS` y `DAY_MS`). Inteligencia usa esas constantes en sus vencimientos, ventanas y reintentos en vez de repetir la cuenta; desaparecen las copias locales de minuto y de día y las dos formas del día. Los milisegundos resultantes no cambian (#687).
+
 ## [0.135.4] - 2026-12-10
 
 ### Cambiado
