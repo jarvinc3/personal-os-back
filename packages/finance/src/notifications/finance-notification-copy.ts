@@ -1,3 +1,5 @@
+import { UNUSUAL_EXPENSE_HISTORY_MONTHS } from './unusual-expense';
+
 const AMOUNT_LOCALE = 'en-US';
 
 const TRANSACTION_TYPE_LABEL: Record<string, string> = {
@@ -214,5 +216,22 @@ export function balanceDriftCopy(fields: {
   return {
     title: 'Saldo descuadrado',
     body: `El saldo de ${fields.name} no coincide con sus movimientos (${fields.differenceLabel}).`,
+  };
+}
+
+/** Un gasto comparado con su categoría: el monto y cuántas veces lo habitual. */
+export type UnusualExpenseCopyFields = {
+  amountLabel: string;
+  categoryName: string;
+  times: number;
+};
+
+export function unusualExpenseCopy(
+  fields: UnusualExpenseCopyFields,
+): NotificationCopy {
+  const timesLabel = fields.times.toFixed(1).replace('.', ',');
+  return {
+    title: `Gasto inusual en ${fields.categoryName}`,
+    body: `${fields.amountLabel} es ${timesLabel} veces lo habitual en ${fields.categoryName} en los últimos ${UNUSUAL_EXPENSE_HISTORY_MONTHS} meses.`,
   };
 }

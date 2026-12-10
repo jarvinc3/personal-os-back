@@ -27,6 +27,8 @@ import { ImportReviewController } from './signals/presentation/import-review.con
 import { FinanceEmailProductProposalCatalog } from './catalog/application/email-product-proposal-catalog';
 import { FinanceNotificationIntents } from './notifications/finance-notification-intents';
 import { FinanceNotificationsListener } from './notifications/finance-notifications.listener';
+import { FinanceUnusualExpenseListener } from './notifications/finance-unusual-expense.listener';
+import { PrismaUnusualExpenseRepository } from './notifications/prisma-unusual-expense.repository';
 /**
  * Finance composition root — domain capabilities and their AI read provider.
  */
@@ -62,6 +64,8 @@ import { FinanceNotificationsListener } from './notifications/finance-notificati
     FinanceEmailProductHints,
     FinanceNotificationIntents,
     FinanceNotificationsListener,
+    PrismaUnusualExpenseRepository,
+    FinanceUnusualExpenseListener,
   ],
   exports: [
     FinanceFacade,

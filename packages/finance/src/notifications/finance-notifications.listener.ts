@@ -6,12 +6,12 @@ import type {
 } from '@personal-os/contracts';
 import { NOTIFICATION_INTENT_SINK } from '@personal-os/contracts';
 import { DomainEventIdempotencyGuard } from '@personal-os/core';
-import type {
-  FinanceDomainEvent,
-  FinanceEventName,
-  FinanceEventPayloads,
-} from '../contracts';
-import { FINANCE_EVENT_VERSION, FinanceEvents } from '../contracts';
+import type { FinanceDomainEvent, FinanceEventName } from '../contracts';
+import { FinanceEvents } from '../contracts';
+import {
+  toFinanceDomainEvent,
+  type EmittedFinanceEvent,
+} from './finance-event-envelope';
 import { FinanceNotificationIntents } from './finance-notification-intents';
 
 /**
@@ -34,16 +34,6 @@ const LEGACY_CONSUMERS: Readonly<Record<string, string>> = {
   'finance.balance_drift': 'notifications:balance-drift',
 };
 const TRANSFER_NOTIFICATION = 'transaction.transfer';
-
-/** Envelope the outbox relay emits: the row identity plus its JSON payload. */
-type EmittedFinanceEvent = {
-  eventId?: unknown;
-  userId?: unknown;
-  aggregateType?: unknown;
-  aggregateId?: unknown;
-  occurredAt?: unknown;
-  [key: string]: unknown;
-};
 
 /**
  * Finance turns its own events into neutral intents and hands them to the
@@ -117,7 +107,7 @@ export class FinanceNotificationsListener {
     eventName: TName,
     emitted: EmittedFinanceEvent,
   ): Promise<void> {
-    const event = this.domainEvent(eventName, emitted);
+    const event = toFinanceDomainEvent(eventName, emitted);
     for (const intent of this.intents.toIntents(event)) {
       if (!(await this.alreadyNotified(event, intent))) {
         await this.sink.submit(intent);
@@ -148,29 +138,5 @@ export class FinanceNotificationsListener {
     return typeof payload.transferGroupId === 'string'
       ? payload.transferGroupId
       : null;
-  }
-
-  private domainEvent(
-    eventName: FinanceEventName,
-    emitted: EmittedFinanceEvent,
-  ): FinanceDomainEvent {
-    if (typeof emitted.eventId !== 'string' || !emitted.eventId) {
-      throw new Error(`Finance event ${eventName} arrived without an eventId`);
-    }
-    return {
-      eventId: emitted.eventId,
-      eventName,
-      version: FINANCE_EVENT_VERSION,
-      occurredAt:
-        typeof emitted.occurredAt === 'string'
-          ? emitted.occurredAt
-          : new Date().toISOString(),
-      userId: typeof emitted.userId === 'string' ? emitted.userId : null,
-      aggregateType:
-        typeof emitted.aggregateType === 'string' ? emitted.aggregateType : '',
-      aggregateId:
-        typeof emitted.aggregateId === 'string' ? emitted.aggregateId : '',
-      payload: emitted as unknown as FinanceEventPayloads[FinanceEventName],
-    } as FinanceDomainEvent;
   }
 }
