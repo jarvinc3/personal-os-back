@@ -1,3 +1,4 @@
+import type { EmailProductType } from '@personal-os/contracts';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -155,7 +156,7 @@ export class EmailProductProposalInstitutionResponseDto {
 
 export class EmailProductProposalDraftResponseDto {
   @ApiProperty({ enum: ['ACCOUNT', 'CARD'] })
-  productType!: 'ACCOUNT' | 'CARD';
+  productType!: EmailProductType;
 
   @ApiProperty()
   name!: string;
@@ -215,7 +216,7 @@ export class EmailProductProposalResponseDto {
   id!: string;
 
   @ApiProperty({ enum: ['ACCOUNT', 'CARD'] })
-  productType!: 'ACCOUNT' | 'CARD';
+  productType!: EmailProductType;
 
   @ApiProperty({ enum: ['PENDING', 'APPROVING', 'APPROVED', 'DISCARDED'] })
   status!: 'PENDING' | 'APPROVING' | 'APPROVED' | 'DISCARDED';

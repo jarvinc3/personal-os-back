@@ -1,3 +1,4 @@
+import type { EmailProductType } from '@personal-os/contracts';
 import { readTrailingLast4 } from './bhd-email-format';
 
 export type EmailProductProposalEvidence = {
@@ -7,7 +8,7 @@ export type EmailProductProposalEvidence = {
 };
 
 export type DetectedEmailProductProposal = {
-  productType: 'ACCOUNT' | 'CARD';
+  productType: EmailProductType;
   name: string;
   lastFour: string;
   currency: string;

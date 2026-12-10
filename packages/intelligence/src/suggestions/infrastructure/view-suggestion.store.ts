@@ -1,4 +1,5 @@
-import { PrismaService } from '@personal-os/database';
+import type { AiActionPolicy } from '@personal-os/contracts';
+import { PrismaService, type AiActionStatus } from '@personal-os/database';
 import { Injectable } from '@nestjs/common';
 
 export type StoredViewSuggestion = {
@@ -13,8 +14,8 @@ export type StoredViewSuggestionAction = {
   id: string;
   actionType: string;
   targetModule: string;
-  policy: 'AUTO_ALLOWED' | 'CONFIRM_REQUIRED' | 'FORBIDDEN';
-  status: 'PENDING' | 'RUNNING' | 'SUCCESS' | 'FAILED' | 'CANCELLED';
+  policy: AiActionPolicy;
+  status: AiActionStatus;
   payload: unknown;
 };
 

@@ -1,3 +1,5 @@
+import type { AiActionPolicy } from '@personal-os/contracts';
+import type { AiActionStatus } from '@personal-os/database';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, Length, Matches } from 'class-validator';
 
@@ -41,12 +43,12 @@ export class ViewSuggestionActionDto {
   targetModule!: string;
 
   @ApiProperty({ enum: ['AUTO_ALLOWED', 'CONFIRM_REQUIRED', 'FORBIDDEN'] })
-  policy!: 'AUTO_ALLOWED' | 'CONFIRM_REQUIRED' | 'FORBIDDEN';
+  policy!: AiActionPolicy;
 
   @ApiProperty({
     enum: ['PENDING', 'RUNNING', 'SUCCESS', 'FAILED', 'CANCELLED'],
   })
-  status!: 'PENDING' | 'RUNNING' | 'SUCCESS' | 'FAILED' | 'CANCELLED';
+  status!: AiActionStatus;
 
   @ApiProperty({ type: Object })
   payload!: Record<string, unknown>;

@@ -30,8 +30,11 @@ export function matchesProposalInstitution(
   );
 }
 
+/** Producto que crea una propuesta de correo. */
+export type EmailProductType = 'ACCOUNT' | 'CARD';
+
 export type EmailProductProposalDraft = {
-  productType: 'ACCOUNT' | 'CARD';
+  productType: EmailProductType;
   name: string;
   lastFour: string;
   currency: string | null;
@@ -60,7 +63,7 @@ export type EmailProductProposalAccountNumber = {
 /** Producto del catálogo que se puede vincular a una propuesta aprobada. */
 export type EmailProductProposalLinkableProduct = {
   productId: string;
-  productType: 'ACCOUNT' | 'CARD';
+  productType: EmailProductType;
   lastFour: string | null;
   isActive: boolean;
   institutionId: string | null;
@@ -76,7 +79,7 @@ export type EmailProductProposalInstitutionCandidate = {
 
 /** Borrador que se cruza contra el catálogo para ofrecer «Vincular existente». */
 export type EmailProductProposalProductLookup = {
-  productType: 'ACCOUNT' | 'CARD';
+  productType: EmailProductType;
   lastFour: string;
   institution: { name: string; domain: string | null };
 };

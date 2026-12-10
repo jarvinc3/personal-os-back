@@ -1,4 +1,7 @@
-import type { EmailProductProposalDraft } from '@personal-os/contracts';
+import type {
+  EmailProductProposalDraft,
+  EmailProductType,
+} from '@personal-os/contracts';
 
 export type ProposalStatus = 'PENDING' | 'APPROVING' | 'APPROVED' | 'DISCARDED';
 
@@ -6,7 +9,7 @@ export type ProposalRow = {
   id: string;
   userId: string;
   status: ProposalStatus;
-  productType: 'ACCOUNT' | 'CARD';
+  productType: EmailProductType;
   draft: unknown;
   approvedProductId: string | null;
 };
@@ -44,7 +47,7 @@ export type ProposalDraftView = Omit<
 
 export type ProposalView = {
   id: string;
-  productType: 'ACCOUNT' | 'CARD';
+  productType: EmailProductType;
   status: ProposalStatus;
   matchedProductId: string | null;
   matchedProductIds: string[];

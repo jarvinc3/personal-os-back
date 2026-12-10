@@ -3,7 +3,9 @@ import {
   AiCapabilityError,
   type AiCapabilityDescriptor,
   type AiCapabilityRegistryPort,
+  type AiActionPolicy,
 } from '@personal-os/contracts';
+import type { AiActionStatus } from '@personal-os/database';
 import { AiActionsRepository } from '../infrastructure/ai-actions.repository';
 import { AiActionsService } from './ai-actions.service';
 import { AiActionPolicyService } from './ai-action-policy.service';
@@ -18,10 +20,10 @@ type MemoryAction = {
   originReference: string | null;
   payload: Record<string, unknown>;
   preview: Record<string, unknown> | null;
-  policy: 'AUTO_ALLOWED' | 'CONFIRM_REQUIRED' | 'FORBIDDEN';
+  policy: AiActionPolicy;
   policyVersion: string;
   argumentDigest: string;
-  status: 'PENDING' | 'RUNNING' | 'SUCCESS' | 'FAILED' | 'CANCELLED';
+  status: AiActionStatus;
   result: Record<string, unknown> | null;
   provider: string | null;
   model: string | null;
