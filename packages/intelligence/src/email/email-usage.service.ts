@@ -1,3 +1,4 @@
+import { DAY_MS } from '@personal-os/contracts';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
@@ -136,7 +137,7 @@ export class EmailUsageService {
 
   async getUsage({ userId, days }: { userId: string; days: number }) {
     const today = startOfUtcDay(new Date());
-    const from = new Date(today.getTime() - (days - 1) * 86400_000);
+    const from = new Date(today.getTime() - (days - 1) * DAY_MS);
     const rows = await this.prisma.aiInference.findMany({
       where: {
         userId,

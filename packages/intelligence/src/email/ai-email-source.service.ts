@@ -1,4 +1,4 @@
-import { MINUTE_MS } from '@personal-os/contracts';
+import { DAY_MS, MINUTE_MS } from '@personal-os/contracts';
 import {
   BadRequestException,
   Injectable,
@@ -159,7 +159,7 @@ export class AiEmailSourceService {
           this.prisma.aiEmailMessage.count({
             where: {
               userId,
-              receivedAt: { gte: new Date(Date.now() - 30 * 86400_000) },
+              receivedAt: { gte: new Date(Date.now() - 30 * DAY_MS) },
             },
           }),
           this.prisma.aiEmailMessage.aggregate({
