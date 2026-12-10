@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.134.0] - 2026-12-09
+
+### Agregado
+
+- La evaluación nocturna mide los cinco lotes de paridad (#661): **210 casos** con al menos dos por cada capacidad registrada de Finanzas, de los ajustes de la cuenta y del conocimiento de IA. Los lotes 2 (#638), 3 (#639), 4 (#640, aprobado por Jarvin el 9 dic 2026) y 5 (#641) suman 118 casos sobre metas de ahorro, préstamos, cobros, suscripciones, comercios, consultas, ajustes y acciones destructivas.
+- **Vistas previas de acción:** 30 casos del lote 5 declaran la tarjeta esperada (total, resumen y ejemplos) y el ejecutor la compara con la que calcula el código real del back sobre los datos del escenario, sin base y sin escribir nada. `createFinanceEvaluationFacade` responde las lecturas del dominio que la tarjeta necesita, y una prueba de arquitectura comprueba en el CI que la tarjeta sigue coincidiendo.
+- El informe corta por lote y suma la precisión de vista previa aparte de herramienta y argumentos; `uncoveredTools` y una sección del markdown nombran las capacidades registradas que ningún caso mide.
+- `AI_EVALUATION_DATASET_VERSION` pasa a `ai-eval-es-v3`. El lote se declara en el grupo de casos y no en cada pedido, y el escenario suma los datos de los lotes nuevos en archivos por área, con ids fijos.
+- Pruebas: la prueba de arquitectura del conjunto exige dos casos por capacidad, cubre los cinco proveedores de capacidades y falla si alguna queda sin medir; una prueba nueva compara la tarjeta del back con la declarada en cada caso del lote 5.
+
+### Documentado
+
+- `docs/modules/intelligence/capabilities/evaluation.md`: las tres precisiones, los lotes cubiertos, el escenario por área, la vista previa y cómo se extiende.
+
 ## [0.133.0] - 2026-12-09
 
 ### Agregado
