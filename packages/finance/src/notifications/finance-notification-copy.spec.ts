@@ -4,6 +4,7 @@ import {
   transactionRecordedCopy,
   transactionUpdatedCopy,
   transferRecordedCopy,
+  unusualExpenseCopy,
   weeklySummaryCopy,
 } from './finance-notification-copy';
 
@@ -113,6 +114,19 @@ describe('finance-notification-copy', () => {
     ).toEqual({
       title: 'Resumen semanal',
       body: 'Gastaste DOP $0.00',
+    });
+  });
+
+  it('explains an unusual expense with its category and how many times', () => {
+    expect(
+      unusualExpenseCopy({
+        amountLabel: 'DOP $4,200.00',
+        categoryName: 'Comida',
+        times: 3.4,
+      }),
+    ).toEqual({
+      title: 'Gasto inusual en Comida',
+      body: 'DOP $4,200.00 es 3,4 veces lo habitual en Comida en los últimos 6 meses.',
     });
   });
 });

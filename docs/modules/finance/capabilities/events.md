@@ -44,6 +44,17 @@ cada evento a `NotificationIntent` neutral:
 `FinanceNotificationsListener` conecta esos eventos con el sink neutral: toma
 cada evento del outbox, lo pasa por `FinanceNotificationIntents` y entrega cada
 intent a `NOTIFICATION_INTENT_SINK` (token de `@personal-os/contracts`).
+
+El gasto inusual va aparte porque necesita leer el historial de su categoría:
+`FinanceUnusualExpenseListener` escucha `finance.transaction.confirmed`, compara
+el gasto con los gastos de la misma categoría de los últimos 6 meses en moneda
+base (`amount_base_currency`) y arma el intent ya resuelto. Avisa cuando la
+categoría tiene al menos cinco gastos previos y el nuevo supera el triple de la
+mediana y el percentil 90; el copy dice el monto, la categoría y cuántas veces lo
+habitual. No evalúa movimientos sin categoría, transferencias, pagos de tarjeta,
+ajustes ni los que viajan con `announce: false`, y el gasto evaluado no entra en
+su propio historial. La identidad de deduplicación es el `transactionId`, así que
+editar, deshacer o restaurar el movimiento no repite el aviso.
 Notifications no conoce los tipos ni el copy de Finance; la app expone el sink
 con `NotificationIntentModule`.
 
