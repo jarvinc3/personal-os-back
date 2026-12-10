@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 /**
  * Reglas deterministas de relevancia: solo las señales de un tipo conocido que
  * el consumidor de su dominio dejó en revisión merecen razonamiento. El resto
@@ -6,7 +7,7 @@
 export const RELEVANT_SIGNAL_TYPES = ['FINANCE.TRANSACTION_DETECTED'] as const;
 
 /** Ventana del ritmo: la misma que usan los topes de sugerencias por vista. */
-export const PROACTIVE_RHYTHM_WINDOW_MS = 60_000;
+export const PROACTIVE_RHYTHM_WINDOW_MS = MINUTE_MS;
 
 const SIGNAL_STATUS_ROUTED = 'ROUTED';
 const CONSUMPTION_REVIEW_REQUIRED = 'REVIEW_REQUIRED';

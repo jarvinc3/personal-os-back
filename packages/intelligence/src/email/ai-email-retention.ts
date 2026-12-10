@@ -1,3 +1,4 @@
+import { DAY_MS } from '@personal-os/contracts';
 import type { Prisma } from '@personal-os/database';
 import { reviewQueuePendingMessageFilter } from '../evidence/review-queue.util';
 
@@ -7,8 +8,6 @@ import { reviewQueuePendingMessageFilter } from '../evidence/review-queue.util';
  * y la primera purga posterior a su salida lo borra.
  */
 export const RAW_BODY_RETENTION_DAYS = 7;
-
-const DAY_MS = 86_400_000;
 
 /** Instante en que vence el cuerpo crudo de un correo importado en `importedAt`. */
 export function rawBodyRetentionExpiresAt(importedAt: Date): Date {

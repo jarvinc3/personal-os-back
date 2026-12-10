@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import type { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
@@ -51,7 +52,7 @@ export class GmailClassificationBacklog {
       'AI_EMAIL_CLASSIFICATION_BUDGET_MINUTES',
       { infer: true },
     );
-    const deadline = Date.now() + budgetMinutes * 60_000;
+    const deadline = Date.now() + budgetMinutes * MINUTE_MS;
     await this.progress.update({
       connectionId,
       userId,

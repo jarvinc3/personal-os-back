@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import type { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
@@ -86,7 +87,8 @@ export class GmailSyncWatchdog {
 
   async markStalled(): Promise<void> {
     const stallMs =
-      this.config.get('AI_EMAIL_SYNC_STALL_MINUTES', { infer: true }) * 60_000;
+      this.config.get('AI_EMAIL_SYNC_STALL_MINUTES', { infer: true }) *
+      MINUTE_MS;
     const connections = await this.prisma.aiEmailConnection.findMany({
       where: { isActive: true },
       select: { id: true, userId: true, syncState: true },
@@ -145,7 +147,7 @@ export class GmailSyncWatchdog {
     const rateLimitRetryCount = (state.rateLimitRetryCount ?? 0) + 1;
     const retryDelay = Math.min(
       GMAIL_RATE_LIMIT_COOLDOWN_MS * 2 ** (rateLimitRetryCount - 1),
-      15 * 60_000,
+      15 * MINUTE_MS,
     );
     const retryAt = Date.now() + retryDelay;
     this.progress.set(connection.id, state);

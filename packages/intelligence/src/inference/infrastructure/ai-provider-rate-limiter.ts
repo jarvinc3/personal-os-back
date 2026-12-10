@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
@@ -7,7 +8,6 @@ import { PrismaService } from '@personal-os/database';
 const EMAIL_CLASSIFICATION_TASK = 'EMAIL_CLASSIFICATION';
 /** El piloto se queda en el 80 % del RPM contratado. */
 const CONTRACTED_RATE_SHARE = 0.8;
-const MINUTE_MS = 60_000;
 /** Margen para que el siguiente minuto ya esté abierto al despertar. */
 const MINUTE_MARGIN_MS = 50;
 /** Tope total de espera por turno en una tarea por lote. */

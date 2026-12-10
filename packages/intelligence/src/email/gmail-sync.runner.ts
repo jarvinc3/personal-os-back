@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import type { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
@@ -230,7 +231,9 @@ export class GmailSyncRunner {
         phase: backlogRemaining ? 'classifying' : syncPhase,
         errorCode: classification.errorCode,
         rateLimitRetryCount: 0,
-        nextRunAt: finished ? undefined : Date.now() + intervalMinutes * 60_000,
+        nextRunAt: finished
+          ? undefined
+          : Date.now() + intervalMinutes * MINUTE_MS,
         retryAt: undefined,
         recoveryRange: undefined,
       },

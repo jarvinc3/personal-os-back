@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
@@ -47,8 +48,8 @@ const MAX_REPORTED_ISSUES = 5;
 const MAX_DETAIL_LENGTH = 200;
 const RATE_LIMIT_STATUS = 429;
 const PAYMENT_REQUIRED_STATUS = 402;
-const DEFAULT_RATE_LIMIT_COOLDOWN_MS = 60_000;
-const DEFAULT_QUOTA_COOLDOWN_MS = 30 * 60_000;
+const DEFAULT_RATE_LIMIT_COOLDOWN_MS = MINUTE_MS;
+const DEFAULT_QUOTA_COOLDOWN_MS = 30 * MINUTE_MS;
 
 /**
  * Lee el `Retry-After` de un error del proveedor, en segundos o como fecha HTTP.

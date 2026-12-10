@@ -11,3 +11,4 @@ export * from './module-settings';
 export * from './notifications';
 export * from './primitives';
 export * from './routed-signals';
+export * from './time';

@@ -1,3 +1,4 @@
+import { HOUR_MS } from '@personal-os/contracts';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
@@ -12,7 +13,7 @@ import {
   VIEW_SUGGESTIONS_PER_MINUTE,
 } from './view-suggestion-limits';
 
-const MINUTE_COUNTER_RETENTION_MS = 60 * 60_000;
+const MINUTE_COUNTER_RETENTION_MS = HOUR_MS;
 
 type DailyCostReservation = { reserved: boolean };
 

@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
@@ -82,7 +83,7 @@ import {
 
 const RECALL_AUDIT_RATE = 100;
 const CLASSIFICATION_BATCH_SIZE = 100;
-const STALE_CLAIM_MS = 10 * 60_000;
+const STALE_CLAIM_MS = 10 * MINUTE_MS;
 
 export type { MessageClassificationResult } from './ai-email-classification.types';
 
