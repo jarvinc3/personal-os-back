@@ -1,4 +1,3 @@
-import type { InferenceCompletionPort } from '@personal-os/contracts';
 import {
   UNTRUSTED_EMAIL_CLOSE,
   UNTRUSTED_EMAIL_OPEN,
@@ -55,7 +54,7 @@ async function requestOf({
   const { infer, logger } = build();
 
   await classifyEmailWithModel({
-    inference: { infer } as unknown as InferenceCompletionPort,
+    inference: { infer },
     limits: LIMITS,
     logger: logger as never,
     userId: 'user-1',
