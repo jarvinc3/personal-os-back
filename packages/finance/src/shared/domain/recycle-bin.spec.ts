@@ -44,6 +44,17 @@ describe('deletedEntryLabel', () => {
     );
   });
 
+  it('reads the merchant name', () => {
+    const snapshot = snapshotWith(DELETION_MODEL.merchant, {
+      id: 'merchant-1',
+      name: 'Supermercado Nacional',
+    });
+
+    expect(deletedEntryLabel(DELETION_ENTITY.merchant, snapshot)).toBe(
+      'Supermercado Nacional',
+    );
+  });
+
   it('returns null for a budget without a name', () => {
     const snapshot = snapshotWith(DELETION_MODEL.budget, { id: 'budget-1' });
 

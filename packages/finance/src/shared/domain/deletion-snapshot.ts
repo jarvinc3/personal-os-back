@@ -5,6 +5,7 @@ export const DELETION_ENTITY = {
   category: 'category',
   institution: 'institution',
   loan: 'loan',
+  merchant: 'merchant',
   receivable: 'receivable',
   reconciliation: 'reconciliation',
   savingsGoal: 'savingsGoal',
@@ -25,10 +26,14 @@ export const DELETION_MODEL = {
   institution: 'FinInstitution',
   loan: 'FinLoan',
   loanInstallment: 'FinLoanInstallment',
+  merchant: 'FinMerchant',
+  merchantAlias: 'FinMerchantAlias',
+  merchantDuplicateDismissal: 'FinMerchantDuplicateDismissal',
   receivable: 'FinReceivable',
   receivablePayment: 'FinReceivablePayment',
   reconciliation: 'FinReconciliation',
   reconciliationAdjustment: 'FinReconciliationAdjustment',
+  recurringPattern: 'FinRecurringPattern',
   savingsGoal: 'FinSavingsGoal',
   savingsGoalContribution: 'FinSavingsGoalContribution',
   transaction: 'FinTransaction',
@@ -74,6 +79,13 @@ export type ClearedAccountLink = {
   accountId: string;
 };
 
+/** A row whose merchant link the database cleared when the merchant went. */
+export type ClearedMerchant = {
+  model: DeletionModel;
+  rowId: string;
+  merchantId: string;
+};
+
 /** A row the delete changed in place, with the values it had before. */
 export type UpdatedRow = {
   model: DeletionModel;
@@ -107,6 +119,7 @@ export type DeletionSnapshot = {
   ledgerReversed?: string[];
   categoriesCleared?: ClearedCategory[];
   accountsCleared?: ClearedAccountLink[];
+  merchantsCleared?: ClearedMerchant[];
 };
 
 /**

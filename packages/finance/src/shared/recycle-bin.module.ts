@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { LogosModule } from '@personal-os/logos';
 import { FinanceCatalogModule } from '../catalog/catalog.module';
 import { FinanceLedgerModule } from '../ledger/ledger.module';
+import { FinanceMerchantsModule } from '../merchants/merchants.module';
 import { FinancePlanningModule } from '../planning/planning.module';
 import { FinanceReconciliationModule } from '../reconciliation/reconciliation.module';
 import { DeletionImpactService } from './application/deletion-impact.service';
@@ -21,6 +22,7 @@ import { RecycleBinController } from './presentation/recycle-bin.controller';
     LogosModule,
     FinanceCatalogModule,
     FinanceLedgerModule,
+    FinanceMerchantsModule,
     FinancePlanningModule,
     FinanceReconciliationModule,
   ],

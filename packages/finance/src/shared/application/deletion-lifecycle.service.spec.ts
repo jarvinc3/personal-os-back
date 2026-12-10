@@ -1,6 +1,7 @@
 import { CatalogService } from '../../catalog/application/catalog.service';
 import { DeleteTransactionUseCase } from '../../ledger/application/delete-transaction.use-case';
 import { RestoreTransactionUseCase } from '../../ledger/application/restore-transaction.use-case';
+import { MerchantsService } from '../../merchants/application/merchants.service';
 import { PlanningService } from '../../planning/application/planning.service';
 import { ReconciliationsService } from '../../reconciliation/application/reconciliations.service';
 import { DELETION_ENTITY } from '../domain/deletion-snapshot';
@@ -35,6 +36,10 @@ function createService() {
     remove: jest.fn().mockResolvedValue({ success: true }),
     restore: jest.fn().mockResolvedValue({ success: true }),
   };
+  const merchants = {
+    delete: jest.fn().mockResolvedValue({ success: true }),
+    restore: jest.fn().mockResolvedValue({ success: true }),
+  };
   const deleteTransaction = {
     execute: jest.fn().mockResolvedValue({ success: true }),
   };
@@ -45,6 +50,7 @@ function createService() {
     catalog as unknown as CatalogService,
     planning as unknown as PlanningService,
     reconciliations as unknown as ReconciliationsService,
+    merchants as unknown as MerchantsService,
     deleteTransaction as unknown as DeleteTransactionUseCase,
     restoreTransaction as unknown as RestoreTransactionUseCase,
   );
@@ -53,6 +59,7 @@ function createService() {
     catalog,
     planning,
     reconciliations,
+    merchants,
     deleteTransaction,
     restoreTransaction,
   };
@@ -88,7 +95,6 @@ describe('DeletionLifecycleService', () => {
     expect(planning.deleteBudget).toHaveBeenCalledWith(USER_ID, ENTITY_ID);
     expect(reconciliations.remove).toHaveBeenCalledWith(USER_ID, ENTITY_ID);
     expect(deleteTransaction.execute).toHaveBeenCalledWith(USER_ID, ENTITY_ID);
-
     await service.restore({
       userId: USER_ID,
       kind: DELETION_ENTITY.category,
@@ -101,6 +107,25 @@ describe('DeletionLifecycleService', () => {
       ENTITY_ID,
       NOW,
     );
+  });
+
+  it('manda un comercio a la papelera y lo trae de vuelta', async () => {
+    const { service, merchants } = createService();
+
+    await service.delete({
+      userId: USER_ID,
+      kind: DELETION_ENTITY.merchant,
+      id: ENTITY_ID,
+    });
+    await service.restore({
+      userId: USER_ID,
+      kind: DELETION_ENTITY.merchant,
+      id: ENTITY_ID,
+      now: NOW,
+    });
+
+    expect(merchants.delete).toHaveBeenCalledWith(USER_ID, ENTITY_ID);
+    expect(merchants.restore).toHaveBeenCalledWith(USER_ID, ENTITY_ID, NOW);
   });
 
   it('restaura una conciliación sin la fecha que no usa', async () => {

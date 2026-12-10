@@ -1,5 +1,6 @@
 import { DeletionJournalRepository } from './deletion-journal.repository';
 import type { DeletionSnapshot } from '../domain/deletion-snapshot';
+import { DELETION_MODEL } from '../domain/deletion-snapshot';
 
 const now = new Date('2026-10-12T12:00:00.000Z');
 
@@ -112,6 +113,73 @@ describe('DeletionJournalRepository', () => {
       repo.restore('user-1', 'transaction', 'tx-0', now),
     ).rejects.toMatchObject({ response: { code: 'PARTIAL_OPERATION' } });
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('restaura la fila y vuelve a enlazar lo que apuntaba al comercio', async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      id: 'j1',
+      operationGroupId: null,
+      snapshot: {
+        rows: [
+          {
+            model: DELETION_MODEL.merchant,
+            values: { id: 'merchant-1', name: 'Supermercado Nacional' },
+          },
+        ],
+        merchantsCleared: [
+          {
+            model: DELETION_MODEL.transaction,
+            rowId: 'tx-1',
+            merchantId: 'merchant-1',
+          },
+          {
+            model: DELETION_MODEL.recurringPattern,
+            rowId: 'pattern-1',
+            merchantId: 'merchant-1',
+          },
+        ],
+      },
+    });
+    const create = jest.fn().mockResolvedValue({ id: 'merchant-1' });
+    const updateTransaction = jest.fn().mockResolvedValue({ count: 1 });
+    const updatePattern = jest.fn().mockResolvedValue({ count: 1 });
+    const transaction = jest
+      .fn()
+      .mockImplementation((run: (tx: unknown) => unknown) =>
+        Promise.resolve(
+          run({
+            // Prisma expone el modelo con la inicial en mayúscula y en minúscula.
+            FinMerchant: { create },
+            finMerchant: { create },
+            FinTransaction: { updateMany: updateTransaction },
+            finTransaction: { updateMany: updateTransaction },
+            FinRecurringPattern: { updateMany: updatePattern },
+            finRecurringPattern: { updateMany: updatePattern },
+            finDeletionJournal: { updateMany: jest.fn() },
+          }),
+        ),
+      );
+    const { repo } = build({ findFirst, transaction });
+
+    const outcome = await repo.restore({
+      userId: 'user-1',
+      entityType: 'merchant',
+      entityId: 'merchant-1',
+      now,
+    });
+
+    expect(outcome).toEqual({ count: 1, alreadyRestored: false });
+    expect(create).toHaveBeenCalledWith({
+      data: { id: 'merchant-1', name: 'Supermercado Nacional' },
+    });
+    expect(updateTransaction).toHaveBeenCalledWith({
+      where: { id: 'tx-1', merchantId: null },
+      data: { merchantId: 'merchant-1' },
+    });
+    expect(updatePattern).toHaveBeenCalledWith({
+      where: { id: 'pattern-1', merchantId: null },
+      data: { merchantId: 'merchant-1' },
+    });
   });
 
   it('purges only the entries past their expiry', async () => {

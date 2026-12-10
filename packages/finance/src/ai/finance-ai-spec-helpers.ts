@@ -596,6 +596,7 @@ export function createFakeFacade() {
     createMerchant: jest
       .fn()
       .mockResolvedValue(fakeMerchant({ id: OTHER_MERCHANT_ID, name: 'Uber' })),
+    deleteMerchant: jest.fn().mockResolvedValue({ success: true }),
     dismissMerchantDuplicate: jest.fn().mockResolvedValue({ dismissed: true }),
     undoDismissMerchantDuplicate: jest
       .fn()

@@ -589,11 +589,11 @@ const REVERSIBLE_CONFIRMATIONS = [
 
 /**
  * Acciones reversibles cuyo deshacer no devuelve el estado anterior: el
- * historial las publica sin botón y no declaran inversa (#639).
+ * historial las publica sin botón y no declaran inversa (#639). Crear un
+ * comercio salió de esta lista con su papelera (#649).
  */
 const REVERSIBLE_WITHOUT_UNDO = [
   'finance_subscription_alert_dismiss',
-  'finance_merchant_create',
   'finance_transaction_unlink',
 ];
 

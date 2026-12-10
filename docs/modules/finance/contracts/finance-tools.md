@@ -157,16 +157,16 @@ La mayoría de las capacidades de este lote son lecturas: responden consultas qu
 
 ### Escrituras reversibles
 
-| Capacidad                            | Entrada                                   | Deshacer                         |
-| ------------------------------------ | ----------------------------------------- | -------------------------------- |
-| `finance_subscription_pause`         | `subscriptionId`                          | Reanudar la suscripción          |
-| `finance_subscription_resume`        | `subscriptionId`                          | Pausar la suscripción            |
-| `finance_merchant_duplicate_dismiss` | `merchantId`, `otherMerchantId`           | `DELETE` de la misma ruta        |
-| `finance_subscription_alert_dismiss` | —                                         | No se deshace desde el historial |
-| `finance_merchant_create`            | `name`, `categoryId`, `domain`, `aliases` | No se deshace desde el historial |
+| Capacidad                            | Entrada                                   | Deshacer                                 |
+| ------------------------------------ | ----------------------------------------- | ---------------------------------------- |
+| `finance_subscription_pause`         | `subscriptionId`                          | Reanudar la suscripción                  |
+| `finance_subscription_resume`        | `subscriptionId`                          | Pausar la suscripción                    |
+| `finance_merchant_duplicate_dismiss` | `merchantId`, `otherMerchantId`           | `DELETE` de la misma ruta                |
+| `finance_subscription_alert_dismiss` | —                                         | No se deshace desde el historial         |
+| `finance_merchant_create`            | `name`, `categoryId`, `domain`, `aliases` | `DELETE` de la misma ruta, a la papelera |
 
 - **Descartar las alertas** es reversible por dominio —vuelven a generarse con el próximo cobro— y sigue `ai.confirmBeforeActions`, pero deshacer no devuelve el estado anterior, así que el historial no ofrece el botón (decisión de Jarvin del 10 dic 2026).
-- **Crear un comercio** tampoco ofrece deshacer: no existe ruta para borrar un comercio y la papelera no lo cubre. Abrir su borrado con papelera es otro issue; mientras tanto la acción sigue `ai.confirmBeforeActions`.
+- **Crear un comercio** se deshace mandándolo a la papelera, que guarda el comercio con sus alias y sus pares descartados. Los movimientos que lo apuntaban conservan el nombre como texto y, como sus patrones recurrentes, vuelven a enlazarse cuando se restaura; la acción sigue `ai.confirmBeforeActions`. Un comercio que ya no está responde `UNDO_TARGET_MISSING` (#649).
 - **Descartar un duplicado** se deshace con el `DELETE` de la misma ruta y el par vuelve a aparecer como duplicado posible. La comprobación previa lee los pares descartados del usuario en una sola lectura.
 
 ### Escritura irreversible
@@ -214,7 +214,7 @@ Todas las acciones de este lote declaran `confirmation: ALWAYS`: quedan pendient
 | `finance_recycle_bin_restore` | WRITE  | `kind`, `id`                     | `kind`, `id`, `label`, `restored`     |
 
 - **La vista previa cuenta los dependientes reales:** una cuenta con sus tarjetas de débito y sus movimientos, una institución con sus cuentas, tarjetas y préstamos, un préstamo con sus cuotas. El ejemplo de la tarjeta es «Se borra Ahorro con 2 tarjetas y 142 movimientos; todo queda en la papelera».
-- **`finance_recycle_bin_restore` cubre los diez tipos del diario de borrados** (`account`, `card`, `institution`, `loan`, `transaction`, `category`, `budget`, `savingsGoal`, `receivable`, `reconciliation`): acepta lo que `finance_recycle_bin_list` publica y rechaza con `DELETION_TARGET_NOT_IN_TRASH` lo que no está en la papelera. Se deshace borrando otra vez.
+- **`finance_recycle_bin_restore` cubre los once tipos del diario de borrados** (`account`, `card`, `institution`, `loan`, `merchant`, `transaction`, `category`, `budget`, `savingsGoal`, `receivable`, `reconciliation`): acepta lo que `finance_recycle_bin_list` publica y rechaza con `DELETION_TARGET_NOT_IN_TRASH` lo que no está en la papelera. Se deshace borrando otra vez.
 - **Borrar una entidad y su deshacer** se comprueban con la entrada pendiente del diario: si el registro ya no está en la papelera, el historial responde `UNDO_TARGET_MISSING`.
 - **Los archivados** (`isActive: false`) se listan pero no se restauran desde esta acción: en la web se reactivan con un `PATCH` de la entidad, no con el `restore` del diario.
 - **Solo los movimientos sueltos se borran.** Una pata de transferencia o un pago de tarjeta responde `TRANSACTION_NOT_DELETABLE`: el `DELETE` de la ruta se llevaría la operación completa y el usuario no pidió eso (decisión de Jarvin del 9 dic 2026, «movimientos sueltos»).
