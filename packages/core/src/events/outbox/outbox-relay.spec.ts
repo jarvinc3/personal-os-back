@@ -109,6 +109,19 @@ describe('OutboxRelay', () => {
     expect(retry.data).toMatchObject({ status: 'PENDING' });
   });
 
+  it('treats a lease older than five minutes as abandoned', async () => {
+    const { relay, updateMany } = setup();
+    await relay.processBatch();
+    const leaseWindow = writes(updateMany)[0].where.OR as {
+      claimedAt: { lte: Date } | null;
+    }[];
+    const claimedAtCutoff = leaseWindow[0].claimedAt as { lte: Date };
+    const leaseAgeMs = Date.now() - claimedAtCutoff.lte.getTime();
+
+    expect(leaseAgeMs).toBeGreaterThanOrEqual(300_000);
+    expect(leaseAgeMs).toBeLessThan(301_000);
+  });
+
   it('does not dispatch when another worker wins the claim', async () => {
     const { relay, updateMany, emitAsync } = setup();
     updateMany.mockResolvedValue({ count: 0 });

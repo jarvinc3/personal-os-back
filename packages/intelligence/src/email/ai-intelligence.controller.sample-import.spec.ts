@@ -45,21 +45,25 @@ const previewRequest = {
   selection: { messageIds: ['message-1'] },
 };
 
+function timeoutFor(method: string): number | undefined {
+  const handler: unknown = Object.getOwnPropertyDescriptor(
+    AiIntelligenceController.prototype,
+    method,
+  )?.value;
+  return typeof handler === 'function'
+    ? Reflect.getMetadata(TIMEOUT_MS_KEY, handler)
+    : undefined;
+}
+
 describe('AiIntelligenceController sample import', () => {
   it('does not hold the sample import request open while it runs', () => {
-    const timeoutFor = (method: string) => {
-      const handler: unknown = Object.getOwnPropertyDescriptor(
-        AiIntelligenceController.prototype,
-        method,
-      )?.value;
-      return typeof handler === 'function'
-        ? Reflect.getMetadata(TIMEOUT_MS_KEY, handler)
-        : undefined;
-    };
-
     expect(timeoutFor('sampleImportRun')).toBeUndefined();
     expect(timeoutFor('sampleImportStatus')).toBeUndefined();
     expect(timeoutFor('messages')).toBeUndefined();
+  });
+
+  it('gives the BHD sync eight minutes before the request times out', () => {
+    expect(timeoutFor('syncBhd')).toBe(480_000);
   });
 
   it('does not expose the pilot routes in production', () => {

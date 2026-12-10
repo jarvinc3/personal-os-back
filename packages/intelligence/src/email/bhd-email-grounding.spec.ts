@@ -4,7 +4,10 @@ import {
   validateEmailClassification,
   type EmailClassification,
 } from './email-classification.util';
-import { groundBhdClassification } from './bhd-email-grounding';
+import {
+  extractBhdTransactionDate,
+  groundBhdClassification,
+} from './bhd-email-grounding';
 import { groundClassificationCurrency } from './email-currency-grounding';
 
 const receivedAt = new Date('2026-11-06T15:12:00.000Z');
@@ -188,6 +191,25 @@ describe('BHD email grounding', () => {
     });
 
     expect(grounded.transaction).not.toHaveProperty('transactionDate');
+  });
+
+  it('keeps thirty-one days back and one day ahead of the received message', () => {
+    const thirtyDaysBack = extractBhdTransactionDate(
+      'Fecha y hora de la transacción: 07/10/2026 - 11:12 AM',
+      receivedAt,
+    );
+    const fortyDaysBack = extractBhdTransactionDate(
+      'Fecha y hora de la transacción: 27/09/2026 - 11:12 AM',
+      receivedAt,
+    );
+    const twoDaysAhead = extractBhdTransactionDate(
+      'Fecha y hora de la transacción: 09/11/2026 - 11:12 AM',
+      receivedAt,
+    );
+
+    expect(thirtyDaysBack?.toISOString()).toBe('2026-10-07T15:12:00.000Z');
+    expect(fortyDaysBack).toBeNull();
+    expect(twoDaysAhead).toBeNull();
   });
 
   it('prefers US$ from the text and records the model contradiction', () => {
