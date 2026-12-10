@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.6] - 2026-12-10
+
+### Cambiado
+
+- Finanzas usa las unidades de tiempo de `@personal-os/contracts`. Desaparecen las diez copias de `MS_PER_DAY`, las tres copias locales de `DAY_MS` y las cuentas de minutos y de días escritas a mano en analítica, balance, tipo de cambio, ledger, planificación, enlaces de cobro, recurrentes, suscripciones y estados de cuenta. Cada ventana conserva sus milisegundos y el contrato HTTP no cambia (#689).
+
 ## [0.135.5] - 2026-12-10
 
 ### Cambiado

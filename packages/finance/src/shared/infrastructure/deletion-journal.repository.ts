@@ -1,4 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
+import { DAY_MS } from '@personal-os/contracts';
 import { clampPageLimit, type CursorQueryDto } from '@personal-os/core';
 import type { Prisma } from '@personal-os/database';
 import { PrismaService } from '@personal-os/database';
@@ -40,9 +41,7 @@ export class DeletionJournalRepository {
 
   record(tx: Prisma.TransactionClient, entry: DeletionEntry) {
     const now = new Date();
-    const expiresAt = new Date(
-      now.getTime() + RETENTION_DAYS * 24 * 60 * 60 * 1000,
-    );
+    const expiresAt = new Date(now.getTime() + RETENTION_DAYS * DAY_MS);
     return tx.finDeletionJournal.create({
       data: {
         userId: entry.userId,

@@ -1,4 +1,5 @@
 import {
+  REVERSAL_CARD_ACCOUNT_WINDOW_MS,
   classifyReversalCandidates,
   evaluateReversalOriginal,
   type ReversalOriginal,
@@ -219,5 +220,11 @@ describe('Reversal target', () => {
         step: 'CANDIDATE',
       }),
     ).toEqual({ kind: 'full', step: 'CANDIDATE', original });
+  });
+});
+
+describe('Card account reversal window', () => {
+  it('keeps three days back from the reversal', () => {
+    expect(REVERSAL_CARD_ACCOUNT_WINDOW_MS).toBe(259_200_000);
   });
 });

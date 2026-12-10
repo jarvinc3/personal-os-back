@@ -1,4 +1,4 @@
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { DAY_MS } from '@personal-os/contracts';
 
 export const BUDGET_PERIOD_TYPE = {
   MONTHLY: 'MONTHLY',

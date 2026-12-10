@@ -5,6 +5,7 @@
  * columns and must not shift with the server timezone.
  */
 
+import { DAY_MS } from '@personal-os/contracts';
 import {
   roundDecimal,
   toMoney,
@@ -31,7 +32,6 @@ export const PERIODS_PER_YEAR: Record<BillingCycle, number> = {
   YEARLY: 1,
 };
 
-const MS_PER_DAY = 86_400_000;
 const MONTHS_PER_YEAR = 12;
 
 function utcDay(date: Date): Date {
@@ -49,7 +49,7 @@ function addUtcMonths(date: Date, months: number): Date {
 }
 
 function addUtcDays(date: Date, days: number): Date {
-  return new Date(date.getTime() + days * MS_PER_DAY);
+  return new Date(date.getTime() + days * DAY_MS);
 }
 
 function occurrence(anchor: Date, cycle: BillingCycle, steps: number): Date {
@@ -136,7 +136,7 @@ export function annualCost(input: BillingCostInput): Decimal {
 
 export function daysUntil(target: Date, today: Date): number {
   return Math.round(
-    (utcDay(target).getTime() - utcDay(today).getTime()) / MS_PER_DAY,
+    (utcDay(target).getTime() - utcDay(today).getTime()) / DAY_MS,
   );
 }
 

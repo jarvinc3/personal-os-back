@@ -1,3 +1,5 @@
+import { DAY_MS } from '@personal-os/contracts';
+
 export const REVERSAL_REVIEW_REASON = {
   ORIGINAL_NOT_FOUND: 'REVERSAL_ORIGINAL_NOT_FOUND',
   REFERENCE_NOT_FOUND: 'REVERSAL_REFERENCE_NOT_FOUND',
@@ -18,7 +20,7 @@ export type ReversalStep =
 /** A card reversal without merchant matches a purchase on the same card up to 3 days before. */
 export const REVERSAL_CARD_ACCOUNT_WINDOW_DAYS = 3;
 export const REVERSAL_CARD_ACCOUNT_WINDOW_MS =
-  REVERSAL_CARD_ACCOUNT_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  REVERSAL_CARD_ACCOUNT_WINDOW_DAYS * DAY_MS;
 
 export type ReversalOriginal = {
   id: string;

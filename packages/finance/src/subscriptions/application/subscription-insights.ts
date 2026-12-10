@@ -1,3 +1,4 @@
+import { DAY_MS } from '@personal-os/contracts';
 import { Prisma } from '@personal-os/database';
 import { ResolveUserBaseCurrencyUseCase } from '../../fx/application/resolve-user-base-currency';
 import { toMoney } from '../../shared/domain/money';
@@ -251,6 +252,6 @@ export class SubscriptionInsights {
   }
 
   private addDays(from: Date, days: number): Date {
-    return new Date(from.getTime() + days * 86_400_000);
+    return new Date(from.getTime() + days * DAY_MS);
   }
 }

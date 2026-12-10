@@ -1,3 +1,4 @@
+import { DAY_MS } from '@personal-os/contracts';
 import type { Prisma } from '@personal-os/database';
 import { localDayStart } from '../../shared/domain/local-day';
 import {
@@ -20,7 +21,6 @@ import type {
 } from './balance-sheet-types';
 
 const DOUBTFUL_RECEIVABLE_DAYS = 90;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function receivableOutstanding(row: ReceivableRow): Prisma.Decimal {
   const outstanding = roundDecimal(

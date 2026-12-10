@@ -1,11 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { DAY_MS } from '@personal-os/contracts';
 import { RecurringAlertsService } from '../application/recurring-alerts.service';
 import { DETECTION_LOOKBACK_DAYS } from '../application/recurring-detection.service';
 import { RecurringService } from '../application/recurring.service';
 import { RecurringRepository } from './recurring.repository';
-
-const MS_PER_DAY = 86_400_000;
 
 /** Nightly sweep: detects patterns and raises the recurring alerts. */
 @Injectable()
@@ -26,9 +25,7 @@ export class RecurringDetectionScheduler {
     }
     this.running = true;
     try {
-      const since = new Date(
-        now.getTime() - DETECTION_LOOKBACK_DAYS * MS_PER_DAY,
-      );
+      const since = new Date(now.getTime() - DETECTION_LOOKBACK_DAYS * DAY_MS);
       const userIds = await this.repo.listCandidateUserIds(since);
       for (const userId of userIds) {
         await this.runForUser(userId, now);

@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { DAY_MS } from '@personal-os/contracts';
 import { SubscriptionRemindersService } from '../application/subscription-reminders.service';
 import { SubscriptionsService } from '../application/subscriptions.service';
 import { SubscriptionsRepository } from './subscriptions.repository';
 
 const MATCH_LOOKBACK_DAYS = 35;
-const MS_PER_DAY = 86_400_000;
 
 /** Nightly sweep: sends renewal reminders and matches missed charges. */
 @Injectable()
@@ -38,7 +38,7 @@ export class SubscriptionRemindersScheduler {
   async runForUser(userId: string, now: Date): Promise<void> {
     try {
       await this.reminders.evaluate(userId, now);
-      const since = new Date(now.getTime() - MATCH_LOOKBACK_DAYS * MS_PER_DAY);
+      const since = new Date(now.getTime() - MATCH_LOOKBACK_DAYS * DAY_MS);
       const pending = await this.repo.listUnmatchedRecentTransactions(
         userId,
         since,

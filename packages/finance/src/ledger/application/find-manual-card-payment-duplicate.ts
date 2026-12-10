@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import type { CardPaymentOperation } from './reconcile-card-payment-import';
 
 /**
@@ -5,7 +6,7 @@ import type { CardPaymentOperation } from './reconcile-card-payment-import';
  * ±10 minutos. La importación usa ventanas más largas porque el correo puede
  * llegar días después; aquí el usuario acaba de escribir la fecha.
  */
-export const CARD_PAYMENT_MANUAL_DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
+export const CARD_PAYMENT_MANUAL_DUPLICATE_WINDOW_MS = 10 * MINUTE_MS;
 
 /** El pago que el usuario acaba de escribir en la ruta manual. */
 export type ManualCardPayment = {

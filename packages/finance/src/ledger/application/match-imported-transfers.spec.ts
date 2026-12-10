@@ -1,4 +1,5 @@
 import {
+  DOUBLE_NOTICE_WINDOW_MS,
   isUnpairedTransferCandidate,
   pickTransferMatch,
   type ImportTransferCandidate,
@@ -324,5 +325,11 @@ describe('pickTransferMatch', () => {
 
     expect(pickTransferMatch(debit, [debit, otherReference]).match).toBeNull();
     expect(pickTransferMatch(debit, [debit, noReference]).match).toBeNull();
+  });
+});
+
+describe('Double notice window', () => {
+  it('keeps ten minutes between two BHD notices of the same transfer', () => {
+    expect(DOUBLE_NOTICE_WINDOW_MS).toBe(600_000);
   });
 });

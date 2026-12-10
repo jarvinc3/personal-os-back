@@ -1,3 +1,4 @@
+import { DAY_MS, MINUTE_MS } from '@personal-os/contracts';
 import {
   isAtmMovementClass,
   isTransferMovementClass,
@@ -23,9 +24,9 @@ export type ImportTransferCandidate = {
   card?: { institutionId?: string | null } | null;
 };
 
-const DEFAULT_MATCH_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+const DEFAULT_MATCH_WINDOW_MS = 3 * DAY_MS;
 /** Two BHD notices for the same transfer arrive about two minutes apart. */
-export const DOUBLE_NOTICE_WINDOW_MS = 10 * 60 * 1000;
+export const DOUBLE_NOTICE_WINDOW_MS = 10 * MINUTE_MS;
 /** Referencia de confirmación de BHD: entre productos (M01) u otros bancos (M02). */
 const BHD_CONFIRMATION_REFERENCE_PATTERN = /^M0[12]-/i;
 /** Dos correos con la misma referencia tienen más margen para emparejar. */

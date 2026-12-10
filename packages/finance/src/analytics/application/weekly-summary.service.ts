@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { DAY_MS } from '@personal-os/contracts';
 import { UsersService } from '@personal-os/users';
 import { ResolveUserBaseCurrencyUseCase } from '../../fx/application/resolve-user-base-currency';
 import { isValidIsoDate } from '../../shared/domain/iso-date';
@@ -16,7 +17,6 @@ const AVERAGE_WEEKS = 4;
 const TOP_CATEGORY_LIMIT = 3;
 const BUDGET_RISK_PCT = 80;
 const UPCOMING_DAYS = 7;
-const MS_PER_DAY = 86_400_000;
 
 function localDateIso(timezone: string | null, now: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -64,7 +64,7 @@ function daysUntilDayOfMonth(todayIso: string, day: number): number {
       Date.UTC(year, month + 1, Math.min(day, nextMonthLastDay)),
     );
   }
-  return Math.round((candidate.getTime() - today.getTime()) / MS_PER_DAY);
+  return Math.round((candidate.getTime() - today.getTime()) / DAY_MS);
 }
 
 function dateOnly(value: string | Date | null | undefined): string | null {
