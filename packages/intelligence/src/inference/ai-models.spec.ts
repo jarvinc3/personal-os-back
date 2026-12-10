@@ -1,17 +1,29 @@
 import { DEFAULT_AI_MODEL } from '@personal-os/config';
 import { AI_TASK } from './ai-tasks';
-import { modelForTask, readAiTaskModels, type AiTaskModels } from './ai-models';
+import {
+  modelForTask,
+  otherProvider,
+  primaryProviderForTask,
+  providerIdFromName,
+  providerOrderForTask,
+  readAiTaskModels,
+  type AiTaskModels,
+} from './ai-models';
 
 const models = readAiTaskModels(() => undefined);
 
 function modelsWith(overrides: {
   groq?: Partial<Record<string, string>>;
   openRouter?: Partial<Record<string, string>>;
+  primary?: Partial<Record<string, 'groq' | 'openRouter'>>;
+  defaultPrimary?: 'groq' | 'openRouter';
 }): AiTaskModels {
   return {
+    ...models,
     groq: { ...models.groq, ...overrides.groq },
     openRouter: { ...models.openRouter, ...overrides.openRouter },
-    default: models.default,
+    primary: { ...models.primary, ...overrides.primary },
+    defaultPrimary: overrides.defaultPrimary ?? models.defaultPrimary,
   };
 }
 
@@ -35,6 +47,15 @@ describe('readAiTaskModels', () => {
     });
   });
 
+  it('starts every task with Groq as the primary provider', () => {
+    expect(models.primary[AI_TASK.CHAT]).toBe('groq');
+    expect(models.primary[AI_TASK.CHAT_SUMMARY]).toBe('groq');
+    expect(models.primary[AI_TASK.VIEW_SUGGESTIONS]).toBe('groq');
+    expect(models.primary[AI_TASK.PROACTIVE_SUGGESTION]).toBe('groq');
+    expect(models.primary[AI_TASK.EMAIL_CLASSIFICATION]).toBe('groq');
+    expect(models.defaultPrimary).toBe('groq');
+  });
+
   it('takes the configured value of each task and provider', () => {
     const configured = readAiTaskModels((key) =>
       key === 'AI_MODEL_GROQ_CHAT' ? 'meta-llama/llama-4-scout' : undefined,
@@ -49,21 +70,112 @@ describe('readAiTaskModels', () => {
     );
   });
 
+  it('reads the primary provider per task and the default', () => {
+    const configured = readAiTaskModels((key) => {
+      if (key === 'AI_PRIMARY_PROVIDER_CHAT') {
+        return 'openrouter';
+      }
+      if (key === 'AI_PRIMARY_PROVIDER_DEFAULT') {
+        return 'OpenRouter';
+      }
+      return undefined;
+    });
+
+    expect(configured.primary[AI_TASK.CHAT]).toBe('openRouter');
+    expect(configured.primary[AI_TASK.CHAT_SUMMARY]).toBe('groq');
+    expect(configured.defaultPrimary).toBe('openRouter');
+  });
+
+  it('fails fast on an unknown primary provider', () => {
+    expect(() =>
+      readAiTaskModels((key) =>
+        key === 'AI_PRIMARY_PROVIDER_CHAT' ? 'anthropic' : undefined,
+      ),
+    ).toThrow(/Unknown AI provider in AI_PRIMARY_PROVIDER_CHAT/);
+  });
+
   it('uses the documented default for a blank value', () => {
-    const blank = readAiTaskModels((key) =>
-      key === 'AI_MODEL_OPENROUTER_DEFAULT' ? '   ' : undefined,
-    );
+    const blank = readAiTaskModels((key) => {
+      if (key === 'AI_MODEL_OPENROUTER_DEFAULT') {
+        return '   ';
+      }
+      if (key === 'AI_PRIMARY_PROVIDER_CHAT') {
+        return '   ';
+      }
+      return undefined;
+    });
 
     expect(blank.default.openRouter).toBe(DEFAULT_AI_MODEL.openRouter);
+    expect(blank.primary[AI_TASK.CHAT]).toBe('groq');
   });
 
   it('keeps the default pair independent from the task models', () => {
-    const configured = readAiTaskModels((key) =>
-      key === 'AI_MODEL_GROQ_DEFAULT' ? 'otro/proveedor' : 'x/modelo',
-    );
+    const configured = readAiTaskModels((key) => {
+      if (key === 'AI_MODEL_GROQ_DEFAULT') {
+        return 'otro/proveedor';
+      }
+      return key.startsWith('AI_MODEL_') ? 'x/modelo' : undefined;
+    });
 
     expect(configured.default.groq).toBe('otro/proveedor');
     expect(configured.groq[AI_TASK.CHAT]).toBe('x/modelo');
+  });
+});
+
+describe('provider selection', () => {
+  it('returns the task primary and the other provider as fallback', () => {
+    const configured = modelsWith({
+      primary: { [AI_TASK.CHAT]: 'openRouter' },
+    });
+
+    expect(
+      providerOrderForTask({ task: AI_TASK.CHAT, models: configured }),
+    ).toEqual(['openRouter', 'groq']);
+    expect(otherProvider('openRouter')).toBe('groq');
+    expect(otherProvider('groq')).toBe('openRouter');
+  });
+
+  it('uses the default primary for a task without its own provider', () => {
+    expect(
+      primaryProviderForTask({ task: 'finance.quick-entry', models }),
+    ).toBe('groq');
+  });
+
+  it('moves the preferred provider to the front of the pair', () => {
+    expect(
+      providerOrderForTask({
+        task: AI_TASK.CHAT,
+        models,
+        preferredProvider: 'OpenRouter',
+      }),
+    ).toEqual(['openRouter', 'groq']);
+  });
+
+  it('ignores a preferred provider without a configured key', () => {
+    expect(
+      providerOrderForTask({
+        task: AI_TASK.CHAT,
+        models,
+        preferredProvider: 'OpenRouter',
+        availableProviders: new Set(['groq']),
+      }),
+    ).toEqual(['groq', 'openRouter']);
+  });
+
+  it('ignores an unknown preferred provider', () => {
+    expect(
+      providerOrderForTask({
+        task: AI_TASK.CHAT,
+        models,
+        preferredProvider: 'anthropic',
+      }),
+    ).toEqual(['groq', 'openRouter']);
+  });
+
+  it('maps the provider names used by the clients', () => {
+    expect(providerIdFromName('Groq')).toBe('groq');
+    expect(providerIdFromName('OpenRouter')).toBe('openRouter');
+    expect(providerIdFromName('otro')).toBeNull();
   });
 });
 

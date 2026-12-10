@@ -468,4 +468,42 @@ describe('envSchema AI models per task', () => {
 
     expect(parsed.AI_MODEL_OPENROUTER_CHAT).toBe('deepseek/deepseek-v4-flash');
   });
+
+  it('starts every task with Groq as the primary provider', () => {
+    const parsed = parseEnv(validBaseEnv);
+
+    expect(parsed.AI_PRIMARY_PROVIDER_CHAT).toBe('groq');
+    expect(parsed.AI_PRIMARY_PROVIDER_CHAT_SUMMARY).toBe('groq');
+    expect(parsed.AI_PRIMARY_PROVIDER_VIEW_SUGGESTIONS).toBe('groq');
+    expect(parsed.AI_PRIMARY_PROVIDER_PROACTIVE_SUGGESTION).toBe('groq');
+    expect(parsed.AI_PRIMARY_PROVIDER_EMAIL_CLASSIFICATION).toBe('groq');
+    expect(parsed.AI_PRIMARY_PROVIDER_DEFAULT).toBe('groq');
+  });
+
+  it('accepts OpenRouter as the primary provider without case sensitivity', () => {
+    const parsed = parseEnv({
+      ...validBaseEnv,
+      AI_PRIMARY_PROVIDER_CHAT: '  OpenRouter  ',
+    });
+
+    expect(parsed.AI_PRIMARY_PROVIDER_CHAT).toBe('openrouter');
+  });
+
+  it('rejects an unknown primary provider with the variable name', () => {
+    expect(() =>
+      parseEnv({
+        ...validBaseEnv,
+        AI_PRIMARY_PROVIDER_CHAT: 'anthropic',
+      }),
+    ).toThrow(/AI_PRIMARY_PROVIDER_CHAT must be groq or openrouter/);
+  });
+
+  it('treats a blank primary provider as the documented default', () => {
+    const parsed = parseEnv({
+      ...validBaseEnv,
+      AI_PRIMARY_PROVIDER_VIEW_SUGGESTIONS: ' ',
+    });
+
+    expect(parsed.AI_PRIMARY_PROVIDER_VIEW_SUGGESTIONS).toBe('groq');
+  });
 });

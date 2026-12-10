@@ -7,31 +7,40 @@ importa `packages/intelligence` ni SDK de proveedor. El gateway recibe mensajes,
 tarea, versiones de prompt/esquema y un validador del dueño del dato. Añade el
 JSON Schema a las instrucciones del modelo, extrae JSON, valida y solo devuelve
 un valor tipado validado. Un error de proveedor, JSON o esquema permite probar
-el siguiente proveedor configurado una vez por solicitud. El chat del agente
-usa el mismo pool de proveedores y comparte esta telemetría y el freno de gasto.
+el respaldo una vez por solicitud. El chat del agente usa el mismo pool de
+proveedores y comparte esta telemetría y el freno de gasto.
 
 ## Modelo por tarea
 
-Cada tarea de IA tiene su propio par de modelos: uno de Groq y uno de
-OpenRouter, en configuración. El round robin sigue eligiendo el proveedor con el
-mismo orden, respaldo y reintentos de siempre; la tarea decide qué modelo usar
-dentro del proveedor elegido. Las variables son
-`AI_MODEL_<PROVEEDOR>_<TAREA>` y todas arrancan con el par de siempre
-(`qwen/qwen3.8-27b` en Groq, `deepseek/deepseek-v4-flash` en OpenRouter), así
-que sin configurar nada el comportamiento no cambia. Tabla completa en
-[config.md](../../../infrastructure/config.md).
+Cada tarea de IA tiene un proveedor principal y un proveedor de respaldo: uno
+de Groq y otro de OpenRouter. El principal se configura con
+`AI_PRIMARY_PROVIDER_<TAREA>` (`groq` u `openrouter`, default `groq`) y cada
+proveedor tiene su modelo en `AI_MODEL_<PROVEEDOR>_<TAREA>`. Toda llamada usa
+primero el principal; solo pasa al respaldo cuando el principal falla con un
+error reintentable, está en enfriamiento por 429 o 402, el limitador de ritmo no
+le da turno o no tiene clave configurada. Ya no hay round robin: una tarea no
+alterna de modelo mientras el principal responde.
 
-Las tareas con par propio son `AI_CHAT`, `AI_CHAT_SUMMARY`,
+Las tareas con configuración propia son `AI_CHAT`, `AI_CHAT_SUMMARY`,
 `VIEW_SUGGESTIONS`, `PROACTIVE_SUGGESTION` y `EMAIL_CLASSIFICATION`; esta última
 cubre la clasificación y la extracción de datos del correo. Las tareas que no
 tienen variables propias, como `finance.quick-entry` y
-`finance.statement-extraction`, usan `AI_MODEL_GROQ_DEFAULT` y
-`AI_MODEL_OPENROUTER_DEFAULT`. Un valor vacío usa el modelo por defecto
-documentado y un identificador con formato inválido falla al arrancar con el
-nombre de la variable.
+`finance.statement-extraction`, usan las variables `_DEFAULT`. Un valor vacío
+usa el modelo por defecto documentado, un identificador con formato inválido
+falla al arrancar con el nombre de la variable y un proveedor principal
+desconocido también falla al arrancar. Si el principal no tiene clave, la tarea
+arranca en el respaldo y se registra un aviso. Tabla completa en
+[config.md](../../../infrastructure/config.md).
+
+El chat guarda en el perfil un proveedor preferido (`ai.defaultProvider`).
+Cuando está configurado y tiene clave, ese proveedor es el principal de la
+conversación y el otro el respaldo; sin preferencia manda el principal de la
+tarea. La preferencia no recupera la rotación: cada llamada mantiene el mismo
+orden.
 
 El modelo que se registra en `ai_inferences` es el que la tarea resolvió para el
-proveedor que respondió, también en los fallos y en el chat. La reserva previa
+proveedor que respondió, también en los fallos y en el chat. `fallback_count`
+indica si esa llamada usó el respaldo (1) o el principal (0). La reserva previa
 de costo toma el precio más alto de los modelos configurados para esa tarea, y
 el costo real usa la tarifa del modelo que respondió.
 

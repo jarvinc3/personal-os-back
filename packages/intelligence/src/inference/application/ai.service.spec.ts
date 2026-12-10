@@ -13,7 +13,7 @@ const NON_RETRYABLE_STATUS = 400;
 const RETRYABLE_STATUS = 429;
 
 function createProvider(
-  name: string,
+  name: 'Groq' | 'OpenRouter',
   extras: Partial<AIProviderClient> = {},
 ): AIProviderClient {
   return {
@@ -61,9 +61,24 @@ describe('AiService', () => {
     });
 
     it('accepts a configured pool', () => {
-      const service = new AiService([createProvider('groq')]);
+      const service = new AiService([createProvider('Groq')]);
 
       expect(() => service.onModuleInit()).not.toThrow();
+    });
+
+    it('warns when a task primary provider has no configured client', () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const service = new AiService([createProvider('OpenRouter')]);
+
+      service.onModuleInit();
+
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'AI task AI_CHAT primary provider Groq is not configured: using OpenRouter',
+        ),
+      );
     });
   });
 
@@ -78,8 +93,8 @@ describe('AiService', () => {
 
     it('skips providers without chatComplete support', async () => {
       const service = new AiService([
-        createProvider('groq'),
-        createProvider('fallback', {
+        createProvider('Groq'),
+        createProvider('OpenRouter', {
           chatComplete: () => Promise.resolve(completion('hecho')),
         }),
       ]);
@@ -89,17 +104,18 @@ describe('AiService', () => {
       ).resolves.toEqual({
         content: 'hecho',
         toolCalls: [],
-        provider: 'fallback',
-        model: 'fallback-model',
+        provider: 'OpenRouter',
+        model: 'OpenRouter-model',
+        fallbackCount: 1,
       });
     });
 
-    it('rotates providers between calls', async () => {
+    it('keeps using the primary across calls', async () => {
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatComplete: () => Promise.resolve(completion('groq')),
         }),
-        createProvider('fallback', {
+        createProvider('OpenRouter', {
           chatComplete: () => Promise.resolve(completion('fallback')),
         }),
       ]);
@@ -107,26 +123,23 @@ describe('AiService', () => {
       await expect(
         service.chatComplete({ messages: MESSAGES }),
       ).resolves.toMatchObject({
-        provider: 'groq',
+        provider: 'Groq',
+        fallbackCount: 0,
       });
       await expect(
         service.chatComplete({ messages: MESSAGES }),
       ).resolves.toMatchObject({
-        provider: 'fallback',
-      });
-      await expect(
-        service.chatComplete({ messages: MESSAGES }),
-      ).resolves.toMatchObject({
-        provider: 'groq',
+        provider: 'Groq',
+        fallbackCount: 0,
       });
     });
 
     it('moves the preferred provider to the front', async () => {
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatComplete: () => Promise.resolve(completion('groq')),
         }),
-        createProvider('fallback', {
+        createProvider('OpenRouter', {
           chatComplete: () => Promise.resolve(completion('fallback')),
         }),
       ]);
@@ -134,15 +147,18 @@ describe('AiService', () => {
       await expect(
         service.chatComplete({
           messages: MESSAGES,
-          preferredProvider: 'Fallback',
+          preferredProvider: 'OpenRouter',
         }),
-      ).resolves.toMatchObject({ provider: 'fallback' });
+      ).resolves.toMatchObject({
+        provider: 'OpenRouter',
+        fallbackCount: 0,
+      });
     });
 
     it('passes the task to the provider and reports the model it uses', async () => {
       const chatComplete = jest.fn().mockResolvedValue(completion('hecho'));
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatComplete,
           modelForTask: (task?: string) => `modelo-de-${task ?? 'default'}`,
         }),
@@ -150,7 +166,10 @@ describe('AiService', () => {
 
       await expect(
         service.chatComplete({ messages: MESSAGES, task: 'VIEW_SUGGESTIONS' }),
-      ).resolves.toMatchObject({ model: 'modelo-de-VIEW_SUGGESTIONS' });
+      ).resolves.toMatchObject({
+        model: 'modelo-de-VIEW_SUGGESTIONS',
+        fallbackCount: 0,
+      });
       expect(chatComplete).toHaveBeenCalledWith({
         messages: MESSAGES,
         tools: undefined,
@@ -158,12 +177,12 @@ describe('AiService', () => {
       });
     });
 
-    it('retries the next capable provider after a retryable failure', async () => {
+    it('retries the backup after a retryable failure', async () => {
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatComplete: () => Promise.reject(providerError(RETRYABLE_STATUS)),
         }),
-        createProvider('fallback', {
+        createProvider('OpenRouter', {
           chatComplete: () => Promise.resolve(completion('segundo')),
         }),
       ]);
@@ -171,15 +190,16 @@ describe('AiService', () => {
       await expect(
         service.chatComplete({ messages: MESSAGES }),
       ).resolves.toMatchObject({
-        provider: 'fallback',
+        provider: 'OpenRouter',
         content: 'segundo',
+        fallbackCount: 1,
       });
     });
 
     it('rethrows a non-retryable failure', async () => {
       const failure = providerError(NON_RETRYABLE_STATUS);
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatComplete: () => Promise.reject(failure),
         }),
       ]);
@@ -190,7 +210,7 @@ describe('AiService', () => {
     });
 
     it('reports an unknown error when no provider can complete', async () => {
-      const service = new AiService([createProvider('groq')]);
+      const service = new AiService([createProvider('Groq')]);
 
       await expect(
         service.chatComplete({ messages: MESSAGES }),
@@ -201,10 +221,10 @@ describe('AiService', () => {
 
     it('retries when a provider rejects with a retryable plain object', async () => {
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatComplete: () => Promise.reject({ status: 503 }),
         }),
-        createProvider('fallback', {
+        createProvider('OpenRouter', {
           chatComplete: () => Promise.resolve(completion('segundo')),
         }),
       ]);
@@ -212,13 +232,14 @@ describe('AiService', () => {
       await expect(
         service.chatComplete({ messages: MESSAGES }),
       ).resolves.toMatchObject({
-        provider: 'fallback',
+        provider: 'OpenRouter',
+        fallbackCount: 1,
       });
     });
 
     it('reports an unknown error when the last failure is not an Error', async () => {
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatComplete: () => Promise.reject({ status: 503 }),
         }),
       ]);
@@ -235,7 +256,7 @@ describe('AiService', () => {
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => undefined);
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatComplete: () =>
             Promise.reject(
               Object.assign(
@@ -260,15 +281,15 @@ describe('AiService', () => {
   describe('complete', () => {
     it('returns the neutral completion without provider metadata', async () => {
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatComplete: () => Promise.resolve(completion('neutral')),
         }),
       ]);
 
       await expect(service.complete(MESSAGES)).resolves.toEqual({
         content: 'neutral',
-        provider: 'groq',
-        model: 'groq-model',
+        provider: 'Groq',
+        model: 'Groq-model',
       });
     });
   });
@@ -276,7 +297,7 @@ describe('AiService', () => {
   describe('chatStream', () => {
     it('falls back to a single chunk when no provider streams', async () => {
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatComplete: () => Promise.resolve(completion('completo')),
         }),
       ]);
@@ -287,13 +308,17 @@ describe('AiService', () => {
           messages: MESSAGES,
           onContent: (chunk) => chunks.push(chunk),
         }),
-      ).resolves.toMatchObject({ content: 'completo', provider: 'groq' });
+      ).resolves.toMatchObject({
+        content: 'completo',
+        provider: 'Groq',
+        fallbackCount: 0,
+      });
       expect(chunks).toEqual(['completo']);
     });
 
     it('streams chunks and returns the provider metadata', async () => {
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatStream: ({ onContent }) => {
             onContent('Hola');
             onContent(' mundo');
@@ -310,21 +335,22 @@ describe('AiService', () => {
         }),
       ).resolves.toMatchObject({
         content: 'Hola mundo',
-        provider: 'groq',
-        model: 'groq-model',
+        provider: 'Groq',
+        model: 'Groq-model',
+        fallbackCount: 0,
       });
       expect(chunks).toEqual(['Hola', ' mundo']);
     });
 
     it('resets the client and falls back after a retryable partial failure', async () => {
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatStream: ({ onContent }) => {
             onContent('parcial');
             return Promise.reject(providerError(RETRYABLE_STATUS));
           },
         }),
-        createProvider('fallback', {
+        createProvider('OpenRouter', {
           chatStream: ({ onContent }) => {
             onContent('segundo');
             return Promise.resolve(completion('segundo'));
@@ -340,7 +366,11 @@ describe('AiService', () => {
           onContent: (chunk) => chunks.push(chunk),
           onReset: () => resets.push(true),
         }),
-      ).resolves.toMatchObject({ content: 'segundo', provider: 'fallback' });
+      ).resolves.toMatchObject({
+        content: 'segundo',
+        provider: 'OpenRouter',
+        fallbackCount: 1,
+      });
       expect(chunks).toEqual(['parcial', 'segundo']);
       expect(resets).toEqual([true]);
     });
@@ -348,7 +378,7 @@ describe('AiService', () => {
     it('rethrows a non-retryable stream failure', async () => {
       const failure = providerError(NON_RETRYABLE_STATUS);
       const service = new AiService([
-        createProvider('groq', {
+        createProvider('Groq', {
           chatStream: () => Promise.reject(failure),
         }),
       ]);

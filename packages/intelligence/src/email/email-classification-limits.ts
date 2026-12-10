@@ -60,8 +60,8 @@ export function readEmailClassificationLimits(
 
 /**
  * Techo de precio de la reserva: el más caro de los modelos configurados para
- * clasificar, porque el round robin puede elegir cualquiera de los dos. Si un
- * modelo configurado no tiene tarifa publicada, se reserva con el precio más
+ * clasificar, porque el respaldo puede responder cuando el principal falla. Si
+ * un modelo configurado no tiene tarifa publicada, se reserva con el precio más
  * alto de la tabla para no quedarse corta; el costo registrado sigue vacío.
  */
 function classificationPriceCeiling(models: readonly string[]): {

@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.129.0] - 2026-12-09
+
+### Agregado
+
+- `AI_PRIMARY_PROVIDER_<TAREA>` elige el proveedor principal de cada tarea de IA (`groq` u `openrouter`, default `groq`); el respaldo es el otro proveedor. Un proveedor desconocido falla al arrancar con el nombre de la variable.
+
+### Cambiado
+
+- Cada tarea usa siempre el modelo de su proveedor principal y solo pasa al respaldo cuando el principal falla con un error reintentable, está en enfriamiento por 429 o 402, el limitador de ritmo no le da turno o no tiene clave configurada. Se retira la rotación de proveedores del gateway y del chat. `ai_inferences` sigue guardando el proveedor y el modelo reales, y `fallback_count` marca 1 cuando respondió el respaldo, también en el chat. Si falta la clave del principal, la tarea arranca en el respaldo y se registra un aviso.
+- La preferencia `ai.defaultProvider` del perfil sigue mandando en el chat: si tiene clave, ese proveedor es el principal de la conversación y el otro el respaldo, sin volver a alternar.
+
 ## [0.128.0] - 2026-12-09
 
 ### Agregado

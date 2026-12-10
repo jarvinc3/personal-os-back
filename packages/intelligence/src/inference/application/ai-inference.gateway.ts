@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
 import type {
@@ -32,6 +32,14 @@ import {
   providerFailureLogMessage,
 } from '../../shared/provider-failure';
 import { AiProviderRateLimiter } from '../infrastructure/ai-provider-rate-limiter';
+import {
+  AI_TASK_MODELS,
+  providerIdFromName,
+  providerOrderForTask,
+  readAiTaskModels,
+  type AiProviderId,
+  type AiTaskModels,
+} from '../ai-models';
 
 const RETENTION_DAYS = 90;
 const FINGERPRINT_VERSION = 'v1';
@@ -173,7 +181,6 @@ function addDays(date: Date, days: number): Date {
 @Injectable()
 export class AiInferenceGateway {
   private readonly logger = new Logger(AiInferenceGateway.name);
-  private roundRobinIndex = 0;
   private readonly providerCooldownUntil = new Map<string, number>();
   private readonly telemetryKey: Buffer;
 
@@ -182,6 +189,11 @@ export class AiInferenceGateway {
     private readonly prisma: PrismaService,
     config: ConfigService<Env, true>,
     private readonly rateLimiter: AiProviderRateLimiter,
+    @Optional()
+    @Inject(AI_TASK_MODELS)
+    private readonly taskModels: AiTaskModels = readAiTaskModels(
+      () => undefined,
+    ),
   ) {
     this.telemetryKey = fingerprintKey(
       config.getOrThrow('DATA_ENCRYPTION_KEY', { infer: true }),
@@ -200,7 +212,11 @@ export class AiInferenceGateway {
       schemaVersion: request.schemaVersion,
       jsonSchema: request.jsonSchema,
     });
-    const ordered = this.orderedProviders(request.preferredProvider);
+    const providerOrder = this.providerOrder(
+      request.task,
+      request.preferredProvider,
+    );
+    const ordered = this.orderedProviders(providerOrder);
     const capableProviderCount = ordered.filter((provider) =>
       Boolean(provider.chatComplete),
     ).length;
@@ -215,9 +231,13 @@ export class AiInferenceGateway {
     let lastHttpStatus: number | null = null;
     let lastErrorCode = 'NO_PROVIDER';
     let lastOutputDetail: string | null = null;
+    let usedFallback = false;
 
     try {
       for (const provider of ordered) {
+        if (providerIdFromName(provider.name) !== providerOrder[0]) {
+          usedFallback = true;
+        }
         if (!provider.chatComplete) {
           continue;
         }
@@ -289,7 +309,7 @@ export class AiInferenceGateway {
             provider: provider.name,
             model,
             latencyMs,
-            fallbackCount: Math.max(0, attempts - 1),
+            fallbackCount: usedFallback ? 1 : 0,
             inputTokens: billedInputTokens ?? undefined,
             outputTokens: billedOutputTokens ?? undefined,
             costUsd: settledCostUsd ?? undefined,
@@ -299,7 +319,7 @@ export class AiInferenceGateway {
             provider: provider.name,
             model,
             latencyMs,
-            fallbackCount: Math.max(0, attempts - 1),
+            fallbackCount: usedFallback ? 1 : 0,
             inputTokens: billedInputTokens,
             outputTokens: billedOutputTokens,
             costUsd: settledCostUsd,
@@ -376,7 +396,7 @@ export class AiInferenceGateway {
         provider: lastProvider?.name ?? 'none',
         model: lastProvider?.modelForTask(request.task) ?? 'none',
         latencyMs: Date.now() - startedAt,
-        fallbackCount: Math.max(0, attempts - 1),
+        fallbackCount: usedFallback ? 1 : 0,
         errorCode: lastOutputDetail ?? lastErrorCode,
         inputTokens: billedInputTokens ?? undefined,
         outputTokens: billedOutputTokens ?? undefined,
@@ -418,32 +438,42 @@ export class AiInferenceGateway {
     this.logger.warn(unknownModelPriceMessage(model));
   }
 
-  private orderedProviders(
+  private providerOrder(
+    task: string,
     preferredProvider?: string | null,
-  ): AIProviderClient[] {
-    const available = this.providers.filter(
-      (provider) => !this.isCoolingDown(provider),
-    );
-    const count = available.length;
-    if (count === 0) {
-      return [];
+  ): readonly [AiProviderId, AiProviderId] {
+    return providerOrderForTask({
+      task,
+      models: this.taskModels,
+      preferredProvider,
+      availableProviders: this.availableProviders(),
+    });
+  }
+
+  private orderedProviders(order: readonly AiProviderId[]): AIProviderClient[] {
+    const byId = this.providersById();
+    return order
+      .map((providerId) => byId.get(providerId))
+      .filter((provider): provider is AIProviderClient => Boolean(provider))
+      .filter((provider) => !this.isCoolingDown(provider));
+  }
+
+  private availableProviders(): Set<AiProviderId> {
+    const ids = this.providers
+      .map((provider) => providerIdFromName(provider.name))
+      .filter((providerId): providerId is AiProviderId => providerId !== null);
+    return new Set(ids);
+  }
+
+  private providersById(): Map<AiProviderId, AIProviderClient> {
+    const byId = new Map<AiProviderId, AIProviderClient>();
+    for (const provider of this.providers) {
+      const providerId = providerIdFromName(provider.name);
+      if (providerId) {
+        byId.set(providerId, provider);
+      }
     }
-    const start = this.roundRobinIndex % count;
-    this.roundRobinIndex = (start + 1) % count;
-    const rotated = Array.from(
-      { length: count },
-      (_, index) => available[(start + index) % count],
-    );
-    if (!preferredProvider) {
-      return rotated;
-    }
-    const preferred = rotated.find(
-      (provider) =>
-        provider.name.toLowerCase() === preferredProvider.trim().toLowerCase(),
-    );
-    return preferred
-      ? [preferred, ...rotated.filter((provider) => provider !== preferred)]
-      : rotated;
+    return byId;
   }
 
   private isCoolingDown(provider: AIProviderClient): boolean {

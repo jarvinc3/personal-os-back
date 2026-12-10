@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  AI_PROVIDER_ENV_VALUES,
+  DEFAULT_AI_PRIMARY_PROVIDER,
+  type AiProviderEnvValue,
+} from './ai-models';
 import { parseStrictEnvBoolean } from './parse-env-boolean';
 
 export const NODE_ENVIRONMENTS = ['development', 'production', 'test'] as const;
@@ -35,6 +40,30 @@ export const defaultedModelId = (fieldName: string, defaultValue: string) =>
       .regex(
         MODEL_ID_PATTERN,
         `${fieldName} must look like provider/model, for example ${defaultValue}`,
+      )
+      .default(defaultValue),
+  );
+
+/**
+ * Proveedor de IA por variable: `groq` u `openrouter`, sin distinguir
+ * mayúsculas. Cualquier otro valor falla al arrancar con el nombre de la
+ * variable, porque un proveedor desconocido no tiene cliente configurado.
+ */
+export const defaultedAiProvider = (
+  fieldName: string,
+  defaultValue: AiProviderEnvValue = DEFAULT_AI_PRIMARY_PROVIDER,
+) =>
+  z.preprocess(
+    (value) =>
+      typeof value === 'string' && value.trim() === '' ? undefined : value,
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(
+        z.enum(AI_PROVIDER_ENV_VALUES, {
+          message: `${fieldName} must be groq or openrouter`,
+        }),
       )
       .default(defaultValue),
   );

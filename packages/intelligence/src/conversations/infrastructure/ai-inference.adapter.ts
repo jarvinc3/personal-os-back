@@ -25,6 +25,7 @@ import { toProviderToolDefinitions } from '../../shared/provider-tool-codec';
 type ProviderCompletion = ChatCompletionResult & {
   provider: string;
   model: string;
+  fallbackCount: number;
 };
 
 function toAgentToolCalls(
@@ -184,6 +185,7 @@ export class AiInferenceAdapter implements AiConversationInferencePort {
         provider: completion.provider,
         model: completion.model,
         usage: completion.usage,
+        fallbackCount: completion.fallbackCount,
         latencyMs: Date.now() - startedAt,
       });
       return completion;
