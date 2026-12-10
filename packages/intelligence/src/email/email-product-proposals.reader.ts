@@ -3,6 +3,7 @@ import {
   matchesProposalInstitution,
   type EmailProductProposalInstitutionCandidate,
   type EmailProductProposalProductLookup,
+  type EmailProductType,
 } from '@personal-os/contracts';
 import type { PrismaService } from '@personal-os/database';
 import type { EmailProductProposalCatalogRegistry } from './email-product-proposal-catalog.registry';
@@ -16,7 +17,7 @@ import type {
 
 type ProposalReadRow = {
   id: string;
-  productType: 'ACCOUNT' | 'CARD';
+  productType: EmailProductType;
   status: ProposalStatus;
   draft: unknown;
   approvedProductId: string | null;

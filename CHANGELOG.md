@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.3] - 2026-12-10
+
+### Cambiado
+
+- Inteligencia reutiliza los tipos que ya existen: `EmailProductType` se declara una vez en el contrato de propuestas de correo y lo usan los nueve puntos que lo repetían; la sugerencia de vista toma `AiActionPolicy` del contrato y `AiActionStatus` de la base. Solo cambian tipos: los valores, las validaciones y las respuestas siguen igual (#683).
+
+## [0.135.2] - 2026-12-10
+
+### Cambiado
+
+- El tipo de movimiento de Finanzas se declara solo en `shared/domain/transaction-status.ts`: `ManualTransactionType` para gastos e ingresos y `FinTransactionTypeValue` para los cinco valores. Los módulos que repetían la unión, desde el ledger hasta las señales y la captura rápida, usan esos tipos. Sin cambios de comportamiento ni del contrato (#671).
+
 ## [0.135.1] - 2026-12-10
 
 ### Corregido
