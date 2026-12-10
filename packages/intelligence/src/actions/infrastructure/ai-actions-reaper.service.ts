@@ -1,8 +1,9 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { AiActionsRepository } from './ai-actions.repository';
 
-const RUNNING_ACTION_TIMEOUT_MS = 15 * 60 * 1000;
+const RUNNING_ACTION_TIMEOUT_MS = 15 * MINUTE_MS;
 
 @Injectable()
 export class AiActionsReaperService {

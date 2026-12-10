@@ -1,10 +1,11 @@
+import { HOUR_MS } from '@personal-os/contracts';
 import type { PrismaService } from '@personal-os/database';
 import type { ModelBudget } from './ai-email-classification.types';
 import type { EmailClassificationDailyLimits } from './ai-email-classification-daily-limits';
 import type { EmailClassificationNotices } from './ai-email-classification-notices';
 import type { EmailClassificationLimits } from './email-classification-limits';
 
-const MINUTE_COUNTER_RETENTION_MS = 60 * 60_000;
+const MINUTE_COUNTER_RETENTION_MS = HOUR_MS;
 
 /** Cupo de carga inicial reclamado para una conexión de Gmail. */
 type InitialBudgetClaim = { completedInitialBudget: boolean };

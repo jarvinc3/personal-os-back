@@ -1,3 +1,4 @@
+import { DAY_MS, MINUTE_MS } from '@personal-os/contracts';
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
@@ -310,7 +311,7 @@ export class ViewSuggestionsService {
     return new Date(
       now.getTime() +
         this.config.get('AI_VIEW_SUGGESTION_TTL_MINUTES', { infer: true }) *
-          60_000,
+          MINUTE_MS,
     );
   }
 
@@ -547,7 +548,7 @@ const BUDGET_VIEW_ROUTE = '/finance/planning';
  * Las filas de Planificación duran más que la caché del modelo porque su texto
  * y su badge se derivan del presupuesto vigente en cada lectura.
  */
-const PLANNED_SUGGESTION_TTL_MS = 24 * 60 * 60 * 1000;
+const PLANNED_SUGGESTION_TTL_MS = DAY_MS;
 
 /** Planificación muestra presupuestos; el badge es de esa vista o de su hoja. */
 function isBudgetView(scope: ViewSuggestionScope): boolean {

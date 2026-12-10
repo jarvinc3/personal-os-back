@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import type { PrismaService } from '@personal-os/database';
 import { GMAIL_RATE_LIMIT_COOLDOWN_MS } from './gmail-sync.constants';
 import { classifyError } from './gmail-sync.errors';
@@ -43,7 +44,7 @@ export class GmailSyncAttemptWriter {
       (this.progress.current(connectionId)?.rateLimitRetryCount ?? 0) + 1;
     const retryDelay = Math.min(
       GMAIL_RATE_LIMIT_COOLDOWN_MS * 2 ** (rateLimitRetryCount - 1),
-      15 * 60_000,
+      15 * MINUTE_MS,
     );
     const retryAt = Date.now() + retryDelay;
     const attemptFinishedAt = new Date();

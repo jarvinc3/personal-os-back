@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import {
   BadRequestException,
   Injectable,
@@ -31,7 +32,7 @@ const GMAIL_SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
   'https://www.googleapis.com/auth/userinfo.email',
 ];
-const STATE_TTL_MS = 10 * 60 * 1000;
+const STATE_TTL_MS = 10 * MINUTE_MS;
 
 type OAuthTokenResponse = {
   access_token: string;
@@ -498,7 +499,7 @@ export class AiEmailSourceService {
     );
     if (
       connection.tokenExpiresAt &&
-      connection.tokenExpiresAt.getTime() > Date.now() + 60_000
+      connection.tokenExpiresAt.getTime() > Date.now() + MINUTE_MS
     ) {
       return decryptToken(connection.accessTokenEncrypted, encryptionKey);
     }

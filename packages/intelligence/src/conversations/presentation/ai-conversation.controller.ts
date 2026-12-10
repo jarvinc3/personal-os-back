@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import {
   Body,
   Controller,
@@ -99,7 +100,7 @@ const COST_LIMIT_STATUS: number = HttpStatus.TOO_MANY_REQUESTS;
  * debe cortar un stream en curso (lo hacía a los 30 s y el socket moría sin
  * `done`). El plazo real lo administra el controlador.
  */
-const AGENT_REQUEST_TIMEOUT_MS = 60_000;
+const AGENT_REQUEST_TIMEOUT_MS = MINUTE_MS;
 
 function isVisibleMessage(role: string): role is 'user' | 'assistant' {
   return role === 'user' || role === 'assistant';

@@ -1,3 +1,4 @@
+import { DAY_MS } from '@personal-os/contracts';
 import type { AiCapabilityDescriptor } from '@personal-os/contracts';
 import type { AiAction as StoredAiAction } from '@personal-os/database';
 
@@ -43,8 +44,6 @@ export function undoBlocked(code: AiActionUndoBlockCode): AiActionUndoBlocked {
   };
 }
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
 type UndoableAction = Pick<
   StoredAiAction,
   'status' | 'undoneAt' | 'executedAt' | 'createdAt'
@@ -82,7 +81,7 @@ export function assessActionUndo({
   // Una fila antigua sin `executedAt` cuenta desde que se creó: la ventana
   // nunca se alarga por un dato que falta.
   const appliedAt = action.executedAt ?? action.createdAt;
-  if (now.getTime() - appliedAt.getTime() > windowDays * MS_PER_DAY) {
+  if (now.getTime() - appliedAt.getTime() > windowDays * DAY_MS) {
     return undoBlocked('UNDO_WINDOW_EXPIRED');
   }
   return undoAllowed();

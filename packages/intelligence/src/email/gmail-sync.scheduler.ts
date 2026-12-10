@@ -1,3 +1,4 @@
+import { MINUTE_MS } from '@personal-os/contracts';
 import type { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
@@ -86,7 +87,7 @@ export class GmailSyncScheduler {
         void this.syncAllActiveConnections().catch((error: unknown) => {
           this.logger.warn(`Gmail sync cycle failed: ${safeErrorCode(error)}`);
         }),
-      intervalMinutes * 60_000,
+      intervalMinutes * MINUTE_MS,
     );
     this.timer.unref();
     this.watchdogTimer = setInterval(
