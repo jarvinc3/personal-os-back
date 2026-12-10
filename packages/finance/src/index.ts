@@ -1,6 +1,11 @@
 export { FinanceFacade } from './finance.facade';
 export { FinanceEmailProductProposalCatalog } from './catalog/application/email-product-proposal-catalog';
 export { FinanceAiCapabilities } from './ai/finance-ai-capabilities';
+export {
+  createFinanceEvaluationFacade,
+  merchantMergeKey,
+} from './ai/finance-evaluation-facade';
+export type { FinanceEvaluationPreviewData } from './ai/finance-evaluation-facade';
 export { FinanceSettingsAiCapabilities } from './ai/finance-settings-ai-capabilities';
 export { FinanceModule } from './finance.module';
 export { FinanceSignalConsumer } from './signals/finance-signal-consumer';

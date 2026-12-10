@@ -70,18 +70,45 @@ export {
 } from './knowledge/knowledge-normalizer';
 export { parseUserEmailPayload } from './knowledge/knowledge-payload';
 export type { EmailLabel } from './knowledge/knowledge-payload';
-export { AI_EVALUATION_QUESTION_TOOL_ID } from './evaluation/agent-evaluation-case';
 export {
+  AI_EVALUATION_LOT,
+  AI_EVALUATION_LOTS,
+  AI_EVALUATION_QUESTION_TOOL_ID,
+} from './evaluation/agent-evaluation-case';
+export type {
+  AiEvaluationCase,
+  AiEvaluationCaseInput,
+  AiEvaluationLot,
+  AiEvaluationPreviewExpectation,
+} from './evaluation/agent-evaluation-case';
+export {
+  AI_EVALUATION_CASE_GROUPS,
   AI_EVALUATION_DATASET_VERSION,
   AI_EVALUATION_SUITE,
+  buildEvaluationSuite,
   evaluationCasesForModule,
 } from './evaluation/agent-evaluation-dataset';
+export type { AiEvaluationCaseGroup } from './evaluation/agent-evaluation-dataset';
+export {
+  AI_EVALUATION_PREVIEW_MATCH,
+  classifyPreviewMatch,
+  previewsMatch,
+} from './evaluation/agent-evaluation-preview';
+export type {
+  AiEvaluationPreviewMatch,
+  EvaluationPreviewResults,
+} from './evaluation/agent-evaluation-preview';
 export {
   EVALUATION_MODULE_CONTEXT,
   EVALUATION_READ_RESULTS,
   EVALUATION_TONE,
   EVALUATION_USER_DEFAULTS,
 } from './evaluation/agent-evaluation-scenario';
+export {
+  EVALUATION_KNOWLEDGE_COUNTS,
+  EVALUATION_PREVIEW_INPUTS,
+} from './evaluation/agent-evaluation-scenario-previews';
+export { EVALUATION_RATES_DATE } from './evaluation/agent-evaluation-scenario-settings';
 export {
   buildEvaluationReport,
   compareEvaluationReports,

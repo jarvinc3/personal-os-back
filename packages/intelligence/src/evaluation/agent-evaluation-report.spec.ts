@@ -6,6 +6,7 @@ import {
   AI_EVALUATION_ARGS_MATCH,
   AI_EVALUATION_TOOL_MATCH,
 } from './agent-evaluation-matcher';
+import { AI_EVALUATION_PREVIEW_MATCH } from './agent-evaluation-preview';
 import {
   buildEvaluationReport,
   compareEvaluationReports,
@@ -23,6 +24,7 @@ function outcome(
   return {
     id: 'case-1',
     moduleSlug: 'finance',
+    lot: 1,
     intent: AI_EVALUATION_INTENT.READ,
     wording: AI_EVALUATION_WORDING.DIRECT,
     prompt: '¿Cuánto gasté este mes?',
@@ -32,6 +34,9 @@ function outcome(
     actualArgs: { month: '2026-12' },
     argsMatch: AI_EVALUATION_ARGS_MATCH.MATCH,
     calls: [],
+    actualPreview: null,
+    previewMatch: AI_EVALUATION_PREVIEW_MATCH.NOT_GRADED,
+    previewError: null,
     toolUnavailable: false,
     error: null,
     model: 'modelo-a',

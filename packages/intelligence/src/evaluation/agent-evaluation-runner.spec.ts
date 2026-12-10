@@ -8,7 +8,10 @@ import {
   AI_EVALUATION_WORDING,
   AI_EVALUATION_WORDINGS,
 } from './agent-evaluation-case';
-import type { AiEvaluationCase } from './agent-evaluation-case';
+import type {
+  AiEvaluationCase,
+  AiEvaluationCaseInput,
+} from './agent-evaluation-case';
 import {
   AI_EVALUATION_SUITE,
   AI_EVALUATION_DATASET_VERSION,
@@ -79,6 +82,7 @@ function testCase(overrides: Partial<AiEvaluationCase>): AiEvaluationCase {
   return {
     id: 'case-1',
     moduleSlug: 'finance',
+    lot: 1,
     intent: AI_EVALUATION_INTENT.READ,
     wording: AI_EVALUATION_WORDING.DIRECT,
     prompt: '¿Cuánto gasté este mes?',
@@ -410,21 +414,49 @@ describe('conjunto de evaluación', () => {
     expect(AI_EVALUATION_DATASET_VERSION).toMatch(/^ai-eval-es-/);
   });
 
+  /** Un caso sin lote: se lo pone el grupo, como en el conjunto real. */
+  function caseInput(
+    overrides: Partial<AiEvaluationCaseInput>,
+  ): AiEvaluationCaseInput {
+    return {
+      id: 'case-1',
+      moduleSlug: 'finance',
+      intent: AI_EVALUATION_INTENT.READ,
+      wording: AI_EVALUATION_WORDING.DIRECT,
+      prompt: '¿Cuánto gasté este mes?',
+      expectedTool: 'finance_monthly_summary',
+      ...overrides,
+    };
+  }
+
   it('rechaza ids repetidos y casos sin herramienta con argumentos', () => {
     expect(() =>
       buildEvaluationSuite({
-        cases: [testCase({ id: 'repetido' }), testCase({ id: 'repetido' })],
+        groups: [
+          {
+            lot: 1,
+            cases: [
+              caseInput({ id: 'repetido' }),
+              caseInput({ id: 'repetido' }),
+            ],
+          },
+        ],
       }),
     ).toThrow('Duplicated evaluation case repetido');
 
     expect(() =>
       buildEvaluationSuite({
-        cases: [
-          testCase({
-            id: 'sin-herramienta',
-            expectedTool: null,
-            expectedArgs: { month: '2026-12' },
-          }),
+        groups: [
+          {
+            lot: 1,
+            cases: [
+              caseInput({
+                id: 'sin-herramienta',
+                expectedTool: null,
+                expectedArgs: { month: '2026-12' },
+              }),
+            ],
+          },
         ],
       }),
     ).toThrow('expects arguments without a tool');

@@ -1,4 +1,4 @@
-import type { JsonObject } from '@personal-os/contracts';
+import type { AiActionPreview, JsonObject } from '@personal-os/contracts';
 
 /** Qué espera el conjunto de cada pedido, en palabras del informe. */
 export const AI_EVALUATION_INTENT = {
@@ -25,6 +25,30 @@ export const AI_EVALUATION_WORDINGS = Object.values(AI_EVALUATION_WORDING);
 export const AI_EVALUATION_QUESTION_TOOL_ID = 'ask_user';
 
 /**
+ * Lote de paridad del que sale el caso (#638, #639, #640, #641). El informe
+ * corta por lote: un cambio de modelo puede empeorar uno y mejorar otro.
+ */
+export const AI_EVALUATION_LOT = {
+  ONE: 1,
+  TWO: 2,
+  THREE: 3,
+  FOUR: 4,
+  FIVE: 5,
+} as const;
+export type AiEvaluationLot =
+  (typeof AI_EVALUATION_LOT)[keyof typeof AI_EVALUATION_LOT];
+export const AI_EVALUATION_LOTS = Object.values(AI_EVALUATION_LOT);
+
+/**
+ * La vista previa que la acción debe enseñar antes de confirmar. El informe la
+ * compara con la que calcula el back para la misma llamada.
+ */
+export type AiEvaluationPreviewExpectation = Pick<
+  AiActionPreview,
+  'summary' | 'total' | 'examples'
+>;
+
+/**
  * Un pedido del conjunto con el veredicto esperado. `expectedTool` es la
  * herramienta decisiva del turno: la del pedido de lectura, la escritura que se
  * propone o `ask_user` cuando falta un dato. `null` es «responde sin tocar
@@ -33,6 +57,8 @@ export const AI_EVALUATION_QUESTION_TOOL_ID = 'ask_user';
 export type AiEvaluationCase = {
   /** Identificador estable; el informe lo cita para señalar una regresión. */
   id: string;
+  /** Lote de paridad; lo pone el grupo al armar el conjunto, no cada caso. */
+  lot: AiEvaluationLot;
   moduleSlug: string;
   intent: AiEvaluationIntent;
   wording: AiEvaluationWording;
@@ -51,4 +77,9 @@ export type AiEvaluationCase = {
   expectedArgs?: JsonObject;
   /** Por qué ese es el veredicto; queda en el informe cuando el caso falla. */
   note?: string;
+  /** Solo en las acciones con vista previa: lo que la tarjeta debe enseñar. */
+  expectedPreview?: AiEvaluationPreviewExpectation;
 };
+
+/** Un caso escrito sin lote: se lo pone el grupo al que pertenece. */
+export type AiEvaluationCaseInput = Omit<AiEvaluationCase, 'lot'>;
