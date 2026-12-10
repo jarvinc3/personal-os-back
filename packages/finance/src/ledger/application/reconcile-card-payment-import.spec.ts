@@ -194,3 +194,10 @@ describe('reconcileCardPaymentImport', () => {
     expect(decision.kind).toBe('conflict');
   });
 });
+
+describe('Card payment import windows', () => {
+  it('keeps seven days with reference and three without', () => {
+    expect(CARD_PAYMENT_REFERENCE_WINDOW_MS).toBe(604_800_000);
+    expect(CARD_PAYMENT_SIMILAR_WINDOW_MS).toBe(259_200_000);
+  });
+});

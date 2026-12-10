@@ -143,3 +143,9 @@ describe('findManualCardPaymentDuplicate', () => {
     });
   });
 });
+
+describe('Manual card payment duplicate window', () => {
+  it('keeps ten minutes as the duplicate window', () => {
+    expect(CARD_PAYMENT_MANUAL_DUPLICATE_WINDOW_MS).toBe(600_000);
+  });
+});
