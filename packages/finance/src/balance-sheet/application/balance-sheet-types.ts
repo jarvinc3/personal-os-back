@@ -1,19 +1,21 @@
 import type { Prisma } from '@personal-os/database';
+import { BALANCE_SHEET_ISSUE_CODE } from '../../shared/domain/balance-sheet-report';
+import type { BalanceSheetStatus } from '../../shared/domain/balance-sheet-report';
 import type {
   BalanceSheetBreakdown,
   BalanceSheetCurrencySlice,
   BalanceSheetLine,
 } from '../domain/balance-sheet-breakdown';
 
-export type BalanceSheetStatus = 'COMPLETE' | 'INCOMPLETE';
+export type { BalanceSheetStatus } from '../../shared/domain/balance-sheet-report';
 
 export type BalanceSheetIssue =
   | {
-      code: 'MISSING_CREDIT_LIMIT';
+      code: typeof BALANCE_SHEET_ISSUE_CODE.MISSING_CREDIT_LIMIT;
       cardId: string;
       currency: string;
     }
-  | { code: 'MISSING_RATE'; currency: string };
+  | { code: typeof BALANCE_SHEET_ISSUE_CODE.MISSING_RATE; currency: string };
 
 export type CashAccountLine = {
   id: string;

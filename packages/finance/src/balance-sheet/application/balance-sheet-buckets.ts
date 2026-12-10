@@ -3,6 +3,7 @@ import {
   BALANCE_SHEET_LINE_KIND,
   type BalanceSheetCurrencySlice,
 } from '../domain/balance-sheet-breakdown';
+import { BALANCE_SHEET_ISSUE_CODE } from '../../shared/domain/balance-sheet-report';
 import { decimalToString } from '../../shared/domain/mappers';
 import { roundDecimal, toMoney } from '../../shared/domain/money';
 import type {
@@ -122,7 +123,10 @@ export class BalanceSheetTotals {
   private addAccount(line: BalanceSheetLineDraft): void {
     if (line.balanceBase === null) {
       this.addIssue(
-        { code: 'MISSING_RATE', currency: line.currency },
+        {
+          code: BALANCE_SHEET_ISSUE_CODE.MISSING_RATE,
+          currency: line.currency,
+        },
         line.institutionId,
       );
       return;
@@ -147,7 +151,7 @@ export class BalanceSheetTotals {
     if (line.creditLimit === null) {
       this.addIssue(
         {
-          code: 'MISSING_CREDIT_LIMIT',
+          code: BALANCE_SHEET_ISSUE_CODE.MISSING_CREDIT_LIMIT,
           cardId: line.id,
           currency: line.currency,
         },
@@ -157,7 +161,10 @@ export class BalanceSheetTotals {
     }
     if (line.balanceBase === null) {
       this.addIssue(
-        { code: 'MISSING_RATE', currency: line.currency },
+        {
+          code: BALANCE_SHEET_ISSUE_CODE.MISSING_RATE,
+          currency: line.currency,
+        },
         line.institutionId,
       );
       return;
@@ -173,7 +180,10 @@ export class BalanceSheetTotals {
   private addLoan(line: BalanceSheetLineDraft): void {
     if (line.balanceBase === null) {
       this.addIssue(
-        { code: 'MISSING_RATE', currency: line.currency },
+        {
+          code: BALANCE_SHEET_ISSUE_CODE.MISSING_RATE,
+          currency: line.currency,
+        },
         line.institutionId,
       );
       return;
@@ -191,7 +201,13 @@ export class BalanceSheetTotals {
       return;
     }
     if (line.balanceBase === null) {
-      this.addIssue({ code: 'MISSING_RATE', currency: line.currency }, null);
+      this.addIssue(
+        {
+          code: BALANCE_SHEET_ISSUE_CODE.MISSING_RATE,
+          currency: line.currency,
+        },
+        null,
+      );
       return;
     }
     this.globalTotals.receivables = this.globalTotals.receivables.plus(
