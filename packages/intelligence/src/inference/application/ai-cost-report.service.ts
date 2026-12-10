@@ -1,9 +1,19 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { PrismaService } from '@personal-os/database';
+import { Prisma, PrismaService } from '@personal-os/database';
 import { AI_INFERENCE_RETENTION_DAYS } from '../retention';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const CHAT_SOURCE_TYPE = 'AI_CONVERSATION';
+
+/** Columnas de uso y costo que comparten las tres agrupaciones. */
+const COST_AGGREGATES = Prisma.sql`
+  COUNT(*)::int AS "calls",
+  COUNT(*) FILTER (WHERE status = 'FAILED')::int AS "failedCalls",
+  COALESCE(SUM(input_tokens), 0)::text AS "inputTokens",
+  COALESCE(SUM(output_tokens), 0)::text AS "outputTokens",
+  COALESCE(SUM(cost_usd), 0)::text AS "costUsd",
+  COUNT(*) FILTER (WHERE cost_usd IS NULL)::int AS "unknownCostCalls"
+`;
 
 export type AiCostBucket = {
   calls: number;
@@ -48,10 +58,7 @@ export type AiCostReport = {
   byConversation: AiCostConversationGroup[];
 };
 
-type AggregateRow = {
-  userId?: string | null;
-  task?: string | null;
-  conversationId?: string | null;
+type AggregateMetrics = {
   calls: number;
   failedCalls: number;
   inputTokens: string;
@@ -60,10 +67,21 @@ type AggregateRow = {
   unknownCostCalls: number;
 };
 
+type UserAggregateRow = AggregateMetrics & { userId: string };
+type TaskAggregateRow = AggregateMetrics & { task: string };
+type ConversationAggregateRow = AggregateMetrics & {
+  userId: string;
+  conversationId: string;
+};
+
 type ResolvedRange = AiCostRange & {
   fromInstant: Date;
   toExclusive: Date;
 };
+
+function costRangeFilter(range: ResolvedRange): Prisma.Sql {
+  return Prisma.sql`created_at >= ${range.fromInstant} AND created_at < ${range.toExclusive}`;
+}
 
 function startOfUtcDay(date: Date): Date {
   return new Date(
@@ -93,7 +111,7 @@ function roundCost(value: number): number {
   return Number(value.toFixed(6));
 }
 
-function bucketFromRow(row: AggregateRow): AiCostBucket {
+function bucketFromRow(row: AggregateMetrics): AiCostBucket {
   return {
     calls: Number(row.calls),
     failedCalls: Number(row.failedCalls),
@@ -186,15 +204,15 @@ export function summarizeAiCostReport({
   byConversationRows,
 }: {
   range: AiCostRange;
-  byUserRows: readonly AggregateRow[];
-  byTaskRows: readonly AggregateRow[];
-  byConversationRows: readonly AggregateRow[];
+  byUserRows: readonly UserAggregateRow[];
+  byTaskRows: readonly TaskAggregateRow[];
+  byConversationRows: readonly ConversationAggregateRow[];
 }): AiCostReport {
   const byUser = byUserRows
     .map((row) => {
       const bucket = bucketFromRow(row);
       return {
-        userId: row.userId ?? '',
+        userId: row.userId,
         ...bucket,
         averageDailyCostUsd: averageDailyCost(bucket.costUsd, range.days),
       };
@@ -202,14 +220,14 @@ export function summarizeAiCostReport({
     .sort((first, second) => second.costUsd - first.costUsd);
   const byTask = byTaskRows
     .map((row) => ({
-      task: row.task ?? '',
+      task: row.task,
       ...bucketFromRow(row),
     }))
     .sort((first, second) => second.costUsd - first.costUsd);
   const byConversation = byConversationRows
     .map((row) => ({
-      userId: row.userId ?? '',
-      conversationId: row.conversationId ?? '',
+      userId: row.userId,
+      conversationId: row.conversationId,
       ...bucketFromRow(row),
     }))
     .sort((first, second) => second.costUsd - first.costUsd);
@@ -247,54 +265,9 @@ export class AiCostReportService {
   }): Promise<AiCostReport> {
     const range = resolveAiCostRange({ from, to, now });
     const [byUserRows, byTaskRows, byConversationRows] = await Promise.all([
-      this.prisma.$queryRaw<AggregateRow[]>`
-        SELECT
-          user_id AS "userId",
-          COUNT(*)::int AS "calls",
-          COUNT(*) FILTER (WHERE status = 'FAILED')::int AS "failedCalls",
-          COALESCE(SUM(input_tokens), 0)::text AS "inputTokens",
-          COALESCE(SUM(output_tokens), 0)::text AS "outputTokens",
-          COALESCE(SUM(cost_usd), 0)::text AS "costUsd",
-          COUNT(*) FILTER (WHERE cost_usd IS NULL)::int AS "unknownCostCalls"
-        FROM ai_inferences
-        WHERE created_at >= ${range.fromInstant}
-          AND created_at < ${range.toExclusive}
-        GROUP BY user_id
-        ORDER BY SUM(cost_usd) DESC NULLS LAST, user_id
-      `,
-      this.prisma.$queryRaw<AggregateRow[]>`
-        SELECT
-          task,
-          COUNT(*)::int AS "calls",
-          COUNT(*) FILTER (WHERE status = 'FAILED')::int AS "failedCalls",
-          COALESCE(SUM(input_tokens), 0)::text AS "inputTokens",
-          COALESCE(SUM(output_tokens), 0)::text AS "outputTokens",
-          COALESCE(SUM(cost_usd), 0)::text AS "costUsd",
-          COUNT(*) FILTER (WHERE cost_usd IS NULL)::int AS "unknownCostCalls"
-        FROM ai_inferences
-        WHERE created_at >= ${range.fromInstant}
-          AND created_at < ${range.toExclusive}
-        GROUP BY task
-        ORDER BY SUM(cost_usd) DESC NULLS LAST, task
-      `,
-      this.prisma.$queryRaw<AggregateRow[]>`
-        SELECT
-          user_id AS "userId",
-          source_id AS "conversationId",
-          COUNT(*)::int AS "calls",
-          COUNT(*) FILTER (WHERE status = 'FAILED')::int AS "failedCalls",
-          COALESCE(SUM(input_tokens), 0)::text AS "inputTokens",
-          COALESCE(SUM(output_tokens), 0)::text AS "outputTokens",
-          COALESCE(SUM(cost_usd), 0)::text AS "costUsd",
-          COUNT(*) FILTER (WHERE cost_usd IS NULL)::int AS "unknownCostCalls"
-        FROM ai_inferences
-        WHERE created_at >= ${range.fromInstant}
-          AND created_at < ${range.toExclusive}
-          AND source_type = ${CHAT_SOURCE_TYPE}
-          AND source_id IS NOT NULL
-        GROUP BY user_id, source_id
-        ORDER BY SUM(cost_usd) DESC NULLS LAST, user_id, source_id
-      `,
+      this.userRows(range),
+      this.taskRows(range),
+      this.conversationRows(range),
     ]);
 
     return summarizeAiCostReport({
@@ -303,5 +276,39 @@ export class AiCostReportService {
       byTaskRows,
       byConversationRows,
     });
+  }
+
+  private userRows(range: ResolvedRange): Promise<UserAggregateRow[]> {
+    return this.prisma.$queryRaw<UserAggregateRow[]>`
+      SELECT user_id AS "userId", ${COST_AGGREGATES}
+      FROM ai_inferences
+      WHERE ${costRangeFilter(range)}
+      GROUP BY user_id
+      ORDER BY SUM(cost_usd) DESC NULLS LAST, user_id
+    `;
+  }
+
+  private taskRows(range: ResolvedRange): Promise<TaskAggregateRow[]> {
+    return this.prisma.$queryRaw<TaskAggregateRow[]>`
+      SELECT task, ${COST_AGGREGATES}
+      FROM ai_inferences
+      WHERE ${costRangeFilter(range)}
+      GROUP BY task
+      ORDER BY SUM(cost_usd) DESC NULLS LAST, task
+    `;
+  }
+
+  private conversationRows(
+    range: ResolvedRange,
+  ): Promise<ConversationAggregateRow[]> {
+    return this.prisma.$queryRaw<ConversationAggregateRow[]>`
+      SELECT user_id AS "userId", source_id AS "conversationId", ${COST_AGGREGATES}
+      FROM ai_inferences
+      WHERE ${costRangeFilter(range)}
+        AND source_type = ${CHAT_SOURCE_TYPE}
+        AND source_id IS NOT NULL
+      GROUP BY user_id, source_id
+      ORDER BY SUM(cost_usd) DESC NULLS LAST, user_id, source_id
+    `;
   }
 }
