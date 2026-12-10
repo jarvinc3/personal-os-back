@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import {
   AiCapabilityError,
   defineAiAction,
@@ -93,14 +94,18 @@ const DISMISS_RESULT_PROPERTIES: Record<string, JsonObject> = {
 };
 
 /**
- * Crear un comercio no tiene deshacer: el comercio no se puede borrar hoy y su
- * papelera es otro issue (#639). La acción sigue siendo reversible por dominio
- * y sigue `ai.confirmBeforeActions`.
+ * Crear un comercio se deshace mandándolo a la papelera, que guarda sus alias y
+ * los movimientos que lo apuntaban. La acción es reversible y sigue
+ * `ai.confirmBeforeActions`.
  */
 export function merchantCreateDefinition({
   handler,
+  undo,
+  undoCheck,
 }: {
   handler: AiActionHandler;
+  undo: AiActionUndoHandler;
+  undoCheck: AiActionUndoCheck;
 }): AiCapabilityDefinition {
   return defineAiAction({
     id: 'finance_merchant_create',
@@ -120,8 +125,9 @@ export function merchantCreateDefinition({
     actionPolicy: 'CONFIRM_REQUIRED',
     reversibility: 'REVERSIBLE',
     confirmation: REVERSIBLE_WRITE_CONFIRMATION,
-    undoOffered: false,
     handler,
+    undo,
+    undoCheck,
     validateOutput(value) {
       const output = asObject(value);
       if (
@@ -240,6 +246,52 @@ export async function executeMerchantDuplicateDismiss({
 }
 
 type DismissedPair = { merchantId: string; otherMerchantId: string };
+
+/** El comercio que creó la acción, guardado en su resultado. */
+function createdMerchantId(input: AiActionUndoInput): string {
+  const merchantId = input.appliedResult?.merchantId;
+  if (typeof merchantId !== 'string' || !merchantId) {
+    throw new AiCapabilityError(
+      'CAPABILITY_INVALID_ARGUMENTS',
+      'The stored action has no merchant',
+      {},
+    );
+  }
+  return merchantId;
+}
+
+/** Deshacer solo procede mientras el comercio siga en la lista. */
+export function merchantCreateUndoCheck({
+  facade,
+}: {
+  facade: FinanceFacade;
+}): AiActionUndoCheck {
+  return async (ctx, input) => {
+    const merchantId = createdMerchantId(input);
+    const merchant = await facade
+      .getMerchant(ctx.userId, merchantId)
+      .catch((error: unknown) => {
+        if (error instanceof NotFoundException) {
+          return null;
+        }
+        throw error;
+      });
+    return merchant ? null : 'UNDO_TARGET_MISSING';
+  };
+}
+
+/** La inversa: el comercio cae en la papelera y se puede restaurar. */
+export function merchantCreateUndo({
+  facade,
+}: {
+  facade: FinanceFacade;
+}): AiActionUndoHandler {
+  return async (ctx, input) => {
+    const merchantId = createdMerchantId(input);
+    await facade.deleteMerchant(ctx.userId, merchantId);
+    return { merchantId, deleted: true };
+  };
+}
 
 function storedPair(input: AiActionUndoInput): DismissedPair {
   const merchantId =

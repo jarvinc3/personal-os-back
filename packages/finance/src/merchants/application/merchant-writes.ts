@@ -1,4 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { assertRestored } from '../../shared/application/assert-restored';
 import type { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
 import { normalizeAliasList } from '../domain/merchant-aliases';
 import { MERCHANT_CATEGORY_SOURCE } from '../domain/merchant-category-source';
@@ -36,7 +37,7 @@ type UpdateSideEffectsInput = PersistUpdateInput & {
   previousCustomLogoPath: string | null;
 };
 
-/** Create, edit and merge commands for merchants. */
+/** Create, edit, merge and delete commands for merchants. */
 export class MerchantWrites {
   private readonly repo: MerchantsRepository;
   private readonly ownership: FinanceOwnershipService;
@@ -163,6 +164,26 @@ export class MerchantWrites {
       await this.logos.removeCustomLogo(source.customLogoPath);
     }
     return this.directory.get(userId, targetId, now);
+  }
+
+  /** El comercio cae en la papelera con sus alias y sus pares descartados. */
+  async delete(userId: string, id: string): Promise<{ success: boolean }> {
+    const removed = await this.repo.deleteMerchant({ userId, id });
+    if (removed.count === 0) {
+      throw new NotFoundException('Comercio no encontrado');
+    }
+    return { success: true };
+  }
+
+  /** Vuelve de la papelera con sus alias y sus movimientos vinculados. */
+  async restore(
+    userId: string,
+    id: string,
+    now: Date,
+  ): Promise<{ success: boolean }> {
+    const restored = await this.repo.restoreMerchant(userId, id, now);
+    assertRestored(restored, 'Merchant not found');
+    return { success: true };
   }
 
   private async requireMerchant(

@@ -6,15 +6,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [Se
 
 ### Agregado
 
-- Aviso de gasto inusual (#660): al confirmarse un gasto se compara con los gastos de su misma categoría de los últimos 6 meses y se avisa cuando supera el triple de la mediana y además el percentil 90, con el monto, la categoría y cuántas veces lo habitual. Decisión de Jarvin del 9 dic 2026.
-- Solo cuentan los gastos: `DEBIT` confirmados con categoría, en la moneda base del usuario (`amount_base_currency`). Quedan fuera las transferencias, los pagos de tarjeta, los ajustes y los movimientos sin categoría.
-- Con menos de cinco gastos previos en la categoría no se avisa, y el gasto evaluado no entra en su propio historial.
-- El aviso respeta el interruptor `unusualExpense` de `config.notifications` y sale una sola vez por movimiento: editar, deshacer o restaurar no lo repite.
-- Pruebas: la mediana y el percentil 90 en los casos límite, el filtro del historial, el texto del aviso y el listener con y sin aviso.
+- Un comercio se borra y se recupera desde la papelera (#649): `DELETE /api/finance/merchants/:id` guarda el comercio en `fin_deletion_journal` con sus alias y sus pares descartados, y `POST /api/finance/merchants/:id/restore` lo devuelve. La papelera lo lista con `type: merchant` y su nombre, y un id ajeno o inexistente responde 404.
+- **Los movimientos y los patrones recurrentes vuelven a su comercio:** el snapshot guarda en `merchantsCleared` los movimientos y los patrones recurrentes que lo apuntaban; al restaurar, el diario vuelve a enlazarlos. Mientras el comercio está borrado, cada movimiento conserva su nombre en la columna de texto `merchant`, que el borrado nunca toca (decisión de Jarvin del 9 dic 2026).
+- `finance_merchant_create` pasa a declarar su deshacer contra la papelera: el historial ofrece el botón y deshacerlo manda el comercio a la papelera. Sale de la lista de acciones reversibles sin deshacer, y `finance_recycle_bin_restore` cubre los once tipos del diario.
+- `DELETION_ENTITY` suma `merchant` y `DELETION_MODEL` suma `FinMerchant`, `FinMerchantAlias`, `FinMerchantDuplicateDismissal` y `FinRecurringPattern`. `MerchantsService` expone `delete` y `restore`, y `FinanceFacade` expone `deleteMerchant`.
+- Pruebas: borrar y restaurar un comercio por REST y desde el agente, la papelera con su nombre, el snapshot con alias, movimientos y recurrentes, la revinculación al restaurar, el aislamiento entre usuarios y el deshacer de la creación.
 
 ### Documentado
 
-- `docs/modules/finance/capabilities/events.md`: el aviso, su listener y la identidad por `transactionId`.
+- `docs/modules/finance/contracts/http.md`: las dos rutas del comercio, su entrada en la papelera y cómo se reponen los enlaces de sus movimientos y sus patrones recurrentes.
+- `docs/modules/finance/contracts/finance-tools.md` y `docs/modules/intelligence/capabilities/tool-parity.md`: el deshacer de `finance_merchant_create` y la papelera con once tipos.
 
 ## [0.130.0] - 2026-12-09
 

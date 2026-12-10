@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CatalogService } from '../../catalog/application/catalog.service';
 import { DeleteTransactionUseCase } from '../../ledger/application/delete-transaction.use-case';
 import { RestoreTransactionUseCase } from '../../ledger/application/restore-transaction.use-case';
+import { MerchantsService } from '../../merchants/application/merchants.service';
 import { PlanningService } from '../../planning/application/planning.service';
 import { ReconciliationsService } from '../../reconciliation/application/reconciliations.service';
 import {
@@ -31,6 +32,7 @@ export class DeletionLifecycleService {
     catalog: CatalogService,
     planning: PlanningService,
     reconciliations: ReconciliationsService,
+    merchants: MerchantsService,
     deleteTransaction: DeleteTransactionUseCase,
     restoreTransaction: RestoreTransactionUseCase,
   ) {
@@ -64,6 +66,10 @@ export class DeletionLifecycleService {
         delete: (userId, id) => planning.deleteSavingsGoal(userId, id),
         restore: (userId, id, now) =>
           planning.restoreSavingsGoal(userId, id, now),
+      },
+      [DELETION_ENTITY.merchant]: {
+        delete: (userId, id) => merchants.delete(userId, id),
+        restore: (userId, id, now) => merchants.restore(userId, id, now),
       },
       [DELETION_ENTITY.receivable]: {
         delete: (userId, id) => planning.deleteReceivable(userId, id),

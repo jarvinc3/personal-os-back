@@ -136,6 +136,19 @@ export class MerchantsService {
     return this.writes.merge(userId, id, targetId);
   }
 
+  /** Borra el comercio: se va a la papelera con sus alias y sus movimientos. */
+  delete(userId: string, id: string): Promise<{ success: boolean }> {
+    return this.writes.delete(userId, id);
+  }
+
+  restore(
+    userId: string,
+    id: string,
+    now = new Date(),
+  ): Promise<{ success: boolean }> {
+    return this.writes.restore(userId, id, now);
+  }
+
   /**
    * Lo que la fusión movería: los dos comercios y cuántos movimientos pasan al
    * que queda. Es la misma lectura al proponer y al confirmar.

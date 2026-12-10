@@ -74,6 +74,10 @@ const DELETED_LABEL_TARGET: Record<DeletionEntity, DeletedLabelTarget | null> =
       field: 'name',
     },
     [DELETION_ENTITY.loan]: { model: DELETION_MODEL.loan, field: 'lenderName' },
+    [DELETION_ENTITY.merchant]: {
+      model: DELETION_MODEL.merchant,
+      field: 'name',
+    },
     [DELETION_ENTITY.receivable]: {
       model: DELETION_MODEL.receivable,
       field: 'debtorName',

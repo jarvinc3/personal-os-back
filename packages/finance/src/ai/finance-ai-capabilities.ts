@@ -99,6 +99,8 @@ import {
   executeMerchantCreate,
   executeMerchantDuplicateDismiss,
   merchantCreateDefinition,
+  merchantCreateUndo,
+  merchantCreateUndoCheck,
   merchantDuplicateDismissDefinition,
   merchantDuplicateUndo,
   merchantDuplicateUndoCheck,
@@ -685,6 +687,8 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
             userId: ctx.userId,
             args,
           }),
+        undo: merchantCreateUndo({ facade: this.facade }),
+        undoCheck: merchantCreateUndoCheck({ facade: this.facade }),
       }),
       merchantDuplicateDismissDefinition({
         handler: (ctx, args) =>
