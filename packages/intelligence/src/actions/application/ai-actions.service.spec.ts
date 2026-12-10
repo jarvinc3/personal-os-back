@@ -23,6 +23,8 @@ type MemoryAction = {
   argumentDigest: string;
   status: 'PENDING' | 'RUNNING' | 'SUCCESS' | 'FAILED' | 'CANCELLED';
   result: Record<string, unknown> | null;
+  provider: string | null;
+  model: string | null;
   conversationId: string | null;
   actionVersion: number | null;
   groupId: string | null;
@@ -62,6 +64,8 @@ function setup(
         argumentDigest: input.argumentDigest as string,
         status: (input.status as MemoryAction['status']) ?? 'PENDING',
         result: (input.result as MemoryAction['result']) ?? null,
+        provider: (input.provider as string | undefined) ?? null,
+        model: (input.model as string | undefined) ?? null,
         conversationId: (input.conversationId as string | undefined) ?? null,
         actionVersion: (input.actionVersion as number | undefined) ?? null,
         groupId: (input.groupId as string | undefined) ?? null,
@@ -395,6 +399,46 @@ describe('AiActionsService', () => {
       policyVersion: AI_ACTION_POLICY_VERSION,
     });
     expect(capabilities.execute.mock.calls).toHaveLength(0);
+  });
+
+  it('guarda el proveedor y el modelo que propusieron la acción', async () => {
+    const { service, ctx, repository, descriptor } = setup();
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+      model: { provider: 'Groq', model: 'qwen/qwen3.8-27b' },
+    });
+
+    expect(repository.create.mock.calls[0]?.[0]).toMatchObject({
+      provider: 'Groq',
+      model: 'qwen/qwen3.8-27b',
+    });
+    expect(proposal.action).toMatchObject({
+      provider: 'Groq',
+      model: 'qwen/qwen3.8-27b',
+    });
+  });
+
+  it('sin llamada registrada publica el modelo en nulo', async () => {
+    const { service, ctx, descriptor } = setup();
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+
+    expect(proposal.action).toMatchObject({ provider: null, model: null });
   });
 
   it('ejecuta AUTO_ALLOWED pasando por un claim y registra su resultado', async () => {

@@ -14,17 +14,19 @@ El registry rechaza al arrancar una definición `WRITE` sin política. En ejecuc
 
 Cada fila de `ai_actions` guarda lo necesario para auditar la acción y, más adelante, deshacerla:
 
-| Campo             | Cuándo se llena                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------ |
-| `conversation_id` | Al crear la propuesta desde el chat; queda en nulo si viene de una sugerencia.                   |
-| `action_version`  | Al crear la propuesta, con la `version` de la capacidad.                                         |
-| `group_id`        | Al registrar una acción entre módulos: el mismo en todos sus pasos; nulo en una acción suelta.   |
-| `confirmed_at`    | Al reclamar la acción para ejecutarla (`PENDING → RUNNING`), que es la confirmación del usuario. |
-| `cancelled_at`    | Al reclamar la cancelación (`PENDING → CANCELLED`).                                              |
-| `undone_at`       | Al deshacerla, con `POST /api/intelligence/actions/:actionId/undo`.                              |
-| `undo_payload`    | Datos para deshacer, redactados; nunca secretos ni datos innecesarios.                           |
-| `preview`         | Lo que la acción va a afectar, calculado al proponerla y recalculado al confirmar (#641).        |
-| `redacted_at`     | Al resumir la acción pasados 12 meses; desde ahí ya no guarda el antes ni el después.            |
+| Campo             | Cuándo se llena                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| `conversation_id` | Al crear la propuesta desde el chat; queda en nulo si viene de una sugerencia.                    |
+| `action_version`  | Al crear la propuesta, con la `version` de la capacidad.                                          |
+| `group_id`        | Al registrar una acción entre módulos: el mismo en todos sus pasos; nulo en una acción suelta.    |
+| `confirmed_at`    | Al reclamar la acción para ejecutarla (`PENDING → RUNNING`), que es la confirmación del usuario.  |
+| `cancelled_at`    | Al reclamar la cancelación (`PENDING → CANCELLED`).                                               |
+| `undone_at`       | Al deshacerla, con `POST /api/intelligence/actions/:actionId/undo`.                               |
+| `undo_payload`    | Datos para deshacer, redactados; nunca secretos ni datos innecesarios.                            |
+| `preview`         | Lo que la acción va a afectar, calculado al proponerla y recalculado al confirmar (#641).         |
+| `provider`        | Proveedor de la llamada que propuso la acción; nulo en las filas anteriores a #657.               |
+| `model`           | Modelo de esa misma llamada; nulo en las filas anteriores y cuando la propuesta no usó el modelo. |
+| `redacted_at`     | Al resumir la acción pasados 12 meses; desde ahí ya no guarda el antes ni el después.             |
 
 Borrar una conversación no borra sus acciones: la clave foránea es `ON DELETE SET NULL`, así que la acción sigue en el historial con `conversation_id` en nulo. Las filas anteriores a la migración quedan con los campos nuevos en nulo y siguen siendo válidas. `GET /api/intelligence/actions/:actionId` publica `conversationId`, `actionVersion`, `groupId`, `confirmedAt`, `cancelledAt`, `undoneAt`, el texto legible `title`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`; `undo_payload` no se publica.
 
@@ -195,6 +197,12 @@ Finance registra `finance_budget_update_limit` con `effect: WRITE` y `actionPoli
 | `BUDGET_LIMIT_CHANGED`     | El tope vigente ya no coincide con el que mostró la propuesta (otra edición). |
 
 Los códigos de dominio viven en `AiDomainErrorCode` (`packages/contracts/src/ai-capabilities.ts`) y se suman a los `CAPABILITY_*` del marco. Los argumentos, la forma de la card y los estados que pinta la web están en [budget-chat.md](budget-chat.md#finance_budget_update_limit-write-confirm_required).
+
+## Modelo que propuso la acción (#657)
+
+Cada acción nueva guarda en `provider` y `model` la llamada de IA que la propuso: el turno del chat, la generación de la sugerencia de vista o la de la sugerencia proactiva. Las dos rutas del historial publican `provider` y `model` con la misma forma que el resto de la acción; en las acciones anteriores al cambio, o cuando la propuesta no pasó por el modelo (por ejemplo, una sugerencia de Planificación calculada con los presupuestos reales), vienen en `null`. No se rellenan con un valor supuesto.
+
+El modelo es un dato operativo: la retención de 12 meses conserva `provider` y `model` cuando resume la acción, igual que el tipo y la fecha. Cada usuario solo ve el modelo de sus propias acciones.
 
 ## Retención
 

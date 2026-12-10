@@ -6,15 +6,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [Se
 
 ### Agregado
 
-- Aviso de gasto inusual (#660): al confirmarse un gasto se compara con los gastos de su misma categoría de los últimos 6 meses y se avisa cuando supera el triple de la mediana y además el percentil 90, con el monto, la categoría y cuántas veces lo habitual. Decisión de Jarvin del 9 dic 2026.
-- Solo cuentan los gastos: `DEBIT` confirmados con categoría, en la moneda base del usuario (`amount_base_currency`). Quedan fuera las transferencias, los pagos de tarjeta, los ajustes y los movimientos sin categoría.
-- Con menos de cinco gastos previos en la categoría no se avisa, y el gasto evaluado no entra en su propio historial.
-- El aviso respeta el interruptor `unusualExpense` de `config.notifications` y sale una sola vez por movimiento: editar, deshacer o restaurar no lo repite.
-- Pruebas: la mediana y el percentil 90 en los casos límite, el filtro del historial, el texto del aviso y el listener con y sin aviso.
-
-### Documentado
-
-- `docs/modules/finance/capabilities/events.md`: el aviso, su listener y la identidad por `transactionId`.
+- `GET /api/intelligence/messages` y el detalle de un correo publican `classificationProvider` y `classificationModel`: el proveedor y el modelo de la última clasificación. Un correo sin clasificación, o clasificado sin modelo registrado, los devuelve en `null`.
+- Cada acción nueva del agente guarda en `ai_actions.provider` y `ai_actions.model` la llamada que la propuso —el turno del chat, la sugerencia de vista o la sugerencia proactiva— y `GET /api/intelligence/actions` con su detalle los publican. Las acciones anteriores al cambio y las propuestas que no pasaron por el modelo devuelven `null`; no se rellenan con un valor supuesto. La migración agrega las dos columnas y es aditiva.
+- El resumen de 12 meses de una acción conserva el proveedor y el modelo: es dato operativo, no sensible.
+- `swagger-spec.json` y [docs/modules/intelligence/contracts/http.md](docs/modules/intelligence/contracts/http.md) publican los campos nuevos; el cambio es aditivo ([#657](https://github.com/jarvinc3/personal-os-back/issues/657)).
 
 ## [0.129.0] - 2026-12-09
 

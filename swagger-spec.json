@@ -10538,6 +10538,14 @@
           },
           "contentFingerprint": {
             "type": "string"
+          },
+          "classificationProvider": {
+            "type": "string",
+            "nullable": true
+          },
+          "classificationModel": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -10547,7 +10555,9 @@
           "fromDomain",
           "subject",
           "processingStatus",
-          "contentFingerprint"
+          "contentFingerprint",
+          "classificationProvider",
+          "classificationModel"
         ]
       },
       "AiEmailMessagePageResponseDto": {
@@ -10809,6 +10819,14 @@
           "contentFingerprint": {
             "type": "string"
           },
+          "classificationProvider": {
+            "type": "string",
+            "nullable": true
+          },
+          "classificationModel": {
+            "type": "string",
+            "nullable": true
+          },
           "userId": {
             "type": "string"
           },
@@ -10831,14 +10849,6 @@
             "nullable": true
           },
           "classificationPath": {
-            "type": "string",
-            "nullable": true
-          },
-          "classificationProvider": {
-            "type": "string",
-            "nullable": true
-          },
-          "classificationModel": {
             "type": "string",
             "nullable": true
           },
@@ -10877,6 +10887,8 @@
           "subject",
           "processingStatus",
           "contentFingerprint",
+          "classificationProvider",
+          "classificationModel",
           "userId",
           "connectionId",
           "providerMessageId",
@@ -10884,8 +10896,6 @@
           "templateFingerprint",
           "classification",
           "classificationPath",
-          "classificationProvider",
-          "classificationModel",
           "createdAt",
           "updatedAt",
           "content",
@@ -13946,6 +13956,16 @@
             ],
             "description": "Estado de la acción; `UNDONE` cuando ya se deshizo."
           },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "description": "Proveedor de la llamada que propuso la acción; `null` si no se registró"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "description": "Modelo de la llamada que propuso la acción; `null` si no se registró"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -13994,6 +14014,8 @@
           "source",
           "status",
           "outcome",
+          "provider",
+          "model",
           "createdAt",
           "executedAt",
           "groupId",
@@ -14109,6 +14131,16 @@
               }
             ]
           },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "description": "Proveedor de la llamada que propuso la acción; `null` si no se registró"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "description": "Modelo de la llamada que propuso la acción; `null` si no se registró"
+          },
           "result": {
             "type": "object",
             "additionalProperties": true,
@@ -14188,6 +14220,8 @@
           "source",
           "payload",
           "preview",
+          "provider",
+          "model",
           "result",
           "createdAt",
           "executedAt",

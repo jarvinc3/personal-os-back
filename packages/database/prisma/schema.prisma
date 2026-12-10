@@ -120,6 +120,9 @@ model AiAction {
   payload         Json
   /// Lo que la acción va a afectar, calculado al proponerla (#641).
   preview         Json?
+  /// Proveedor y modelo de la llamada que propuso la acción; nulos en las anteriores (#657).
+  provider        String?
+  model           String?
   policy          AiActionPolicy @default(FORBIDDEN)
   policyVersion   String         @default("ai-10-v1") @map("policy_version")
   argumentDigest  String?        @map("argument_digest")

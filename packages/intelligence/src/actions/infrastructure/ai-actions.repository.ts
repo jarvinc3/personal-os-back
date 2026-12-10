@@ -51,6 +51,8 @@ export class AiActionsRepository {
     status?: AiActionStatus;
     result?: Record<string, unknown>;
     preview?: Record<string, unknown>;
+    provider?: string;
+    model?: string;
   }) {
     return this.prisma.aiAction.create({
       data: {
@@ -66,6 +68,8 @@ export class AiActionsRepository {
         preview: data.preview
           ? (data.preview as Prisma.InputJsonValue)
           : undefined,
+        provider: data.provider,
+        model: data.model,
         policy: data.policy,
         policyVersion: data.policyVersion,
         argumentDigest: data.argumentDigest,
