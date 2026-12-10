@@ -29,6 +29,9 @@ export type GeneratedSuggestion = {
 
 export type GeneratedSuggestions = {
   suggestions: GeneratedSuggestion[];
+  /** Llamada que generó el lote; la acción propuesta la guarda. */
+  provider: string;
+  model: string;
   /** Costo de la inferencia; null si el modelo no tiene tarifa conocida. */
   costUsd: number | null;
 };
@@ -187,6 +190,8 @@ export class ViewSuggestionGenerator {
     });
     return {
       suggestions: completion.value,
+      provider: completion.provider,
+      model: completion.model,
       costUsd: inferenceCostUsd({
         model: completion.model,
         inputTokens: completion.inputTokens,

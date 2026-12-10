@@ -24,6 +24,9 @@ export type GeneratedProactiveSuggestion = {
   title: string;
   body: string;
   action?: GeneratedProactiveAction;
+  /** Llamada que generó la sugerencia; la acción propuesta la guarda. */
+  provider: string;
+  model: string;
   /** Costo de la inferencia; null si el modelo no tiene tarifa conocida. */
   costUsd: number | null;
 };
@@ -152,6 +155,8 @@ export class ProactiveSuggestionGenerator {
     });
     return {
       ...completion.value,
+      provider: completion.provider,
+      model: completion.model,
       costUsd: inferenceCostUsd({
         model: completion.model,
         inputTokens: completion.inputTokens,

@@ -136,6 +136,12 @@ export type ProposalOrigin = {
   conversationId?: string;
 };
 
+/** Proveedor y modelo de la llamada que propuso la acción. */
+export type AiActionModel = {
+  provider: string;
+  model: string;
+};
+
 /** Un paso de una acción que toca varios módulos. */
 export type AiActionGroupStep = {
   capability: AiCapabilityDescriptor;
@@ -171,13 +177,22 @@ export class AiActionsService {
     capability,
     rawArguments,
     origin,
+    model,
   }: {
     ctx: AiExecutionContext;
     capability: AiCapabilityDescriptor;
     rawArguments: JsonObject;
     origin: ProposalOrigin;
+    /** Llamada que propuso la acción; falta solo en una propuesta sin modelo. */
+    model?: AiActionModel;
   }): Promise<AiActionResult> {
-    return this.createProposal({ ctx, capability, rawArguments, origin });
+    return this.createProposal({
+      ctx,
+      capability,
+      rawArguments,
+      origin,
+      model,
+    });
   }
 
   /**
@@ -189,11 +204,13 @@ export class AiActionsService {
     capability,
     rawArguments,
     suggestionId,
+    model,
   }: {
     ctx: AiExecutionContext;
     capability: AiCapabilityDescriptor;
     rawArguments: JsonObject;
     suggestionId: string;
+    model?: AiActionModel;
   }): Promise<AiActionResult> {
     return this.createProposal({
       ctx,
@@ -203,6 +220,7 @@ export class AiActionsService {
         type: AI_ACTION_ORIGIN_TYPE.SUGGESTION,
         reference: suggestionId,
       },
+      model,
     });
   }
 
@@ -216,11 +234,13 @@ export class AiActionsService {
     capability,
     rawArguments,
     emailMessageId,
+    model,
   }: {
     ctx: AiExecutionContext;
     capability: AiCapabilityDescriptor;
     rawArguments: JsonObject;
     emailMessageId: string;
+    model?: AiActionModel;
   }): Promise<AiActionResult> {
     return this.createProposal({
       ctx,
@@ -230,6 +250,7 @@ export class AiActionsService {
         type: AI_ACTION_ORIGIN_TYPE.EMAIL,
         reference: emailMessageId,
       },
+      model,
     });
   }
 
@@ -243,10 +264,12 @@ export class AiActionsService {
     ctx,
     steps,
     origin,
+    model,
   }: {
     ctx: AiExecutionContext;
     steps: readonly AiActionGroupStep[];
     origin: ProposalOrigin;
+    model?: AiActionModel;
   }): Promise<AiActionResult[]> {
     if (steps.length === 0) {
       throw new BadRequestException('La acción no tiene pasos');
@@ -261,6 +284,7 @@ export class AiActionsService {
         capability: step.capability,
         rawArguments: step.rawArguments,
         origin,
+        model,
         groupId,
       });
       results.push(result);
@@ -277,15 +301,21 @@ export class AiActionsService {
     capability,
     rawArguments,
     origin,
+    model,
     groupId,
   }: {
     ctx: AiExecutionContext;
     capability: AiCapabilityDescriptor;
     rawArguments: JsonObject;
     origin: ProposalOrigin;
+    model?: AiActionModel;
     /** Grupo de pasos; falta en una acción suelta. */
     groupId?: string;
   }): Promise<AiActionResult> {
+    const proposedBy = {
+      provider: model?.provider,
+      model: model?.model,
+    };
     const decision = this.policy.decide({
       capability,
       confirmBeforeActions: followsUserPreference(capability)
@@ -310,6 +340,7 @@ export class AiActionsService {
         policy: decision,
         policyVersion: AI_ACTION_POLICY_VERSION,
         argumentDigest: aiActionArgumentDigest(rawArguments),
+        ...proposedBy,
         status: 'FAILED',
         result: { ok: false, error: this.errorCode(error) },
       });
@@ -332,6 +363,7 @@ export class AiActionsService {
         policy: decision,
         policyVersion: AI_ACTION_POLICY_VERSION,
         argumentDigest,
+        ...proposedBy,
         status: 'FAILED',
         result: { ok: false, error: 'ACTION_FORBIDDEN' },
       });
@@ -356,6 +388,7 @@ export class AiActionsService {
         policy: decision,
         policyVersion: AI_ACTION_POLICY_VERSION,
         argumentDigest,
+        ...proposedBy,
         status: 'FAILED',
         result: { ok: false, error: this.errorCode(error) },
       });
@@ -377,6 +410,7 @@ export class AiActionsService {
       policy: decision,
       policyVersion: AI_ACTION_POLICY_VERSION,
       argumentDigest,
+      ...proposedBy,
       status: decision === 'AUTO_ALLOWED' ? 'RUNNING' : undefined,
     });
 

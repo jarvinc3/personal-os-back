@@ -625,6 +625,7 @@ describe('AiOrchestrator', () => {
           reference: expect.stringContaining('conversation-1:'),
           conversationId: 'conversation-1',
         },
+        model: { provider: 'Groq', model: 'model-1' },
       },
     ]);
     expect(capabilities.execute.mock.calls).toHaveLength(0);

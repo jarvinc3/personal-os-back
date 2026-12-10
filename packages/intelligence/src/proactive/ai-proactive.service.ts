@@ -15,6 +15,7 @@ import {
 } from '../actions/application/ai-action-view';
 import { signalEmailMessageId } from '../actions/application/ai-action-source';
 import { AiActionsService } from '../actions/application/ai-actions.service';
+import type { AiActionModel } from '../actions/application/ai-actions.service';
 import { ViewSuggestionBudgetService } from '../suggestions/application/view-suggestion-budget.service';
 import {
   ProactiveSuggestionGenerator,
@@ -152,6 +153,10 @@ export class AiProactiveService {
       suggestionId: suggestion.id,
       emailMessageId: signalEmailMessageId(signal),
       action: reasoning.suggestion.action,
+      model: {
+        provider: reasoning.suggestion.provider,
+        model: reasoning.suggestion.model,
+      },
     });
     if (action) {
       await this.signals.setActionId({
@@ -247,11 +252,13 @@ export class AiProactiveService {
     suggestionId,
     emailMessageId,
     action,
+    model,
   }: {
     userId: string;
     suggestionId: string;
     emailMessageId: string | null;
     action: GeneratedProactiveAction | undefined;
+    model: AiActionModel;
   }): Promise<ProposedAgentAction | null> {
     if (!action) {
       return null;
@@ -290,6 +297,7 @@ export class AiProactiveService {
       },
       capability: descriptor,
       rawArguments: action.arguments,
+      model,
     };
     const proposal = emailMessageId
       ? await this.actions.proposeFromEmail({
