@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../../shared/domain/transaction-status';
 import { PrismaService } from '@personal-os/database';
 import { IMPORT_DUPLICATE_DATE_TOLERANCE_MS } from '../../shared/domain/import-dedupe';
 import type { FinTxStatus } from '../application/commands/ledger.commands';
@@ -118,7 +119,7 @@ export class PrismaLedgerCandidateReadRepository {
       cardId?: string | null;
       amount: number;
       currency: string;
-      type: 'DEBIT' | 'CREDIT';
+      type: ManualTransactionType;
       transactionDate: Date;
     },
   ) {
@@ -150,7 +151,7 @@ export class PrismaLedgerCandidateReadRepository {
       cardId?: string | null;
       amount: number;
       currency: string;
-      type: 'DEBIT' | 'CREDIT';
+      type: ManualTransactionType;
       merchant: string | null;
       transactionDate: Date;
     },

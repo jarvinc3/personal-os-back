@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../../shared/domain/transaction-status';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { clampPageLimit, toCursorPage } from '@personal-os/core';
 import { LogoService } from '@personal-os/logos';
@@ -189,7 +190,7 @@ export class LedgerQueryService {
       cardId?: string | null;
       amount: number;
       currency: string;
-      type: 'DEBIT' | 'CREDIT';
+      type: ManualTransactionType;
       merchant: string | null;
       transactionDate: Date;
     },
@@ -204,7 +205,7 @@ export class LedgerQueryService {
       cardId?: string | null;
       amount: number;
       currency: string;
-      type: 'DEBIT' | 'CREDIT';
+      type: ManualTransactionType;
       transactionDate: Date;
     },
   ) {

@@ -6,7 +6,10 @@ import type { BudgetThresholdPort } from '../../shared/application/budget-thresh
 import type { BudgetSpendSnapshot } from '../../shared/domain/budget-snapshot';
 import { transactionCreatedEventName } from '../../shared/domain/mappers';
 import type { ResolvedAmounts } from '../../shared/domain/money';
-import { statusAffectsLedger } from '../../shared/domain/transaction-status';
+import {
+  statusAffectsLedger,
+  type ManualTransactionType,
+} from '../../shared/domain/transaction-status';
 import {
   OPERATION_LEG_ROLE,
   type OperationLegRole,
@@ -47,7 +50,7 @@ type TransferLegContext = {
 };
 
 type TransferLegInput = {
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   target: LedgerTarget;
   amounts: ResolvedAmounts;
   legRole: OperationLegRole;

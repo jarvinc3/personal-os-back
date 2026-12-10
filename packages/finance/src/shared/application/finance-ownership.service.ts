@@ -1,3 +1,4 @@
+import type { FinTransactionTypeValue } from '../domain/transaction-status';
 import {
   BadRequestException,
   ConflictException,
@@ -81,7 +82,7 @@ export class FinanceOwnershipService {
 
   assertCategoryMatchesTransactionType(
     category: { type: FinCategoryTypeValue },
-    transactionType: 'DEBIT' | 'CREDIT' | 'TRANSFER',
+    transactionType: FinTransactionTypeValue,
   ) {
     const expected = categoryTypeForTransaction(transactionType);
     if (!expected || category.type !== expected) {

@@ -11,6 +11,9 @@ export type FinTransactionTypeValue = (typeof FIN_TRANSACTION_TYPES)[number];
 /** Types a user can create manually; TRANSFER is created via the transfers endpoint. */
 export const MANUAL_TRANSACTION_TYPES = ['DEBIT', 'CREDIT'] as const;
 
+/** Movimientos que el dueño registra a mano: un gasto o un ingreso. */
+export type ManualTransactionType = (typeof MANUAL_TRANSACTION_TYPES)[number];
+
 export const FIN_TRANSACTION_STATUSES = [
   'PENDING',
   'CONFIRMED',

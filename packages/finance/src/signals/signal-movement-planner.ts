@@ -7,7 +7,10 @@ import {
   isTransferMovementClass,
   type MovementClass,
 } from '../ledger/domain/movement-class';
-import type { FinTransactionStatusValue } from '../shared/domain/transaction-status';
+import type {
+  FinTransactionStatusValue,
+  ManualTransactionType,
+} from '../shared/domain/transaction-status';
 import { UNKNOWN_MERCHANT } from '../shared/domain/unknown-merchant';
 import {
   buildSignalImportMetadata,
@@ -30,7 +33,7 @@ type MovementPlanInput = {
   payload: SignalPayload;
   candidate: SignalCandidate;
   movementClass: MovementClass;
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   status: FinTransactionStatusValue;
   amount: number;
   currency: string;

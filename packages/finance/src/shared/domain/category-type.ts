@@ -1,3 +1,4 @@
+import type { FinTransactionTypeValue } from './transaction-status';
 export const FIN_CATEGORY_TYPES = ['EXPENSE', 'INCOME', 'TRANSFER'] as const;
 export type FinCategoryTypeValue = (typeof FIN_CATEGORY_TYPES)[number];
 
@@ -9,7 +10,7 @@ export type CategoryResolveResult = {
 };
 
 export function categoryTypeForTransaction(
-  type: 'DEBIT' | 'CREDIT' | 'TRANSFER',
+  type: FinTransactionTypeValue,
 ): FinCategoryTypeValue | null {
   if (type === 'DEBIT') {
     return 'EXPENSE';
@@ -33,7 +34,7 @@ export function normalizeCategoryLabel(value: string): string {
 export function matchCategoryByHint(
   categories: Array<{ id: string; name: string; type: string }>,
   hint: string | null | undefined,
-  transactionType: 'DEBIT' | 'CREDIT' | 'TRANSFER',
+  transactionType: FinTransactionTypeValue,
 ): string | null {
   if (!hint) {
     return null;
@@ -67,7 +68,7 @@ export function matchCategoryByHint(
 export async function resolveCategoryIdForImport(params: {
   categories: Array<{ id: string; name: string; type: string }>;
   hint: string | null | undefined;
-  transactionType: 'DEBIT' | 'CREDIT' | 'TRANSFER';
+  transactionType: FinTransactionTypeValue;
   merchant: string | null | undefined;
   findMerchantCategoryId: (merchant: string) => Promise<string | null>;
   findCategoryIdByMerchant: (merchant: string) => Promise<string | null>;

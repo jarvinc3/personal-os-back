@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../shared/domain/transaction-status';
 import { Injectable } from '@nestjs/common';
 import type { RoutedSignal } from '@personal-os/contracts';
 import { LedgerQueryService } from '../ledger/application/ledger-query.service';
@@ -13,7 +14,7 @@ import { SignalImportTargets } from './signal-import-targets';
 type MovementDuplicateInput = {
   signal: RoutedSignal;
   candidate: SignalCandidate;
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   amount: number;
   currency: string;
   transactionDate: Date;

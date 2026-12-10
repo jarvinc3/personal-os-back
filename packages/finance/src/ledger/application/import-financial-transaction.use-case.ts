@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../../shared/domain/transaction-status';
 import type { DomainEventRelay } from '@personal-os/contracts';
 import { DOMAIN_EVENT_RELAY } from '@personal-os/contracts';
 import { Inject, Injectable } from '@nestjs/common';
@@ -49,7 +50,7 @@ export type ImportFinancialMovementInput = {
   notes?: string | null;
   transactionDate: Date;
   categoryId?: string | null;
-  type?: 'DEBIT' | 'CREDIT';
+  type?: ManualTransactionType;
   transferGroupId?: string | null;
   linkedTransactionId?: string | null;
   sourceEmailMessageId?: string | null;

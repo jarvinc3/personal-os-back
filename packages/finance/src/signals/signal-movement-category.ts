@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../shared/domain/transaction-status';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@personal-os/database';
 import type { RoutedSignal } from '@personal-os/contracts';
@@ -18,7 +19,7 @@ type CategoryResolutionInput = {
   candidate: SignalCandidate;
   movementClass: MovementClass;
   transfer: boolean;
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
 };
 
 type CategoryResolution = {

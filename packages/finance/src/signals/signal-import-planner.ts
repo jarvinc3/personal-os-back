@@ -4,7 +4,10 @@ import {
   isTransferMovementClass,
   type MovementClass,
 } from '../ledger/domain/movement-class';
-import type { FinTransactionStatusValue } from '../shared/domain/transaction-status';
+import type {
+  FinTransactionStatusValue,
+  ManualTransactionType,
+} from '../shared/domain/transaction-status';
 import type {
   ImportPlan,
   ImportResolutionOverride,
@@ -38,7 +41,7 @@ export type PreparedMovement = {
   payload: SignalPayload;
   candidate: SignalCandidate;
   movementClass: MovementClass;
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   status: FinTransactionStatusValue;
   amount: number;
   currency: string;

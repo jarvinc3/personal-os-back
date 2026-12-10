@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../../../shared/domain/transaction-status';
 import type { TransactionLinkKind } from '../../../shared/domain/transaction-links';
 import type {
   FinTxStatus,
@@ -117,7 +118,7 @@ export interface LedgerQueryRepositoryPort {
       cardId?: string | null;
       amount: number;
       currency: string;
-      type: 'DEBIT' | 'CREDIT';
+      type: ManualTransactionType;
       merchant: string | null;
       transactionDate: Date;
     },
@@ -130,7 +131,7 @@ export interface LedgerQueryRepositoryPort {
       cardId?: string | null;
       amount: number;
       currency: string;
-      type: 'DEBIT' | 'CREDIT';
+      type: ManualTransactionType;
       transactionDate: Date;
     },
   ): Promise<LedgerTransactionRow | null>;

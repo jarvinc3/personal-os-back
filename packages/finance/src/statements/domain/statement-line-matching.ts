@@ -1,4 +1,8 @@
-export type StatementLineType = 'DEBIT' | 'CREDIT';
+import type {
+  FinTransactionTypeValue,
+  ManualTransactionType,
+} from '../../shared/domain/transaction-status';
+export type StatementLineType = ManualTransactionType;
 
 export type StatementLineInput = {
   id: string;
@@ -10,8 +14,7 @@ export type StatementLineInput = {
   reference: string | null;
 };
 
-export type LedgerMovementType =
-  'DEBIT' | 'CREDIT' | 'TRANSFER' | 'ADJUSTMENT' | 'CARD_PAYMENT';
+export type LedgerMovementType = FinTransactionTypeValue;
 
 export type LedgerLegRole = 'SOURCE' | 'DESTINATION' | 'FEE' | null;
 
