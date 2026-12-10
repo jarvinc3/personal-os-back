@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../../shared/domain/transaction-status';
 import { Injectable } from '@nestjs/common';
 import type { CursorPoint } from '@personal-os/core';
 import type { Prisma } from '@personal-os/database';
@@ -12,7 +13,7 @@ export type DetectionCharge = {
   merchantId: string;
   merchantName: string;
   categoryId: string | null;
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   amount: number;
   transactionDate: Date;
 };
@@ -75,7 +76,7 @@ export class RecurringRepository {
                   merchantName: row.merchantRef?.name ?? '',
                   categoryId:
                     row.merchantRef?.categoryId ?? row.categoryId ?? null,
-                  type: row.type as 'DEBIT' | 'CREDIT',
+                  type: row.type as ManualTransactionType,
                   amount: Number(row.amountBaseCurrency),
                   transactionDate: row.transactionDate,
                 },

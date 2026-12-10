@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../shared/domain/transaction-status';
 import { NotFoundException } from '@nestjs/common';
 import {
   AiCapabilityError,
@@ -357,7 +358,7 @@ async function resolveGoalLink({
 /** El dominio exige el lado del movimiento: gasto para una cuota, ingreso para un cobro. */
 function assertMovementSide(
   transaction: LinkableTransaction,
-  type: 'DEBIT' | 'CREDIT',
+  type: ManualTransactionType,
 ): void {
   if (transaction.type === type && transaction.accountId) {
     return;

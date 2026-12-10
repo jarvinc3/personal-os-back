@@ -1,3 +1,4 @@
+import type { FinTransactionTypeValue } from '../../shared/domain/transaction-status';
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@personal-os/database';
 import { categoryTypeForTransaction } from '../../shared/domain/category-type';
@@ -31,7 +32,7 @@ export type ResolveMerchantInput = {
   rawName: string | null | undefined;
   /** Category of the movement, learned by the merchant. */
   categoryId?: string | null;
-  transactionType?: 'DEBIT' | 'CREDIT' | 'TRANSFER';
+  transactionType?: FinTransactionTypeValue;
 };
 
 export type MerchantSuggestion = {
@@ -103,7 +104,7 @@ export class MerchantResolver {
     userId: string,
     input: {
       name: string;
-      transactionType?: 'DEBIT' | 'CREDIT' | 'TRANSFER';
+      transactionType?: FinTransactionTypeValue;
     },
   ): Promise<CategoryState> {
     const categoryType = input.transactionType

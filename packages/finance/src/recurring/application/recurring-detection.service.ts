@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../../shared/domain/transaction-status';
 import { Injectable } from '@nestjs/common';
 import { ResolveUserBaseCurrencyUseCase } from '../../fx/application/resolve-user-base-currency';
 import {
@@ -25,7 +26,7 @@ const MS_PER_DAY = 86_400_000;
 
 type ChargeGroup = {
   merchantId: string;
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   charges: DetectionCharge[];
 };
 

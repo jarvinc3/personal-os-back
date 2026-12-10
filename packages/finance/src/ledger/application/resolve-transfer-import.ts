@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../../shared/domain/transaction-status';
 import {
   digitsOnly,
   isBankAccountType,
@@ -92,7 +93,7 @@ export type TransferLegRole =
   typeof OPERATION_LEG_ROLE.SOURCE | typeof OPERATION_LEG_ROLE.DESTINATION;
 
 export type TransferLegIdentity = {
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   legRole: TransferLegRole;
 };
 
@@ -127,7 +128,7 @@ export type TransferImportDecision =
     };
 
 export type IncomingTransferLeg = {
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   accountId: string;
   amount: number;
   currency: string;

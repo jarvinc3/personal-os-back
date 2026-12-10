@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../../../shared/domain/transaction-status';
 export type QuickEntryCatalogAccount = {
   id: string;
   name: string;
@@ -31,7 +32,7 @@ export type QuickEntryExtractionInput = {
 };
 
 export type QuickEntryExtraction = {
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   amount: string;
   currency: string;
   categoryNameHint: string | null;

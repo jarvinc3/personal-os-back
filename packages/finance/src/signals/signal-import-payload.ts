@@ -7,6 +7,7 @@ import { financeValidationReviewReasons } from './finance-review-reasons';
 import {
   mapBankStatusToInternal,
   type FinTransactionStatusValue,
+  type ManualTransactionType,
 } from '../shared/domain/transaction-status';
 
 const transactionSchema = z
@@ -96,7 +97,7 @@ export function resolveMovementClass(
 export function resolveTransactionType(
   candidate: SignalCandidate,
   movementClass: MovementClass,
-): 'DEBIT' | 'CREDIT' {
+): ManualTransactionType {
   if (movementClass === 'TRANSFER_OUT' || movementClass === 'ATM_WITHDRAWAL') {
     return 'DEBIT';
   }

@@ -1,6 +1,9 @@
 import type { ResolvedAmounts } from '../../../shared/domain/money';
 import type { OperationLegRole } from '../../../shared/domain/transfer';
-import type { FinTransactionTypeValue } from '../../../shared/domain/transaction-status';
+import type {
+  FinTransactionTypeValue,
+  ManualTransactionType,
+} from '../../../shared/domain/transaction-status';
 
 export type FinTxStatus =
   'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'DECLINED' | 'REVERSED';
@@ -23,12 +26,12 @@ export type TransferFeeCommand = {
   categoryId?: string;
 };
 
-export type FinTxType = 'DEBIT' | 'CREDIT' | 'TRANSFER';
+export type FinTxType = FinTransactionTypeValue;
 
 export type CreateTransactionCommand = {
   accountId?: string;
   cardId?: string;
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   amount: number;
   currency?: string;
   transactionDate: string;
@@ -48,7 +51,7 @@ export type CreateTransactionCommand = {
 };
 
 export type UpdateTransactionCommand = {
-  type?: 'DEBIT' | 'CREDIT';
+  type?: ManualTransactionType;
   accountId?: string | null;
   cardId?: string | null;
   amount?: number;
@@ -142,7 +145,7 @@ export type ImportFinancialTransactionCommand = {
   notes?: string | null;
   transactionDate: Date;
   categoryId?: string | null;
-  type?: 'DEBIT' | 'CREDIT';
+  type?: ManualTransactionType;
   transferGroupId?: string | null;
   linkedTransactionId?: string | null;
   sourceEmailMessageId?: string | null;
@@ -154,7 +157,7 @@ export type ImportFinancialTransactionCommand = {
 
 /** Scalar fields applied to Prisma update after FX resolution. */
 export type TransactionUpdateFields = {
-  type?: 'DEBIT' | 'CREDIT' | 'TRANSFER';
+  type?: FinTransactionTypeValue;
   accountId?: string | null;
   cardId?: string | null;
   merchant?: string | null;

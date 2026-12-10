@@ -1,4 +1,5 @@
 import type { RoutedSignal } from '@personal-os/contracts';
+import type { ManualTransactionType } from '../shared/domain/transaction-status';
 import { createFinanceSignalConsumer } from './signal-consumer.test-setup';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,7 +45,7 @@ function pairCandidate({
   institutionId,
 }: {
   id: string;
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   externalReference: string | null;
   daysFromIncoming: number;
   transferGroupId?: string;

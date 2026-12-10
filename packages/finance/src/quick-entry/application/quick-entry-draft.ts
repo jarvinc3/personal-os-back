@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../../shared/domain/transaction-status';
 import type { QuickEntryExtraction } from './ports/quick-entry-extractor.port';
 import {
   resolveAccount,
@@ -11,7 +12,7 @@ import type {
 } from './quick-entry-types';
 
 export type QuickEntryDraft = {
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   amount: string;
   currency: string;
   categoryId: string | null;

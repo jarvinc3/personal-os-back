@@ -1,3 +1,4 @@
+import type { ManualTransactionType } from '../../shared/domain/transaction-status';
 import type {
   CatalogAccount,
   CatalogCard,
@@ -97,7 +98,7 @@ export function resolveCard(
 
 function categoryPool(
   categories: CatalogCategory[],
-  type: 'DEBIT' | 'CREDIT',
+  type: ManualTransactionType,
 ): CatalogCategory[] {
   const expected = type === 'DEBIT' ? 'EXPENSE' : 'INCOME';
   return categories.filter((category) => category.type === expected);
@@ -106,7 +107,7 @@ function categoryPool(
 export function resolveCategory(input: {
   hint: string | null;
   categories: CatalogCategory[];
-  type: 'DEBIT' | 'CREDIT';
+  type: ManualTransactionType;
   text: string;
 }): CatalogCategory | null {
   const { hint, categories, type, text } = input;
