@@ -334,17 +334,32 @@ describe('OpenAPI response schemas of intelligence', () => {
     const message = document.components?.schemas?.AiEmailMessageResponseDto as {
       properties?: Record<string, unknown>;
     };
+    const summary = document.components?.schemas
+      ?.AiEmailMessageSummaryResponseDto as {
+      properties?: Record<string, unknown>;
+    };
 
     expect(message.properties).toHaveProperty('classification');
     expect(message.properties).toHaveProperty('classificationPath');
     expect(message.properties).toHaveProperty('classificationProvider');
     expect(message.properties).toHaveProperty('classificationModel');
+    expect(summary.properties).toHaveProperty('classificationProvider');
+    expect(summary.properties).toHaveProperty('classificationModel');
     expect(message.properties?.classifications).toMatchObject({
       type: 'array',
     });
     expect(
       document.components?.schemas?.AiEmailClassificationResponseDto,
     ).toBeDefined();
+  });
+
+  it('publica el proveedor y el modelo que propusieron cada acción', () => {
+    for (const schema of ['AiActionDto', 'AiActionListItemDto'] as const) {
+      expect(schemaProperties({ document, schema })).toMatchObject({
+        provider: { type: 'string', nullable: true },
+        model: { type: 'string', nullable: true },
+      });
+    }
   });
 
   it('publica el tipo real de los campos nulables', () => {
@@ -388,6 +403,8 @@ describe('OpenAPI response schemas of intelligence', () => {
         format: 'date-time',
       },
       { schema: 'AiActionDto', field: 'undoBlockedReason', type: 'string' },
+      { schema: 'AiActionDto', field: 'provider', type: 'string' },
+      { schema: 'AiActionDto', field: 'model', type: 'string' },
       {
         schema: 'AiActionListItemDto',
         field: 'executedAt',
@@ -399,6 +416,8 @@ describe('OpenAPI response schemas of intelligence', () => {
         field: 'undoBlockedReason',
         type: 'string',
       },
+      { schema: 'AiActionListItemDto', field: 'provider', type: 'string' },
+      { schema: 'AiActionListItemDto', field: 'model', type: 'string' },
       {
         schema: 'EmailProductProposalInstitutionResponseDto',
         field: 'domain',

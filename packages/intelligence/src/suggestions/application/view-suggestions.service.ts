@@ -8,7 +8,10 @@ import {
   type AiCapabilityRegistryPort,
 } from '@personal-os/contracts';
 import { randomUUID } from 'node:crypto';
-import { AiActionsService } from '../../actions/application/ai-actions.service';
+import {
+  AiActionsService,
+  type AiActionModel,
+} from '../../actions/application/ai-actions.service';
 import { ViewSuggestionBudgetService } from './view-suggestion-budget.service';
 import { BudgetViewSuggestionPlanner } from './budget-view-suggestion.planner';
 import {
@@ -132,6 +135,10 @@ export class ViewSuggestionsService {
       userId,
       scope,
       candidates: generation.generated.suggestions,
+      model: {
+        provider: generation.generated.provider,
+        model: generation.generated.model,
+      },
       now,
     });
   }
@@ -189,11 +196,14 @@ export class ViewSuggestionsService {
     userId,
     scope,
     candidates,
+    model,
     now,
   }: {
     userId: string;
     scope: ViewSuggestionScope;
     candidates: GeneratedSuggestion[];
+    /** Llamada que generó el lote; falta en las sugerencias sin modelo. */
+    model?: AiActionModel;
     now: Date;
   }): Promise<ViewSuggestionView[]> {
     await this.expireCached({ userId, scope, now });
@@ -210,6 +220,7 @@ export class ViewSuggestionsService {
         userId,
         scope,
         pending,
+        model,
         expiresAt: this.expiresAt(now),
       });
     }
@@ -251,11 +262,14 @@ export class ViewSuggestionsService {
     userId,
     scope,
     pending,
+    model,
     expiresAt,
   }: {
     userId: string;
     scope: ViewSuggestionScope;
     pending: PendingSuggestion[];
+    /** Llamada que generó el lote; falta en las sugerencias sin modelo. */
+    model?: AiActionModel;
     expiresAt: Date;
   }): Promise<void> {
     const created = await this.suggestions.createMany({
@@ -280,6 +294,7 @@ export class ViewSuggestionsService {
         userId,
         suggestionId: suggestion.id,
         action: candidate.action,
+        model,
       });
       if (actionId) {
         await this.suggestions.setActionId({
@@ -303,10 +318,13 @@ export class ViewSuggestionsService {
     userId,
     suggestionId,
     action,
+    model,
   }: {
     userId: string;
     suggestionId: string;
     action: GeneratedSuggestionAction | undefined;
+    /** Llamada que propuso los argumentos; falta sin modelo. */
+    model?: AiActionModel;
   }): Promise<string | null> {
     if (!action) {
       return null;
@@ -345,6 +363,7 @@ export class ViewSuggestionsService {
       capability: descriptor,
       rawArguments: action.arguments,
       suggestionId,
+      model,
     });
     return proposal.outcome === 'PENDING_CONFIRMATION'
       ? proposal.action.id

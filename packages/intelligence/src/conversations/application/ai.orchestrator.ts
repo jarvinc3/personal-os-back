@@ -57,6 +57,7 @@ import {
 import { AiQuestionUnavailableError } from './ai-conversation-stream';
 import {
   AiActionsService,
+  type AiActionModel,
   type AiActionResult,
 } from '../../actions/application/ai-actions.service';
 import {
@@ -675,6 +676,10 @@ export class AiOrchestrator {
           memoryProposals,
           moduleSlug,
           call,
+          model: {
+            provider: completion.provider,
+            model: completion.model,
+          },
           onEvent,
         });
         messages.push(executed.message);
@@ -806,6 +811,7 @@ export class AiOrchestrator {
     memoryProposals,
     moduleSlug,
     call,
+    model,
     onEvent,
   }: {
     ctx: AiExecutionContext;
@@ -814,6 +820,7 @@ export class AiOrchestrator {
     memoryProposals: MemoryProposalView[];
     moduleSlug: string | null;
     call: AiToolCall;
+    model: AiActionModel;
     onEvent?: (event: AiConversationStreamEvent) => void;
   }): Promise<{
     message: AiConversationMessage;
@@ -846,6 +853,7 @@ export class AiOrchestrator {
       memoryProposals,
       moduleSlug,
       call,
+      model,
     });
     onEvent?.({
       type: 'tool_end',
@@ -1007,6 +1015,7 @@ export class AiOrchestrator {
     memoryProposals,
     moduleSlug,
     call,
+    model,
   }: {
     ctx: AiExecutionContext;
     tools: TurnTools;
@@ -1015,6 +1024,7 @@ export class AiOrchestrator {
     memoryProposals: MemoryProposalView[];
     moduleSlug: string | null;
     call: AiToolCall;
+    model: AiActionModel;
   }): Promise<{ content: string; ok: boolean; actionId?: string }> {
     const blockedWrite = await this.blockedWriteResult({
       userId: ctx.userId,
@@ -1061,6 +1071,7 @@ export class AiOrchestrator {
             reference: `${ctx.correlationId}:${ctx.invocationId}:${call.id}`,
             conversationId: ctx.correlationId,
           },
+          model,
         });
         proposedActions.push(action);
         const ok = !['FORBIDDEN', 'FAILED'].includes(action.outcome);

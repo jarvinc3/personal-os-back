@@ -203,6 +203,53 @@ describe('AiActionsRepository', () => {
   });
 });
 
+describe('AiActionsRepository: modelo que propone', () => {
+  it('guarda el proveedor y el modelo de la llamada', async () => {
+    const created = { id: 'action-1', provider: 'Groq', model: 'model-1' };
+    const prisma = {
+      aiAction: { create: jest.fn().mockResolvedValue(created) },
+    };
+    const repository = new AiActionsRepository(prisma as never);
+
+    await repository.create({
+      userId: 'user-1',
+      actionType: 'finance_budget_update_limit',
+      targetModule: 'finance',
+      payload: { budgetId: 'budget-1' },
+      policy: 'CONFIRM_REQUIRED',
+      policyVersion: 'ai-10-v1',
+      argumentDigest: 'digest-1',
+      provider: 'Groq',
+      model: 'model-1',
+    });
+
+    expect(prisma.aiAction.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ provider: 'Groq', model: 'model-1' }),
+    });
+  });
+
+  it('sin modelo deja las columnas en nulo', async () => {
+    const prisma = {
+      aiAction: { create: jest.fn().mockResolvedValue({ id: 'action-1' }) },
+    };
+    const repository = new AiActionsRepository(prisma as never);
+
+    await repository.create({
+      userId: 'user-1',
+      actionType: 'finance_budget_update_limit',
+      targetModule: 'finance',
+      payload: { budgetId: 'budget-1' },
+      policy: 'CONFIRM_REQUIRED',
+      policyVersion: 'ai-10-v1',
+      argumentDigest: 'digest-1',
+    });
+
+    expect(prisma.aiAction.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ provider: undefined, model: undefined }),
+    });
+  });
+});
+
 describe('AiActionsRepository: pasos de un grupo', () => {
   it('guarda el grupo con el que se registra el paso', async () => {
     const created = { id: 'action-1', groupId: 'group-1' };

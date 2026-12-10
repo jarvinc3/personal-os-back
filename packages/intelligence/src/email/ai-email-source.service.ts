@@ -242,6 +242,8 @@ export class AiEmailSourceService {
         subject: true,
         processingStatus: true,
         contentFingerprint: true,
+        classificationProvider: true,
+        classificationModel: true,
       },
     });
     const hasMore = rows.length > pageSize;

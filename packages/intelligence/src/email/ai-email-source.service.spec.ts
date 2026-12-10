@@ -763,6 +763,46 @@ describe('AiEmailSourceService.listMessages', () => {
     );
   });
 
+  it('publica el proveedor y el modelo de la última clasificación', async () => {
+    const row = {
+      ...messageRow('message-1', new Date('2026-11-01T10:00:00.000Z')),
+      classificationProvider: 'Groq',
+      classificationModel: 'qwen/qwen3.8-27b',
+    };
+    const { prisma, service } = makeListService([row]);
+
+    const page = await service.listMessages({ userId: 'user-1' });
+
+    expect(page.items[0]).toMatchObject({
+      classificationProvider: 'Groq',
+      classificationModel: 'qwen/qwen3.8-27b',
+    });
+    expect(prisma.aiEmailMessage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          classificationProvider: true,
+          classificationModel: true,
+        }),
+      }),
+    );
+  });
+
+  it('sin clasificación publica el modelo en nulo', async () => {
+    const row = {
+      ...messageRow('message-1', new Date('2026-11-01T10:00:00.000Z')),
+      classificationProvider: null,
+      classificationModel: null,
+    };
+    const { service } = makeListService([row]);
+
+    const page = await service.listMessages({ userId: 'user-1' });
+
+    expect(page.items[0]).toMatchObject({
+      classificationProvider: null,
+      classificationModel: null,
+    });
+  });
+
   it('devuelve el cursor de la última fila incluida en la página', async () => {
     const rows = Array.from({ length: 51 }, (_, index) =>
       messageRow(`message-${index}`, new Date(Date.UTC(2026, 9, 1, 10, index))),

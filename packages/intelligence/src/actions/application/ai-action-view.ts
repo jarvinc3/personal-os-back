@@ -35,6 +35,9 @@ export type StoredAiActionView = {
   source: AiActionEmailSource | null;
   /** Lo que la acción va a afectar; `null` en una acción sin vista previa. */
   preview: AiActionPreview | null;
+  /** Proveedor y modelo que propusieron la acción; `null` si no se registró. */
+  provider: string | null;
+  model: string | null;
   payload: Record<string, unknown>;
   result: Record<string, unknown> | null;
   createdAt: Date;
@@ -90,6 +93,8 @@ export function storedActionView(
     origin: actionOrigin(action.originType),
     source,
     preview: storedPreview(action.preview),
+    provider: action.provider,
+    model: action.model,
     // El payload se validó como objeto JSON al crear la propuesta y el resultado
     // lo escribe el servicio de acciones; el DTO publica un objeto.
     payload,

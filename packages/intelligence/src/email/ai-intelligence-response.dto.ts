@@ -259,6 +259,12 @@ export class AiEmailMessageSummaryResponseDto {
 
   @ApiProperty()
   contentFingerprint!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  classificationProvider!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  classificationModel!: string | null;
 }
 
 export class AiEmailMessagePageResponseDto {
@@ -399,12 +405,6 @@ export class AiEmailMessageResponseDto extends AiEmailMessageSummaryResponseDto 
 
   @ApiProperty({ nullable: true, type: String })
   classificationPath!: string | null;
-
-  @ApiProperty({ nullable: true, type: String })
-  classificationProvider!: string | null;
-
-  @ApiProperty({ nullable: true, type: String })
-  classificationModel!: string | null;
 
   @ApiProperty({ format: 'date-time' })
   createdAt!: string;

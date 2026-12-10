@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.130.0] - 2026-12-09
+
+### Agregado
+
+- `GET /api/intelligence/messages` y el detalle de un correo publican `classificationProvider` y `classificationModel`: el proveedor y el modelo de la última clasificación. Un correo sin clasificación, o clasificado sin modelo registrado, los devuelve en `null`.
+- Cada acción nueva del agente guarda en `ai_actions.provider` y `ai_actions.model` la llamada que la propuso —el turno del chat, la sugerencia de vista o la sugerencia proactiva— y `GET /api/intelligence/actions` con su detalle los publican. Las acciones anteriores al cambio y las propuestas que no pasaron por el modelo devuelven `null`; no se rellenan con un valor supuesto. La migración agrega las dos columnas y es aditiva.
+- El resumen de 12 meses de una acción conserva el proveedor y el modelo: es dato operativo, no sensible.
+- `swagger-spec.json` y [docs/modules/intelligence/contracts/http.md](docs/modules/intelligence/contracts/http.md) publican los campos nuevos; el cambio es aditivo ([#657](https://github.com/jarvinc3/personal-os-back/issues/657)).
+
 ## [0.129.0] - 2026-12-09
 
 ### Agregado

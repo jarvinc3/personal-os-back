@@ -201,6 +201,22 @@ export class AiActionDto {
   })
   preview!: AiActionPreviewDto | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Proveedor de la llamada que propuso la acción; `null` si no se registró',
+  })
+  provider!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Modelo de la llamada que propuso la acción; `null` si no se registró',
+  })
+  model!: string | null;
+
   @ApiProperty({ type: 'object', additionalProperties: true, nullable: true })
   result!: Record<string, unknown> | null;
 
@@ -292,6 +308,22 @@ export class AiActionListItemDto {
     description: 'Estado de la acción; `UNDONE` cuando ya se deshizo.',
   })
   outcome!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Proveedor de la llamada que propuso la acción; `null` si no se registró',
+  })
+  provider!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Modelo de la llamada que propuso la acción; `null` si no se registró',
+  })
+  model!: string | null;
 
   @ApiProperty()
   createdAt!: Date;
