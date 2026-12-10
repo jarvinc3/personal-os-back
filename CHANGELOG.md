@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.130.0] - 2026-12-09
+
+### Agregado
+
+- Aviso de gasto inusual (#660): al confirmarse un gasto se compara con los gastos de su misma categoría de los últimos 6 meses y se avisa cuando supera el triple de la mediana y además el percentil 90, con el monto, la categoría y cuántas veces lo habitual. Decisión de Jarvin del 9 dic 2026.
+- Solo cuentan los gastos: `DEBIT` confirmados con categoría, en la moneda base del usuario (`amount_base_currency`). Quedan fuera las transferencias, los pagos de tarjeta, los ajustes y los movimientos sin categoría.
+- Con menos de cinco gastos previos en la categoría no se avisa, y el gasto evaluado no entra en su propio historial.
+- El aviso respeta el interruptor `unusualExpense` de `config.notifications` y sale una sola vez por movimiento: editar, deshacer o restaurar no lo repite.
+- Pruebas: la mediana y el percentil 90 en los casos límite, el filtro del historial, el texto del aviso y el listener con y sin aviso.
+
+### Documentado
+
+- `docs/modules/finance/capabilities/events.md`: el aviso, su listener y la identidad por `transactionId`.
+
 ## [0.129.0] - 2026-12-09
 
 ### Agregado
