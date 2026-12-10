@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.128.0] - 2026-12-09
+
+### Agregado
+
+- `swagger-spec.json` se regenera desde el código y publica lo que faltaba desde la v0.124.0: `AiActionPreviewDto`, `AiActionPreviewExampleDto`, el campo `preview` del detalle y del resultado de una acción, y los resultados `PREVIEW_CHANGED` y `UNDONE`. El cambio es aditivo y no altera ningún comportamiento; el cliente web ya puede generar sus tipos desde el contrato.
+
+### Corregido
+
+- El `description` de una meta de ahorro se publica otra vez como texto. La anotación de Swagger de `CreateSavingsGoalDto` no declaraba el tipo desde que el campo acepta `null` (b412b63c) y el contrato lo publicaba como objeto.
+
 ## [0.127.0] - 2026-12-09
 
 ### Agregado
