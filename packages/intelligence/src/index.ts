@@ -136,3 +136,39 @@ export { createAiServiceEvaluationInference } from './evaluation/agent-evaluatio
 export { createEvaluationPromptBuilder } from './evaluation/agent-evaluation-prompt';
 export type { EvaluationPromptBuilder } from './evaluation/agent-evaluation-prompt';
 export { toEvaluationDescriptors } from './evaluation/agent-evaluation-toolset';
+export {
+  BANK_EMAIL_EVALUATION_DATASET_VERSION,
+  BANK_EMAIL_EVALUATION_BANKS,
+  BANK_EMAIL_EVALUATION_FIELDS,
+  assertBankEmailEvaluationCases,
+} from './evaluation/bank-email-evaluation-case';
+export type {
+  BankEmailDirection,
+  BankEmailEvaluationBank,
+  BankEmailEvaluationCase,
+  BankEmailEvaluationField,
+  BankEmailExpected,
+  BankEmailMovementClass,
+  BankEmailTransactionExpectation,
+} from './evaluation/bank-email-evaluation-case';
+export { BANK_EMAIL_EVALUATION_CASES } from './evaluation/bank-email-evaluation-dataset';
+export { compareBankEmailClassification } from './evaluation/bank-email-evaluation-matcher';
+export type {
+  BankEmailEvaluationComparison,
+  BankEmailEvaluationFieldResult,
+} from './evaluation/bank-email-evaluation-matcher';
+export {
+  buildBankEmailEvaluationReport,
+  scoreBankEmailCases,
+} from './evaluation/bank-email-evaluation-report';
+export type {
+  BankEmailEvaluationCaseOutcome,
+  BankEmailEvaluationCost,
+  BankEmailEvaluationFieldScore,
+  BankEmailEvaluationReport,
+  BankEmailEvaluationScore,
+} from './evaluation/bank-email-evaluation-report';
+export { runBankEmailEvaluation } from './evaluation/bank-email-evaluation-runner';
+export type { BankEmailEvaluationLimits } from './evaluation/bank-email-evaluation-runner';
+export { renderBankEmailEvaluationMarkdown } from './evaluation/bank-email-evaluation-markdown';
+export { readBankEmailEvaluationFixture } from './evaluation/bank-email-evaluation-fixture';

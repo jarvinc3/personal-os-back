@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.0] - 2026-12-10
+
+### Agregado
+
+- Conjunto versionado de correos anonimizados de BHD, Popular y Qik con la clasificación y los campos extraídos esperados. `pnpm ai:eval:banks` mide con el mismo prompt, esquema y reparación que producción, sin base ni telemetría, y publica la precisión por banco, por tipo semántico y por campo en JSON y Markdown. Permite elegir proveedor y modelo; cada caso fallido muestra el campo, el valor esperado y el obtenido. Sin migración ni cambio de contrato HTTP.
+
 ## [0.134.1] - 2026-12-09
 
 ### Cambiado

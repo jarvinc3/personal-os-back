@@ -1,6 +1,6 @@
 {
   "name": "personal-os-back",
-  "version": "0.134.1",
+  "version": "0.135.0",
   "description": "Personal OS es un backend para la aplicación Personal OS que permite gestionar cada área de la vida cotidiana.",
   "author": "jarvinc3",
   "private": true,
@@ -42,6 +42,7 @@
     "db:studio": "infisical run --env=local --path=/back -- prisma studio",
     "smoke:finance": "ts-node -r tsconfig-paths/register scripts/finance/smoke-finance-http.ts",
     "ai:diagnostic": "infisical run --env=local --path=/back -- ts-node -r tsconfig-paths/register scripts/ai/inference-diagnostic.ts",
+    "ai:eval:banks": "ts-node -r tsconfig-paths/register scripts/ai/evaluate-bank-emails.ts",
     "sentry:sourcemaps": "node scripts/sentry/upload-sourcemaps.mjs",
     "db:backfill-logos": "infisical run --env=local --path=/back -- ts-node -r tsconfig-paths/register scripts/backfill-institution-logos.ts",
     "db:backfill-loan-schedule": "infisical run --env=local --path=/back -- ts-node -r tsconfig-paths/register scripts/finance/backfill-loan-schedule.ts",

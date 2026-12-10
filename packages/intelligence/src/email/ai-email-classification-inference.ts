@@ -32,7 +32,7 @@ export type EmailClassificationInference = {
 };
 
 type ClassifyEmailWithModelInput = {
-  inference: InferenceCompletionPort;
+  inference: Pick<InferenceCompletionPort, 'infer'>;
   limits: Pick<EmailClassificationLimits, 'maxSenderChars' | 'maxSubjectChars'>;
   logger: Logger;
   userId: string;
