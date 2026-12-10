@@ -56,7 +56,6 @@ export class GmailSyncService implements OnModuleInit, OnModuleDestroy {
     );
     const persister = new GmailMessagePersister({
       prisma: this.prisma,
-      config: this.config,
     });
     this.importer = new GmailMessageImporter({
       prisma: this.prisma,

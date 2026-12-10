@@ -163,7 +163,7 @@ Policy (decided by owner; see `06`):
 - all configured gateway providers may receive email content;
 - raw bodies have bounded retention; canonical representation is durable;
 - bootstrap runs under an LLM call cap of 2,000 calls per run, resumable;
-- raw retention 30 days DEV / 7 days PROD; no field-level encryption in V1.
+- raw retention 7 days in every environment, extended while the message is still pending in the review queue; no field-level encryption in V1.
 
 ### Raw corpus
 
@@ -173,11 +173,11 @@ Recommended:
 
 ```text
 DEV:
-  temporary raw corpus
+  raw body for 7 days, or until the message leaves the review queue
   + durable sanitized/canonical representation
 
 PROD:
-  short/configurable raw retention
+  raw body for 7 days, or until the message leaves the review queue
   + durable sanitized/canonical representation
 ```
 

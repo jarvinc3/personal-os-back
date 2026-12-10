@@ -413,6 +413,23 @@ export function decodeReviewImpactCursor(cursor: string): ReviewImpactCursor {
   return { nextId: decoded.id, fallbackIndex };
 }
 
+/**
+ * Correos que siguen pendientes en la cola: sin verificación humana y fuera de
+ * los estados que ya resolvieron la revisión.
+ */
+export function reviewQueuePendingMessageFilter(
+  reviewedMessageIds: readonly string[],
+): Prisma.AiEmailMessageWhereInput {
+  return {
+    processingStatus: {
+      notIn: [...REVIEW_QUEUE_RESOLVED_PROCESSING_STATUSES],
+    },
+    ...(reviewedMessageIds.length
+      ? { id: { notIn: [...reviewedMessageIds] } }
+      : {}),
+  };
+}
+
 function reviewQueueStatusFilter({
   statuses,
   latestByMessageId,
@@ -426,11 +443,9 @@ function reviewQueueStatusFilter({
   const verdicts = selected.filter(
     (status) => status !== REVIEW_QUEUE_PENDING_STATUS,
   );
-  const reviewedMessageIds = [...latestByMessageId.keys()];
-  const pendingFilter: Prisma.AiEmailMessageWhereInput = {
-    processingStatus: { notIn: [...REVIEW_QUEUE_RESOLVED_PROCESSING_STATUSES] },
-    ...(reviewedMessageIds.length ? { id: { notIn: reviewedMessageIds } } : {}),
-  };
+  const pendingFilter = reviewQueuePendingMessageFilter([
+    ...latestByMessageId.keys(),
+  ]);
   if (!verdicts.length) {
     return pendingFilter;
   }

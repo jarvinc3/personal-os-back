@@ -58,7 +58,7 @@ Auto-promotion requires both the 2/3 vote and the configured distinct-contributo
 
 ## Retention and deletion (decided)
 
-Raw 30 days DEV / 7 days PROD. Users can export and delete everything about them. GLOBAL knowledge stays; only structural tombstones with consent active at deletion remain eligible. Prior revocation is never undone. Unsupported automatic promotions enter REVIEW_REQUIRED and stop automatic use. Runs with removed evidence are INCOMPLETE and excluded from equivalent-evidence comparisons. GLOBAL never contains private data.
+Raw 7 days in every environment, extended while the message is still pending in the review queue. Users can export and delete everything about them. GLOBAL knowledge stays; only structural tombstones with consent active at deletion remain eligible. Prior revocation is never undone. Unsupported automatic promotions enter REVIEW_REQUIRED and stop automatic use. Runs with removed evidence are INCOMPLETE and excluded from equivalent-evidence comparisons. GLOBAL never contains private data.
 
 ## Roles (decided)
 
@@ -127,7 +127,7 @@ DEV: temporary raw retention + durable canonical representation
 PROD: short/configurable raw retention
 ```
 
-Decided: raw 30 days DEV / 7 days PROD; canonical durable.
+Decided: raw 7 days in every environment, extended while the message is still pending in the review queue; canonical durable. Issue: [#656](https://github.com/jarvinc3/personal-os-back/issues/656).
 
 ## Email encryption and LLM provider policy (decided)
 
