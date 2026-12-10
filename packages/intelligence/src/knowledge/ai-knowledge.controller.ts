@@ -20,6 +20,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { MINUTE_MS } from '@personal-os/contracts';
 import { CurrentUser, Timeout } from '@personal-os/core';
 import type { Request, Response } from 'express';
 import { Roles } from '../roles/ai-role.decorator';
@@ -33,7 +34,7 @@ import {
   KnowledgeRebuildDto,
 } from './dto/knowledge.dto';
 
-const EXPORT_TIMEOUT_MS = 120_000;
+const EXPORT_TIMEOUT_MS = 2 * MINUTE_MS;
 
 @ApiTags('intelligence-knowledge')
 @ApiBearerAuth('access-token')

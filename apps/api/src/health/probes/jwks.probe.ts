@@ -4,13 +4,14 @@ import {
   HttpHealthIndicator,
   type HealthIndicatorResult,
 } from '@nestjs/terminus';
+import { MINUTE_MS } from '@personal-os/contracts';
 import { type Env, getSupabaseAuthConfig } from '@personal-os/config';
 
 /** Una sonda de JWKS colgada no debe retener la petición ni la conexión. */
 const JWKS_PING_TIMEOUT_MS = 2_000;
 
 /** Una sonda pública anónima no debe amplificar tráfico hacia el proveedor. */
-const JWKS_RESULT_TTL_MS = 60_000;
+const JWKS_RESULT_TTL_MS = MINUTE_MS;
 
 @Injectable()
 export class JwksProbe {

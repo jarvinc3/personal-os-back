@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { SupabaseAdminService } from '@personal-os/auth';
+import { MINUTE_MS } from '@personal-os/contracts';
 import {
   USERS_REPOSITORY,
   type UsersRepositoryPort,
@@ -99,6 +100,6 @@ export class AuthDeletionOutboxProcessor {
   private computeNextAttemptAt(attempts: number): Date {
     // Exponential backoff: 1m, 2m, 4m, ... capped at 1h.
     const minutes = Math.min(60, 2 ** Math.max(0, attempts - 1));
-    return new Date(Date.now() + minutes * 60_000);
+    return new Date(Date.now() + minutes * MINUTE_MS);
   }
 }

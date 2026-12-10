@@ -10,6 +10,7 @@ import { createHash } from 'crypto';
 import { PinoLogger } from 'nestjs-pino';
 import { Observable, TimeoutError, from, of, throwError } from 'rxjs';
 import { catchError, mergeMap } from 'rxjs/operators';
+import { DAY_MS } from '@personal-os/contracts';
 import { IdempotencyStatus, PrismaService } from '@personal-os/database';
 import { PRISMA_ERROR_CODE } from '../exceptions/prisma-error-code';
 
@@ -27,7 +28,7 @@ const IDEMPOTENT_METHODS: ReadonlySet<string> = new Set([
 ]);
 
 /** Saved responses stop being reusable 24 h after the first attempt. */
-const KEY_TTL_MS = 24 * 60 * 60 * 1000;
+const KEY_TTL_MS = DAY_MS;
 
 const IN_PROGRESS_MESSAGE =
   'Ya hay una petición con esa Idempotency-Key en curso; inténtalo de nuevo.';

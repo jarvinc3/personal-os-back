@@ -4,6 +4,7 @@
  * Este módulo también expone los lectores de fecha y de la fila de la alerta de
  * tarjeta que usa `bhd-email-format`.
  */
+import { DAY_MS, HOUR_MS } from '@personal-os/contracts';
 import {
   validateEmailClassification,
   type EmailClassification,
@@ -12,8 +13,8 @@ import {
 const BHD_DOMAIN = 'bhd.com.do';
 /** República Dominicana no cambia de horario: la hora del banco es UTC-4. */
 const BHD_UTC_OFFSET_HOURS = 4;
-const BHD_MAX_TRANSACTION_AGE_MS = 31 * 24 * 60 * 60 * 1_000;
-const BHD_MAX_FUTURE_MS = 24 * 60 * 60 * 1_000;
+const BHD_MAX_TRANSACTION_AGE_MS = 31 * DAY_MS;
+const BHD_MAX_FUTURE_MS = DAY_MS;
 
 const AM_PM_PATTERN = String.raw`(a\.?\s*m\.?|p\.?\s*m\.?)`;
 const DATE_TIME_PATTERN = String.raw`(\d{1,2})\/(\d{1,2})\/(\d{4})\s*(?:[-|]|a\s+las)?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*${AM_PM_PATTERN}`;
@@ -323,7 +324,7 @@ function bhdLocalDateToUtc(parts: BhdDateParts, receivedAt: Date): Date | null {
     parts.minute,
     parts.second,
   );
-  const utc = new Date(localAsUtc + BHD_UTC_OFFSET_HOURS * 60 * 60 * 1_000);
+  const utc = new Date(localAsUtc + BHD_UTC_OFFSET_HOURS * HOUR_MS);
   const distance = utc.getTime() - receivedAt.getTime();
   if (distance > BHD_MAX_FUTURE_MS || distance < -BHD_MAX_TRANSACTION_AGE_MS) {
     return null;

@@ -21,6 +21,7 @@ import {
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { MINUTE_MS } from '@personal-os/contracts';
 import type { Env } from '@personal-os/config';
 import { CurrentUser, Public, Timeout } from '@personal-os/core';
 import type { Response } from 'express';
@@ -167,7 +168,7 @@ export class AiIntelligenceController {
 
   @Post('email/sync-bhd')
   @HttpCode(200)
-  @Timeout(480_000)
+  @Timeout(8 * MINUTE_MS)
   @ApiOkResponse({ type: SyncBhdResponseDto })
   syncBhd(@CurrentUser() user: { sub: string }, @Body() dto: SyncBhdScopeDto) {
     this.assertDevOperationAllowed();

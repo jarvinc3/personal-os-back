@@ -1,8 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { DAY_MS } from '@personal-os/contracts';
 import { Prisma, PrismaService } from '@personal-os/database';
 import { AI_INFERENCE_RETENTION_DAYS } from '../retention';
-
-const DAY_MS = 24 * 60 * 60 * 1_000;
 const CHAT_SOURCE_TYPE = 'AI_CONVERSATION';
 
 /** Columnas de uso y costo que comparten las tres agrupaciones. */

@@ -6,6 +6,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from '@personal-os/auth';
+import { MINUTE_MS } from '@personal-os/contracts';
 import type { Env } from '@personal-os/config';
 import {
   isBullBoardEnabledFromProcessEnv,
@@ -84,7 +85,7 @@ const bullBoardEnabled = isBullBoardEnabledFromProcessEnv();
       },
       {
         name: 'long',
-        ttl: 60000,
+        ttl: MINUTE_MS,
         limit: 100,
       },
     ]),
@@ -108,7 +109,7 @@ const bullBoardEnabled = isBullBoardEnabledFromProcessEnv();
     ...(bullBoardEnabled ? getBullBoardImports() : []),
     CacheModule.register({
       isGlobal: true,
-      ttl: 300000,
+      ttl: 5 * MINUTE_MS,
     }),
     // Feature modules register their own @Cron handlers.
     ScheduleModule.forRoot(),
