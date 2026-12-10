@@ -20,7 +20,6 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [Se
 
 - El tipo de movimiento de Finanzas se declara solo en `shared/domain/transaction-status.ts`: `ManualTransactionType` para gastos e ingresos y `FinTransactionTypeValue` para los cinco valores. Los módulos que repetían la unión, desde el ledger hasta las señales y la captura rápida, usan esos tipos. Sin cambios de comportamiento ni del contrato (#671).
 
-
 ## [0.135.1] - 2026-12-10
 
 ### Corregido
