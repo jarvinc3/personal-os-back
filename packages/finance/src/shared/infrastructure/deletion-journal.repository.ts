@@ -6,6 +6,7 @@ import { decodeCursorPosition } from './cursor-window';
 import type {
   ClearedAccountLink,
   ClearedCategory,
+  ClearedMerchant,
   DeletionEntity,
   DeletionRow,
   DeletionSnapshot,
@@ -169,6 +170,7 @@ export class DeletionJournalRepository {
           snapshot.categoriesCleared ?? [],
         );
         await this.restoreClearedAccounts(tx, snapshot.accountsCleared ?? []);
+        await this.restoreClearedMerchants(tx, snapshot.merchantsCleared ?? []);
         await afterReplay?.(tx, snapshot);
         await this.markRestored(tx, entry.id, now);
       });
@@ -212,6 +214,29 @@ export class DeletionJournalRepository {
       await tx.finTransaction.updateMany({
         where: { id: link.transactionId, categoryId: null },
         data: { categoryId: link.categoryId },
+      });
+    }
+  }
+
+  /**
+   * Los movimientos y los patrones recurrentes que apuntaban al comercio
+   * vuelven a apuntarle; mientras estuvo borrado conservaron su nombre.
+   */
+  private async restoreClearedMerchants(
+    tx: Prisma.TransactionClient,
+    cleared: readonly ClearedMerchant[],
+  ): Promise<void> {
+    for (const link of cleared) {
+      // El delegado se elige por el modelo que el borrado guardó en la fila.
+      const delegate = tx[link.model] as unknown as {
+        updateMany(args: {
+          where: Record<string, unknown>;
+          data: Record<string, unknown>;
+        }): Promise<unknown>;
+      };
+      await delegate.updateMany({
+        where: { id: link.rowId, merchantId: null },
+        data: { merchantId: link.merchantId },
       });
     }
   }

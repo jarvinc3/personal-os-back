@@ -79,7 +79,7 @@ describe('comercios de Finanzas para el agente', () => {
     ]);
   });
 
-  it('crea un comercio reversible y sin deshacer, porque no se puede borrar', async () => {
+  it('crea un comercio y lo deshace mandándolo a la papelera', async () => {
     const { provider, facade } = createProvider();
     const definition = definitionOf(provider, 'finance_merchant_create');
 
@@ -87,9 +87,8 @@ describe('comercios de Finanzas para el agente', () => {
       effect: 'WRITE',
       reversibility: 'REVERSIBLE',
       confirmation: 'USER_PREFERENCE',
-      undoOffered: false,
     });
-    expect(definition.undo).toBeUndefined();
+    expect(definition.undoOffered).toBeUndefined();
 
     const output = (await provider.execute(CONTEXT, 'finance_merchant_create', {
       name: 'Uber',
@@ -106,6 +105,42 @@ describe('comercios de Finanzas para el agente', () => {
       merchantId: OTHER_MERCHANT_ID,
       name: 'Uber',
     });
+
+    const { undo, undoCheck } = undoOf(provider, 'finance_merchant_create');
+    const stored = { payload: { name: 'Uber' }, appliedResult: output };
+
+    await expect(undoCheck(CONTEXT, stored)).resolves.toBeNull();
+    await undo(CONTEXT, stored);
+
+    expect(facade.deleteMerchant).toHaveBeenCalledWith(
+      'user-1',
+      OTHER_MERCHANT_ID,
+    );
+  });
+
+  it('no deshace la creación si el comercio ya no está', async () => {
+    const { provider, facade } = createProvider();
+    const { undoCheck } = undoOf(provider, 'finance_merchant_create');
+    facade.getMerchant.mockRejectedValueOnce(
+      new NotFoundException('Comercio no encontrado'),
+    );
+
+    await expect(
+      undoCheck(CONTEXT, {
+        payload: { name: 'Uber' },
+        appliedResult: { merchantId: OTHER_MERCHANT_ID },
+      }),
+    ).resolves.toBe('UNDO_TARGET_MISSING');
+    expect(facade.deleteMerchant).not.toHaveBeenCalled();
+  });
+
+  it('no deshace una creación sin el comercio guardado en su resultado', async () => {
+    const { provider } = createProvider();
+    const { undo } = undoOf(provider, 'finance_merchant_create');
+
+    await expect(
+      undo(CONTEXT, { payload: { name: 'Uber' }, appliedResult: null }),
+    ).rejects.toMatchObject({ code: 'CAPABILITY_INVALID_ARGUMENTS' });
   });
 
   it('no crea un comercio con una categoría ajena', async () => {

@@ -22,6 +22,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser, RequiresEnabledModule } from '@personal-os/core';
 import type { LogoUploadFile } from '@personal-os/logos';
+import { SuccessResponseDto } from '../../shared/presentation/success-response.dto';
 import { MerchantsService } from '../application/merchants.service';
 import { CreateMerchantDto } from './dto/create-merchant.dto';
 import { ListMerchantsQueryDto } from './dto/list-merchants-query.dto';
@@ -120,6 +121,20 @@ export class MerchantsController {
     @Body() dto: UpdateMerchantDto,
   ) {
     return this.merchants.update(userId, id, dto);
+  }
+
+  @Delete('merchants/:id')
+  @ApiOperation({ summary: 'Borra el comercio y lo guarda en la papelera' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
+    return this.merchants.delete(userId, id);
+  }
+
+  @Post('merchants/:id/restore')
+  @ApiOperation({ summary: 'Devuelve el comercio desde la papelera' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  restore(@CurrentUser('sub') userId: string, @Param('id') id: string) {
+    return this.merchants.restore(userId, id);
   }
 
   @Post('merchants/:id/merge')

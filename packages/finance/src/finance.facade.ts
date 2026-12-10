@@ -406,6 +406,9 @@ export class FinanceFacade {
   createMerchant(userId: string, dto: CreateMerchantDto) {
     return this.merchants.create(userId, dto);
   }
+  deleteMerchant(userId: string, id: string) {
+    return this.merchants.delete(userId, id);
+  }
   dismissMerchantDuplicate(userId: string, id: string, otherId: string) {
     return this.merchants.dismissDuplicate(userId, id, otherId);
   }

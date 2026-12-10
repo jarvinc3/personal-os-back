@@ -81,7 +81,7 @@ describe('Aislamiento entre usuarios: comercios, suscripciones y conciliaciones'
         listPath: `${FINANCE}/merchants`,
         readPath: `${FINANCE}/merchants/${readResourceId(merchant)}`,
         updateBody: { name: 'Comercio tomado' },
-        hasDelete: false,
+        hasDelete: true,
       },
       {
         label: 'suscripción',

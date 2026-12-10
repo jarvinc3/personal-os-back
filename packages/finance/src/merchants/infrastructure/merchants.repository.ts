@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, PrismaService } from '@personal-os/database';
 import type { FinMerchantCategorySource } from '@personal-os/database';
+import { DELETION_ENTITY } from '../../shared/domain/deletion-snapshot';
+import { DeletionJournalRepository } from '../../shared/infrastructure/deletion-journal.repository';
 import { normalizeMerchant } from '../domain/normalize-merchant';
+import { merchantDeletionSnapshot } from './merchant-deletion';
 import { mergeMerchantsInTransaction } from './merchant-merge';
 import {
   MERCHANT_INCLUDE,
@@ -22,7 +25,10 @@ export type MerchantAliasInput = {
 
 @Injectable()
 export class MerchantsRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly journal: DeletionJournalRepository,
+  ) {}
 
   listMerchants(userId: string, page: MerchantPage) {
     const conditions = merchantListConditions(page);
@@ -268,6 +274,53 @@ export class MerchantsRepository {
   countTransactions(userId: string, merchantId: string) {
     return this.prisma.finTransaction.count({
       where: { userId, merchantId },
+    });
+  }
+
+  /** Guarda el comercio y lo que depende de él en la papelera y lo borra. */
+  deleteMerchant({ userId, id }: { userId: string; id: string }) {
+    return this.prisma.$transaction(async (tx) => {
+      const merchant = await tx.finMerchant.findFirst({
+        where: { id, userId },
+        include: { aliases: true },
+      });
+      if (!merchant) {
+        return { count: 0 };
+      }
+      const dismissals = await tx.finMerchantDuplicateDismissal.findMany({
+        where: { userId, OR: [{ merchantId: id }, { otherMerchantId: id }] },
+      });
+      const linkedMovements = await tx.finTransaction.findMany({
+        where: { userId, merchantId: id },
+        select: { id: true },
+      });
+      const linkedRecurringPatterns = await tx.finRecurringPattern.findMany({
+        where: { userId, merchantId: id },
+        select: { id: true },
+      });
+      await this.journal.record(tx, {
+        userId,
+        entityType: DELETION_ENTITY.merchant,
+        entityId: id,
+        snapshot: merchantDeletionSnapshot({
+          merchant,
+          dismissals,
+          linkedMovementIds: linkedMovements.map((movement) => movement.id),
+          linkedRecurringPatternIds: linkedRecurringPatterns.map(
+            (pattern) => pattern.id,
+          ),
+        }),
+      });
+      return tx.finMerchant.deleteMany({ where: { id, userId } });
+    });
+  }
+
+  restoreMerchant(userId: string, id: string, now: Date) {
+    return this.journal.restore({
+      userId,
+      entityType: DELETION_ENTITY.merchant,
+      entityId: id,
+      now,
     });
   }
 }

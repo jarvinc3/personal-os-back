@@ -29,6 +29,7 @@ const KIND_NOUN: Record<DeletionEntity, string> = {
   [DELETION_ENTITY.card]: 'la tarjeta',
   [DELETION_ENTITY.institution]: 'la institución',
   [DELETION_ENTITY.loan]: 'el préstamo',
+  [DELETION_ENTITY.merchant]: 'el comercio',
   [DELETION_ENTITY.transaction]: 'el movimiento',
   [DELETION_ENTITY.category]: 'la categoría',
   [DELETION_ENTITY.budget]: 'el presupuesto',

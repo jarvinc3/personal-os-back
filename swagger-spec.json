@@ -5251,6 +5251,40 @@
         "tags": [
           "finance"
         ]
+      },
+      "delete": {
+        "operationId": "MerchantsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Borra el comercio y lo guarda en la papelera",
+        "tags": [
+          "finance"
+        ]
       }
     },
     "/api/finance/merchants/{id}/duplicates": {
@@ -5373,6 +5407,42 @@
           }
         ],
         "summary": "Revierte el descarte de un par de comercios",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/merchants/{id}/restore": {
+      "post": {
+        "operationId": "MerchantsController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Devuelve el comercio desde la papelera",
         "tags": [
           "finance"
         ]
@@ -9762,7 +9832,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.130.0",
+    "version": "0.131.0",
     "contact": {}
   },
   "tags": [
@@ -22108,6 +22178,7 @@
               "category",
               "institution",
               "loan",
+              "merchant",
               "receivable",
               "reconciliation",
               "savingsGoal",

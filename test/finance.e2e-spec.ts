@@ -126,6 +126,19 @@ describe('Finance (e2e)', () => {
         },
         deletedAt: new Date('2026-10-12T10:00:00.000Z'),
       },
+      {
+        entityType: 'merchant',
+        entityId: 'merchant-1',
+        snapshot: {
+          rows: [
+            {
+              model: 'FinMerchant',
+              values: { id: 'merchant-1', name: 'Supermercado Nacional' },
+            },
+          ],
+        },
+        deletedAt: new Date('2026-10-11T10:00:00.000Z'),
+      },
     ]);
 
     await request(app.getHttpServer())
@@ -151,6 +164,13 @@ describe('Finance (e2e)', () => {
             label: 'Supermercado',
             logoUrl: null,
             deletedAt: '2026-10-12T10:00:00.000Z',
+          },
+          {
+            type: 'merchant',
+            id: 'merchant-1',
+            label: 'Supermercado Nacional',
+            logoUrl: null,
+            deletedAt: '2026-10-11T10:00:00.000Z',
           },
         ]);
         expect(res.body.data.hasMore).toBe(false);
@@ -3578,6 +3598,149 @@ describe('Finance (e2e)', () => {
       where: { id: merchantId, userId: 'user-123' },
       data: { customLogoPath: null },
     });
+  });
+
+  it('DELETE /api/finance/merchants/:id lo manda a la papelera con sus alias', async () => {
+    const merchantId = '66666666-6666-4666-8666-666666666666';
+    const createdAt = new Date('2026-10-20T10:00:00.000Z');
+    prismaMock.finMerchant.findFirst.mockResolvedValue({
+      id: merchantId,
+      userId: 'user-123',
+      name: 'Netflix',
+      normalizedKey: 'NETFLIX',
+      categoryId: null,
+      categorySource: null,
+      domain: null,
+      logoPath: null,
+      customLogoPath: null,
+      logoUrl: null,
+      createdAt,
+      aliases: [
+        {
+          id: 'alias-1',
+          merchantId,
+          userId: 'user-123',
+          alias: 'Netflix.com',
+          normalizedKey: 'NETFLIX.COM',
+          createdAt,
+        },
+      ],
+    });
+    prismaMock.finMerchantDuplicateDismissal.findMany.mockResolvedValue([]);
+    prismaMock.finTransaction.findMany.mockResolvedValue([{ id: 'tx-1' }]);
+    prismaMock.finRecurringPattern.findMany.mockResolvedValue([
+      { id: 'pattern-1' },
+    ]);
+    prismaMock.finMerchant.deleteMany.mockResolvedValue({ count: 1 });
+
+    await request(app.getHttpServer())
+      .delete(`/api/finance/merchants/${merchantId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual({ success: true });
+      });
+
+    expect(prismaMock.finDeletionJournal.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        entityType: 'merchant',
+        entityId: merchantId,
+        snapshot: expect.objectContaining({
+          rows: [
+            expect.objectContaining({ model: 'FinMerchant' }),
+            expect.objectContaining({ model: 'FinMerchantAlias' }),
+          ],
+          merchantsCleared: [
+            { model: 'FinTransaction', rowId: 'tx-1', merchantId },
+            { model: 'FinRecurringPattern', rowId: 'pattern-1', merchantId },
+          ],
+        }),
+      }),
+    });
+    expect(prismaMock.finMerchant.deleteMany).toHaveBeenCalledWith({
+      where: { id: merchantId, userId: 'user-123' },
+    });
+  });
+
+  it('DELETE /api/finance/merchants/:id de otro usuario responde no encontrado', async () => {
+    const merchantId = '77777777-7777-4777-8777-777777777777';
+    prismaMock.finMerchant.findFirst.mockResolvedValue(null);
+
+    await request(app.getHttpServer())
+      .delete(`/api/finance/merchants/${merchantId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(404);
+
+    expect(prismaMock.finDeletionJournal.create).not.toHaveBeenCalled();
+  });
+
+  it('POST /api/finance/merchants/:id/restore lo trae con sus alias y sus movimientos', async () => {
+    const merchantId = '88888888-8888-4888-8888-888888888888';
+    prismaMock.finDeletionJournal.findFirst.mockResolvedValue({
+      id: 'journal-1',
+      operationGroupId: null,
+      snapshot: {
+        rows: [
+          {
+            model: 'FinMerchant',
+            values: {
+              id: merchantId,
+              userId: 'user-123',
+              name: 'Netflix',
+              normalizedKey: 'NETFLIX',
+            },
+          },
+          {
+            model: 'FinMerchantAlias',
+            values: {
+              id: 'alias-1',
+              merchantId,
+              userId: 'user-123',
+              alias: 'Netflix.com',
+              normalizedKey: 'NETFLIX.COM',
+            },
+          },
+        ],
+        merchantsCleared: [
+          { model: 'FinTransaction', rowId: 'tx-1', merchantId },
+          { model: 'FinRecurringPattern', rowId: 'pattern-1', merchantId },
+        ],
+      },
+    });
+
+    await request(app.getHttpServer())
+      .post(`/api/finance/merchants/${merchantId}/restore`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(201)
+      .expect((res) => {
+        expect(res.body.data).toEqual({ success: true });
+      });
+
+    expect(prismaMock.finMerchant.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ id: merchantId, name: 'Netflix' }),
+    });
+    expect(prismaMock.finMerchantAlias.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ id: 'alias-1', merchantId }),
+    });
+    expect(prismaMock.finTransaction.updateMany).toHaveBeenCalledWith({
+      where: { id: 'tx-1', merchantId: null },
+      data: { merchantId },
+    });
+    expect(prismaMock.finRecurringPattern.updateMany).toHaveBeenCalledWith({
+      where: { id: 'pattern-1', merchantId: null },
+      data: { merchantId },
+    });
+    expect(prismaMock.finDeletionJournal.updateMany).toHaveBeenCalled();
+  });
+
+  it('POST /api/finance/merchants/:id/restore de un comercio que no está en la papelera responde no encontrado', async () => {
+    const merchantId = '99999999-9999-4999-8999-999999999999';
+    prismaMock.finDeletionJournal.findFirst.mockResolvedValue(null);
+
+    await request(app.getHttpServer())
+      .post(`/api/finance/merchants/${merchantId}/restore`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(404);
   });
   it('returns 404 for the retired Gmail sync API', async () => {
     await request(app.getHttpServer())

@@ -340,6 +340,7 @@ export type PrismaMock = {
     update: MockFn;
     updateMany: MockFn;
     count: MockFn;
+    deleteMany: MockFn;
   };
   finRecurringPattern: {
     findMany: MockFn;
@@ -350,6 +351,7 @@ export type PrismaMock = {
   };
   finMerchantDuplicateDismissal: {
     findMany: MockFn;
+    create: MockFn;
     upsert: MockFn;
     createMany: MockFn;
     deleteMany: MockFn;
@@ -560,6 +562,17 @@ function createTransactionClient(prismaMock: PrismaMock) {
       updateMany: prismaMock.finMerchant.updateMany,
       count: prismaMock.finMerchant.count,
       delete: jest.fn().mockResolvedValue({}),
+      deleteMany: prismaMock.finMerchant.deleteMany,
+    },
+    // El diario de borrados repone las filas por el nombre del modelo.
+    FinMerchant: { create: prismaMock.finMerchant.create },
+    FinMerchantAlias: { create: prismaMock.finMerchantAlias.create },
+    FinMerchantDuplicateDismissal: {
+      create: prismaMock.finMerchantDuplicateDismissal.create,
+    },
+    FinTransaction: { updateMany: prismaMock.finTransaction.updateMany },
+    FinRecurringPattern: {
+      updateMany: prismaMock.finRecurringPattern.updateMany,
     },
     finMerchantAlias: {
       findMany: prismaMock.finMerchantAlias.findMany,
@@ -1186,6 +1199,7 @@ export function createPrismaMock(): PrismaMock {
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       count: jest.fn().mockResolvedValue(0),
       delete: jest.fn().mockResolvedValue({}),
+      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     finMerchantAlias: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -1203,6 +1217,7 @@ export function createPrismaMock(): PrismaMock {
     },
     finMerchantDuplicateDismissal: {
       findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn().mockResolvedValue({ id: 'dismissal-1' }),
       upsert: jest.fn().mockResolvedValue({ id: 'dismissal-1' }),
       createMany: jest.fn().mockResolvedValue({ count: 0 }),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),

@@ -1154,3 +1154,66 @@ describe('MerchantsService.mergeImpact', () => {
     ).resolves.toBeNull();
   });
 });
+
+describe('MerchantsService.delete', () => {
+  it('manda el comercio a la papelera con lo que se lleva', async () => {
+    const deleteMerchant = jest.fn().mockResolvedValue({ count: 1 });
+    const { service } = build({ deleteMerchant });
+
+    await expect(service.delete('user-1', 'merchant-1')).resolves.toEqual({
+      success: true,
+    });
+
+    expect(deleteMerchant).toHaveBeenCalledWith({
+      userId: 'user-1',
+      id: 'merchant-1',
+    });
+  });
+
+  it('un comercio ajeno o inexistente responde no encontrado', async () => {
+    const deleteMerchant = jest.fn().mockResolvedValue({ count: 0 });
+    const { service } = build({ deleteMerchant });
+
+    await expect(
+      service.delete('user-1', 'merchant-ajeno'),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('MerchantsService.restore', () => {
+  it('trae el comercio de la papelera', async () => {
+    const restoreMerchant = jest
+      .fn()
+      .mockResolvedValue({ count: 1, alreadyRestored: false });
+    const { service } = build({ restoreMerchant });
+    const now = new Date('2026-12-09T12:00:00.000Z');
+
+    await expect(service.restore('user-1', 'merchant-1', now)).resolves.toEqual(
+      { success: true },
+    );
+
+    expect(restoreMerchant).toHaveBeenCalledWith('user-1', 'merchant-1', now);
+  });
+
+  it('restaurar dos veces responde conflicto', async () => {
+    const restoreMerchant = jest
+      .fn()
+      .mockResolvedValue({ count: 0, alreadyRestored: true });
+    const { service } = build({ restoreMerchant });
+
+    await expect(
+      service.restore('user-1', 'merchant-1', new Date()),
+    ).rejects.toMatchObject({ response: { code: 'ALREADY_RESTORED' } });
+  });
+
+  it('un comercio que no está en la papelera responde no encontrado', async () => {
+    const restoreMerchant = jest
+      .fn()
+      .mockResolvedValue({ count: 0, alreadyRestored: false });
+    const { service } = build({ restoreMerchant });
+
+    await expect(
+      service.restore('user-1', 'merchant-1', new Date()),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
