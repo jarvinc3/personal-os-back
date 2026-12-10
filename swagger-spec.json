@@ -940,6 +940,60 @@
         ]
       }
     },
+    "/api/intelligence/admin/ai-costs": {
+      "get": {
+        "operationId": "AiCostReportController_get",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "Primer día UTC, AAAA-MM-DD",
+            "schema": {
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Último día UTC, AAAA-MM-DD",
+            "schema": {
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCostReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Rango inválido o fuera de la retención de 90 días"
+          },
+          "403": {
+            "description": "El usuario no tiene rol ADMIN"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Costo de IA por usuario, tarea y conversación (solo ADMIN)",
+        "tags": [
+          "intelligence"
+        ]
+      }
+    },
     "/api/intelligence/email/product-proposals/discover": {
       "post": {
         "operationId": "EmailProductProposalsController_discover",
@@ -9832,7 +9886,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.132.0",
+    "version": "0.133.0",
     "contact": {}
   },
   "tags": [
@@ -11643,6 +11697,270 @@
           "provider",
           "scopes",
           "status"
+        ]
+      },
+      "AiCostRangeDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "2026-11-01"
+          },
+          "to": {
+            "type": "string",
+            "example": "2026-11-30"
+          },
+          "requestedFrom": {
+            "type": "string",
+            "example": "2026-11-01",
+            "description": "from pedido, antes de recortar por retención"
+          },
+          "days": {
+            "type": "number",
+            "example": 30
+          },
+          "retentionDays": {
+            "type": "number",
+            "example": 90
+          },
+          "truncated": {
+            "type": "boolean",
+            "example": false,
+            "description": "true cuando from se recortó a la retención"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "requestedFrom",
+          "days",
+          "retentionDays",
+          "truncated"
+        ]
+      },
+      "AiCostTotalsDto": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "number",
+            "example": 12
+          },
+          "failedCalls": {
+            "type": "number",
+            "example": 2
+          },
+          "inputTokens": {
+            "type": "number",
+            "example": 1200
+          },
+          "outputTokens": {
+            "type": "number",
+            "example": 300
+          },
+          "costUsd": {
+            "type": "number",
+            "example": 0.00042,
+            "description": "Costo conocido; las llamadas sin costo no se estiman"
+          },
+          "unknownCostCalls": {
+            "type": "number",
+            "example": 1,
+            "description": "Llamadas sin cost_usd; no suman al costo"
+          },
+          "averageDailyCostUsd": {
+            "type": "number",
+            "example": 0.000014
+          },
+          "averageDailyCostPerUserUsd": {
+            "type": "number",
+            "example": 0.000007,
+            "description": "Costo conocido por día y por usuario con llamadas"
+          }
+        },
+        "required": [
+          "calls",
+          "failedCalls",
+          "inputTokens",
+          "outputTokens",
+          "costUsd",
+          "unknownCostCalls",
+          "averageDailyCostUsd",
+          "averageDailyCostPerUserUsd"
+        ]
+      },
+      "AiCostUserDto": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "number",
+            "example": 12
+          },
+          "failedCalls": {
+            "type": "number",
+            "example": 2
+          },
+          "inputTokens": {
+            "type": "number",
+            "example": 1200
+          },
+          "outputTokens": {
+            "type": "number",
+            "example": 300
+          },
+          "costUsd": {
+            "type": "number",
+            "example": 0.00042,
+            "description": "Costo conocido; las llamadas sin costo no se estiman"
+          },
+          "unknownCostCalls": {
+            "type": "number",
+            "example": 1,
+            "description": "Llamadas sin cost_usd; no suman al costo"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "averageDailyCostUsd": {
+            "type": "number",
+            "example": 0.000014
+          }
+        },
+        "required": [
+          "calls",
+          "failedCalls",
+          "inputTokens",
+          "outputTokens",
+          "costUsd",
+          "unknownCostCalls",
+          "userId",
+          "averageDailyCostUsd"
+        ]
+      },
+      "AiCostTaskDto": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "number",
+            "example": 12
+          },
+          "failedCalls": {
+            "type": "number",
+            "example": 2
+          },
+          "inputTokens": {
+            "type": "number",
+            "example": 1200
+          },
+          "outputTokens": {
+            "type": "number",
+            "example": 300
+          },
+          "costUsd": {
+            "type": "number",
+            "example": 0.00042,
+            "description": "Costo conocido; las llamadas sin costo no se estiman"
+          },
+          "unknownCostCalls": {
+            "type": "number",
+            "example": 1,
+            "description": "Llamadas sin cost_usd; no suman al costo"
+          },
+          "task": {
+            "type": "string",
+            "example": "AI_CHAT"
+          }
+        },
+        "required": [
+          "calls",
+          "failedCalls",
+          "inputTokens",
+          "outputTokens",
+          "costUsd",
+          "unknownCostCalls",
+          "task"
+        ]
+      },
+      "AiCostConversationDto": {
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "number",
+            "example": 12
+          },
+          "failedCalls": {
+            "type": "number",
+            "example": 2
+          },
+          "inputTokens": {
+            "type": "number",
+            "example": 1200
+          },
+          "outputTokens": {
+            "type": "number",
+            "example": 300
+          },
+          "costUsd": {
+            "type": "number",
+            "example": 0.00042,
+            "description": "Costo conocido; las llamadas sin costo no se estiman"
+          },
+          "unknownCostCalls": {
+            "type": "number",
+            "example": 1,
+            "description": "Llamadas sin cost_usd; no suman al costo"
+          },
+          "conversationId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "calls",
+          "failedCalls",
+          "inputTokens",
+          "outputTokens",
+          "costUsd",
+          "unknownCostCalls",
+          "conversationId",
+          "userId"
+        ]
+      },
+      "AiCostReportDto": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/AiCostRangeDto"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AiCostTotalsDto"
+          },
+          "byUser": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiCostUserDto"
+            }
+          },
+          "byTask": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiCostTaskDto"
+            }
+          },
+          "byConversation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiCostConversationDto"
+            }
+          }
+        },
+        "required": [
+          "range",
+          "totals",
+          "byUser",
+          "byTask",
+          "byConversation"
         ]
       },
       "DiscoverEmailProductProposalsDto": {
