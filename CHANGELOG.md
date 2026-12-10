@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.1] - 2026-12-10
+
+### Corregido
+
+- Limpieza de la evaluación nocturna después de #661 (#669), sin cambio de comportamiento: `createFinanceEvaluationFacade` ya no declara `pendingDeletions` (ninguna vista previa lo usa y duplicaba el formato de clave de `recycleBinEntryKey`), los conteos de IA del escenario se leen con un solo `createEvaluationKnowledgeCountsReader`, el runner nombra `GradedPreview` en vez de repetir el tipo anónimo, `scoreOutcomes` calcula cada dimensión con `scoreDimension`, la prueba de arquitectura compara los lotes contra `AI_EVALUATION_LOTS` y desaparece el export de borrador `EVALUATION_ALERT_ID_REF`. El conjunto, el escenario y la versión `ai-eval-es-v3` no cambian.
+
 ## [0.135.0] - 2026-12-10
 
 ### Agregado

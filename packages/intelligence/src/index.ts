@@ -105,6 +105,7 @@ export {
   EVALUATION_USER_DEFAULTS,
 } from './evaluation/agent-evaluation-scenario';
 export {
+  createEvaluationKnowledgeCountsReader,
   EVALUATION_KNOWLEDGE_COUNTS,
   EVALUATION_PREVIEW_INPUTS,
 } from './evaluation/agent-evaluation-scenario-previews';

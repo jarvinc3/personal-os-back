@@ -6,6 +6,7 @@ import {
 } from '@personal-os/finance';
 import {
   AI_EVALUATION_CASE_GROUPS,
+  AI_EVALUATION_LOTS,
   AI_EVALUATION_QUESTION_TOOL_ID,
   AI_EVALUATION_SUITE,
   AiKnowledgeAiCapabilities,
@@ -79,7 +80,7 @@ describe('Conjunto de evaluación del agente (#632, #661)', () => {
 
   it('declara cada lote con casos y sin repetir tipos de pedido vacíos', () => {
     expect(AI_EVALUATION_CASE_GROUPS.map((group) => group.lot)).toEqual([
-      1, 2, 3, 4, 5,
+      ...AI_EVALUATION_LOTS,
     ]);
     for (const group of AI_EVALUATION_CASE_GROUPS) {
       expect({

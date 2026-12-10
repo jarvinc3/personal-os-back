@@ -1,10 +1,7 @@
 import type { FinanceFacade } from '../finance.facade';
 import type { MerchantMergeImpact } from '../merchants/application/merchants.service';
 import type { DeletionImpact } from '../shared/domain/deletion-impact';
-import type {
-  PendingDeletion,
-  RecycleBinView,
-} from '../shared/domain/recycle-bin';
+import type { RecycleBinView } from '../shared/domain/recycle-bin';
 
 type TransactionView = Awaited<ReturnType<FinanceFacade['getTransaction']>>;
 type SubscriptionView = Awaited<ReturnType<FinanceFacade['getSubscription']>>;
@@ -115,40 +112,8 @@ export function createFinanceEvaluationFacade(
           label: 'esa conciliación',
         }),
       ),
-    pendingDeletions: (
-      _userId: string,
-      refs: readonly { kind: string; id: string }[],
-    ) =>
-      Promise.resolve(
-        pendingDeletionsIn({ refs, recycleBin: data.recycleBin }),
-      ),
   };
   // La evaluación solo usa estas lecturas; el resto de la fachada no se ejecuta
   // porque ninguna escritura se aplica.
   return facade as unknown as FinanceFacade;
-}
-
-/** Las entradas pendientes de la papelera, para las comprobaciones de deshacer. */
-function pendingDeletionsIn({
-  refs,
-  recycleBin,
-}: {
-  refs: readonly { kind: string; id: string }[];
-  recycleBin: RecycleBinView;
-}): ReadonlyMap<string, PendingDeletion> {
-  const pending = new Map<string, PendingDeletion>();
-  for (const ref of refs) {
-    const entry = recycleBin.items.find(
-      (item) => item.id === ref.id && item.type === ref.kind,
-    );
-    if (entry) {
-      pending.set(`${ref.kind}:${ref.id}`, {
-        type: entry.type,
-        id: entry.id,
-        deletedAt: entry.deletedAt,
-        sizeBytes: entry.sizeBytes,
-      });
-    }
-  }
-  return pending;
 }
