@@ -223,6 +223,15 @@ describe('OpenAPI response schemas of the finance planning', () => {
     ]);
   });
 
+  it('publishes the savings goal description as nullable text', () => {
+    for (const name of ['CreateSavingsGoalDto', 'UpdateSavingsGoalDto']) {
+      expect(schemaProperties(document, name)?.description).toMatchObject({
+        type: 'string',
+        nullable: true,
+      });
+    }
+  });
+
   it('declares the cursor fields of every paginated endpoint', () => {
     for (const [path, method] of [
       ['/api/finance/budgets', 'get'],

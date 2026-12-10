@@ -9762,7 +9762,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.124.0",
+    "version": "0.128.0",
     "contact": {}
   },
   "tags": [
@@ -13366,6 +13366,56 @@
           "link"
         ]
       },
+      "AiActionPreviewExampleDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Texto del registro afectado"
+          },
+          "detail": {
+            "type": "string",
+            "description": "El dato que lo acompaña: monto, cuenta o fecha"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "AiActionPreviewDto": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string",
+            "description": "Qué se va a tocar, en una línea y en español",
+            "example": "Se borra la cuenta Ahorro y sus 142 movimientos"
+          },
+          "total": {
+            "type": "number",
+            "description": "Cuántos registros afecta en total"
+          },
+          "examples": {
+            "description": "Los primeros registros afectados, hasta diez",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiActionPreviewExampleDto"
+            }
+          },
+          "warnings": {
+            "description": "Avisos que el usuario debe leer antes de confirmar",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "summary",
+          "total",
+          "examples",
+          "warnings"
+        ]
+      },
       "AiConversationActionDto": {
         "type": "object",
         "properties": {
@@ -13420,17 +13470,29 @@
             "type": "string",
             "enum": [
               "PENDING_CONFIRMATION",
+              "PREVIEW_CHANGED",
               "EXECUTED",
               "ALREADY_EXECUTED",
               "ALREADY_CLAIMED",
               "FORBIDDEN",
               "FAILED",
-              "CANCELLED"
+              "CANCELLED",
+              "UNDONE"
             ]
           },
           "payload": {
             "type": "object",
             "additionalProperties": true
+          },
+          "preview": {
+            "nullable": true,
+            "description": "Lo que la acción va a afectar; `null` si no declara vista previa",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiActionPreviewDto"
+              }
+            ]
           },
           "result": {
             "type": "object",
@@ -13452,6 +13514,7 @@
           "status",
           "outcome",
           "payload",
+          "preview",
           "result",
           "createdAt"
         ]
@@ -13872,6 +13935,7 @@
             "type": "string",
             "enum": [
               "PENDING_CONFIRMATION",
+              "PREVIEW_CHANGED",
               "EXECUTED",
               "ALREADY_EXECUTED",
               "ALREADY_CLAIMED",
@@ -13995,6 +14059,7 @@
             "type": "string",
             "enum": [
               "PENDING_CONFIRMATION",
+              "PREVIEW_CHANGED",
               "EXECUTED",
               "ALREADY_EXECUTED",
               "ALREADY_CLAIMED",
@@ -14033,6 +14098,16 @@
           "payload": {
             "type": "object",
             "additionalProperties": true
+          },
+          "preview": {
+            "nullable": true,
+            "description": "Lo que la acción va a afectar, calculado al proponerla y recalculado al confirmar; `null` si la acción no declara vista previa",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiActionPreviewDto"
+              }
+            ]
           },
           "result": {
             "type": "object",
@@ -14112,6 +14187,7 @@
           "origin",
           "source",
           "payload",
+          "preview",
           "result",
           "createdAt",
           "executedAt",
@@ -14133,6 +14209,7 @@
             "type": "string",
             "enum": [
               "PENDING_CONFIRMATION",
+              "PREVIEW_CHANGED",
               "EXECUTED",
               "ALREADY_EXECUTED",
               "ALREADY_CLAIMED",
@@ -19157,7 +19234,8 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "targetAmount": {
             "type": "number"
@@ -19329,7 +19407,8 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "targetAmount": {
             "type": "number"
