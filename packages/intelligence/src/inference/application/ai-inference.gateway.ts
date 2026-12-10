@@ -40,8 +40,8 @@ import {
   type AiProviderId,
   type AiTaskModels,
 } from '../ai-models';
+import { AI_INFERENCE_RETENTION_DAYS } from '../retention';
 
-const RETENTION_DAYS = 90;
 const FINGERPRINT_VERSION = 'v1';
 const MAX_REPORTED_ISSUES = 5;
 const MAX_DETAIL_LENGTH = 200;
@@ -541,7 +541,7 @@ export class AiInferenceGateway {
           outputTokens: record.outputTokens,
           costUsd: record.costUsd,
           createdAt,
-          expiresAt: addDays(createdAt, RETENTION_DAYS),
+          expiresAt: addDays(createdAt, AI_INFERENCE_RETENTION_DAYS),
         },
       });
     } catch {

@@ -392,6 +392,7 @@ export type PrismaMock = {
     update: MockFn;
     updateMany: MockFn;
   };
+  $queryRaw: MockFn;
   $transaction: MockFn;
   $connect: MockFn;
   $disconnect: MockFn;
@@ -1252,6 +1253,7 @@ export function createPrismaMock(): PrismaMock {
       update: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     $transaction: jest.fn(),
     $connect: jest.fn(),
     $disconnect: jest.fn(),

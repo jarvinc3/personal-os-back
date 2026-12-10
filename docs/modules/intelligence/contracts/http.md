@@ -345,6 +345,14 @@ El runtime ofrece herramientas `READ` y `WRITE`. `finance_monthly_summary` recib
 
 El resumen interno de conversación se guarda en `ai_conversations.summary`. Solo vuelve al contexto de esa conversación y nunca se proyecta a Knowledge.
 
+# Informe de costo de IA (ADMIN)
+
+| Método | Ruta                                                             | Rol   | Request                              | HTTP | `data` en éxito |
+| ------ | ---------------------------------------------------------------- | ----- | ------------------------------------ | ---- | --------------- |
+| GET    | `/api/intelligence/admin/ai-costs?from=AAAA-MM-DD&to=AAAA-MM-DD` | ADMIN | `from` y `to` obligatorios, días UTC | 200  | `AiCostReport`  |
+
+El rango incluye los dos extremos y no puede terminar antes de la retención de 90 días de `ai_inferences`: si empieza antes y termina dentro, se recorta al primer día retenido y `range.truncated` queda en `true` con `range.requestedFrom`; si todo el rango quedó fuera, responde 400. Agrupa por usuario, por tarea y por conversación del chat. Cada grupo cuenta llamadas, fallidas, tokens de entrada y salida, costo conocido y llamadas sin costo; las llamadas sin `cost_usd` no suman al total. El total sale de la suma de las tareas. `averageDailyCostUsd` divide el costo conocido entre los días del rango y `averageDailyCostPerUserUsd` además entre los usuarios con llamadas. Respuesta completa y reglas en [cost-report.md](../capabilities/cost-report.md).
+
 # Sugerencias por vista (#358)
 
 Todas las rutas requieren JWT y operan con el `userId` autenticado. La vista se identifica por `route` más `view` o `sheet`, sin filtros ni entidad. La respuesta de la lista es `{ "suggestions": [...] }` y cada sugerencia trae `id`, `label`, `prompt`, `badge` opcional y `action` (`null` o la propuesta AI-10 con `id`, `actionType`, `targetModule`, `policy`, `status` y `payload`). En `/finance/planning` las sugerencias salen de los presupuestos reales y traen `badge` (`kind` `budget_usage` o `budget_limit`, `categoryName`, `percentUsed`, `limit` y `currency`) sin llamar al modelo.

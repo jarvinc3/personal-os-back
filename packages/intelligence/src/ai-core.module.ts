@@ -29,6 +29,8 @@ import { AiConsentService } from './consent/ai-consent.service';
 import { AiIntelligenceController } from './email/ai-intelligence.controller';
 import { EmailUsageController } from './email/email-usage.controller';
 import { EmailUsageService } from './email/email-usage.service';
+import { AiCostReportController } from './inference/presentation/ai-cost-report.controller';
+import { AiCostReportService } from './inference/application/ai-cost-report.service';
 import { AiEmailSourceService } from './email/ai-email-source.service';
 import { AiEmailRetentionScheduler } from './email/ai-email-retention.scheduler';
 import { GmailSyncService } from './email/gmail-sync.service';
@@ -107,6 +109,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiConsentController,
     AiIntelligenceController,
     EmailUsageController,
+    AiCostReportController,
     EmailProductProposalsController,
     AiEvidenceController,
     AiKnowledgeController,
@@ -126,6 +129,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiEmailRetentionScheduler,
     AiEmailClassificationService,
     EmailUsageService,
+    AiCostReportService,
     AiEmailReclassificationService,
     EmailSampleImportService,
     EmailSampleImportJobsRepository,

@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.133.0] - 2026-12-09
+
+### Agregado
+
+- `GET /api/intelligence/admin/ai-costs?from=AAAA-MM-DD&to=AAAA-MM-DD` publica el costo de IA por usuario, por tarea y por conversación del chat, solo para rol `ADMIN`. Cada grupo cuenta llamadas, fallidas, tokens de entrada y salida, costo conocido y llamadas sin costo; el total sale de la suma de las tareas y el informe agrega el costo medio por día y por usuario con llamadas. El rango se recorta a la retención de 90 días de `ai_inferences` y lo indica en `range.truncated`; si todo el rango quedó fuera, responde 400. Sin migración; `swagger-spec.json` publica la ruta nueva.
+
 ## [0.132.0] - 2026-12-09
 
 ### Agregado
