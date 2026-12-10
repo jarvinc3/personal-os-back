@@ -13,10 +13,11 @@ El conjunto vive en
 `packages/intelligence/src/evaluation/bank-email-evaluation-dataset.ts` y sus
 correos en fixtures del repositorio:
 
-- BHD: los 20 correos del piloto v6
+- BHD: casos tomados de los 20 correos del piloto v6
   (`packages/intelligence/test/fixtures/bhd-emails/pilot-v6-20.json`), que ya
   usan titular, tarjeta y comercio ficticios. Se miden consumo, reverso,
-  transferencia, aviso de estado de cuenta, marketing y pago de servicio.
+  transferencia de entrada y salida, aviso de estado de cuenta, marketing y
+  pago de servicio.
 - Popular y Qik: copias anonimizadas en
   `packages/intelligence/test/fixtures/bank-email-evaluation/`. Nombres,
   montos y referencias se reemplazaron por valores de prueba. Se miden depósito
