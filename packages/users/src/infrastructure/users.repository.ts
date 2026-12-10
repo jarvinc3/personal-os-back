@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { MINUTE_MS } from '@personal-os/contracts';
 import type { AuthDeletionOutboxStatus, Prisma } from '@personal-os/database';
 import { PrismaService } from '@personal-os/database';
 import type {
@@ -9,7 +10,7 @@ import type {
 } from '../application/ports/users.repository.port';
 import { GLOBAL_USER_PREFERENCES_DEFAULTS } from '../domain/defaults/global-preferences-defaults';
 
-const AUTH_DELETION_LEASE_MS = 5 * 60_000;
+const AUTH_DELETION_LEASE_MS = 5 * MINUTE_MS;
 
 const userWithModulesInclude = {
   userModules: {

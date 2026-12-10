@@ -7,13 +7,14 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { HOUR_MS } from '@personal-os/contracts';
 import { CurrentUser } from '@personal-os/core';
 import { UserLoggedInEvent } from '@personal-os/core';
 import { AppEvents } from '@personal-os/core';
 import type { AuthUserContext } from '../domain/supabase-jwt-payload';
 import { AuthSessionResponseDto } from './dto/auth-session-response.dto';
 
-const USER_LOGGED_IN_TTL_MS = 3600_000;
+const USER_LOGGED_IN_TTL_MS = HOUR_MS;
 
 type CacheStore = {
   get<T>(key: string): Promise<T | undefined>;

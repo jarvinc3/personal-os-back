@@ -165,6 +165,18 @@ describe('IdempotencyInterceptor', () => {
     });
   });
 
+  it('keeps the stored key for one day', async () => {
+    const { interceptor, idempotencyKey } = createHarness();
+    const before = Date.now();
+
+    await run(interceptor, createContext(), { id: 'tx-1' });
+
+    const expiresAt = (captureExpiresAt(idempotencyKey) as Date).getTime();
+    const lifetimeMs = expiresAt - before;
+    expect(lifetimeMs).toBeGreaterThanOrEqual(86_400_000);
+    expect(lifetimeMs).toBeLessThan(86_401_000);
+  });
+
   it('replays the stored response without running the handler again', async () => {
     const { interceptor, idempotencyKey } = createHarness();
     await run(interceptor, createContext(), { id: 'tx-1' });

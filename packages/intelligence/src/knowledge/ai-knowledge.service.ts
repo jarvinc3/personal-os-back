@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { MINUTE_MS } from '@personal-os/contracts';
 import type { Env } from '@personal-os/config';
 import { Prisma, PrismaService } from '@personal-os/database';
 import {
@@ -385,7 +386,7 @@ export class AiKnowledgeService {
       {
         isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
         maxWait: 10_000,
-        timeout: 120_000,
+        timeout: 2 * MINUTE_MS,
       },
     );
   }

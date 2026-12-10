@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.7] - 2026-12-10
+
+### Cambiado
+
+- El resto del back usa las unidades de tiempo de `@personal-os/contracts`. Pasan a `MINUTE_MS`, `HOUR_MS` y `DAY_MS` las licencias de cinco minutos del relé de eventos y del diario de borrados de autenticación, los limitadores y la caché de `apps/api` y de logos, el TTL de idempotencia de un día, la hora del inicio de sesión, los vencimientos de exportación de conocimiento y el margen de fechas del correo de BHD; desaparece la copia local de `DAY_MS` del reporte de costo. Los milisegundos no cambian y el contrato HTTP tampoco (#691).
+
 ## [0.135.6] - 2026-12-10
 
 ### Cambiado

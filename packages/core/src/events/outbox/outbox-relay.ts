@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import type { DomainEventRelay } from '@personal-os/contracts';
+import { MINUTE_MS, type DomainEventRelay } from '@personal-os/contracts';
 import { PrismaService } from '@personal-os/database';
 
 const MAX_ATTEMPTS = 8;
 const BATCH_SIZE = 20;
-const LEASE_MS = 5 * 60_000;
+const LEASE_MS = 5 * MINUTE_MS;
 
 /**
  * Generic outbox relay: claims, delivers and acknowledges `domain_event_outbox`
@@ -176,7 +176,7 @@ export class OutboxRelay implements DomainEventRelay {
         data: {
           status: terminal ? 'DEAD' : 'FAILED',
           lastError: message.slice(0, 2000),
-          nextAttemptAt: new Date(Date.now() + minutes * 60_000),
+          nextAttemptAt: new Date(Date.now() + minutes * MINUTE_MS),
           claimedAt: null,
         },
       });
