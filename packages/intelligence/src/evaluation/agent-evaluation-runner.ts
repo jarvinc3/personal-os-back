@@ -1,4 +1,5 @@
 import type {
+  AiActionPreview,
   AiCapabilityDescriptor,
   AiToolSpec,
 } from '@personal-os/contracts';
@@ -7,10 +8,21 @@ import { AI_QUESTION_TOOL } from '../conversations/application/ai-question-rules
 import { inferenceCostUsd } from '../inference/inference-pricing';
 import type { AiEvaluationCase } from './agent-evaluation-case';
 import {
+  AI_EVALUATION_TOOL_MATCH,
   classifyArgsMatch,
   classifyToolMatch,
+  type AiEvaluationToolMatch,
 } from './agent-evaluation-matcher';
-import type { AiEvaluationCaseOutcome } from './agent-evaluation-report';
+import {
+  AI_EVALUATION_PREVIEW_MATCH,
+  classifyPreviewMatch,
+  type AiEvaluationPreviewMatch,
+  type EvaluationPreviewResults,
+} from './agent-evaluation-preview';
+import type {
+  AiEvaluationCall,
+  AiEvaluationCaseOutcome,
+} from './agent-evaluation-report';
 import type { EvaluationPromptBuilder } from './agent-evaluation-prompt';
 import { toEvaluationToolSpec } from './agent-evaluation-toolset';
 import {
@@ -31,6 +43,11 @@ export type RunAgentEvaluationInput = {
   buildPrompt: EvaluationPromptBuilder;
   infer: EvaluationInference;
   readResults: EvaluationReadResults;
+  /**
+   * La vista previa de cada acción con tarjeta, calculada por el back con los
+   * datos del escenario. Sin esto, los casos que la piden no se califican.
+   */
+  previews?: EvaluationPreviewResults;
   /** Pausa entre casos para no chocar con el límite de llamadas por minuto. */
   pauseMs?: number;
   wait?: (milliseconds: number) => Promise<void>;
@@ -95,11 +112,15 @@ function outcomeIdentity({ testCase }: { testCase: AiEvaluationCase }) {
   return {
     id: testCase.id,
     moduleSlug: testCase.moduleSlug,
+    lot: testCase.lot,
     intent: testCase.intent,
     wording: testCase.wording,
     prompt: testCase.prompt,
     expectedTool: testCase.expectedTool,
     ...(testCase.expectedArgs ? { expectedArgs: testCase.expectedArgs } : {}),
+    ...(testCase.expectedPreview
+      ? { expectedPreview: testCase.expectedPreview }
+      : {}),
   };
 }
 
@@ -136,6 +157,9 @@ function emptyTurnOutcome({
     calls: [],
     toolMatch,
     argsMatch: classifyArgsMatch({ testCase, toolMatch, actualArgs: null }),
+    actualPreview: null,
+    previewMatch: AI_EVALUATION_PREVIEW_MATCH.NOT_GRADED,
+    previewError: null,
     toolUnavailable: skipped,
     error:
       emptyTurn.reason === EMPTY_TURN_REASON.PROVIDER_FAILURE
@@ -154,10 +178,15 @@ function completedOutcome({
   testCase,
   turn,
   latencyMs,
+  preview,
 }: {
   testCase: AiEvaluationCase;
   turn: EvaluationTurnResult;
   latencyMs: number;
+  preview: { actualPreview: AiActionPreview | null } & {
+    previewMatch: AiEvaluationPreviewMatch;
+    previewError: string | null;
+  };
 }): AiEvaluationCaseOutcome {
   const actualTool = turn.graded?.name ?? null;
   const actualArgs = turn.graded?.arguments ?? null;
@@ -169,6 +198,7 @@ function completedOutcome({
     calls: turn.calls,
     toolMatch,
     argsMatch: classifyArgsMatch({ testCase, toolMatch, actualArgs }),
+    ...preview,
     toolUnavailable: false,
     error: null,
     model: turn.model,
@@ -185,6 +215,65 @@ function completedOutcome({
         })
       : null,
   };
+}
+
+/**
+ * La vista previa de la llamada calificada, calculada por el back. Un caso sin
+ * vista previa declarada, o con otra herramienta, no se califica: el fallo de
+ * herramienta ya está contado y no se cuenta dos veces.
+ */
+async function gradedPreview({
+  testCase,
+  graded,
+  previews,
+  toolMatch,
+}: {
+  testCase: AiEvaluationCase;
+  graded: AiEvaluationCall | null;
+  previews: EvaluationPreviewResults | undefined;
+  toolMatch: AiEvaluationToolMatch;
+}): Promise<
+  { actualPreview: AiActionPreview | null } & {
+    previewMatch: AiEvaluationPreviewMatch;
+    previewError: string | null;
+  }
+> {
+  const notGraded = {
+    actualPreview: null,
+    previewMatch: AI_EVALUATION_PREVIEW_MATCH.NOT_GRADED,
+    previewError: null,
+  };
+  if (!testCase.expectedPreview || !graded) {
+    return notGraded;
+  }
+  if (toolMatch !== AI_EVALUATION_TOOL_MATCH.MATCH) {
+    return notGraded;
+  }
+  const previewFor = previews?.[graded.name];
+  if (!previewFor) {
+    return {
+      ...notGraded,
+      previewMatch: AI_EVALUATION_PREVIEW_MATCH.MISS,
+      previewError: `el back no declara vista previa para ${graded.name}`,
+    };
+  }
+  try {
+    const actualPreview = await previewFor(graded.arguments);
+    return {
+      actualPreview,
+      previewMatch: classifyPreviewMatch({
+        expected: testCase.expectedPreview,
+        actual: actualPreview,
+      }),
+      previewError: null,
+    };
+  } catch (error) {
+    return {
+      ...notGraded,
+      previewMatch: AI_EVALUATION_PREVIEW_MATCH.MISS,
+      previewError: errorMessage(error),
+    };
+  }
 }
 
 async function evaluateCase({
@@ -217,7 +306,21 @@ async function evaluateCase({
       toolSpecs,
       input,
     });
-    return completedOutcome({ testCase, turn, latencyMs: now() - startedAt });
+    const preview = await gradedPreview({
+      testCase,
+      graded: turn.graded,
+      previews: input.previews,
+      toolMatch: classifyToolMatch({
+        testCase,
+        actualTool: turn.graded?.name ?? null,
+      }),
+    });
+    return completedOutcome({
+      testCase,
+      turn,
+      latencyMs: now() - startedAt,
+      preview,
+    });
   } catch (error) {
     return emptyTurnOutcome({
       testCase,

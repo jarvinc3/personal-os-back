@@ -2,6 +2,7 @@ import {
   AI_EVALUATION_ARGS_MATCH,
   AI_EVALUATION_TOOL_MATCH,
 } from './agent-evaluation-matcher';
+import { AI_EVALUATION_PREVIEW_MATCH } from './agent-evaluation-preview';
 import type {
   AiEvaluationCaseOutcome,
   AiEvaluationComparisonRow,
@@ -14,8 +15,8 @@ const MAX_LISTED_FAILURES = 12;
 const PERCENT_DECIMALS = 1;
 
 const SCORE_HEADER = [
-  '| Ámbito | Casos | Herramienta | Argumentos | Precisión |',
-  '| ------ | ----: | ----------- | ---------: | --------- |',
+  '| Ámbito | Casos | Herramienta | Argumentos | Vista previa | Precisión |',
+  '| ------ | ----: | ----------- | ---------: | ------------ | --------- |',
 ].join('\n');
 
 function formatPercent(value: number | null): string {
@@ -32,7 +33,7 @@ function scoreRow({
   label: string;
   score: AiEvaluationScore;
 }) {
-  return `| ${label} | ${score.evaluated} | ${formatPercent(score.toolAccuracy)} | ${score.argsCorrect}/${score.argsEvaluated} | ${formatPercent(score.argsAccuracy)} |`;
+  return `| ${label} | ${score.evaluated} | ${formatPercent(score.toolAccuracy)} | ${score.argsCorrect}/${score.argsEvaluated} | ${score.previewCorrect}/${score.previewEvaluated} | ${formatPercent(score.argsAccuracy)} |`;
 }
 
 function scoreTable(
@@ -48,6 +49,12 @@ function failureReason(outcome: AiEvaluationCaseOutcome): string {
   if (outcome.error) {
     return `error: ${outcome.error}`;
   }
+  if (outcome.previewError) {
+    return `error en la vista previa: ${outcome.previewError}`;
+  }
+  if (outcome.previewMatch === AI_EVALUATION_PREVIEW_MATCH.MISS) {
+    return `la vista previa no coincide: ${outcome.actualPreview ? JSON.stringify(outcome.actualPreview) : 'no se calculó'}`;
+  }
   return `esperaba ${outcome.expectedTool ?? 'ninguna herramienta'} y usó ${outcome.actualTool ?? 'ninguna'}`;
 }
 
@@ -55,9 +62,11 @@ function failuresSection(outcomes: readonly AiEvaluationCaseOutcome[]): string {
   const failures = outcomes.filter(
     (outcome) =>
       outcome.error !== null ||
+      outcome.previewError !== null ||
       (!outcome.toolUnavailable &&
         (outcome.toolMatch === AI_EVALUATION_TOOL_MATCH.MISS ||
-          outcome.argsMatch === AI_EVALUATION_ARGS_MATCH.MISS)),
+          outcome.argsMatch === AI_EVALUATION_ARGS_MATCH.MISS ||
+          outcome.previewMatch === AI_EVALUATION_PREVIEW_MATCH.MISS)),
   );
   if (failures.length === 0) {
     return 'Sin fallos en esta ejecución.';
@@ -75,6 +84,13 @@ function failuresSection(outcomes: readonly AiEvaluationCaseOutcome[]): string {
       ? [`- y ${pending} caso(s) más con el mismo criterio.`]
       : []),
   ].join('\n');
+}
+
+function uncoveredSection(report: AiEvaluationReport): string {
+  if (report.uncoveredTools.length === 0) {
+    return 'Todas las capacidades registradas tienen casos.';
+  }
+  return report.uncoveredTools.map((toolId) => `- \`${toolId}\``).join('\n');
 }
 
 /** Informe en markdown: lo que se lee en la salida del trabajo nocturno. */
@@ -97,6 +113,10 @@ export function renderEvaluationReportMarkdown(
     '',
     scoreTable({ total: totals }),
     '',
+    '## Por lote',
+    '',
+    scoreTable(report.byLot),
+    '',
     '## Por modelo',
     '',
     scoreTable(report.byModel),
@@ -116,6 +136,10 @@ export function renderEvaluationReportMarkdown(
     '## Fallos',
     '',
     failuresSection(report.outcomes),
+    '',
+    '## Capacidades sin casos',
+    '',
+    uncoveredSection(report),
     '',
   ].join('\n');
 }

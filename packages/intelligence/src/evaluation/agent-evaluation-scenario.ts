@@ -1,4 +1,8 @@
 import type { JsonObject } from '@personal-os/contracts';
+import { PLANNING_READ_RESULTS } from './agent-evaluation-scenario-planning';
+import { RECYCLE_BIN_READ_RESULTS } from './agent-evaluation-scenario-recycle-bin';
+import { SETTINGS_READ_RESULTS } from './agent-evaluation-scenario-settings';
+import { SUBSCRIPTION_READ_RESULTS } from './agent-evaluation-scenario-subscriptions';
 
 /**
  * Datos sintéticos del escenario de evaluación. No salen de la base ni de una
@@ -311,6 +315,10 @@ function requestedMonth(args: JsonObject): string {
 export const EVALUATION_READ_RESULTS: Readonly<
   Record<string, (args: JsonObject) => JsonObject>
 > = {
+  ...PLANNING_READ_RESULTS,
+  ...SUBSCRIPTION_READ_RESULTS,
+  ...SETTINGS_READ_RESULTS,
+  ...RECYCLE_BIN_READ_RESULTS,
   finance_monthly_summary: (args) => ({
     month: requestedMonth(args),
     baseCurrency: EVALUATION_BASE_CURRENCY,

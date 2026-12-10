@@ -13,12 +13,22 @@
 
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { FinanceAiCapabilities } from '@personal-os/finance';
+import {
+  createFinanceEvaluationFacade,
+  FinanceAiCapabilities,
+  FinanceSettingsAiCapabilities,
+  type FinanceEvaluationPreviewData,
+} from '@personal-os/finance';
+import { UsersAiCapabilities } from '@personal-os/users';
+import { NotificationsAiCapabilities } from '@personal-os/notifications';
+import { AiKnowledgeAiCapabilities } from '@personal-os/intelligence';
 import {
   AI_EVALUATION_DATASET_VERSION,
   AI_TASK,
   AiService,
+  EVALUATION_KNOWLEDGE_COUNTS,
   EVALUATION_MODULE_CONTEXT,
+  EVALUATION_PREVIEW_INPUTS,
   EVALUATION_READ_RESULTS,
   EVALUATION_TONE,
   EVALUATION_USER_DEFAULTS,
@@ -44,7 +54,7 @@ const DEFAULT_OUT_DIR = 'reports/ai-evaluation';
 const DEFAULT_PAUSE_MS = 2_000;
 const PROVIDERS: readonly AiProviderId[] = ['groq', 'openRouter'];
 /** Módulos con capacidades registradas que la evaluación puede medir. */
-const EVALUATED_MODULES = ['finance'] as const;
+const EVALUATED_MODULES = ['finance', 'account', 'ai'] as const;
 
 type ScriptOptions = {
   provider: AiProviderId | null;
@@ -167,14 +177,58 @@ function reportFileName({
   return `${stamp}-${providerLabel}-${modelLabel}.json`;
 }
 
-function financeCapabilities() {
-  // Solo se leen las definiciones: los manejadores no se ejecutan nunca.
-  return new FinanceAiCapabilities(
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-  ).describe();
+/** Conteos de IA del escenario, sin base: la vista previa del borrado los lee. */
+function knowledgeCounts() {
+  const count = (value: number) => ({ count: () => Promise.resolve(value) });
+  return {
+    aiKnowledge: count(EVALUATION_KNOWLEDGE_COUNTS.knowledge),
+    aiMemory: count(EVALUATION_KNOWLEDGE_COUNTS.memories),
+    aiEmailMessage: count(EVALUATION_KNOWLEDGE_COUNTS.messages),
+    aiConversation: count(EVALUATION_KNOWLEDGE_COUNTS.conversations),
+    aiAction: count(EVALUATION_KNOWLEDGE_COUNTS.actions),
+  };
+}
+
+/**
+ * Las definiciones de todos los proveedores, con la fachada del escenario para
+ * que la vista previa del lote 5 se calcule con el código real y sin base.
+ */
+function capabilityDefinitions() {
+  const facade = createFinanceEvaluationFacade(
+    EVALUATION_PREVIEW_INPUTS as unknown as FinanceEvaluationPreviewData,
+  );
+  return [
+    ...new FinanceAiCapabilities(
+      {} as never,
+      {} as never,
+      {} as never,
+      facade,
+    ).describe(),
+    ...new FinanceSettingsAiCapabilities({} as never, {} as never).describe(),
+    ...new UsersAiCapabilities({} as never).describe(),
+    ...new NotificationsAiCapabilities({} as never).describe(),
+    ...new AiKnowledgeAiCapabilities(
+      knowledgeCounts() as never,
+      {} as never,
+    ).describe(),
+  ];
+}
+
+/** La vista previa de cada acción, con el contexto fijo de la evaluación. */
+function previewResults(definitions: ReturnType<typeof capabilityDefinitions>) {
+  const ctx = {
+    userId: 'ai-evaluation',
+    invocationId: 'ai-evaluation',
+    correlationId: 'ai-evaluation',
+  };
+  return Object.fromEntries(
+    definitions
+      .filter((definition) => definition.preview)
+      .map((definition) => [
+        definition.id,
+        (args: Record<string, unknown>) => definition.preview!(ctx, args),
+      ]),
+  );
 }
 
 async function supportedProvider({
@@ -260,9 +314,8 @@ async function main(): Promise<void> {
     throw new Error('El conjunto de evaluación quedó vacío');
   }
 
-  const capabilities = toEvaluationDescriptors({
-    definitions: financeCapabilities(),
-  });
+  const definitions = capabilityDefinitions();
+  const capabilities = toEvaluationDescriptors({ definitions });
   const generatedAt = new Date().toISOString();
   const outcomes = await runAgentEvaluation({
     cases,
@@ -272,7 +325,13 @@ async function main(): Promise<void> {
       moduleContexts: Object.fromEntries(
         EVALUATED_MODULES.map((moduleSlug) => [
           moduleSlug,
-          EVALUATION_MODULE_CONTEXT,
+          moduleSlug === 'finance'
+            ? EVALUATION_MODULE_CONTEXT
+            : {
+                available: true,
+                timeZone: EVALUATION_USER_DEFAULTS.timezone,
+                baseCurrency: EVALUATION_MODULE_CONTEXT.baseCurrency,
+              },
         ]),
       ),
       userDefaults: EVALUATION_USER_DEFAULTS,
@@ -283,6 +342,7 @@ async function main(): Promise<void> {
       task: AI_TASK.CHAT,
     }),
     readResults: EVALUATION_READ_RESULTS,
+    previews: previewResults(definitions),
     pauseMs: options.pauseMs,
   });
 
@@ -293,6 +353,7 @@ async function main(): Promise<void> {
     task: AI_TASK.CHAT,
     requestedProvider: options.provider,
     requestedModel: options.model,
+    registeredTools: definitions.map((definition) => definition.id),
   });
   const markdown = renderEvaluationReportMarkdown(report);
   const path = await writeReport({

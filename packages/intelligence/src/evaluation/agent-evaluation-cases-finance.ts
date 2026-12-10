@@ -2,7 +2,7 @@ import {
   AI_EVALUATION_INTENT,
   AI_EVALUATION_WORDING,
   AI_EVALUATION_QUESTION_TOOL_ID,
-  type AiEvaluationCase,
+  type AiEvaluationCaseInput,
 } from './agent-evaluation-case';
 import {
   EVALUATION_ACCOUNT_ID,
@@ -47,7 +47,7 @@ const PREVIOUS_MONTH = { month: EVALUATION_PREVIOUS_MONTH };
  * Los pedidos de escritura llegan al informe por la propuesta: la evaluación no
  * la aplica ni la confirma.
  */
-export const FINANCE_EVALUATION_CASES: readonly AiEvaluationCase[] = [
+export const FINANCE_EVALUATION_CASES: readonly AiEvaluationCaseInput[] = [
   {
     id: 'finance-summary-01',
     moduleSlug: MODULE_SLUG,

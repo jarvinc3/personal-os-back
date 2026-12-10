@@ -1,6 +1,8 @@
-import type { JsonObject } from '@personal-os/contracts';
+import type { AiActionPreview, JsonObject } from '@personal-os/contracts';
 import type {
   AiEvaluationIntent,
+  AiEvaluationLot,
+  AiEvaluationPreviewExpectation,
   AiEvaluationWording,
 } from './agent-evaluation-case';
 import {
@@ -9,6 +11,10 @@ import {
   type AiEvaluationArgsMatch,
   type AiEvaluationToolMatch,
 } from './agent-evaluation-matcher';
+import {
+  AI_EVALUATION_PREVIEW_MATCH,
+  type AiEvaluationPreviewMatch,
+} from './agent-evaluation-preview';
 
 /** Una llamada al modelo que la evaluación observó, sin ejecutarla. */
 export type AiEvaluationCall = {
@@ -20,6 +26,7 @@ export type AiEvaluationCall = {
 export type AiEvaluationCaseOutcome = {
   id: string;
   moduleSlug: string;
+  lot: AiEvaluationLot;
   intent: AiEvaluationIntent;
   wording: AiEvaluationWording;
   prompt: string;
@@ -29,6 +36,12 @@ export type AiEvaluationCaseOutcome = {
   expectedArgs?: JsonObject;
   actualArgs: JsonObject | null;
   argsMatch: AiEvaluationArgsMatch;
+  /** La tarjeta que el back debía enseñar y la que enseñó, si el caso la pide. */
+  expectedPreview?: AiEvaluationPreviewExpectation;
+  actualPreview: AiActionPreview | null;
+  previewMatch: AiEvaluationPreviewMatch;
+  /** Por qué la vista previa no se pudo calcular; sin esto, `null`. */
+  previewError: string | null;
   /** Llamadas del turno en orden; las escrituras quedan como propuesta. */
   calls: readonly AiEvaluationCall[];
   /** La herramienta esperada no estaba en las ofrecidas a este modelo. */
@@ -56,6 +69,10 @@ export type AiEvaluationScore = {
   argsEvaluated: number;
   argsCorrect: number;
   argsAccuracy: number | null;
+  /** Solo el lote 5 declara vista previa; en el resto queda en cero. */
+  previewEvaluated: number;
+  previewCorrect: number;
+  previewAccuracy: number | null;
   toolUnavailable: number;
   failed: number;
 };
@@ -78,11 +95,15 @@ export type AiEvaluationReport = {
   requestedProvider: string | null;
   requestedModel: string | null;
   totals: AiEvaluationScore;
+  /** Precisión por lote de paridad: el corte que dice qué se rompió. */
+  byLot: Readonly<Record<string, AiEvaluationScore>>;
   byModule: Readonly<Record<string, AiEvaluationScore>>;
   byModel: Readonly<Record<string, AiEvaluationScore>>;
   byIntent: Readonly<Record<string, AiEvaluationScore>>;
   byWording: Readonly<Record<string, AiEvaluationScore>>;
   cost: AiEvaluationCost;
+  /** Capacidades registradas que ningún caso pide. */
+  uncoveredTools: readonly string[];
   outcomes: readonly AiEvaluationCaseOutcome[];
 };
 
@@ -107,6 +128,13 @@ export function scoreOutcomes(
   const argsCorrect = gradedArgs.filter(
     (outcome) => outcome.argsMatch === AI_EVALUATION_ARGS_MATCH.MATCH,
   ).length;
+  const gradedPreviews = evaluated.filter(
+    (outcome) =>
+      outcome.previewMatch !== AI_EVALUATION_PREVIEW_MATCH.NOT_GRADED,
+  );
+  const previewCorrect = gradedPreviews.filter(
+    (outcome) => outcome.previewMatch === AI_EVALUATION_PREVIEW_MATCH.MATCH,
+  ).length;
   return {
     cases: outcomes.length,
     evaluated: evaluated.length,
@@ -115,6 +143,12 @@ export function scoreOutcomes(
     argsEvaluated: gradedArgs.length,
     argsCorrect,
     argsAccuracy: ratio({ correct: argsCorrect, total: gradedArgs.length }),
+    previewEvaluated: gradedPreviews.length,
+    previewCorrect,
+    previewAccuracy: ratio({
+      correct: previewCorrect,
+      total: gradedPreviews.length,
+    }),
     toolUnavailable: outcomes.length - evaluated.length,
     failed: outcomes.filter((outcome) => outcome.error !== null).length,
   };
@@ -174,6 +208,7 @@ export function buildEvaluationReport({
   task,
   requestedProvider,
   requestedModel,
+  registeredTools = [],
 }: {
   outcomes: readonly AiEvaluationCaseOutcome[];
   datasetVersion: string;
@@ -181,7 +216,12 @@ export function buildEvaluationReport({
   task: string;
   requestedProvider: string | null;
   requestedModel: string | null;
+  /** Todas las capacidades registradas, para señalar las que ningún caso mide. */
+  registeredTools?: readonly string[];
 }): AiEvaluationReport {
+  const measuredTools = new Set(
+    outcomes.flatMap((outcome) => outcome.expectedTool ?? []),
+  );
   return {
     datasetVersion,
     generatedAt,
@@ -189,6 +229,10 @@ export function buildEvaluationReport({
     requestedProvider,
     requestedModel,
     totals: scoreOutcomes(outcomes),
+    byLot: groupOutcomes({
+      outcomes,
+      key: (outcome) => String(outcome.lot),
+    }),
     byModule: groupOutcomes({
       outcomes,
       key: (outcome) => outcome.moduleSlug,
@@ -206,6 +250,9 @@ export function buildEvaluationReport({
       key: (outcome) => outcome.wording,
     }),
     cost: totalCost(outcomes),
+    uncoveredTools: [...new Set(registeredTools)]
+      .filter((toolId) => !measuredTools.has(toolId))
+      .sort(),
     outcomes,
   };
 }

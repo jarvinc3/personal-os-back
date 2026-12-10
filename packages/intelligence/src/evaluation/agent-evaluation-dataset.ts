@@ -1,12 +1,39 @@
+import { DESTRUCTIVE_EVALUATION_CASES } from './agent-evaluation-cases-lot-5';
 import { FINANCE_EVALUATION_CASES } from './agent-evaluation-cases-finance';
+import { PLANNING_EVALUATION_CASES } from './agent-evaluation-cases-lot-2';
+import { SETTINGS_EVALUATION_CASES } from './agent-evaluation-cases-lot-4';
+import { SUBSCRIPTION_EVALUATION_CASES } from './agent-evaluation-cases-lot-3';
 import {
   AI_EVALUATION_INTENT,
+  AI_EVALUATION_LOT,
   AI_EVALUATION_QUESTION_TOOL_ID,
   type AiEvaluationCase,
+  type AiEvaluationCaseInput,
+  type AiEvaluationLot,
+  type AiEvaluationPreviewExpectation,
 } from './agent-evaluation-case';
+import { DESTRUCTIVE_EVALUATION_PREVIEWS } from './agent-evaluation-lot-5-previews';
 
 /** Versión del conjunto: cambia cuando se agregan o corrigen pedidos. */
-export const AI_EVALUATION_DATASET_VERSION = 'ai-eval-es-v2';
+export const AI_EVALUATION_DATASET_VERSION = 'ai-eval-es-v3';
+
+/** Un lote de paridad con los pedidos que lo cubren. */
+export type AiEvaluationCaseGroup = {
+  lot: AiEvaluationLot;
+  cases: readonly AiEvaluationCaseInput[];
+};
+
+/**
+ * Los lotes en el orden del informe. Cada caso hereda el lote del grupo, así que
+ * agregar uno no puede olvidarse de declararlo.
+ */
+export const AI_EVALUATION_CASE_GROUPS: readonly AiEvaluationCaseGroup[] = [
+  { lot: AI_EVALUATION_LOT.ONE, cases: FINANCE_EVALUATION_CASES },
+  { lot: AI_EVALUATION_LOT.TWO, cases: PLANNING_EVALUATION_CASES },
+  { lot: AI_EVALUATION_LOT.THREE, cases: SUBSCRIPTION_EVALUATION_CASES },
+  { lot: AI_EVALUATION_LOT.FOUR, cases: SETTINGS_EVALUATION_CASES },
+  { lot: AI_EVALUATION_LOT.FIVE, cases: DESTRUCTIVE_EVALUATION_CASES },
+];
 
 /**
  * Un pedido sin herramienta esperada solo se entiende como «responde sin tocar
@@ -29,7 +56,8 @@ function assertCaseComplete(evaluationCase: AiEvaluationCase): void {
 
 /** Un caso se contradice cuando su tipo o sus alternativas no cierran. */
 function assertCaseCoherent(evaluationCase: AiEvaluationCase): void {
-  const { id, intent, expectedTool, acceptableTools } = evaluationCase;
+  const { id, intent, expectedTool, acceptableTools, expectedPreview } =
+    evaluationCase;
   if (intent === AI_EVALUATION_INTENT.NO_TOOL && expectedTool !== null) {
     throw new Error(`Evaluation case ${id} is NO_TOOL but declares a tool`);
   }
@@ -39,6 +67,16 @@ function assertCaseCoherent(evaluationCase: AiEvaluationCase): void {
   ) {
     throw new Error(
       `Evaluation case ${id} lists its expected tool as an alternative`,
+    );
+  }
+  if (expectedPreview && intent !== AI_EVALUATION_INTENT.WRITE) {
+    throw new Error(
+      `Evaluation case ${id} expects a preview of a non-write action`,
+    );
+  }
+  if (expectedPreview && expectedTool === null) {
+    throw new Error(
+      `Evaluation case ${id} expects a preview without a tool to show it`,
     );
   }
 }
@@ -56,13 +94,26 @@ function assertUniqueIds(cases: readonly AiEvaluationCase[]): void {
 
 /**
  * Conjunto completo, validado al construirlo. Un caso mal escrito rompe el
- * arranque del ejecutor y no una ejecución a la mitad.
+ * arranque del ejecutor y no una ejecución a la mitad. La vista previa esperada
+ * se guarda por id de caso y se pega aquí, para que el texto viva en un solo
+ * lugar y se pueda regenerar sin tocar cada pedido.
  */
 export function buildEvaluationSuite({
-  cases,
+  groups,
+  previews = {},
 }: {
-  cases: readonly AiEvaluationCase[];
+  groups: readonly AiEvaluationCaseGroup[];
+  previews?: Readonly<Record<string, AiEvaluationPreviewExpectation>>;
 }): readonly AiEvaluationCase[] {
+  const cases = groups.flatMap((group) =>
+    group.cases.map((evaluationCase) => ({
+      ...evaluationCase,
+      lot: group.lot,
+      ...(previews[evaluationCase.id]
+        ? { expectedPreview: previews[evaluationCase.id] }
+        : {}),
+    })),
+  );
   for (const evaluationCase of cases) {
     assertCaseComplete(evaluationCase);
     assertCaseCoherent(evaluationCase);
@@ -73,7 +124,8 @@ export function buildEvaluationSuite({
 
 export const AI_EVALUATION_SUITE: readonly AiEvaluationCase[] =
   buildEvaluationSuite({
-    cases: [...FINANCE_EVALUATION_CASES],
+    groups: AI_EVALUATION_CASE_GROUPS,
+    previews: DESTRUCTIVE_EVALUATION_PREVIEWS,
   });
 
 /** Casos del módulo pedido; sin módulo, todos. */
