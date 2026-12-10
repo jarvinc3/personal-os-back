@@ -12,7 +12,8 @@ export type AiProviderKeys = {
 /**
  * Builds the provider pool from the configured keys. A missing key disables
  * that provider instead of failing the boot. Each provider resolves the model
- * from the task, so the round robin keeps choosing the provider.
+ * from the task; the gateway and the chat service choose the primary provider
+ * first and the other one only as the fallback.
  */
 export function createAiProviderPool({
   groqApiKey,

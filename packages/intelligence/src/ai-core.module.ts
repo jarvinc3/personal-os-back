@@ -15,7 +15,11 @@ import { AiInferenceDataService } from './inference/infrastructure/ai-inference-
 import { AiInferenceRetentionScheduler } from './inference/infrastructure/ai-inference-retention.scheduler';
 import { AiProviderRateLimiter } from './inference/infrastructure/ai-provider-rate-limiter';
 import { createAiProviderPool } from './inference/ai-provider-pool';
-import { configAiTaskModels } from './inference/ai-models';
+import {
+  AI_TASK_MODELS,
+  configAiTaskModels,
+  type AiTaskModels,
+} from './inference/ai-models';
 import { AI_PROVIDER } from './shared/ai-provider.token';
 import { AiRolesController } from './roles/ai-roles.controller';
 import { AiRolesService } from './roles/ai-roles.service';
@@ -164,14 +168,20 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiDataDeletionService,
     AiKnowledgeAiCapabilities,
     {
-      provide: AI_PROVIDER,
+      provide: AI_TASK_MODELS,
       useFactory: (config: ConfigService<Env, true>) =>
+        configAiTaskModels(config),
+      inject: [ConfigService],
+    },
+    {
+      provide: AI_PROVIDER,
+      useFactory: (config: ConfigService<Env, true>, models: AiTaskModels) =>
         createAiProviderPool({
           groqApiKey: config.get('GROQ_API_KEY', { infer: true }),
           openRouterApiKey: config.get('OPENROUTER_API_KEY', { infer: true }),
-          models: configAiTaskModels(config),
+          models,
         }),
-      inject: [ConfigService],
+      inject: [ConfigService, AI_TASK_MODELS],
     },
     AiService,
     AiProviderRateLimiter,

@@ -108,6 +108,7 @@ describe('AiInferenceAdapter', () => {
         provider: 'Groq',
         model: 'model-1',
         usage: { inputTokens: 12, outputTokens: 4 },
+        fallbackCount: 0,
       }),
     };
     const { adapter, chatInference } = setup(inference);
@@ -125,6 +126,7 @@ describe('AiInferenceAdapter', () => {
       provider: 'Groq',
       model: 'model-1',
       usage: { inputTokens: 12, outputTokens: 4 },
+      fallbackCount: 0,
       latencyMs: recordedLatencyMs(chatInference.recordSuccess),
     });
   });

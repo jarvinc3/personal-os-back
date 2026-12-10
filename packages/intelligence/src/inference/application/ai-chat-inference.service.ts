@@ -38,6 +38,7 @@ type RecordSuccessInput = {
   provider: string;
   model: string;
   usage?: ChatUsage;
+  fallbackCount: number;
   latencyMs: number;
 };
 
@@ -53,6 +54,7 @@ type TelemetryRow = {
   model: string;
   status: 'SUCCEEDED' | 'FAILED';
   errorCode?: AiChatInferenceErrorCode;
+  fallbackCount: number;
   latencyMs: number;
   usage?: ChatUsage;
 };
@@ -106,6 +108,7 @@ export class AiChatInferenceService {
     provider,
     model,
     usage,
+    fallbackCount,
     latencyMs,
   }: RecordSuccessInput): Promise<void> {
     if (!context) {
@@ -116,6 +119,7 @@ export class AiChatInferenceService {
       provider,
       model,
       status: 'SUCCEEDED',
+      fallbackCount,
       latencyMs,
       usage,
     });
@@ -136,6 +140,7 @@ export class AiChatInferenceService {
       model: 'none',
       status: 'FAILED',
       errorCode,
+      fallbackCount: 0,
       latencyMs,
     });
   }
@@ -174,7 +179,7 @@ export class AiChatInferenceService {
             fingerprintVersion: FINGERPRINT_VERSION,
             status: row.status,
             errorCode: row.errorCode,
-            fallbackCount: 0,
+            fallbackCount: row.fallbackCount,
             latencyMs: row.latencyMs,
             inputTokens: row.usage?.inputTokens,
             outputTokens: row.usage?.outputTokens,

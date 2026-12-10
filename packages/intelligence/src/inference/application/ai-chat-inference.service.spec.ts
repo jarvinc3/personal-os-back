@@ -37,7 +37,7 @@ function setup({ dailyCostUsd = 0 }: { dailyCostUsd?: number } = {}) {
     getOrThrow: () => 'test-data-encryption-key-long-enough',
   };
   return {
-    service: new AiChatInferenceService(prisma as never, config as never),
+    service: new AiChatInferenceService(prisma, config as never),
     prisma,
   };
 }
@@ -88,6 +88,7 @@ describe('AiChatInferenceService', () => {
       provider: 'Groq',
       model: 'qwen/qwen3.8-27b',
       usage: { inputTokens: 1_000, outputTokens: 1_000 },
+      fallbackCount: 0,
       latencyMs: 250,
     });
 
@@ -113,6 +114,24 @@ describe('AiChatInferenceService', () => {
     expect(charges[0][2]).toBe(0.0008);
   });
 
+  it('registra el paso al respaldo cuando la llamada usó el otro proveedor', async () => {
+    const { service, prisma } = setup();
+
+    await service.recordSuccess({
+      context,
+      provider: 'OpenRouter',
+      model: 'deepseek/deepseek-v4-flash',
+      usage: { inputTokens: 1_000, outputTokens: 1_000 },
+      fallbackCount: 1,
+      latencyMs: 250,
+    });
+
+    expect(createdInference(prisma)).toMatchObject({
+      provider: 'OpenRouter',
+      fallbackCount: 1,
+    });
+  });
+
   it('no inventa costo cuando el proveedor no informa tokens', async () => {
     const { service, prisma } = setup();
 
@@ -120,6 +139,7 @@ describe('AiChatInferenceService', () => {
       context,
       provider: 'Groq',
       model: 'qwen/qwen3.8-27b',
+      fallbackCount: 0,
       latencyMs: 90,
     });
 
@@ -140,6 +160,7 @@ describe('AiChatInferenceService', () => {
       provider: 'Groq',
       model: 'proveedor/sin-tarifa-de-chat',
       usage: { inputTokens: 1_000, outputTokens: 1_000 },
+      fallbackCount: 0,
       latencyMs: 120,
     });
 
@@ -186,6 +207,7 @@ describe('AiChatInferenceService', () => {
       provider: 'Groq',
       model: 'qwen/qwen3.8-27b',
       usage: { inputTokens: 1_000, outputTokens: 1_000 },
+      fallbackCount: 0,
       latencyMs: 250,
     });
 
@@ -200,6 +222,7 @@ describe('AiChatInferenceService', () => {
       provider: 'Groq',
       model: 'qwen/qwen3.8-27b',
       usage: { inputTokens: 1_000, outputTokens: 1_000 },
+      fallbackCount: 0,
       latencyMs: 250,
     });
 

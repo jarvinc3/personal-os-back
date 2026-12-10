@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   OnModuleInit,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type {
@@ -22,10 +23,22 @@ import {
   providerFailureLogMessage,
   sanitizeProviderErrorMessage,
 } from '../../shared/provider-failure';
+import { AI_TASK } from '../ai-tasks';
+import {
+  AI_TASK_MODELS,
+  otherProvider,
+  primaryProviderForTask,
+  providerIdFromName,
+  providerLabel,
+  providerOrderForTask,
+  readAiTaskModels,
+  type AiProviderId,
+  type AiTaskModels,
+} from '../ai-models';
 
 type ChatStreamOptions = {
   messages: ChatMessage[];
-  /** Tarea de IA: decide el modelo dentro del proveedor elegido. */
+  /** Tarea de IA: decide su modelo principal y su respaldo. */
   task?: string;
   tools?: AiToolDefinition[];
   preferredProvider?: string | null;
@@ -41,14 +54,24 @@ type ChatCompleteOptions = {
   preferredProvider?: string | null;
 };
 
+type ProviderCompletion = ChatCompletionResult & {
+  provider: string;
+  model: string;
+  fallbackCount: number;
+};
+
 @Injectable()
 export class AiService implements OnModuleInit {
   private readonly logger = new Logger(AiService.name);
-  private roundRobinIndex = 0;
 
   constructor(
     @Inject(AI_PROVIDER)
     private readonly providers: AIProviderClient[],
+    @Optional()
+    @Inject(AI_TASK_MODELS)
+    private readonly taskModels: AiTaskModels = readAiTaskModels(
+      () => undefined,
+    ),
   ) {}
 
   onModuleInit(): void {
@@ -63,6 +86,7 @@ export class AiService implements OnModuleInit {
       );
     }
 
+    this.warnMissingPrimaryProviders();
     this.logger.log(
       `AI pool ready (${this.providers.length}): ${this.providers.map((p) => p.name).join(', ')}`,
     );
@@ -82,23 +106,26 @@ export class AiService implements OnModuleInit {
     task,
     preferredProvider,
     tools,
-  }: ChatCompleteOptions): Promise<
-    ChatCompletionResult & { provider: string; model: string }
-  > {
+  }: ChatCompleteOptions): Promise<ProviderCompletion> {
     if (this.providers.length === 0) {
       throw new ServiceUnavailableException(
         'No hay proveedores de IA disponibles',
       );
     }
 
-    const ordered = this.getOrderedProviders(preferredProvider);
+    const ordered = this.orderedProviders(task, preferredProvider);
+    const primary = this.providerOrder(task, preferredProvider)[0];
     const capableProviderCount = ordered.filter((provider) =>
       Boolean(provider.chatComplete),
     ).length;
     let attempts = 0;
     let lastError: unknown;
+    let usedFallback = false;
 
     for (const provider of ordered) {
+      if (providerIdFromName(provider.name) !== primary) {
+        usedFallback = true;
+      }
       if (!provider.chatComplete) {
         continue;
       }
@@ -114,6 +141,7 @@ export class AiService implements OnModuleInit {
           ...completion,
           provider: provider.name,
           model: provider.modelForTask(task),
+          fallbackCount: usedFallback ? 1 : 0,
         };
       } catch (error) {
         lastError = error;
@@ -146,16 +174,14 @@ export class AiService implements OnModuleInit {
     signal,
     onContent,
     onReset,
-  }: ChatStreamOptions): Promise<
-    ChatCompletionResult & { provider: string; model: string }
-  > {
+  }: ChatStreamOptions): Promise<ProviderCompletion> {
     if (this.providers.length === 0) {
       throw new ServiceUnavailableException(
         'No hay proveedores de IA disponibles',
       );
     }
 
-    const ordered = this.getOrderedProviders(preferredProvider);
+    const ordered = this.orderedProviders(task, preferredProvider);
     const capableProviders = ordered.filter((provider) =>
       Boolean(provider.chatStream),
     );
@@ -169,9 +195,14 @@ export class AiService implements OnModuleInit {
       });
     }
 
+    const primary = this.providerOrder(task, preferredProvider)[0];
     let attempts = 0;
     let lastError: unknown;
+    let usedFallback = false;
     for (const provider of capableProviders) {
+      if (providerIdFromName(provider.name) !== primary) {
+        usedFallback = true;
+      }
       attempts += 1;
       let emitted = false;
       try {
@@ -190,6 +221,7 @@ export class AiService implements OnModuleInit {
           ...completion,
           provider: provider.name,
           model: provider.modelForTask(task),
+          fallbackCount: usedFallback ? 1 : 0,
         };
       } catch (error) {
         if (signal?.aborted) {
@@ -225,7 +257,7 @@ export class AiService implements OnModuleInit {
   }: Pick<
     ChatStreamOptions,
     'messages' | 'task' | 'tools' | 'preferredProvider' | 'onContent'
-  >): Promise<ChatCompletionResult & { provider: string; model: string }> {
+  >): Promise<ProviderCompletion> {
     const completion = await this.chatComplete({
       messages: [...messages],
       task,
@@ -236,6 +268,64 @@ export class AiService implements OnModuleInit {
       onContent(completion.content);
     }
     return completion;
+  }
+
+  /**
+   * Avisa al arrancar cuando el principal de una tarea no tiene clave: esa
+   * tarea empieza en el respaldo y el dueño debe saberlo.
+   */
+  private warnMissingPrimaryProviders(): void {
+    const available = this.availableProviders();
+    for (const task of [undefined, ...Object.values(AI_TASK)]) {
+      const primary = primaryProviderForTask({ task, models: this.taskModels });
+      if (available.has(primary)) {
+        continue;
+      }
+      this.logger.warn(
+        `AI task ${task ?? 'DEFAULT'} primary provider ${providerLabel(primary)} is not configured: using ${providerLabel(otherProvider(primary))}`,
+      );
+    }
+  }
+
+  private providerOrder(
+    task?: string,
+    preferredProvider?: string | null,
+  ): readonly [AiProviderId, AiProviderId] {
+    return providerOrderForTask({
+      task,
+      models: this.taskModels,
+      preferredProvider,
+      availableProviders: this.availableProviders(),
+    });
+  }
+
+  private orderedProviders(
+    task?: string,
+    preferredProvider?: string | null,
+  ): AIProviderClient[] {
+    const order = this.providerOrder(task, preferredProvider);
+    const byId = this.providersById();
+    return order
+      .map((providerId) => byId.get(providerId))
+      .filter((provider): provider is AIProviderClient => Boolean(provider));
+  }
+
+  private availableProviders(): Set<AiProviderId> {
+    const ids = this.providers
+      .map((provider) => providerIdFromName(provider.name))
+      .filter((providerId): providerId is AiProviderId => providerId !== null);
+    return new Set(ids);
+  }
+
+  private providersById(): Map<AiProviderId, AIProviderClient> {
+    const byId = new Map<AiProviderId, AIProviderClient>();
+    for (const provider of this.providers) {
+      const providerId = providerIdFromName(provider.name);
+      if (providerId) {
+        byId.set(providerId, provider);
+      }
+    }
+    return byId;
   }
 
   private logProviderFailure({
@@ -268,35 +358,6 @@ export class AiService implements OnModuleInit {
         : 'Unknown error';
     return new ServiceUnavailableException(
       `Todos los proveedores de IA fallaron. Último error: ${message}`,
-    );
-  }
-
-  private getOrderedProviders(
-    preferredProvider?: string | null,
-  ): AIProviderClient[] {
-    const rotated = this.getRotatedProviders();
-
-    if (!preferredProvider) {
-      return rotated;
-    }
-
-    const normalized = preferredProvider.trim().toLowerCase();
-    const preferred = rotated.find((p) => p.name.toLowerCase() === normalized);
-    if (!preferred) {
-      return rotated;
-    }
-
-    return [preferred, ...rotated.filter((p) => p.name !== preferred.name)];
-  }
-
-  private getRotatedProviders(): AIProviderClient[] {
-    const count = this.providers.length;
-    const start = this.roundRobinIndex;
-    this.roundRobinIndex = (this.roundRobinIndex + 1) % count;
-
-    return Array.from(
-      { length: count },
-      (_, i) => this.providers[(start + i) % count],
     );
   }
 }

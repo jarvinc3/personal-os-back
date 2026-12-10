@@ -67,11 +67,15 @@ describe('Inference composition without chat or Finance', () => {
       .overrideProvider(AI_PROVIDER)
       .useValue([
         {
-          name: 'primary',
+          name: 'Groq',
           modelForTask: () => 'one',
           chatComplete: unavailable,
         },
-        { name: 'fallback', modelForTask: () => 'two', chatComplete: fallback },
+        {
+          name: 'OpenRouter',
+          modelForTask: () => 'two',
+          chatComplete: fallback,
+        },
       ])
       .compile();
     try {
@@ -83,7 +87,7 @@ describe('Inference composition without chat or Finance', () => {
       ]);
       await expect(inference.complete(messages)).resolves.toEqual({
         content: '{"amount":"250.00"}',
-        provider: 'fallback',
+        provider: 'OpenRouter',
         model: 'two',
       });
       expect(unavailable).toHaveBeenCalledWith({

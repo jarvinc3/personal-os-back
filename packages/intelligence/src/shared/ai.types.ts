@@ -41,8 +41,8 @@ export type ChatCompleteInput = {
 export interface AIService {
   name: string;
   /**
-   * Modelo que esta tarea usa en este proveedor. El round robin elige el
-   * proveedor; la tarea decide el modelo dentro de él.
+   * Modelo que esta tarea usa en este proveedor. La tarea elige su proveedor
+   * principal y este solo se usa como respaldo cuando el principal falla.
    */
   modelForTask: (task?: string) => string;
   chatComplete?: (input: ChatCompleteInput) => Promise<ChatCompletionResult>;

@@ -11,6 +11,7 @@ Fuente: [`packages/config/src/env.schema.ts`](../../packages/config/src/env.sche
 | `SUPABASE_SERVICE_ROLE_KEY`                                                               | Requerida                                                                                            |
 | `GROQ_API_KEY` / `OPENROUTER_API_KEY`                                                     | Al menos una, salvo `NODE_ENV=test`                                                                  |
 | `AI_MODEL_GROQ_*` / `AI_MODEL_OPENROUTER_*`                                               | Modelo de cada tarea, `proveedor/modelo`; un valor vacío usa el default documentado abajo            |
+| `AI_PRIMARY_PROVIDER_*`                                                                   | Proveedor principal de cada tarea: `groq` u `openrouter`; un valor desconocido falla al arrancar     |
 | `MAX_EMAIL_LLM_EXTRACTS` / `AI_DAILY_INSIGHT_QUOTA`                                       | Enteros > 0; defaults 25 y 20 respectivamente                                                        |
 | `AI_VIEW_SUGGESTION_DAILY_MODEL_BUDGET` / `AI_VIEW_SUGGESTION_TTL_MINUTES`                | Enteros > 0; defaults 100 generaciones por día y 30 minutos de caché                                 |
 | `AI_EMAIL_DAILY_TOKEN_BUDGET` / `AI_EMAIL_INITIAL_BUDGET`                                 | Enteros > 0; defaults 320 000 tokens por día y 500 clasificaciones iniciales                         |
@@ -48,7 +49,16 @@ Fuente: [`packages/config/src/env.schema.ts`](../../packages/config/src/env.sche
 
 **Auth:** JWT vía JWKS. No usar `SUPABASE_JWT_SECRET`.
 
-**Modelo por tarea:** el round robin elige el proveedor; la tarea elige el modelo dentro de él. Cada variable es `proveedor/modelo`, se valida al arrancar y un valor vacío usa el default. Todas arrancan con el par de siempre, así que el comportamiento no cambia sin configurar nada.
+**Modelo por tarea:** cada tarea tiene un proveedor principal y un modelo por proveedor; el respaldo es el otro proveedor. Toda llamada usa el principal y solo pasa al respaldo cuando el principal falla, está en enfriamiento por 429 o 402, el limitador de ritmo no le da turno o no tiene clave configurada. Ya no hay round robin: la misma tarea no alterna de modelo mientras el principal responde. `AI_PRIMARY_PROVIDER_<TAREA>` acepta `groq` u `openrouter` (default `groq`); un valor desconocido falla al arrancar con el nombre de la variable. Cada `AI_MODEL_<PROVEEDOR>_<TAREA>` es `proveedor/modelo`, se valida al arrancar y un valor vacío usa el default. Todas arrancan con el par de siempre, así que sin configurar nada el modelo de cada tarea es el mismo que antes.
+
+| Variable                                   | Tarea                                                                               | Default |
+| ------------------------------------------ | ----------------------------------------------------------------------------------- | ------- |
+| `AI_PRIMARY_PROVIDER_CHAT`                 | Chat del agente (`AI_CHAT`)                                                         | `groq`  |
+| `AI_PRIMARY_PROVIDER_CHAT_SUMMARY`         | Resumen de conversación (`AI_CHAT_SUMMARY`)                                         | `groq`  |
+| `AI_PRIMARY_PROVIDER_VIEW_SUGGESTIONS`     | Sugerencias de vista (`VIEW_SUGGESTIONS`)                                           | `groq`  |
+| `AI_PRIMARY_PROVIDER_PROACTIVE_SUGGESTION` | Propuestas proactivas (`PROACTIVE_SUGGESTION`)                                      | `groq`  |
+| `AI_PRIMARY_PROVIDER_EMAIL_CLASSIFICATION` | Clasificación y extracción de correos (`EMAIL_CLASSIFICATION`)                      | `groq`  |
+| `AI_PRIMARY_PROVIDER_DEFAULT`              | Tareas sin proveedor propio (`finance.quick-entry`, `finance.statement-extraction`) | `groq`  |
 
 | Variable                                   | Tarea                                                                            | Default                      |
 | ------------------------------------------ | -------------------------------------------------------------------------------- | ---------------------------- |
