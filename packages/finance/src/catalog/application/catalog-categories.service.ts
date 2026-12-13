@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { assertRestored } from '../../shared/application/assert-restored';
 import { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
+import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import { CatalogCategoryRepository } from '../infrastructure/catalog-category.repository';
 import type { CreateCategoryDto } from '../presentation/dto/create-category.dto';
 import type { UpdateCategoryDto } from '../presentation/dto/update-category.dto';
@@ -93,8 +94,12 @@ export class CatalogCategoriesService {
     return updated;
   }
 
-  async deleteCategory(userId: string, id: string) {
-    const deleted = await this.repo.deleteCategory(userId, id);
+  async deleteCategory(
+    userId: string,
+    id: string,
+    options: DeletionOptions = {},
+  ) {
+    const deleted = await this.repo.deleteCategory(userId, id, options);
     if (deleted.count === 0) {
       throw new NotFoundException('Categoría no encontrada');
     }

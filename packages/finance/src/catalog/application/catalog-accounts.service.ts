@@ -6,6 +6,7 @@ import { CatalogAccountLifecycle } from './catalog-account-lifecycle';
 import { CatalogAccountMutations } from './catalog-account-mutations';
 import { CatalogAccountReads } from './catalog-account-reads';
 
+import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 /** Accounts: reads, writes and lifecycle with the same public surface. */
 @Injectable()
 export class CatalogAccountsService {
@@ -41,8 +42,8 @@ export class CatalogAccountsService {
     return this.reads.presentAccount(updated);
   }
 
-  deleteAccount(userId: string, id: string) {
-    return this.lifecycle.deleteAccount(userId, id);
+  deleteAccount(userId: string, id: string, options: DeletionOptions = {}) {
+    return this.lifecycle.deleteAccount(userId, id, options);
   }
 
   restoreAccount(userId: string, id: string, now: Date) {

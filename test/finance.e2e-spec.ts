@@ -2376,6 +2376,48 @@ describe('Finance (e2e)', () => {
       .expect(404);
   });
 
+  it('DELETE /api/finance/accounts/:id?permanent=true borra sin papelera', async () => {
+    const accountId = '11111111-1111-4111-8111-111111111111';
+    prismaMock.finAccount.findFirst.mockResolvedValue({
+      id: accountId,
+      userId: 'user-123',
+      name: 'Main',
+    });
+    prismaMock.finCard.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.finAccount.deleteMany.mockResolvedValue({ count: 1 });
+
+    await request(app.getHttpServer())
+      .delete(`/api/finance/accounts/${accountId}`)
+      .query({ permanent: true })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual({ success: true });
+      });
+
+    expect(prismaMock.finDeletionJournal.create).not.toHaveBeenCalled();
+    expect(prismaMock.finAccount.deleteMany).toHaveBeenCalled();
+  });
+
+  it('DELETE /api/finance/accounts/:id?permanent=false sigue guardando la papelera', async () => {
+    const accountId = '11111111-1111-4111-8111-111111111111';
+    prismaMock.finAccount.findFirst.mockResolvedValue({
+      id: accountId,
+      userId: 'user-123',
+      name: 'Main',
+    });
+    prismaMock.finCard.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.finAccount.deleteMany.mockResolvedValue({ count: 1 });
+
+    await request(app.getHttpServer())
+      .delete(`/api/finance/accounts/${accountId}`)
+      .query({ permanent: false })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(prismaMock.finDeletionJournal.create).toHaveBeenCalled();
+  });
+
   it('DELETE /api/finance/cards/:id hard-deletes the card', async () => {
     const cardId = '66666666-6666-4666-8666-666666666666';
     prismaMock.finCard.findFirst.mockResolvedValue({
@@ -2394,6 +2436,30 @@ describe('Finance (e2e)', () => {
       .expect((res) => {
         expect(res.body.data).toEqual({ success: true });
       });
+    expect(prismaMock.finCard.deleteMany).toHaveBeenCalled();
+  });
+
+  it('DELETE /api/finance/cards/:id?permanent=true borra sin papelera', async () => {
+    const cardId = '66666666-6666-4666-8666-666666666666';
+    prismaMock.finCard.findFirst.mockResolvedValue({
+      id: cardId,
+      userId: 'user-123',
+      type: 'CREDIT',
+      balances: [],
+      statements: [],
+    });
+    prismaMock.finCard.deleteMany.mockResolvedValue({ count: 1 });
+
+    await request(app.getHttpServer())
+      .delete(`/api/finance/cards/${cardId}`)
+      .query({ permanent: true })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual({ success: true });
+      });
+
+    expect(prismaMock.finDeletionJournal.create).not.toHaveBeenCalled();
     expect(prismaMock.finCard.deleteMany).toHaveBeenCalled();
   });
 
@@ -2419,6 +2485,32 @@ describe('Finance (e2e)', () => {
       });
     expect(prismaMock.finInstitution.deleteMany).toHaveBeenCalled();
     expect(prismaMock.finDeletionJournal.create).toHaveBeenCalled();
+  });
+
+  it('DELETE /api/finance/institutions/:id?permanent=true borra sin papelera', async () => {
+    const institutionId = '11111111-1111-4111-8111-111111111111';
+    const accountId = '22222222-2222-4222-8222-222222222222';
+    const cardId = '66666666-6666-4666-8666-666666666666';
+    prismaMock.finInstitution.findFirst.mockResolvedValue({
+      id: institutionId,
+      userId: 'user-123',
+      name: 'Bank',
+    });
+    prismaMock.finAccount.findMany.mockResolvedValue([{ id: accountId }]);
+    prismaMock.finCard.findMany.mockResolvedValue([{ id: cardId }]);
+    prismaMock.finInstitution.deleteMany.mockResolvedValue({ count: 1 });
+
+    await request(app.getHttpServer())
+      .delete(`/api/finance/institutions/${institutionId}`)
+      .query({ permanent: true })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual({ success: true });
+      });
+
+    expect(prismaMock.finDeletionJournal.create).not.toHaveBeenCalled();
+    expect(prismaMock.finInstitution.deleteMany).toHaveBeenCalled();
   });
 
   it('DELETE /api/finance/loans/:id hard-deletes the loan', async () => {
@@ -3660,6 +3752,40 @@ describe('Finance (e2e)', () => {
     expect(prismaMock.finMerchant.deleteMany).toHaveBeenCalledWith({
       where: { id: merchantId, userId: 'user-123' },
     });
+  });
+
+  it('DELETE /api/finance/merchants/:id?permanent=true borra sin papelera', async () => {
+    const merchantId = '66666666-6666-4666-8666-666666666666';
+    prismaMock.finMerchant.findFirst.mockResolvedValue({
+      id: merchantId,
+      userId: 'user-123',
+      name: 'Netflix',
+      normalizedKey: 'NETFLIX',
+      categoryId: null,
+      categorySource: null,
+      domain: null,
+      logoPath: null,
+      customLogoPath: null,
+      logoUrl: null,
+      createdAt: new Date('2026-10-20T10:00:00.000Z'),
+      aliases: [],
+    });
+    prismaMock.finMerchantDuplicateDismissal.findMany.mockResolvedValue([]);
+    prismaMock.finTransaction.findMany.mockResolvedValue([{ id: 'tx-1' }]);
+    prismaMock.finRecurringPattern.findMany.mockResolvedValue([]);
+    prismaMock.finMerchant.deleteMany.mockResolvedValue({ count: 1 });
+
+    await request(app.getHttpServer())
+      .delete(`/api/finance/merchants/${merchantId}`)
+      .query({ permanent: true })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual({ success: true });
+      });
+
+    expect(prismaMock.finDeletionJournal.create).not.toHaveBeenCalled();
+    expect(prismaMock.finMerchant.deleteMany).toHaveBeenCalled();
   });
 
   it('DELETE /api/finance/merchants/:id de otro usuario responde no encontrado', async () => {

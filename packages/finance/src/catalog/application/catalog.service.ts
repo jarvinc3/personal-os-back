@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import type { EmailProductProposalDraft } from '@personal-os/contracts';
 import type { CursorQueryDto } from '@personal-os/core';
 import type { LogoUploadFile } from '@personal-os/logos';
@@ -80,8 +81,8 @@ export class CatalogService {
     return this.accounts.updateAccount(userId, id, dto);
   }
 
-  deleteAccount(userId: string, id: string) {
-    return this.accounts.deleteAccount(userId, id);
+  deleteAccount(userId: string, id: string, options: DeletionOptions = {}) {
+    return this.accounts.deleteAccount(userId, id, options);
   }
 
   restoreAccount(userId: string, id: string, now: Date) {
@@ -112,8 +113,8 @@ export class CatalogService {
     return this.institutions.deactivateInstitution(userId, id);
   }
 
-  deleteInstitution(userId: string, id: string) {
-    return this.institutions.deleteInstitution(userId, id);
+  deleteInstitution(userId: string, id: string, options: DeletionOptions = {}) {
+    return this.institutions.deleteInstitution(userId, id, options);
   }
 
   restoreInstitution(userId: string, id: string, now: Date) {
@@ -148,8 +149,8 @@ export class CatalogService {
     return this.cards.deactivateCard(userId, id);
   }
 
-  deleteCard(userId: string, id: string) {
-    return this.cards.deleteCard(userId, id);
+  deleteCard(userId: string, id: string, options: DeletionOptions = {}) {
+    return this.cards.deleteCard(userId, id, options);
   }
 
   restoreCard(userId: string, id: string, now: Date) {
@@ -184,8 +185,8 @@ export class CatalogService {
     return this.categories.updateCategory(userId, id, dto);
   }
 
-  deleteCategory(userId: string, id: string) {
-    return this.categories.deleteCategory(userId, id);
+  deleteCategory(userId: string, id: string, options: DeletionOptions = {}) {
+    return this.categories.deleteCategory(userId, id, options);
   }
 
   restoreCategory(userId: string, id: string, now: Date) {

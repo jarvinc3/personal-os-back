@@ -7,6 +7,7 @@ import { CatalogInstitutionLifecycle } from './catalog-institution-lifecycle';
 import { CatalogInstitutionMutations } from './catalog-institution-mutations';
 import { CatalogInstitutionReads } from './catalog-institution-reads';
 
+import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 /** Institutions: reads, writes and lifecycle with the same public surface. */
 @Injectable()
 export class CatalogInstitutionsService {
@@ -54,8 +55,8 @@ export class CatalogInstitutionsService {
     return this.lifecycle.deactivateInstitution(userId, id);
   }
 
-  deleteInstitution(userId: string, id: string) {
-    return this.lifecycle.deleteInstitution(userId, id);
+  deleteInstitution(userId: string, id: string, options: DeletionOptions = {}) {
+    return this.lifecycle.deleteInstitution(userId, id, options);
   }
 
   restoreInstitution(userId: string, id: string, now: Date) {

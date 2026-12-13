@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, PrismaService } from '@personal-os/database';
 import type { FinMerchantCategorySource } from '@personal-os/database';
-import { DELETION_ENTITY } from '../../shared/domain/deletion-snapshot';
+import {
+  DELETION_ENTITY,
+  type DeletionOptions,
+} from '../../shared/domain/deletion-snapshot';
 import { DeletionJournalRepository } from '../../shared/infrastructure/deletion-journal.repository';
 import { normalizeMerchant } from '../domain/normalize-merchant';
 import { merchantDeletionSnapshot } from './merchant-deletion';
@@ -278,7 +281,11 @@ export class MerchantsRepository {
   }
 
   /** Guarda el comercio y lo que depende de él en la papelera y lo borra. */
-  deleteMerchant({ userId, id }: { userId: string; id: string }) {
+  deleteMerchant({
+    userId,
+    id,
+    permanent,
+  }: { userId: string; id: string } & DeletionOptions) {
     return this.prisma.$transaction(async (tx) => {
       const merchant = await tx.finMerchant.findFirst({
         where: { id, userId },
@@ -298,19 +305,21 @@ export class MerchantsRepository {
         where: { userId, merchantId: id },
         select: { id: true },
       });
-      await this.journal.record(tx, {
-        userId,
-        entityType: DELETION_ENTITY.merchant,
-        entityId: id,
-        snapshot: merchantDeletionSnapshot({
-          merchant,
-          dismissals,
-          linkedMovementIds: linkedMovements.map((movement) => movement.id),
-          linkedRecurringPatternIds: linkedRecurringPatterns.map(
-            (pattern) => pattern.id,
-          ),
-        }),
-      });
+      if (!permanent) {
+        await this.journal.record(tx, {
+          userId,
+          entityType: DELETION_ENTITY.merchant,
+          entityId: id,
+          snapshot: merchantDeletionSnapshot({
+            merchant,
+            dismissals,
+            linkedMovementIds: linkedMovements.map((movement) => movement.id),
+            linkedRecurringPatternIds: linkedRecurringPatterns.map(
+              (pattern) => pattern.id,
+            ),
+          }),
+        });
+      }
       return tx.finMerchant.deleteMany({ where: { id, userId } });
     });
   }

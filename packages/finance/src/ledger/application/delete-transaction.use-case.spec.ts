@@ -36,7 +36,7 @@ describe('DeleteTransactionUseCase', () => {
       success: true,
       undoId: 'tx-1',
     });
-    expect(deleteTransaction).toHaveBeenCalledWith('user-1', 'tx-1');
+    expect(deleteTransaction).toHaveBeenCalledWith('user-1', 'tx-1', {});
     expect(deleteTransactionsByTransferGroupId).not.toHaveBeenCalled();
     expect(wake).toHaveBeenCalled();
   });
@@ -55,6 +55,7 @@ describe('DeleteTransactionUseCase', () => {
     expect(deleteTransactionsByTransferGroupId).toHaveBeenCalledWith(
       'user-1',
       'grp-1',
+      {},
     );
     expect(deleteTransaction).not.toHaveBeenCalled();
     expect(wake).toHaveBeenCalled();
@@ -68,5 +69,37 @@ describe('DeleteTransactionUseCase', () => {
     );
     expect(deleteTransaction).not.toHaveBeenCalled();
     expect(wake).not.toHaveBeenCalled();
+  });
+
+  it('borra de forma definitiva sin devolver undoId', async () => {
+    findTransactionById.mockResolvedValue({
+      id: 'tx-1',
+      transferGroupId: null,
+    });
+    deleteTransaction.mockResolvedValue({ count: 1 });
+
+    await expect(
+      useCase.execute('user-1', 'tx-1', { permanent: true }),
+    ).resolves.toEqual({ success: true });
+    expect(deleteTransaction).toHaveBeenCalledWith('user-1', 'tx-1', {
+      permanent: true,
+    });
+  });
+
+  it('borra una transferencia completa de forma definitiva sin undoId', async () => {
+    findTransactionById.mockResolvedValue({
+      id: 'debit-1',
+      transferGroupId: 'grp-1',
+    });
+    deleteTransactionsByTransferGroupId.mockResolvedValue({ count: 2 });
+
+    await expect(
+      useCase.execute('user-1', 'debit-1', { permanent: true }),
+    ).resolves.toEqual({ success: true });
+    expect(deleteTransactionsByTransferGroupId).toHaveBeenCalledWith(
+      'user-1',
+      'grp-1',
+      { permanent: true },
+    );
   });
 });

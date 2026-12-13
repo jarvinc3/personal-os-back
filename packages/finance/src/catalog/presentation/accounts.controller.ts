@@ -31,6 +31,7 @@ import {
 } from './dto/account-response.dto';
 import { CASCADE_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { SuccessResponseDto } from '../../shared/presentation/success-response.dto';
+import { PermanentDeleteQueryDto } from '../../shared/presentation/dto/permanent-delete-query.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 
 @ApiTags('finance')
@@ -92,8 +93,14 @@ export class AccountsController {
       'Borra de forma definitiva la cuenta, sus tarjetas de débito y sus movimientos',
   })
   @ApiOkResponse({ type: SuccessResponseDto })
-  remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
-    return this.catalog.deleteAccount(userId, id);
+  remove(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Query() query: PermanentDeleteQueryDto,
+  ) {
+    return this.catalog.deleteAccount(userId, id, {
+      permanent: query.permanent,
+    });
   }
 
   @Post('accounts/:id/restore')

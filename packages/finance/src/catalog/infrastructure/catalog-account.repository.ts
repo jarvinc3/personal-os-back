@@ -6,6 +6,7 @@ import {
   DELETION_ENTITY,
   DELETION_MODEL,
   toDeletionValues,
+  type DeletionOptions,
 } from '../../shared/domain/deletion-snapshot';
 import { decodeCursorKeyPosition } from '../../shared/infrastructure/cursor-window';
 import { DeletionJournalRepository } from '../../shared/infrastructure/deletion-journal.repository';
@@ -240,7 +241,12 @@ export class CatalogAccountRepository {
     });
   }
 
-  deleteAccount({ userId, id, movements }: LedgerPurge) {
+  deleteAccount({
+    userId,
+    id,
+    movements,
+    permanent,
+  }: LedgerPurge & DeletionOptions) {
     return this.prisma.$transaction(async (tx) => {
       const account = await tx.finAccount.findFirst({ where: { id, userId } });
       if (!account) {
@@ -254,24 +260,26 @@ export class CatalogAccountRepository {
         where: { userId, accountId: id },
         include: { installments: true },
       });
-      await this.journal.record(tx, {
-        userId,
-        entityType: DELETION_ENTITY.account,
-        entityId: id,
-        snapshot: {
-          rows: [
-            {
-              model: DELETION_MODEL.account,
-              values: toDeletionValues(account),
-            },
-            ...cardSnapshotRows(cards),
-            ...loanSnapshotRows(loans),
-            ...movementSnapshotRows(movements),
-          ],
-          ledgerReversed: movements.map((movement) => movement.id),
-          accountsCleared: await listClearedAccountLinks(tx, id),
-        },
-      });
+      if (!permanent) {
+        await this.journal.record(tx, {
+          userId,
+          entityType: DELETION_ENTITY.account,
+          entityId: id,
+          snapshot: {
+            rows: [
+              {
+                model: DELETION_MODEL.account,
+                values: toDeletionValues(account),
+              },
+              ...cardSnapshotRows(cards),
+              ...loanSnapshotRows(loans),
+              ...movementSnapshotRows(movements),
+            ],
+            ledgerReversed: movements.map((movement) => movement.id),
+            accountsCleared: await listClearedAccountLinks(tx, id),
+          },
+        });
+      }
       await tx.finCard.deleteMany({ where: { userId, accountId: id } });
       return tx.finAccount.deleteMany({ where: { id, userId } });
     });

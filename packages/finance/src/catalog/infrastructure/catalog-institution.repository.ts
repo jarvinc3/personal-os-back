@@ -7,6 +7,7 @@ import {
   DELETION_MODEL,
   toDeletionValues,
   type ClearedAccountLink,
+  type DeletionOptions,
 } from '../../shared/domain/deletion-snapshot';
 import { decodeCursorKeyPosition } from '../../shared/infrastructure/cursor-window';
 import { DeletionJournalRepository } from '../../shared/infrastructure/deletion-journal.repository';
@@ -111,7 +112,12 @@ export class CatalogInstitutionRepository {
       });
   }
 
-  deleteInstitution({ userId, id, movements }: LedgerPurge) {
+  deleteInstitution({
+    userId,
+    id,
+    movements,
+    permanent,
+  }: LedgerPurge & DeletionOptions) {
     return this.prisma.$transaction(async (tx) => {
       const institution = await tx.finInstitution.findFirst({
         where: { id, userId },
@@ -135,24 +141,26 @@ export class CatalogInstitutionRepository {
       for (const account of accounts) {
         clearedLinks.push(...(await listClearedAccountLinks(tx, account.id)));
       }
-      await this.journal.record(tx, {
-        userId,
-        entityType: DELETION_ENTITY.institution,
-        entityId: id,
-        snapshot: {
-          rows: [
-            {
-              model: DELETION_MODEL.institution,
-              values: toDeletionValues(institution),
-            },
-            ...cardSnapshotRows(cards),
-            ...loanSnapshotRows(loans),
-            ...movementSnapshotRows(movements),
-          ],
-          ledgerReversed: movements.map((movement) => movement.id),
-          accountsCleared: clearedLinks,
-        },
-      });
+      if (!permanent) {
+        await this.journal.record(tx, {
+          userId,
+          entityType: DELETION_ENTITY.institution,
+          entityId: id,
+          snapshot: {
+            rows: [
+              {
+                model: DELETION_MODEL.institution,
+                values: toDeletionValues(institution),
+              },
+              ...cardSnapshotRows(cards),
+              ...loanSnapshotRows(loans),
+              ...movementSnapshotRows(movements),
+            ],
+            ledgerReversed: movements.map((movement) => movement.id),
+            accountsCleared: clearedLinks,
+          },
+        });
+      }
       return tx.finInstitution.deleteMany({ where: { id, userId } });
     });
   }

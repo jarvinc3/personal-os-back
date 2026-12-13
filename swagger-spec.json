@@ -3249,6 +3249,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "permanent",
+            "required": false,
+            "in": "query",
+            "description": "Borra sin guardar la entrada en la papelera. No se puede deshacer.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -3497,6 +3507,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "permanent",
+            "required": false,
+            "in": "query",
+            "description": "Borra sin guardar la entrada en la papelera. No se puede deshacer.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -3705,6 +3725,16 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "permanent",
+            "required": false,
+            "in": "query",
+            "description": "Borra sin guardar la entrada en la papelera. No se puede deshacer.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -4069,6 +4099,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "permanent",
+            "required": false,
+            "in": "query",
+            "description": "Borra sin guardar la entrada en la papelera. No se puede deshacer.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -4428,6 +4468,16 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "permanent",
+            "required": false,
+            "in": "query",
+            "description": "Borra sin guardar la entrada en la papelera. No se puede deshacer.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -5315,6 +5365,16 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "permanent",
+            "required": false,
+            "in": "query",
+            "description": "Borra sin guardar la entrada en la papelera. No se puede deshacer.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -9886,7 +9946,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.135.20",
+    "version": "0.135.21",
     "contact": {}
   },
   "tags": [
@@ -16947,12 +17007,11 @@
           },
           "undoId": {
             "type": "string",
-            "description": "Id para deshacer el borrado"
+            "description": "Id para deshacer el borrado; falta cuando se pidió `permanent=true`."
           }
         },
         "required": [
-          "success",
-          "undoId"
+          "success"
         ]
       },
       "MergeTransactionDto": {

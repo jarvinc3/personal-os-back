@@ -1,6 +1,7 @@
 import type { DomainEventRelay } from '@personal-os/contracts';
 import { DOMAIN_EVENT_RELAY } from '@personal-os/contracts';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import {
   LEDGER_DELETION_REPOSITORY,
   LEDGER_QUERY_REPOSITORY,
@@ -24,7 +25,7 @@ export class DeleteTransactionUseCase {
     private readonly relay: DomainEventRelay,
   ) {}
 
-  async execute(userId: string, id: string) {
+  async execute(userId: string, id: string, options: DeletionOptions = {}) {
     const tx = await this.query.findTransactionById(id, userId);
     if (!tx) {
       throw new NotFoundException('Transacción manual no encontrada');
@@ -34,19 +35,25 @@ export class DeleteTransactionUseCase {
       const result = await this.repo.deleteTransactionsByTransferGroupId(
         userId,
         tx.transferGroupId,
+        options,
       );
       if (result.count === 0) {
         throw new NotFoundException('Transacción manual no encontrada');
       }
       void this.relay.wake();
-      return { success: true, undoId: tx.transferGroupId };
+      return deletedResult(options, tx.transferGroupId);
     }
 
-    const result = await this.repo.deleteTransaction(userId, id);
+    const result = await this.repo.deleteTransaction(userId, id, options);
     if (result.count === 0) {
       throw new NotFoundException('Transacción manual no encontrada');
     }
     void this.relay.wake();
-    return { success: true, undoId: id };
+    return deletedResult(options, id);
   }
+}
+
+/** Sin papelera no hay `undoId`: el borrado definitivo no se deshace. */
+function deletedResult(options: DeletionOptions, undoId: string) {
+  return options.permanent ? { success: true } : { success: true, undoId };
 }

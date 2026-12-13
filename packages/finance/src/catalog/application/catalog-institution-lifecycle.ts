@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
 import { assertRestored } from '../../shared/application/assert-restored';
+import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import { CatalogInstitutionRepository } from '../infrastructure/catalog-institution.repository';
 import { CatalogInstitutionLedgerPurge } from './catalog-institution-ledger-purge';
 import { assertInstitutionEditable } from './catalog-institution-rules';
@@ -29,7 +30,11 @@ export class CatalogInstitutionLifecycle {
     return { success: true };
   }
 
-  async deleteInstitution(userId: string, id: string) {
+  async deleteInstitution(
+    userId: string,
+    id: string,
+    options: DeletionOptions = {},
+  ) {
     const existing = await this.repo.findInstitution(userId, id);
     if (!existing) {
       throw new NotFoundException('Institución no encontrada');
@@ -40,6 +45,7 @@ export class CatalogInstitutionLifecycle {
       userId,
       id,
       movements,
+      permanent: options.permanent,
     });
     if (removed.count === 0) {
       throw new NotFoundException('Institución no encontrada');

@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { clampPageLimit } from '@personal-os/core';
 import type { CursorQueryDto } from '@personal-os/core';
 import { Prisma, PrismaService } from '@personal-os/database';
-import { DELETION_ENTITY } from '../../shared/domain/deletion-snapshot';
+import {
+  DELETION_ENTITY,
+  type DeletionOptions,
+} from '../../shared/domain/deletion-snapshot';
 import { PENDING_TRANSACTION_STATUS } from '../../shared/domain/transaction-status';
 import { decodeCursorPosition } from '../../shared/infrastructure/cursor-window';
 import { DeletionJournalRepository } from '../../shared/infrastructure/deletion-journal.repository';
@@ -180,7 +183,12 @@ export class CatalogCardRepository {
     });
   }
 
-  deleteCard({ userId, id, movements }: LedgerPurge) {
+  deleteCard({
+    userId,
+    id,
+    movements,
+    permanent,
+  }: LedgerPurge & DeletionOptions) {
     return this.prisma.$transaction(async (tx) => {
       const card = await tx.finCard.findFirst({
         where: { id, userId },
@@ -189,18 +197,20 @@ export class CatalogCardRepository {
       if (!card) {
         return { count: 0 };
       }
-      await this.journal.record(tx, {
-        userId,
-        entityType: DELETION_ENTITY.card,
-        entityId: id,
-        snapshot: {
-          rows: [
-            ...cardSnapshotRows([card]),
-            ...movementSnapshotRows(movements),
-          ],
-          ledgerReversed: movements.map((movement) => movement.id),
-        },
-      });
+      if (!permanent) {
+        await this.journal.record(tx, {
+          userId,
+          entityType: DELETION_ENTITY.card,
+          entityId: id,
+          snapshot: {
+            rows: [
+              ...cardSnapshotRows([card]),
+              ...movementSnapshotRows(movements),
+            ],
+            ledgerReversed: movements.map((movement) => movement.id),
+          },
+        });
+      }
       return tx.finCard.deleteMany({ where: { id, userId } });
     });
   }
