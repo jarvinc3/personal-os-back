@@ -176,6 +176,7 @@ model AiInference {
 
   @@index([userId, createdAt], map: "ai_inferences_user_created_at_idx")
   @@index([expiresAt], map: "ai_inferences_expires_at_idx")
+  @@index([createdAt], map: "ai_inferences_created_at_idx")
   @@map("ai_inferences")
 }
 

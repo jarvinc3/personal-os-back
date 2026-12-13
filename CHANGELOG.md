@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.8] - 2026-12-13
+
+### Cambiado
+
+- El informe de costo de IA resuelve su filtro por fecha con el índice `ai_inferences_created_at_idx` sobre `created_at` en vez de recorrer la tabla: la migración agrega el índice y las tres agrupaciones (usuario, tarea y conversación) lo comparten. Los totales, el recorte de 90 días, la purga por `expires_at` y el contrato de `GET /api/intelligence/admin/ai-costs` no cambian ([#678](https://github.com/jarvinc3/personal-os-back/issues/678)).
+
 ## [0.135.7] - 2026-12-10
 
 ### Cambiado

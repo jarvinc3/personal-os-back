@@ -73,7 +73,7 @@ type ConversationAggregateRow = AggregateMetrics & {
   conversationId: string;
 };
 
-type ResolvedRange = AiCostRange & {
+export type ResolvedRange = AiCostRange & {
   fromInstant: Date;
   toExclusive: Date;
 };
@@ -249,6 +249,43 @@ export function summarizeAiCostReport({
   };
 }
 
+/**
+ * Las tres agrupaciones del informe comparten el filtro por `created_at`.
+ * Se declaran fuera del servicio para que la prueba de integración explique el
+ * mismo SQL que corre en producción.
+ */
+export function aiCostUserRowsQuery(range: ResolvedRange): Prisma.Sql {
+  return Prisma.sql`
+      SELECT user_id AS "userId", ${COST_AGGREGATES}
+      FROM ai_inferences
+      WHERE ${costRangeFilter(range)}
+      GROUP BY user_id
+      ORDER BY SUM(cost_usd) DESC NULLS LAST, user_id
+    `;
+}
+
+export function aiCostTaskRowsQuery(range: ResolvedRange): Prisma.Sql {
+  return Prisma.sql`
+      SELECT task, ${COST_AGGREGATES}
+      FROM ai_inferences
+      WHERE ${costRangeFilter(range)}
+      GROUP BY task
+      ORDER BY SUM(cost_usd) DESC NULLS LAST, task
+    `;
+}
+
+export function aiCostConversationRowsQuery(range: ResolvedRange): Prisma.Sql {
+  return Prisma.sql`
+      SELECT user_id AS "userId", source_id AS "conversationId", ${COST_AGGREGATES}
+      FROM ai_inferences
+      WHERE ${costRangeFilter(range)}
+        AND source_type = ${CHAT_SOURCE_TYPE}
+        AND source_id IS NOT NULL
+      GROUP BY user_id, source_id
+      ORDER BY SUM(cost_usd) DESC NULLS LAST, user_id, source_id
+    `;
+}
+
 @Injectable()
 export class AiCostReportService {
   constructor(private readonly prisma: PrismaService) {}
@@ -264,9 +301,11 @@ export class AiCostReportService {
   }): Promise<AiCostReport> {
     const range = resolveAiCostRange({ from, to, now });
     const [byUserRows, byTaskRows, byConversationRows] = await Promise.all([
-      this.userRows(range),
-      this.taskRows(range),
-      this.conversationRows(range),
+      this.prisma.$queryRaw<UserAggregateRow[]>(aiCostUserRowsQuery(range)),
+      this.prisma.$queryRaw<TaskAggregateRow[]>(aiCostTaskRowsQuery(range)),
+      this.prisma.$queryRaw<ConversationAggregateRow[]>(
+        aiCostConversationRowsQuery(range),
+      ),
     ]);
 
     return summarizeAiCostReport({
@@ -275,39 +314,5 @@ export class AiCostReportService {
       byTaskRows,
       byConversationRows,
     });
-  }
-
-  private userRows(range: ResolvedRange): Promise<UserAggregateRow[]> {
-    return this.prisma.$queryRaw<UserAggregateRow[]>`
-      SELECT user_id AS "userId", ${COST_AGGREGATES}
-      FROM ai_inferences
-      WHERE ${costRangeFilter(range)}
-      GROUP BY user_id
-      ORDER BY SUM(cost_usd) DESC NULLS LAST, user_id
-    `;
-  }
-
-  private taskRows(range: ResolvedRange): Promise<TaskAggregateRow[]> {
-    return this.prisma.$queryRaw<TaskAggregateRow[]>`
-      SELECT task, ${COST_AGGREGATES}
-      FROM ai_inferences
-      WHERE ${costRangeFilter(range)}
-      GROUP BY task
-      ORDER BY SUM(cost_usd) DESC NULLS LAST, task
-    `;
-  }
-
-  private conversationRows(
-    range: ResolvedRange,
-  ): Promise<ConversationAggregateRow[]> {
-    return this.prisma.$queryRaw<ConversationAggregateRow[]>`
-      SELECT user_id AS "userId", source_id AS "conversationId", ${COST_AGGREGATES}
-      FROM ai_inferences
-      WHERE ${costRangeFilter(range)}
-        AND source_type = ${CHAT_SOURCE_TYPE}
-        AND source_id IS NOT NULL
-      GROUP BY user_id, source_id
-      ORDER BY SUM(cost_usd) DESC NULLS LAST, user_id, source_id
-    `;
   }
 }
