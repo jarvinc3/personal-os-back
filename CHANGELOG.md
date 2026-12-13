@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.19] - 2026-12-13
+
+### Cambiado
+
+- El historial de acciones del agente filtra por app con el índice `ai_actions_user_module_created_idx` sobre `(user_id, target_module, created_at)`: la migración lo agrega y la lectura de `GET /api/intelligence/actions?module=...` deja de recorrer las acciones del usuario para descartar las de otras apps. Las combinaciones con `state` siguen usando los índices existentes, y el orden, el cursor y la retención no cambian ([#677](https://github.com/jarvinc3/personal-os-back/issues/677)).
+
 ## [0.135.18] - 2026-12-13
 
 ### Corregido

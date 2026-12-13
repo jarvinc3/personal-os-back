@@ -96,6 +96,10 @@ Todas las rutas requieren JWT y consultan por `userId` autenticado. El listado s
 
 La respuesta es `{ items, nextCursor, hasMore }`. El orden es `createdAt` descendente con desempate por `id`, y el cursor usa ese par, así que dos páginas seguidas no repiten ni saltan filas. Un cursor, límite, estado o fecha inválidos responden 400.
 
+### Rendimiento del filtro por app
+
+El historial filtra por `user_id` y `target_module` y ordena por `created_at`; el índice `ai_actions_user_module_created_idx` sobre `(user_id, target_module, created_at)` cubre esa lectura, así que filtrar por una app no recorre las acciones del usuario para descartarlas. Los índices por `status` y por conversación o grupo siguen resolviendo las combinaciones con `state`, y el orden y el cursor no cambian. `test/integration/ai-actions-module-index.integration-spec.ts` comprueba el índice y su plan contra PostgreSQL.
+
 Cada ítem publica solo lo necesario para pintar la actividad: `id`, `actionType`, `targetModule`, `title` (el texto con antes y después), `origin`, `source`, `status`, `outcome`, `createdAt`, `executedAt`, `undoable` y, cuando no se puede deshacer, `undoBlockedCode` y `undoBlockedReason`. No publica `payload`, `result`, `conversationId` ni la versión: la lista va redactada. El detalle y las rutas de confirmar, cancelar y deshacer conservan `payload` y `result` para la tarjeta del chat.
 
 `state` traduce el estado que ve el dueño a la fila guardada:
