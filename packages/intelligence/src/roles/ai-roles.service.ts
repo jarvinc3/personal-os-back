@@ -7,7 +7,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
 import { PrismaService } from '@personal-os/database';
+import type { Prisma } from '@personal-os/database';
 import type { AiRole } from './ai-role.decorator';
+
+const LAST_ADMIN_MESSAGE = 'Debe permanecer al menos un ADMIN';
 
 @Injectable()
 export class AiRolesService implements OnModuleInit {
@@ -58,36 +61,44 @@ export class AiRolesService implements OnModuleInit {
   }
 
   async setRole(userId: string, role: AiRole, grantedBy: string) {
-    const [target, existing] = await Promise.all([
-      this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { id: true },
-      }),
-      this.prisma.userRole.findUnique({
-        where: { userId },
-        select: { role: true },
-      }),
-    ]);
+    const target = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
     if (!target) {
       throw new NotFoundException('Usuario no encontrado');
     }
 
-    if (existing?.role === 'ADMIN' && role !== 'ADMIN') {
-      const adminCount = await this.prisma.userRole.count({
-        where: { role: 'ADMIN' },
-      });
-      if (adminCount <= 1) {
-        throw new ConflictException('Debe permanecer al menos un ADMIN');
+    return this.prisma.$transaction(async (tx) => {
+      const admins = await lockAdminRoles(tx);
+      const isDegradingLastAdmin =
+        role !== 'ADMIN' && admins.length === 1 && admins.includes(userId);
+      if (isDegradingLastAdmin) {
+        throw new ConflictException(LAST_ADMIN_MESSAGE);
       }
-    }
 
-    const assignment = await this.prisma.userRole.upsert({
-      where: { userId },
-      create: { userId, role, grantedBy },
-      update: { role, grantedBy, grantedAt: new Date() },
-      select: { userId: true, role: true, grantedBy: true, grantedAt: true },
+      return tx.userRole.upsert({
+        where: { userId },
+        create: { userId, role, grantedBy },
+        update: { role, grantedBy, grantedAt: new Date() },
+        select: { userId: true, role: true, grantedBy: true, grantedAt: true },
+      });
     });
-
-    return assignment;
   }
+}
+
+/**
+ * Bloquea las filas ADMIN antes de decidir. Dos degradaciones simultáneas se
+ * serializan aquí: la segunda espera a que la primera confirme y vuelve a leer
+ * las filas que siguen siendo ADMIN, así que ve el conteo ya aplicado. Contar
+ * antes de escribir, sin bloqueo, dejaba a la cuenta sin ningún ADMIN.
+ */
+async function lockAdminRoles(tx: Prisma.TransactionClient): Promise<string[]> {
+  const rows = await tx.$queryRaw<Array<{ userId: string }>>`
+    SELECT "user_id" AS "userId"
+    FROM "user_roles"
+    WHERE "role" = 'ADMIN'
+    FOR UPDATE
+  `;
+  return rows.map((row) => row.userId);
 }

@@ -2,6 +2,8 @@
 
 Auth: JWT de Supabase (`Authorization: Bearer <token>`). Envelope `{ data, meta }`; `meta` es `{ timestamp, path, requestId? }`. Fechas ISO 8601. Error estándar: `{ statusCode, error, message, code?, details?, requestId, timestamp, path }`. Las rutas de administración se autorizan con el rol guardado en `user_roles`; sin fila, el rol es `USER`.
 
+`GET /api/intelligence/admin/roles` lista a los usuarios con su rol y `PATCH /api/intelligence/admin/roles/:userId` lo cambia. Degradar al único `ADMIN` responde 409 `Debe permanecer al menos un ADMIN`: la comprobación y la escritura corren en una transacción que bloquea las filas `ADMIN` (`SELECT … FOR UPDATE`), así que dos degradaciones simultáneas se serializan, una se aplica y la otra responde 409 en vez de dejar la cuenta sin administración. Un usuario sin fila en `user_roles` recibe el rol nuevo sin conflicto.
+
 Las rutas antiguas de chat (`/api/ai/providers`, `/api/ai/chat`, `/api/ai/sessions`) fueron retiradas. Las conversaciones vigentes están en [Conversaciones](#conversaciones-ai-9).
 
 AI-3 (JWT):
