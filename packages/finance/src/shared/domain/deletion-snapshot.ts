@@ -102,6 +102,9 @@ export const PARTIAL_OPERATION = 'PARTIAL_OPERATION';
 export const PARTIAL_OPERATION_MESSAGE =
   'Esta operación está incompleta. Restaura la operación completa.';
 export const SNAPSHOT_TOO_LARGE = 'SNAPSHOT_TOO_LARGE';
+export const SNAPSHOT_INVALID = 'SNAPSHOT_INVALID';
+export const SNAPSHOT_INVALID_MESSAGE =
+  'No se puede restaurar: la entrada de la papelera no se entiende. Sus filas no coinciden con lo que el sistema sabe reponer.';
 
 /**
  * Tope del snapshot que guarda la papelera: 10 MB (#675). Por encima, el

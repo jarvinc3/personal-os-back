@@ -7,6 +7,7 @@ import { DAY_MS } from '@personal-os/contracts';
 import { clampPageLimit, type CursorQueryDto } from '@personal-os/core';
 import type { Prisma } from '@personal-os/database';
 import { PrismaService } from '@personal-os/database';
+import { parseDeletionSnapshot } from '../domain/deletion-snapshot.schema';
 import { decodeCursorPosition } from './cursor-window';
 import type {
   ClearedAccountLink,
@@ -25,6 +26,8 @@ import {
   PARTIAL_OPERATION_MESSAGE,
   RESTORE_CONFLICT,
   RESTORE_CONFLICT_MESSAGE,
+  SNAPSHOT_INVALID,
+  SNAPSHOT_INVALID_MESSAGE,
   SNAPSHOT_TOO_LARGE,
   snapshotTooLargeMessage,
   type RestoreResult,
@@ -190,7 +193,17 @@ export class DeletionJournalRepository {
       });
       return { count: 0, alreadyRestored: Boolean(alreadyRestored) };
     }
-    const snapshot = entry.snapshot as unknown as DeletionSnapshot;
+    // La entrada es JSON guardado: se valida antes de elegir un delegado de
+    // Prisma con el nombre del modelo que trae.
+    const parsed = parseDeletionSnapshot(entry.snapshot);
+    if (!parsed.ok) {
+      throw new ConflictException({
+        code: SNAPSHOT_INVALID,
+        message: SNAPSHOT_INVALID_MESSAGE,
+        details: { fields: parsed.fields },
+      });
+    }
+    const snapshot = parsed.snapshot;
     assertCompleteOperation(entry.operationGroupId, snapshot);
     try {
       await this.prisma.$transaction(async (tx) => {

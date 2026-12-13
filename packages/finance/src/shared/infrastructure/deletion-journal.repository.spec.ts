@@ -3,6 +3,7 @@ import type { DeletionSnapshot } from '../domain/deletion-snapshot';
 import {
   DELETION_MODEL,
   MAX_SNAPSHOT_BYTES,
+  SNAPSHOT_INVALID,
   SNAPSHOT_TOO_LARGE,
 } from '../domain/deletion-snapshot';
 
@@ -167,6 +168,55 @@ describe('DeletionJournalRepository', () => {
     await expect(
       repo.restore('user-1', 'transaction', 'tx-0', now),
     ).rejects.toMatchObject({ response: { code: 'PARTIAL_OPERATION' } });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('responde un conflicto tipado y no escribe con un modelo desconocido', async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      id: 'j1',
+      operationGroupId: null,
+      snapshot: {
+        rows: [{ model: 'FinRemoved', values: { id: 'row-1' } }],
+      },
+    });
+    const { repo, prisma } = build({ findFirst });
+
+    await expect(
+      repo.restore({
+        userId: 'user-1',
+        entityType: 'institution',
+        entityId: 'institution-1',
+        now,
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: SNAPSHOT_INVALID,
+        message: expect.stringContaining('no se entiende'),
+        details: { fields: ['rows.0.model'] },
+      },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('deja pendiente la entrada cuando la fila perdió su id', async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      id: 'j1',
+      operationGroupId: null,
+      snapshot: {
+        rows: [{ model: DELETION_MODEL.transaction, values: { amount: '1' } }],
+      },
+    });
+    const { repo, prisma } = build({ findFirst });
+
+    await expect(
+      repo.restore({
+        userId: 'user-1',
+        entityType: 'transaction',
+        entityId: 'tx-1',
+        now,
+      }),
+    ).rejects.toMatchObject({ response: { code: SNAPSHOT_INVALID } });
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
