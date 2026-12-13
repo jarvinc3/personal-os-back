@@ -140,7 +140,7 @@ describe('DeletionJournalRepository', () => {
         ],
       },
     });
-    const create = jest.fn().mockResolvedValue({ id: 'merchant-1' });
+    const create = jest.fn().mockResolvedValue({ count: 1 });
     const updateTransaction = jest.fn().mockResolvedValue({ count: 1 });
     const updatePattern = jest.fn().mockResolvedValue({ count: 1 });
     const transaction = jest
@@ -149,8 +149,8 @@ describe('DeletionJournalRepository', () => {
         Promise.resolve(
           run({
             // Prisma expone el modelo con la inicial en mayúscula y en minúscula.
-            FinMerchant: { create },
-            finMerchant: { create },
+            FinMerchant: { createMany: create },
+            finMerchant: { createMany: create },
             FinTransaction: { updateMany: updateTransaction },
             finTransaction: { updateMany: updateTransaction },
             FinRecurringPattern: { updateMany: updatePattern },
@@ -170,16 +170,98 @@ describe('DeletionJournalRepository', () => {
 
     expect(outcome).toEqual({ count: 1, alreadyRestored: false });
     expect(create).toHaveBeenCalledWith({
-      data: { id: 'merchant-1', name: 'Supermercado Nacional' },
+      data: [{ id: 'merchant-1', name: 'Supermercado Nacional' }],
     });
     expect(updateTransaction).toHaveBeenCalledWith({
-      where: { id: 'tx-1', merchantId: null },
+      where: { id: { in: ['tx-1'] }, merchantId: null },
       data: { merchantId: 'merchant-1' },
     });
     expect(updatePattern).toHaveBeenCalledWith({
-      where: { id: 'pattern-1', merchantId: null },
+      where: { id: { in: ['pattern-1'] }, merchantId: null },
       data: { merchantId: 'merchant-1' },
     });
+  });
+
+  it('reinserta quinientas filas del mismo modelo en un solo lote', async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      id: 'j1',
+      operationGroupId: null,
+      snapshot: {
+        rows: Array.from({ length: 500 }, (_, index) => ({
+          model: DELETION_MODEL.transaction as const,
+          values: { id: `tx-${index}` },
+        })),
+      },
+    });
+    const createMany = jest.fn().mockResolvedValue({ count: 500 });
+    const transaction = jest
+      .fn()
+      .mockImplementation((run: (tx: unknown) => unknown) =>
+        Promise.resolve(
+          run({
+            FinTransaction: { createMany },
+            finDeletionJournal: { updateMany: jest.fn() },
+          }),
+        ),
+      );
+    const { repo } = build({ findFirst, transaction });
+
+    await repo.restore({
+      userId: 'user-1',
+      entityType: 'account',
+      entityId: 'account-1',
+      now,
+    });
+
+    expect(createMany).toHaveBeenCalledTimes(1);
+    const [batch] = createMany.mock.calls[0] as [{ data: unknown[] }];
+    expect(batch.data).toHaveLength(500);
+  });
+
+  it('conserva el orden entre modelos al agrupar en lotes', async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      id: 'j1',
+      operationGroupId: null,
+      snapshot: {
+        rows: [
+          { model: DELETION_MODEL.account, values: { id: 'account-1' } },
+          { model: DELETION_MODEL.card, values: { id: 'card-1' } },
+          { model: DELETION_MODEL.account, values: { id: 'account-2' } },
+        ],
+      },
+    });
+    const batchOrder: string[] = [];
+    const delegate = (model: string) => ({
+      createMany: jest.fn(() => {
+        batchOrder.push(model);
+        return Promise.resolve({ count: 1 });
+      }),
+    });
+    const transaction = jest
+      .fn()
+      .mockImplementation((run: (tx: unknown) => unknown) =>
+        Promise.resolve(
+          run({
+            FinAccount: delegate(DELETION_MODEL.account),
+            FinCard: delegate(DELETION_MODEL.card),
+            finDeletionJournal: { updateMany: jest.fn() },
+          }),
+        ),
+      );
+    const { repo } = build({ findFirst, transaction });
+
+    await repo.restore({
+      userId: 'user-1',
+      entityType: 'institution',
+      entityId: 'institution-1',
+      now,
+    });
+
+    expect(batchOrder).toEqual([
+      DELETION_MODEL.account,
+      DELETION_MODEL.card,
+      DELETION_MODEL.account,
+    ]);
   });
 
   it('purges only the entries past their expiry', async () => {
