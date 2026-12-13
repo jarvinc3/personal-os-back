@@ -19,6 +19,7 @@
     "@nestjs/passport": "^11.0.5",
     "@nestjs/swagger": "^11.4.7",
     "@personal-os/config": "workspace:*",
+    "@personal-os/contracts": "workspace:*",
     "@personal-os/core": "workspace:*",
     "@supabase/supabase-js": "^2.117.2",
     "jsonwebtoken": "^9.0.3",
