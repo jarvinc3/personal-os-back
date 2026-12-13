@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.11] - 2026-12-13
+
+### Cambiado
+
+- El guard que exige el rol de IA queda cubierto por pruebas: `roles.guard.spec.ts` comprueba la ruta sin `@Roles`, el 403 sin usuario autenticado, el 403 de un USER y de una cuenta sin fila de rol en una ruta `ADMIN`, y el paso de ADMIN y CONTRIBUTOR, con el `Reflector` y el decorador reales. `ai-roles.service.spec.ts` cubre la asignación a una cuenta sin fila, la promoción a ADMIN con quién la otorgó y la promoción cuando todavía no hay ningún ADMIN. La regla del último ADMIN y la carrera de dos degradaciones ya las cubre `ai-roles.service.last-admin.spec.ts`. Sin cambios de comportamiento ([#679](https://github.com/jarvinc3/personal-os-back/issues/679)).
+
 ## [0.135.10] - 2026-12-13
 
 ### Corregido
