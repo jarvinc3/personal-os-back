@@ -51,6 +51,12 @@ type ClearedRow = {
   targetId: string;
 };
 
+/** Filas consecutivas del mismo modelo, listas para un `createMany`. */
+type ModelRun = {
+  model: DeletionModel;
+  values: Array<Record<string, unknown>>;
+};
+
 const RETENTION_DAYS = 30;
 
 /** Filas por `createMany`: acota el tamaño de una sola sentencia. */
@@ -320,13 +326,8 @@ export class DeletionJournalRepository {
 }
 
 /** Filas consecutivas del mismo modelo, en lotes del tamaño máximo. */
-function rowsByModelRun(
-  rows: readonly DeletionRow[],
-): Array<{ model: DeletionModel; values: Array<Record<string, unknown>> }> {
-  const runs: Array<{
-    model: DeletionModel;
-    values: Array<Record<string, unknown>>;
-  }> = [];
+function rowsByModelRun(rows: readonly DeletionRow[]): ModelRun[] {
+  const runs: ModelRun[] = [];
   for (const row of rows) {
     const current = runs[runs.length - 1];
     if (
@@ -350,17 +351,7 @@ async function relinkClearedRows(
   links: readonly ClearedRow[],
   field: 'accountId' | 'categoryId' | 'merchantId',
 ): Promise<void> {
-  const groups = new Map<string, ClearedRow[]>();
-  for (const link of links) {
-    const key = `${link.model}\u0000${link.targetId}`;
-    const group = groups.get(key);
-    if (group) {
-      group.push(link);
-      continue;
-    }
-    groups.set(key, [link]);
-  }
-  for (const group of groups.values()) {
+  for (const group of groupClearedRows(links)) {
     const [first] = group;
     const delegate = tx[first.model] as unknown as {
       updateMany(args: {
@@ -373,6 +364,21 @@ async function relinkClearedRows(
       data: { [field]: first.targetId },
     });
   }
+}
+
+/** Un grupo por modelo y destino: sus filas van en el mismo `updateMany`. */
+function groupClearedRows(links: readonly ClearedRow[]): ClearedRow[][] {
+  const groups = new Map<string, ClearedRow[]>();
+  for (const link of links) {
+    const key = `${link.model}\u0000${link.targetId}`;
+    const group = groups.get(key);
+    if (group) {
+      group.push(link);
+      continue;
+    }
+    groups.set(key, [link]);
+  }
+  return [...groups.values()];
 }
 
 function operationGroupIdFromSnapshot(

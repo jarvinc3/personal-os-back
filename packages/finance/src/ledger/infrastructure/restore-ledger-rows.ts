@@ -29,19 +29,19 @@ export async function restoreLedgerRows(
   userId: string,
   movements: readonly StoredMovement[],
 ): Promise<void> {
-  const affecting = movements.filter((movement) =>
+  const ledgerMovements = movements.filter((movement) =>
     statusAffectsLedger(movement.status as FinTransactionStatusValue),
   );
-  if (affecting.length === 0) {
+  if (ledgerMovements.length === 0) {
     return;
   }
 
   const [cards, budgetSpend] = await Promise.all([
-    loadCardTypes(tx, userId, affecting),
-    loadBudgetSpend(tx, userId, affecting),
+    loadCardTypes(tx, userId, ledgerMovements),
+    loadBudgetSpend(tx, userId, ledgerMovements),
   ]);
   const balances = new BalanceDeltas();
-  for (const movement of affecting) {
+  for (const movement of ledgerMovements) {
     balances.add(
       movement,
       movement.cardId ? cards.get(movement.cardId) : undefined,
@@ -80,6 +80,15 @@ async function loadCardTypes(
     select: { id: true, type: true, accountId: true },
   });
   return new Map(cards.map((card) => [card.id, card]));
+}
+
+/** Suma el importe al total pendiente de la clave, sin salir del decimal. */
+function addTotal<K>(
+  totals: Map<K, Prisma.Decimal>,
+  key: K,
+  amount: Prisma.Decimal,
+): void {
+  totals.set(key, (totals.get(key) ?? new Prisma.Decimal(0)).plus(amount));
 }
 
 /**
@@ -121,12 +130,7 @@ class BalanceDeltas {
     if (!effect.accountId) {
       return;
     }
-    this.accounts.set(
-      effect.accountId,
-      (this.accounts.get(effect.accountId) ?? new Prisma.Decimal(0)).plus(
-        delta,
-      ),
-    );
+    addTotal(this.accounts, effect.accountId, delta);
   }
 
   async apply(tx: TxClient): Promise<void> {
@@ -177,10 +181,7 @@ class BudgetSpendDeltas {
       if (!coversCategory(budget, movement.categoryId, day)) {
         continue;
       }
-      this.deltas.set(
-        budget.id,
-        (this.deltas.get(budget.id) ?? new Prisma.Decimal(0)).plus(amount),
-      );
+      addTotal(this.deltas, budget.id, amount);
     }
   }
 
