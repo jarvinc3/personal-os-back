@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.20] - 2026-12-13
+
+### Cambiado
+
+- La restauración agrupada del diario lee más claro: `groupClearedRows` separa la agrupación por modelo y destino del `updateMany` que la escribe, `ModelRun` nombra el lote que recibe `createMany`, `addTotal` es la única forma de sumar un importe por clave en `restore-ledger-rows.ts` y los nombres que no decían su rol pasan a `ledgerMovements` y `formatMegabytes`. Sin cambios de comportamiento.
+
 ## [0.135.19] - 2026-12-13
 
 ### Cambiado
