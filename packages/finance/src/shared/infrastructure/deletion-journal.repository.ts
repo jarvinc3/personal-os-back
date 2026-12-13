@@ -1,4 +1,8 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { DAY_MS } from '@personal-os/contracts';
 import { clampPageLimit, type CursorQueryDto } from '@personal-os/core';
 import type { Prisma } from '@personal-os/database';
@@ -16,10 +20,13 @@ import type {
 } from '../domain/deletion-snapshot';
 import {
   DELETION_MODEL,
+  MAX_SNAPSHOT_BYTES,
   PARTIAL_OPERATION,
   PARTIAL_OPERATION_MESSAGE,
   RESTORE_CONFLICT,
   RESTORE_CONFLICT_MESSAGE,
+  SNAPSHOT_TOO_LARGE,
+  snapshotTooLargeMessage,
   type RestoreResult,
 } from '../domain/deletion-snapshot';
 
@@ -50,9 +57,23 @@ const RESTORE_BATCH_SIZE = 500;
 export class DeletionJournalRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  record(tx: Prisma.TransactionClient, entry: DeletionEntry) {
+  /**
+   * Guarda el snapshot dentro de la transacción del borrado. El tope se
+   * comprueba antes de escribir: un rechazo deja la transacción sin diario y
+   * con todas las filas en su sitio.
+   */
+  async record(tx: Prisma.TransactionClient, entry: DeletionEntry) {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + RETENTION_DAYS * DAY_MS);
+    const sizeBytes = Buffer.byteLength(JSON.stringify(entry.snapshot), 'utf8');
+    if (sizeBytes > MAX_SNAPSHOT_BYTES) {
+      throw new UnprocessableEntityException({
+        code: SNAPSHOT_TOO_LARGE,
+        message: snapshotTooLargeMessage(sizeBytes),
+        sizeBytes,
+        maxBytes: MAX_SNAPSHOT_BYTES,
+      });
+    }
     return tx.finDeletionJournal.create({
       data: {
         userId: entry.userId,
@@ -60,7 +81,7 @@ export class DeletionJournalRepository {
         entityId: entry.entityId,
         snapshot: entry.snapshot as unknown as Prisma.InputJsonValue,
         operationGroupId: operationGroupIdFromSnapshot(entry.snapshot),
-        sizeBytes: Buffer.byteLength(JSON.stringify(entry.snapshot), 'utf8'),
+        sizeBytes,
         expiresAt,
       },
     });

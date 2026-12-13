@@ -101,6 +101,26 @@ export const RESTORE_CONFLICT_MESSAGE =
 export const PARTIAL_OPERATION = 'PARTIAL_OPERATION';
 export const PARTIAL_OPERATION_MESSAGE =
   'Esta operación está incompleta. Restaura la operación completa.';
+export const SNAPSHOT_TOO_LARGE = 'SNAPSHOT_TOO_LARGE';
+
+/**
+ * Tope del snapshot que guarda la papelera: 10 MB (#675). Por encima, el
+ * borrado se rechaza antes de escribir, porque serializar el producto entero
+ * dentro de la transacción y retenerlo 30 días cuesta memoria y base sin
+ * límite.
+ */
+export const MAX_SNAPSHOT_BYTES = 10 * 1024 * 1024;
+
+/** El mensaje nombra los dos tamaños para que el cliente sepa cuánto sobra. */
+export function snapshotTooLargeMessage(sizeBytes: number): string {
+  const size = megabytes(sizeBytes);
+  const max = megabytes(MAX_SNAPSHOT_BYTES);
+  return `El borrado es demasiado grande para la papelera: guardaría ${size} MB y el tope es ${max} MB. Borra primero parte de los movimientos y vuelve a intentarlo.`;
+}
+
+function megabytes(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(1).replace('.', ',');
+}
 
 /** What a restore attempt did: nothing missing, nothing already done. */
 export type RestoreResult = {
