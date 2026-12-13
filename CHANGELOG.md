@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.15] - 2026-12-13
+
+### Cambiado
+
+- Los paquetes `auth`, `logos` y `users` declaran `@personal-os/contracts` en `dependencies`, y `auth`, `logos`, `users` y `notifications` lo agregan a las referencias de su `tsconfig.json`. La resolución deja de depender del `node_modules` de la raíz y `tsc -b` construye contratos antes que sus consumidores. Solo cambian los manifiestos y el importador de cada paquete tocado en `pnpm-lock.yaml`: sin cambios de código ni de contrato, y `swagger-spec.json` cambia solo en `info.version` ([#693](https://github.com/jarvinc3/personal-os-back/issues/693)).
+
 ## [0.135.14] - 2026-12-13
 
 ### Corregido

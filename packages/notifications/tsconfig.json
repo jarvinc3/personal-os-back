@@ -16,6 +16,9 @@
       "path": "../config"
     },
     {
+      "path": "../contracts"
+    },
+    {
       "path": "../core"
     },
     {
