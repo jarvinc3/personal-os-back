@@ -1,6 +1,6 @@
 import { Prisma } from '@personal-os/database';
 import type { LedgerTransactionRow } from '../../ledger/application/ports/ledger.repository.port';
-import { restoreLedgerRows } from '../../ledger/infrastructure/balance.helpers';
+import { restoreLedgerRows } from '../../ledger/infrastructure/restore-ledger-rows';
 import {
   DELETION_MODEL,
   reversedMovements,

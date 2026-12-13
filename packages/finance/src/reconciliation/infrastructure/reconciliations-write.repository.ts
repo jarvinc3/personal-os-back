@@ -11,8 +11,8 @@ import { DeletionJournalRepository } from '../../shared/infrastructure/deletion-
 import {
   applyBalanceForTransaction,
   resolveLedgerTarget,
-  restoreLedgerRows,
 } from '../../ledger/infrastructure/balance.helpers';
+import { restoreLedgerRows } from '../../ledger/infrastructure/restore-ledger-rows';
 import {
   SYSTEM_KIND_BY_ADJUSTMENT_KIND,
   type ReconciliationAdjustmentKind,

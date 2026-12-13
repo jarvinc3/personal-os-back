@@ -83,6 +83,8 @@ Cada `DELETE` de una entidad de finance guarda un snapshot en `fin_deletion_jour
 
 Las rutas que guardan el snapshot de un producto entero —institución, cuenta, tarjeta, categoría y comercio, con su borrado, su restauración y la fusión de comercios— declaran `@Timeout` de 30 s, porque la cascada escribe tantas filas como movimientos tenga el producto y el tope global de 5 s cortaba la transacción. Borrar, restaurar o fusionar un movimiento y borrar una transferencia declaran 15 s: tocan una o dos filas del ledger. Al vencer, la respuesta es 408 con `details.code` `REQUEST_TIMEOUT` y `details.maxMs` con el límite de esa ruta; repetir con la misma `Idempotency-Key` no repite el borrado.
 
+La restauración agrupa el trabajo: reinserta las filas en un `createMany` por modelo, repone cada vínculo con un `updateMany` por destino e `id IN (...)`, y aplica el saldo y el gasto de presupuesto con un incremento por cuenta, tarjeta y presupuesto en vez de uno por movimiento. Las tarjetas y los presupuestos se leen una vez; el número de consultas depende de cuántas cuentas y presupuestos toca el borrado, no de cuántos movimientos tenía.
+
 ## Archivados y borrados
 
 `GET /api/finance/recycle-bin` devuelve `{ archived, items, nextCursor, hasMore }`. `archived` son instituciones, cuentas, tarjetas y préstamos con `isActive:false` (`{ type, id, label }`), siempre completo. `items` son las entradas pendientes de `fin_deletion_journal` (`{ type, id, label, deletedAt }`) paginadas por `deletedAt`; `label` sale de la fila principal guardada y es `null` en un presupuesto, que no tiene nombre. Un comercio borrado entra en `items` con `type: merchant` y su nombre como `label`. Restaurar un archivado es `PATCH /api/finance/<entidad>/:id { isActive: true }`.

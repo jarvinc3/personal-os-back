@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.12] - 2026-12-13
+
+### Corregido
+
+- Restaurar un producto borrado deja de mandar una consulta por fila. La restauración reinserta las filas en un `createMany` por modelo —agrupando rachas consecutivas, así que el padre sigue entrando antes que el hijo—, repone los vínculos que la cascada anuló con un `updateMany` por destino e `id IN (...)` y aplica el saldo y el gasto de presupuesto con un incremento por cuenta, tarjeta y presupuesto, sumado con decimales exactos. Las tarjetas y los presupuestos se leen una sola vez y el emparejamiento de presupuesto por categoría, por categorías del presupuesto y por `includeChildren` se hace en memoria con la misma regla del SQL. El resultado, el 409 y la atomicidad no cambian (#674).
+
 ## [0.135.11] - 2026-12-13
 
 ### Cambiado

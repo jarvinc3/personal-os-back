@@ -9,6 +9,7 @@ import type {
   ClearedCategory,
   ClearedMerchant,
   DeletionEntity,
+  DeletionModel,
   DeletionRow,
   DeletionSnapshot,
   UpdatedRow,
@@ -29,11 +30,21 @@ type DeletionEntry = {
   snapshot: DeletionSnapshot;
 };
 
-type DeletableDelegate = {
-  create(args: { data: Record<string, unknown> }): Promise<unknown>;
+type CreatableDelegate = {
+  createMany(args: { data: Array<Record<string, unknown>> }): Promise<unknown>;
+};
+
+/** Una fila que la cascada desenlazó y a qué volvía a apuntar. */
+type ClearedRow = {
+  model: DeletionModel;
+  rowId: string;
+  targetId: string;
 };
 
 const RETENTION_DAYS = 30;
+
+/** Filas por `createMany`: acota el tamaño de una sola sentencia. */
+const RESTORE_BATCH_SIZE = 500;
 
 @Injectable()
 export class DeletionJournalRepository {
@@ -209,12 +220,15 @@ export class DeletionJournalRepository {
     tx: Prisma.TransactionClient,
     cleared: readonly ClearedCategory[],
   ): Promise<void> {
-    for (const link of cleared) {
-      await tx.finTransaction.updateMany({
-        where: { id: link.transactionId, categoryId: null },
-        data: { categoryId: link.categoryId },
-      });
-    }
+    await relinkClearedRows(
+      tx,
+      cleared.map((link) => ({
+        model: DELETION_MODEL.transaction,
+        rowId: link.transactionId,
+        targetId: link.categoryId,
+      })),
+      'categoryId',
+    );
   }
 
   /**
@@ -225,51 +239,105 @@ export class DeletionJournalRepository {
     tx: Prisma.TransactionClient,
     cleared: readonly ClearedMerchant[],
   ): Promise<void> {
-    for (const link of cleared) {
-      // El delegado se elige por el modelo que el borrado guardó en la fila.
-      const delegate = tx[link.model] as unknown as {
-        updateMany(args: {
-          where: Record<string, unknown>;
-          data: Record<string, unknown>;
-        }): Promise<unknown>;
-      };
-      await delegate.updateMany({
-        where: { id: link.rowId, merchantId: null },
-        data: { merchantId: link.merchantId },
-      });
-    }
+    await relinkClearedRows(
+      tx,
+      cleared.map((link) => ({
+        model: link.model,
+        rowId: link.rowId,
+        targetId: link.merchantId,
+      })),
+      'merchantId',
+    );
   }
 
   private async restoreClearedAccounts(
     tx: Prisma.TransactionClient,
     cleared: readonly ClearedAccountLink[],
   ): Promise<void> {
-    for (const link of cleared) {
-      const delegate = tx[link.model] as unknown as {
-        updateMany(args: {
-          where: Record<string, unknown>;
-          data: Record<string, unknown>;
-        }): Promise<unknown>;
-      };
-      await delegate.updateMany({
-        where: { id: link.rowId, accountId: null },
-        data: { accountId: link.accountId },
-      });
-    }
+    await relinkClearedRows(
+      tx,
+      cleared.map((link) => ({
+        model: link.model,
+        rowId: link.rowId,
+        targetId: link.accountId,
+      })),
+      'accountId',
+    );
   }
 
   /**
    * Puts the stored rows back. The single cast here is the one place a delegate
    * is chosen by model name; every caller passes rows it wrote itself.
+   *
+   * Las filas se agrupan por rachas del mismo modelo: el orden del snapshot
+   * pone al padre antes que al hijo y una racha lo conserva, así que una
+   * restauración grande manda un `createMany` por modelo en vez de una
+   * inserción por fila.
    */
   async replayRows(
     tx: Prisma.TransactionClient,
     rows: readonly DeletionRow[],
   ): Promise<void> {
-    for (const row of rows) {
-      const delegate = tx[row.model] as unknown as DeletableDelegate;
-      await delegate.create({ data: row.values });
+    for (const run of rowsByModelRun(rows)) {
+      const delegate = tx[run.model] as unknown as CreatableDelegate;
+      await delegate.createMany({ data: run.values });
     }
+  }
+}
+
+/** Filas consecutivas del mismo modelo, en lotes del tamaño máximo. */
+function rowsByModelRun(
+  rows: readonly DeletionRow[],
+): Array<{ model: DeletionModel; values: Array<Record<string, unknown>> }> {
+  const runs: Array<{
+    model: DeletionModel;
+    values: Array<Record<string, unknown>>;
+  }> = [];
+  for (const row of rows) {
+    const current = runs[runs.length - 1];
+    if (
+      current?.model === row.model &&
+      current.values.length < RESTORE_BATCH_SIZE
+    ) {
+      current.values.push(row.values);
+      continue;
+    }
+    runs.push({ model: row.model, values: [row.values] });
+  }
+  return runs;
+}
+
+/**
+ * Vuelve a enlazar las filas que la cascada soltó: un `updateMany` por modelo y
+ * destino con `id IN (...)`, no uno por fila.
+ */
+async function relinkClearedRows(
+  tx: Prisma.TransactionClient,
+  links: readonly ClearedRow[],
+  field: 'accountId' | 'categoryId' | 'merchantId',
+): Promise<void> {
+  const groups = new Map<string, ClearedRow[]>();
+  for (const link of links) {
+    const key = `${link.model}\u0000${link.targetId}`;
+    const group = groups.get(key);
+    if (group) {
+      group.push(link);
+      continue;
+    }
+    groups.set(key, [link]);
+  }
+  for (const group of groups.values()) {
+    const [first] = group;
+    const delegate = tx[first.model] as unknown as {
+      updateMany(args: {
+        where: Record<string, unknown>;
+        data: Record<string, unknown>;
+      }): Promise<unknown>;
+    };
+    await delegate.updateMany({
+      where: { id: { in: group.map((link) => link.rowId) }, [field]: null },
+      data: { [field]: first.targetId },
+    });
   }
 }
 
