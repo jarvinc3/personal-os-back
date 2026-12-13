@@ -16,11 +16,12 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { CurrentUser, RequiresEnabledModule } from '@personal-os/core';
+import { CurrentUser, RequiresEnabledModule, Timeout } from '@personal-os/core';
 import { CatalogService } from '../application/catalog.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { ListCategoriesQueryDto } from './dto/list-categories-query.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { CASCADE_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { CategoryResponseDto } from '../../shared/presentation/dto/category-response.dto';
 import { SuccessResponseDto } from '../../shared/presentation/success-response.dto';
 
@@ -62,12 +63,14 @@ export class CategoriesController {
   }
 
   @Delete('categories/:id')
+  @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOkResponse({ type: SuccessResponseDto })
   remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
     return this.catalog.deleteCategory(userId, id);
   }
 
   @Post('categories/:id/restore')
+  @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOperation({ summary: 'Deshace un borrado desde el journal' })
   @ApiCreatedResponse({ type: SuccessResponseDto })
   restore(@CurrentUser('sub') userId: string, @Param('id') id: string) {

@@ -14,11 +14,12 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { CurrentUser, RequiresEnabledModule } from '@personal-os/core';
+import { CurrentUser, RequiresEnabledModule, Timeout } from '@personal-os/core';
 import {
   TRANSFER_TARGET_NOT_ACCOUNT,
   TRANSFER_TARGET_NOT_ACCOUNT_MESSAGE,
 } from '../../shared/domain/transfer';
+import { MOVEMENT_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { ConfirmTransferUseCase } from '../application/confirm-transfer.use-case';
 import { CreateTransferUseCase } from '../application/create-transfer.use-case';
 import { DeleteTransactionUseCase } from '../application/delete-transaction.use-case';
@@ -104,6 +105,7 @@ export class TransfersController {
   }
 
   @Delete('transfers/:id')
+  @Timeout(MOVEMENT_TIMEOUT_MS)
   @ApiOperation({
     summary:
       'Borra la transferencia completa por el id de uno de sus movimientos',
