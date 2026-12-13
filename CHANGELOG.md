@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.9] - 2026-12-13
+
+### Corregido
+
+- Las rutas de Finanzas que borran, restauran o fusionan con cascada declaran su propio `@Timeout`: 30 s para institución, cuenta, tarjeta, categoría y comercio —con su borrado, su restauración y la fusión de comercios— y 15 s para un movimiento o una transferencia. El tope global de 5 s cortaba la respuesta de un borrado grande mientras la transacción seguía escribiendo el snapshot del diario y revirtiendo el ledger. Al vencer, `TimeoutInterceptor` responde 408 con `details.code` `REQUEST_TIMEOUT` y `details.maxMs` en vez de un mensaje genérico; repetir con la misma `Idempotency-Key` sigue sin repetir el borrado. El resto de las rutas conserva los 5 s (#672).
+
 ## [0.135.8] - 2026-12-13
 
 ### Cambiado
