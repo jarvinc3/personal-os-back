@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.13] - 2026-12-13
+
+### Cambiado
+
+- `test/integration/ai-retention.integration-spec.ts` comprueba contra PostgreSQL la purga del cuerpo crudo con `AiEmailRetentionScheduler` y las tablas reales: un correo `PROCESSED` importado hace 8 días pierde `rawBody` y conserva el cuerpo canónico, uno pendiente en la cola de revisión lo conserva, la corrida siguiente lo borra después de su verificación humana y uno de 6 días no se toca. Sin cambios de comportamiento ni de contrato ([#680](https://github.com/jarvinc3/personal-os-back/issues/680)).
+
 ## [0.135.12] - 2026-12-13
 
 ### Corregido
