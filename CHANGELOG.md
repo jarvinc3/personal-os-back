@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.18] - 2026-12-13
+
+### Corregido
+
+- Restaurar una entrada de la papelera valida el snapshot antes de escribir. `parseDeletionSnapshot` comprueba el JSON guardado contra un esquema zod con la lista cerrada de modelos del diario y la forma de cada fila, cada enlace y cada actualización; una entrada vieja o dañada —un modelo renombrado, una fila sin `id`, un campo que cambió de nombre— responde 409 `SNAPSHOT_INVALID` con `details.fields` en vez del 500 genérico que daba el delegado de Prisma, no escribe filas y deja la entrada pendiente en el diario (#676).
+
 ## [0.135.17] - 2026-12-13
 
 ### Cambiado
