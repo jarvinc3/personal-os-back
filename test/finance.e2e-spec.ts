@@ -3716,18 +3716,18 @@ describe('Finance (e2e)', () => {
         expect(res.body.data).toEqual({ success: true });
       });
 
-    expect(prismaMock.finMerchant.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ id: merchantId, name: 'Netflix' }),
+    expect(prismaMock.finMerchant.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ id: merchantId, name: 'Netflix' })],
     });
-    expect(prismaMock.finMerchantAlias.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ id: 'alias-1', merchantId }),
+    expect(prismaMock.finMerchantAlias.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ id: 'alias-1', merchantId })],
     });
     expect(prismaMock.finTransaction.updateMany).toHaveBeenCalledWith({
-      where: { id: 'tx-1', merchantId: null },
+      where: { id: { in: ['tx-1'] }, merchantId: null },
       data: { merchantId },
     });
     expect(prismaMock.finRecurringPattern.updateMany).toHaveBeenCalledWith({
-      where: { id: 'pattern-1', merchantId: null },
+      where: { id: { in: ['pattern-1'] }, merchantId: null },
       data: { merchantId },
     });
     expect(prismaMock.finDeletionJournal.updateMany).toHaveBeenCalled();

@@ -337,6 +337,7 @@ export type PrismaMock = {
     findMany: MockFn;
     findFirst: MockFn;
     create: MockFn;
+    createMany: MockFn;
     update: MockFn;
     updateMany: MockFn;
     count: MockFn;
@@ -559,17 +560,19 @@ function createTransactionClient(prismaMock: PrismaMock) {
       findMany: prismaMock.finMerchant.findMany,
       findFirst: prismaMock.finMerchant.findFirst,
       create: prismaMock.finMerchant.create,
+      createMany: prismaMock.finMerchant.createMany,
       update: prismaMock.finMerchant.update,
       updateMany: prismaMock.finMerchant.updateMany,
       count: prismaMock.finMerchant.count,
       delete: jest.fn().mockResolvedValue({}),
       deleteMany: prismaMock.finMerchant.deleteMany,
     },
-    // El diario de borrados repone las filas por el nombre del modelo.
-    FinMerchant: { create: prismaMock.finMerchant.create },
-    FinMerchantAlias: { create: prismaMock.finMerchantAlias.create },
+    // El diario de borrados repone las filas por el nombre del modelo, en un
+    // lote por modelo.
+    FinMerchant: { createMany: prismaMock.finMerchant.createMany },
+    FinMerchantAlias: { createMany: prismaMock.finMerchantAlias.createMany },
     FinMerchantDuplicateDismissal: {
-      create: prismaMock.finMerchantDuplicateDismissal.create,
+      createMany: prismaMock.finMerchantDuplicateDismissal.createMany,
     },
     FinTransaction: { updateMany: prismaMock.finTransaction.updateMany },
     FinRecurringPattern: {
@@ -1196,6 +1199,7 @@ export function createPrismaMock(): PrismaMock {
       findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ id: 'merchant-1' }),
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
       update: jest.fn().mockResolvedValue({}),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       count: jest.fn().mockResolvedValue(0),
