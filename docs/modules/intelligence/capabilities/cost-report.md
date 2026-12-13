@@ -34,6 +34,13 @@ guarda.
 - Un rango dentro de la retención sin llamadas devuelve totales en cero sin
   error.
 
+## Rendimiento
+
+Las tres agrupaciones filtran por `created_at` y comparten el índice
+`ai_inferences_created_at_idx`, así que el informe no recorre la tabla entera
+aunque la telemetría tenga meses de llamadas. `test/integration/ai-cost-report-index.integration-spec.ts`
+revisa el plan de las tres consultas y los totales contra PostgreSQL.
+
 ## Contrato
 
 `GET /api/intelligence/admin/ai-costs?from=AAAA-MM-DD&to=AAAA-MM-DD`
