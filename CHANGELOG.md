@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.14] - 2026-12-13
+
+### Corregido
+
+- La documentación de revisión, de contratos de inteligencia y de igualdad de herramientas nombra la ruta real para cambiar la configuración de una app: `PATCH /api/users/me/modules/:slug` con el slug `ai` o `finance`, en vez de rutas que ya no existen. El ejemplo de `config.email` se conserva y la ruta coincide con `swagger-spec.json`. Sin cambios de código ni de contrato ([#681](https://github.com/jarvinc3/personal-os-back/issues/681)).
+
 ## [0.135.13] - 2026-12-13
 
 ### Cambiado

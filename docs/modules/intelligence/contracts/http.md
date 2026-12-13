@@ -128,7 +128,7 @@ El estado de un correo es el de su última verificación; sin verificación es `
 
 `POST /api/intelligence/messages/verifications/batch` recibe de 1 a 20 `messageIds` únicos, un veredicto y las etiquetas de la verificación individual. Valida que todos los mensajes pertenezcan a la cuenta antes de escribir y agrega una fila append-only por mensaje en una transacción; una selección con un correo ajeno responde 404 sin escrituras. HOLDOUT explícito queda como `isGroundTruth=true`. Un reintento idéntico no agrega filas y se cuenta en `alreadyVerified`; otra etiqueta crea una nueva secuencia. Después se reclasifica una vez cada plantilla distinta seleccionada con huella no nula; esa reclasificación queda fuera de la transacción y el reintento vuelve a intentarla.
 
-La configuración por usuario se guarda en `PATCH /api/users/me/modules/ai`, dentro de `config.email`: `reviewConfidenceThreshold` acepta un número de `0` a `1` (predeterminado `0.7`) y `acceptVerifiedSenders` un booleano (predeterminado `false`). Afecta clasificación y filtro `uncertain` fuera de HOLDOUT; HOLDOUT mantiene `0.7` y no adopta el autoaceptado por remitente.
+La configuración por usuario se guarda en `PATCH /api/users/me/modules/:slug` con el slug `ai`, dentro de `config.email`: `reviewConfidenceThreshold` acepta un número de `0` a `1` (predeterminado `0.7`) y `acceptVerifiedSenders` un booleano (predeterminado `false`). Afecta clasificación y filtro `uncertain` fuera de HOLDOUT; HOLDOUT mantiene `0.7` y no adopta el autoaceptado por remitente.
 
 `GET /api/intelligence/messages/:messageId` incluye `provenance.observations` y `provenance.verifications` en orden de secuencia.
 
