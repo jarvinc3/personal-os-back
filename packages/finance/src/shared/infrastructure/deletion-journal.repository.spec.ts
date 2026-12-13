@@ -1,6 +1,10 @@
 import { DeletionJournalRepository } from './deletion-journal.repository';
 import type { DeletionSnapshot } from '../domain/deletion-snapshot';
-import { DELETION_MODEL } from '../domain/deletion-snapshot';
+import {
+  DELETION_MODEL,
+  MAX_SNAPSHOT_BYTES,
+  SNAPSHOT_TOO_LARGE,
+} from '../domain/deletion-snapshot';
 
 const now = new Date('2026-10-12T12:00:00.000Z');
 
@@ -66,6 +70,57 @@ describe('DeletionJournalRepository', () => {
       Buffer.byteLength(JSON.stringify(snapshot), 'utf8'),
     );
     expect(createdEntry.expiresAt.getTime()).toBeGreaterThan(now.getTime());
+  });
+
+  it('acepta el snapshot que cabe bajo el tope', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'j1' });
+    const { repo } = build({});
+    const snapshot: DeletionSnapshot = {
+      rows: [
+        {
+          model: DELETION_MODEL.transaction,
+          values: { id: 'tx-1', note: 'x'.repeat(1024) },
+        },
+      ],
+    };
+
+    await repo.record({ finDeletionJournal: { create } } as never, {
+      userId: 'user-1',
+      entityType: 'transaction',
+      entityId: 'tx-1',
+      snapshot,
+    });
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rechaza con 422 el snapshot que supera el tope sin escribir el diario', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'j1' });
+    const { repo } = build({});
+    const snapshot: DeletionSnapshot = {
+      rows: [
+        {
+          model: DELETION_MODEL.transaction,
+          values: { id: 'tx-1', note: 'x'.repeat(MAX_SNAPSHOT_BYTES) },
+        },
+      ],
+    };
+
+    await expect(
+      repo.record({ finDeletionJournal: { create } } as never, {
+        userId: 'user-1',
+        entityType: 'transaction',
+        entityId: 'tx-1',
+        snapshot,
+      }),
+    ).rejects.toMatchObject({
+      status: 422,
+      response: {
+        code: SNAPSHOT_TOO_LARGE,
+        message: expect.stringContaining('el tope es 10,0 MB'),
+      },
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('reports an already-restored entry instead of a missing one', async () => {
