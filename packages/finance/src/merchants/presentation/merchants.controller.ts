@@ -24,6 +24,7 @@ import { CurrentUser, RequiresEnabledModule, Timeout } from '@personal-os/core';
 import type { LogoUploadFile } from '@personal-os/logos';
 import { CASCADE_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { SuccessResponseDto } from '../../shared/presentation/success-response.dto';
+import { PermanentDeleteQueryDto } from '../../shared/presentation/dto/permanent-delete-query.dto';
 import { MerchantsService } from '../application/merchants.service';
 import { CreateMerchantDto } from './dto/create-merchant.dto';
 import { ListMerchantsQueryDto } from './dto/list-merchants-query.dto';
@@ -128,8 +129,12 @@ export class MerchantsController {
   @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOperation({ summary: 'Borra el comercio y lo guarda en la papelera' })
   @ApiOkResponse({ type: SuccessResponseDto })
-  remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
-    return this.merchants.delete(userId, id);
+  remove(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Query() query: PermanentDeleteQueryDto,
+  ) {
+    return this.merchants.delete(userId, id, { permanent: query.permanent });
   }
 
   @Post('merchants/:id/restore')

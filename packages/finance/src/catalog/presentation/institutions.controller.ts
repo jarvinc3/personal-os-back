@@ -34,6 +34,7 @@ import {
 } from './dto/institution-response.dto';
 import { CASCADE_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { SuccessResponseDto } from '../../shared/presentation/success-response.dto';
+import { PermanentDeleteQueryDto } from '../../shared/presentation/dto/permanent-delete-query.dto';
 import { UpdateInstitutionDto } from './dto/update-institution.dto';
 
 @ApiTags('finance')
@@ -88,8 +89,14 @@ export class InstitutionsController {
     summary: 'Borra de forma definitiva la institución y sus dependientes',
   })
   @ApiOkResponse({ type: SuccessResponseDto })
-  remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
-    return this.catalog.deleteInstitution(userId, id);
+  remove(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Query() query: PermanentDeleteQueryDto,
+  ) {
+    return this.catalog.deleteInstitution(userId, id, {
+      permanent: query.permanent,
+    });
   }
 
   @Post('institutions/:id/restore')

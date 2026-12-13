@@ -6,6 +6,7 @@ import {
 import { PurgeInstrumentLedgerUseCase } from '../../ledger/application/purge-instrument-ledger.use-case';
 import { assertRestored } from '../../shared/application/assert-restored';
 import { CASH_ACCOUNT_TYPE } from '../../shared/domain/cash';
+import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import { normalizeCurrencyCode } from '../../shared/domain/money';
 import { ResolveUserBaseCurrencyUseCase } from '../../fx/application/resolve-user-base-currency';
 import { CatalogAccountRepository } from '../infrastructure/catalog-account.repository';
@@ -23,7 +24,11 @@ export class CatalogAccountLifecycle {
     private readonly userBaseCurrency: ResolveUserBaseCurrencyUseCase,
   ) {}
 
-  async deleteAccount(userId: string, id: string) {
+  async deleteAccount(
+    userId: string,
+    id: string,
+    options: DeletionOptions = {},
+  ) {
     const existing = await this.repo.findAccountById(id, userId);
     if (!existing) {
       throw new NotFoundException('Cuenta no encontrada');
@@ -34,6 +39,7 @@ export class CatalogAccountLifecycle {
       userId,
       id,
       movements: purged.rows,
+      permanent: options.permanent,
     });
     if (removed.count === 0) {
       throw new NotFoundException('Cuenta no encontrada');

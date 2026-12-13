@@ -21,6 +21,8 @@ import type {
 } from '../domain/deletion-snapshot';
 import {
   DELETION_MODEL,
+  DELETION_TOO_LARGE,
+  DELETION_TOO_LARGE_MESSAGE,
   MAX_SNAPSHOT_BYTES,
   PARTIAL_OPERATION,
   PARTIAL_OPERATION_MESSAGE,
@@ -28,8 +30,6 @@ import {
   RESTORE_CONFLICT_MESSAGE,
   SNAPSHOT_INVALID,
   SNAPSHOT_INVALID_MESSAGE,
-  SNAPSHOT_TOO_LARGE,
-  snapshotTooLargeMessage,
   type RestoreResult,
 } from '../domain/deletion-snapshot';
 
@@ -77,10 +77,8 @@ export class DeletionJournalRepository {
     const sizeBytes = Buffer.byteLength(JSON.stringify(entry.snapshot), 'utf8');
     if (sizeBytes > MAX_SNAPSHOT_BYTES) {
       throw new UnprocessableEntityException({
-        code: SNAPSHOT_TOO_LARGE,
-        message: snapshotTooLargeMessage(sizeBytes),
-        sizeBytes,
-        maxBytes: MAX_SNAPSHOT_BYTES,
+        code: DELETION_TOO_LARGE,
+        message: DELETION_TOO_LARGE_MESSAGE,
       });
     }
     return tx.finDeletionJournal.create({

@@ -1170,6 +1170,21 @@ describe('MerchantsService.delete', () => {
     });
   });
 
+  it('el borrado definitivo llega al repositorio sin papelera', async () => {
+    const deleteMerchant = jest.fn().mockResolvedValue({ count: 1 });
+    const { service } = build({ deleteMerchant });
+
+    await expect(
+      service.delete('user-1', 'merchant-1', { permanent: true }),
+    ).resolves.toEqual({ success: true });
+
+    expect(deleteMerchant).toHaveBeenCalledWith({
+      userId: 'user-1',
+      id: 'merchant-1',
+      permanent: true,
+    });
+  });
+
   it('un comercio ajeno o inexistente responde no encontrado', async () => {
     const deleteMerchant = jest.fn().mockResolvedValue({ count: 0 });
     const { service } = build({ deleteMerchant });

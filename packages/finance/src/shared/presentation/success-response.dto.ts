@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class SuccessResponseDto {
   @ApiProperty({ example: true })
@@ -9,6 +9,9 @@ export class DeleteResponseDto {
   @ApiProperty({ example: true })
   success!: boolean;
 
-  @ApiProperty({ description: 'Id para deshacer el borrado' })
-  undoId!: string;
+  @ApiPropertyOptional({
+    description:
+      'Id para deshacer el borrado; falta cuando se pidió `permanent=true`.',
+  })
+  undoId?: string;
 }

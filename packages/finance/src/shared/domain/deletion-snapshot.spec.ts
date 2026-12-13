@@ -1,5 +1,8 @@
 import {
   DELETION_MODEL,
+  DELETION_TOO_LARGE,
+  DELETION_TOO_LARGE_MESSAGE,
+  MAX_SNAPSHOT_BYTES,
   reversedMovements,
   toDeletionValues,
   type DeletionSnapshot,
@@ -39,5 +42,19 @@ describe('reversedMovements', () => {
 
   it('returns nothing without a reversed list', () => {
     expect(reversedMovements({ rows: snapshot.rows })).toEqual([]);
+  });
+});
+
+describe('límites del diario de borrados', () => {
+  it('fija el tope en 20 MB', () => {
+    expect(MAX_SNAPSHOT_BYTES).toBe(20 * 1024 * 1024);
+  });
+
+  it('rechaza con un mensaje que no revela el tope', () => {
+    expect(DELETION_TOO_LARGE).toBe('DELETION_TOO_LARGE');
+    expect(DELETION_TOO_LARGE_MESSAGE).toBe(
+      'Este borrado supera el límite de la papelera. No se eliminó nada.',
+    );
+    expect(DELETION_TOO_LARGE_MESSAGE).not.toMatch(/\d/);
   });
 });

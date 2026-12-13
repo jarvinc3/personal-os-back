@@ -24,6 +24,7 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 import { CASCADE_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { CategoryResponseDto } from '../../shared/presentation/dto/category-response.dto';
 import { SuccessResponseDto } from '../../shared/presentation/success-response.dto';
+import { PermanentDeleteQueryDto } from '../../shared/presentation/dto/permanent-delete-query.dto';
 
 @ApiTags('finance')
 @ApiBearerAuth('access-token')
@@ -65,8 +66,14 @@ export class CategoriesController {
   @Delete('categories/:id')
   @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOkResponse({ type: SuccessResponseDto })
-  remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
-    return this.catalog.deleteCategory(userId, id);
+  remove(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Query() query: PermanentDeleteQueryDto,
+  ) {
+    return this.catalog.deleteCategory(userId, id, {
+      permanent: query.permanent,
+    });
   }
 
   @Post('categories/:id/restore')

@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { assertRestored } from '../../shared/application/assert-restored';
+import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import type { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
 import { normalizeAliasList } from '../domain/merchant-aliases';
 import { MERCHANT_CATEGORY_SOURCE } from '../domain/merchant-category-source';
@@ -167,8 +168,16 @@ export class MerchantWrites {
   }
 
   /** El comercio cae en la papelera con sus alias y sus pares descartados. */
-  async delete(userId: string, id: string): Promise<{ success: boolean }> {
-    const removed = await this.repo.deleteMerchant({ userId, id });
+  async delete(
+    userId: string,
+    id: string,
+    options: DeletionOptions = {},
+  ): Promise<{ success: boolean }> {
+    const removed = await this.repo.deleteMerchant({
+      userId,
+      id,
+      permanent: options.permanent,
+    });
     if (removed.count === 0) {
       throw new NotFoundException('Comercio no encontrado');
     }

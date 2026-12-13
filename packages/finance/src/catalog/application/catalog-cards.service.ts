@@ -6,6 +6,7 @@ import { CatalogCardLifecycle } from './catalog-card-lifecycle';
 import { CatalogCardMutations } from './catalog-card-mutations';
 import { CatalogCardReads } from './catalog-card-reads';
 
+import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 /** Cards: reads, writes and lifecycle with the same public surface. */
 @Injectable()
 export class CatalogCardsService {
@@ -45,8 +46,8 @@ export class CatalogCardsService {
     return this.lifecycle.deactivateCard(userId, id);
   }
 
-  deleteCard(userId: string, id: string) {
-    return this.lifecycle.deleteCard(userId, id);
+  deleteCard(userId: string, id: string, options: DeletionOptions = {}) {
+    return this.lifecycle.deleteCard(userId, id, options);
   }
 
   restoreCard(userId: string, id: string, now: Date) {

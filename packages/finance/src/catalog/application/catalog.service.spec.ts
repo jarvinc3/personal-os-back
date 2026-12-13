@@ -1014,6 +1014,95 @@ describe('CatalogService hard delete', () => {
     });
   });
 
+  it('passes the permanent flag down to the account repository', async () => {
+    const deleteAccount = jest.fn().mockResolvedValue({ count: 1 });
+    const service = createService(
+      {
+        findAccountById: jest.fn().mockResolvedValue({ id: 'acc-1' }),
+        deleteAccount,
+      },
+      ownershipMock(),
+      {
+        forAccount: jest.fn().mockResolvedValue({ count: 1, rows: [] }),
+        forCard: jest.fn(),
+      } as unknown as PurgeInstrumentLedgerUseCase,
+    );
+
+    await service.deleteAccount('user-1', 'acc-1', { permanent: true });
+
+    expect(deleteAccount).toHaveBeenCalledWith({
+      userId: 'user-1',
+      id: 'acc-1',
+      movements: [],
+      permanent: true,
+    });
+  });
+
+  it('passes the permanent flag down to the card repository', async () => {
+    const deleteCard = jest.fn().mockResolvedValue({ count: 1 });
+    const service = createService(
+      {
+        findCardById: jest.fn().mockResolvedValue({ id: 'card-1' }),
+        deleteCard,
+      },
+      ownershipMock(),
+      {
+        forAccount: jest.fn(),
+        forCard: jest.fn().mockResolvedValue({ count: 1, rows: [] }),
+      } as unknown as PurgeInstrumentLedgerUseCase,
+    );
+
+    await service.deleteCard('user-1', 'card-1', { permanent: true });
+
+    expect(deleteCard).toHaveBeenCalledWith({
+      userId: 'user-1',
+      id: 'card-1',
+      movements: [],
+      permanent: true,
+    });
+  });
+
+  it('passes the permanent flag down to the institution repository', async () => {
+    const deleteInstitution = jest.fn().mockResolvedValue({ count: 1 });
+    const service = createService(
+      {
+        findInstitution: jest.fn().mockResolvedValue({ id: 'inst-1' }),
+        listAccountsByInstitution: jest.fn().mockResolvedValue([]),
+        listCardsByInstitution: jest.fn().mockResolvedValue([]),
+        deleteInstitution,
+      },
+      ownershipMock(),
+      {
+        forAccount: jest.fn(),
+        forCard: jest.fn(),
+      } as unknown as PurgeInstrumentLedgerUseCase,
+    );
+
+    await service.deleteInstitution('user-1', 'inst-1', { permanent: true });
+
+    expect(deleteInstitution).toHaveBeenCalledWith({
+      userId: 'user-1',
+      id: 'inst-1',
+      movements: [],
+      permanent: true,
+    });
+  });
+
+  it('passes the permanent flag down to the category repository', async () => {
+    const deleteCategory = jest.fn().mockResolvedValue({ count: 1 });
+    const service = createService(
+      { deleteCategory },
+      ownershipMock(),
+      purgeMock(),
+    );
+
+    await service.deleteCategory('user-1', 'cat-1', { permanent: true });
+
+    expect(deleteCategory).toHaveBeenCalledWith('user-1', 'cat-1', {
+      permanent: true,
+    });
+  });
+
   it('returns 404 when deleting a missing account', async () => {
     const service = createService(
       {

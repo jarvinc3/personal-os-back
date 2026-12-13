@@ -18,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser, RequiresEnabledModule, Timeout } from '@personal-os/core';
 import { MOVEMENT_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
+import { PermanentDeleteQueryDto } from '../../shared/presentation/dto/permanent-delete-query.dto';
 import { AdjustBalanceUseCase } from '../application/adjust-balance.use-case';
 import { ConfirmTransactionUseCase } from '../application/confirm-transaction.use-case';
 import { CreateTransactionUseCase } from '../application/create-transaction.use-case';
@@ -113,8 +114,12 @@ export class TransactionsController {
   @Timeout(MOVEMENT_TIMEOUT_MS)
   @ApiOperation({ summary: 'Borra una transacción manual' })
   @ApiOkResponse({ type: DeleteResponseDto })
-  remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
-    return this.deleteTx.execute(userId, id);
+  remove(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Query() query: PermanentDeleteQueryDto,
+  ) {
+    return this.deleteTx.execute(userId, id, { permanent: query.permanent });
   }
 
   @Post('transactions/:id/restore')

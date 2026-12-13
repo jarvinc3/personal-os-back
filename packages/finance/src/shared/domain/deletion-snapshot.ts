@@ -101,29 +101,31 @@ export const RESTORE_CONFLICT_MESSAGE =
 export const PARTIAL_OPERATION = 'PARTIAL_OPERATION';
 export const PARTIAL_OPERATION_MESSAGE =
   'Esta operación está incompleta. Restaura la operación completa.';
-export const SNAPSHOT_TOO_LARGE = 'SNAPSHOT_TOO_LARGE';
+export const DELETION_TOO_LARGE = 'DELETION_TOO_LARGE';
+/**
+ * El mensaje no revela el tope ni el tamaño guardado: al cliente le basta
+ * saber que se superó el límite y que no se borró nada (decisión de #675).
+ */
+export const DELETION_TOO_LARGE_MESSAGE =
+  'Este borrado supera el límite de la papelera. No se eliminó nada.';
 export const SNAPSHOT_INVALID = 'SNAPSHOT_INVALID';
 export const SNAPSHOT_INVALID_MESSAGE =
   'No se puede restaurar: la entrada de la papelera no se entiende. Sus filas no coinciden con lo que el sistema sabe reponer.';
 
 /**
- * Tope del snapshot que guarda la papelera: 10 MB (#675). Por encima, el
- * borrado se rechaza antes de escribir, porque serializar el producto entero
- * dentro de la transacción y retenerlo 30 días cuesta memoria y base sin
- * límite.
+ * Tope del snapshot que guarda la papelera: 20 MB (decisión de #675, corregida
+ * en #708). Por encima, el borrado se rechaza antes de escribir, porque
+ * serializar el producto entero dentro de la transacción y retenerlo 30 días
+ * cuesta memoria y base sin límite. El cliente que confirma el borrado
+ * definitivo usa `permanent` y no guarda snapshot.
  */
-export const MAX_SNAPSHOT_BYTES = 10 * 1024 * 1024;
+export const MAX_SNAPSHOT_BYTES = 20 * 1024 * 1024;
 
-/** El mensaje nombra los dos tamaños para que el cliente sepa cuánto sobra. */
-export function snapshotTooLargeMessage(sizeBytes: number): string {
-  const size = formatMegabytes(sizeBytes);
-  const max = formatMegabytes(MAX_SNAPSHOT_BYTES);
-  return `El borrado es demasiado grande para la papelera: guardaría ${size} MB y el tope es ${max} MB. Borra primero parte de los movimientos y vuelve a intentarlo.`;
-}
-
-function formatMegabytes(bytes: number): string {
-  return (bytes / (1024 * 1024)).toFixed(1).replace('.', ',');
-}
+/** Cómo se pide un borrado: con papelera recuperable o definitivo. */
+export type DeletionOptions = {
+  /** El cliente confirmó que no quiere papelera: no se guarda snapshot. */
+  permanent?: boolean;
+};
 
 /** What a restore attempt did: nothing missing, nothing already done. */
 export type RestoreResult = {

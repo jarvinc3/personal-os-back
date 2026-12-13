@@ -9,6 +9,7 @@ import {
   DELETION_MODEL,
   reversedMovements,
   toDeletionValues,
+  type DeletionOptions,
   type DeletionRow,
   type StoredMovement,
   type UpdatedRow,
@@ -40,7 +41,7 @@ export class PrismaLedgerDeletionRepository implements LedgerDeletionRepositoryP
     private readonly journal: DeletionJournalRepository,
   ) {}
 
-  deleteTransaction(userId: string, id: string) {
+  deleteTransaction(userId: string, id: string, options: DeletionOptions = {}) {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.finTransaction.findFirst({
         where: { id, userId, source: 'MANUAL' },
@@ -84,23 +85,25 @@ export class PrismaLedgerDeletionRepository implements LedgerDeletionRepositoryP
         });
       }
 
-      const links = await this.snapshotPlanningLinks(tx, [existing.id]);
-      await this.journal.record(tx, {
-        userId,
-        entityType: DELETION_ENTITY.transaction,
-        entityId: id,
-        snapshot: {
-          rows: [
-            {
-              model: DELETION_MODEL.transaction,
-              values: toDeletionValues(existing),
-            },
-            ...links.rows,
-          ],
-          updates: links.updates,
-          ledgerReversed: [existing.id],
-        },
-      });
+      if (!options.permanent) {
+        const links = await this.snapshotPlanningLinks(tx, [existing.id]);
+        await this.journal.record(tx, {
+          userId,
+          entityType: DELETION_ENTITY.transaction,
+          entityId: id,
+          snapshot: {
+            rows: [
+              {
+                model: DELETION_MODEL.transaction,
+                values: toDeletionValues(existing),
+              },
+              ...links.rows,
+            ],
+            updates: links.updates,
+            ledgerReversed: [existing.id],
+          },
+        });
+      }
 
       await revertPlanningLinks(tx, [existing.id]);
       await this.enqueueTransactionDeleted(tx, userId, existing);
@@ -111,7 +114,11 @@ export class PrismaLedgerDeletionRepository implements LedgerDeletionRepositoryP
     });
   }
 
-  deleteTransactionsByTransferGroupId(userId: string, transferGroupId: string) {
+  deleteTransactionsByTransferGroupId(
+    userId: string,
+    transferGroupId: string,
+    options: DeletionOptions = {},
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.finTransaction.findMany({
         where: { userId, transferGroupId, source: 'MANUAL' },
@@ -134,26 +141,28 @@ export class PrismaLedgerDeletionRepository implements LedgerDeletionRepositoryP
         return { count: 0 };
       }
 
-      const links = await this.snapshotPlanningLinks(
-        tx,
-        claimedRows.map((row) => row.id),
-      );
-      await this.journal.record(tx, {
-        userId,
-        entityType: DELETION_ENTITY.transaction,
-        entityId: transferGroupId,
-        snapshot: {
-          rows: [
-            ...claimedRows.map((row) => ({
-              model: DELETION_MODEL.transaction,
-              values: toDeletionValues(row),
-            })),
-            ...links.rows,
-          ],
-          updates: links.updates,
-          ledgerReversed: claimedRows.map((row) => row.id),
-        },
-      });
+      if (!options.permanent) {
+        const links = await this.snapshotPlanningLinks(
+          tx,
+          claimedRows.map((row) => row.id),
+        );
+        await this.journal.record(tx, {
+          userId,
+          entityType: DELETION_ENTITY.transaction,
+          entityId: transferGroupId,
+          snapshot: {
+            rows: [
+              ...claimedRows.map((row) => ({
+                model: DELETION_MODEL.transaction,
+                values: toDeletionValues(row),
+              })),
+              ...links.rows,
+            ],
+            updates: links.updates,
+            ledgerReversed: claimedRows.map((row) => row.id),
+          },
+        });
+      }
 
       for (const row of claimedRows) {
         if (row.status === 'CONFIRMED') {

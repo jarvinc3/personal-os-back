@@ -1,13 +1,26 @@
+import { UnprocessableEntityException } from '@nestjs/common';
 import { DeletionJournalRepository } from './deletion-journal.repository';
 import type { DeletionSnapshot } from '../domain/deletion-snapshot';
 import {
   DELETION_MODEL,
-  MAX_SNAPSHOT_BYTES,
+  DELETION_TOO_LARGE,
   SNAPSHOT_INVALID,
-  SNAPSHOT_TOO_LARGE,
 } from '../domain/deletion-snapshot';
 
 const now = new Date('2026-10-12T12:00:00.000Z');
+const MEGABYTE = 1024 * 1024;
+
+/** Un snapshot con el peso pedido, para el tope del diario. */
+function snapshotOfBytes(bytes: number): DeletionSnapshot {
+  return {
+    rows: [
+      {
+        model: DELETION_MODEL.transaction,
+        values: { id: 'tx-1', note: 'x'.repeat(bytes) },
+      },
+    ],
+  };
+}
 
 function snapshotWithLegs(legs: number): DeletionSnapshot {
   return {
@@ -73,53 +86,39 @@ describe('DeletionJournalRepository', () => {
     expect(createdEntry.expiresAt.getTime()).toBeGreaterThan(now.getTime());
   });
 
-  it('acepta el snapshot que cabe bajo el tope', async () => {
+  it('guarda un snapshot de 15 MB en la papelera', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'j1' });
     const { repo } = build({});
-    const snapshot: DeletionSnapshot = {
-      rows: [
-        {
-          model: DELETION_MODEL.transaction,
-          values: { id: 'tx-1', note: 'x'.repeat(1024) },
-        },
-      ],
-    };
 
     await repo.record({ finDeletionJournal: { create } } as never, {
       userId: 'user-1',
       entityType: 'transaction',
       entityId: 'tx-1',
-      snapshot,
+      snapshot: snapshotOfBytes(15 * MEGABYTE),
     });
 
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  it('rechaza con 422 el snapshot que supera el tope sin escribir el diario', async () => {
+  it('rechaza con 422 y un cuerpo sin cifras el snapshot de 21 MB', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'j1' });
     const { repo } = build({});
-    const snapshot: DeletionSnapshot = {
-      rows: [
-        {
-          model: DELETION_MODEL.transaction,
-          values: { id: 'tx-1', note: 'x'.repeat(MAX_SNAPSHOT_BYTES) },
-        },
-      ],
-    };
 
-    await expect(
-      repo.record({ finDeletionJournal: { create } } as never, {
+    const rejected = await repo
+      .record({ finDeletionJournal: { create } } as never, {
         userId: 'user-1',
         entityType: 'transaction',
         entityId: 'tx-1',
-        snapshot,
-      }),
-    ).rejects.toMatchObject({
-      status: 422,
-      response: {
-        code: SNAPSHOT_TOO_LARGE,
-        message: expect.stringContaining('el tope es 10,0 MB'),
-      },
+        snapshot: snapshotOfBytes(21 * MEGABYTE),
+      })
+      .catch((error: unknown) => error);
+
+    expect(rejected).toBeInstanceOf(UnprocessableEntityException);
+    expect((rejected as UnprocessableEntityException).getStatus()).toBe(422);
+    expect((rejected as UnprocessableEntityException).getResponse()).toEqual({
+      code: DELETION_TOO_LARGE,
+      message:
+        'Este borrado supera el límite de la papelera. No se eliminó nada.',
     });
     expect(create).not.toHaveBeenCalled();
   });

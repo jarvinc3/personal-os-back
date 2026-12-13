@@ -4,6 +4,7 @@ import {
   DELETION_ENTITY,
   DELETION_MODEL,
   toDeletionValues,
+  type DeletionOptions,
 } from '../../shared/domain/deletion-snapshot';
 import { DeletionJournalRepository } from '../../shared/infrastructure/deletion-journal.repository';
 
@@ -72,7 +73,7 @@ export class CatalogCategoryRepository {
     });
   }
 
-  deleteCategory(userId: string, id: string) {
+  deleteCategory(userId: string, id: string, options: DeletionOptions = {}) {
     return this.prisma.$transaction(async (tx) => {
       const category = await tx.finCategory.findFirst({
         where: { id, userId, isSystem: false },
@@ -92,37 +93,39 @@ export class CatalogCategoryRepository {
         where: { userId, categoryId: { in: categoryIds } },
         select: { id: true, categoryId: true },
       });
-      await this.journal.record(tx, {
-        userId,
-        entityType: DELETION_ENTITY.category,
-        entityId: id,
-        snapshot: {
-          rows: [
-            {
-              model: DELETION_MODEL.category,
-              values: toDeletionValues(category),
-            },
-            ...children.map((child) => ({
-              model: DELETION_MODEL.category,
-              values: toDeletionValues(child),
-            })),
-            ...budgets.map((budget) => ({
-              model: DELETION_MODEL.budget,
-              values: toDeletionValues({ ...budget, alerts: undefined }),
-            })),
-            ...budgets.flatMap((budget) =>
-              budget.alerts.map((alert) => ({
-                model: DELETION_MODEL.budgetAlert,
-                values: toDeletionValues(alert),
+      if (!options.permanent) {
+        await this.journal.record(tx, {
+          userId,
+          entityType: DELETION_ENTITY.category,
+          entityId: id,
+          snapshot: {
+            rows: [
+              {
+                model: DELETION_MODEL.category,
+                values: toDeletionValues(category),
+              },
+              ...children.map((child) => ({
+                model: DELETION_MODEL.category,
+                values: toDeletionValues(child),
               })),
-            ),
-          ],
-          categoriesCleared: cleared.map((row) => ({
-            transactionId: row.id,
-            categoryId: row.categoryId as string,
-          })),
-        },
-      });
+              ...budgets.map((budget) => ({
+                model: DELETION_MODEL.budget,
+                values: toDeletionValues({ ...budget, alerts: undefined }),
+              })),
+              ...budgets.flatMap((budget) =>
+                budget.alerts.map((alert) => ({
+                  model: DELETION_MODEL.budgetAlert,
+                  values: toDeletionValues(alert),
+                })),
+              ),
+            ],
+            categoriesCleared: cleared.map((row) => ({
+              transactionId: row.id,
+              categoryId: row.categoryId as string,
+            })),
+          },
+        });
+      }
       await tx.finTransaction.updateMany({
         where: { userId, categoryId: { in: categoryIds } },
         data: { categoryId: null },

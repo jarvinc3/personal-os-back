@@ -32,6 +32,7 @@ import {
 import { InstrumentHistoryPageResponseDto } from './dto/account-response.dto';
 import { CASCADE_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { SuccessResponseDto } from '../../shared/presentation/success-response.dto';
+import { PermanentDeleteQueryDto } from '../../shared/presentation/dto/permanent-delete-query.dto';
 import { UpdateCardBalanceDto } from './dto/update-card-balance.dto';
 import { UpdateCardCreditLimitDto } from './dto/update-card-credit-limit.dto';
 import { UpdateCardDto } from './dto/update-card.dto';
@@ -94,8 +95,12 @@ export class CardsController {
     summary: 'Borra de forma definitiva la tarjeta y sus movimientos',
   })
   @ApiOkResponse({ type: SuccessResponseDto })
-  remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
-    return this.catalog.deleteCard(userId, id);
+  remove(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Query() query: PermanentDeleteQueryDto,
+  ) {
+    return this.catalog.deleteCard(userId, id, { permanent: query.permanent });
   }
 
   @Post('cards/:id/restore')

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { LogoService, type LogoUploadFile } from '@personal-os/logos';
 import { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
+import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import { MerchantsRepository } from '../infrastructure/merchants.repository';
 import type { CreateMerchantDto } from '../presentation/dto/create-merchant.dto';
 import type { ListMerchantsQueryDto } from '../presentation/dto/list-merchants-query.dto';
@@ -137,8 +138,12 @@ export class MerchantsService {
   }
 
   /** Borra el comercio: se va a la papelera con sus alias y sus movimientos. */
-  delete(userId: string, id: string): Promise<{ success: boolean }> {
-    return this.writes.delete(userId, id);
+  delete(
+    userId: string,
+    id: string,
+    options: DeletionOptions = {},
+  ): Promise<{ success: boolean }> {
+    return this.writes.delete(userId, id, options);
   }
 
   restore(
