@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.10] - 2026-12-13
+
+### Corregido
+
+- `PATCH /api/intelligence/admin/roles/:userId` ya no puede dejar la cuenta sin ningún `ADMIN`. La comprobación del último ADMIN y la escritura del rol corren en una sola transacción que bloquea las filas `ADMIN` con `SELECT … FOR UPDATE`: con dos ADMIN y dos degradaciones simultáneas, la segunda espera a la primera y responde 409 con el conteo ya aplicado. Asignar un rol a un usuario sin fila en `user_roles` sigue sin conflicto y el 409 conserva su mensaje (#673).
+
 ## [0.135.9] - 2026-12-13
 
 ### Corregido
