@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.17] - 2026-12-13
+
+### Cambiado
+
+- El helper de contexto de `roles.guard.spec.ts` recibe un objeto de opciones en vez de tres parámetros posicionales, como pide la convención de TypeScript del repo. Los seis casos y su cobertura no cambian ([#702](https://github.com/jarvinc3/personal-os-back/issues/702)).
+
 ## [0.135.16] - 2026-12-13
 
 ### Corregido
