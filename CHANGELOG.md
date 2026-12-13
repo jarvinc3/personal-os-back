@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.16] - 2026-12-13
+
+### Corregido
+
+- El diario de borrados tiene un tope de 10 MB por snapshot, decidido con el dueño del producto en #675. Un borrado cuyo snapshot lo superaría responde 422 `SNAPSHOT_TOO_LARGE` con `details.sizeBytes` y `details.maxBytes`, y el mensaje dice cuánto guardaría y cuál es el tope; `DeletionJournalRepository.record` lo comprueba antes de escribir, dentro de la transacción del borrado, así que no queda entrada en la papelera ni fila borrada. Por debajo del tope todo sigue igual.
+
 ## [0.135.15] - 2026-12-13
 
 ### Cambiado
