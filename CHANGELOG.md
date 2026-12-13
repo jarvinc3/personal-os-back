@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.21] - 2026-12-13
+
+### Corregido
+
+- El diario de borrados sube su tope a 20 MB y deja de revelar el valor: el rechazo responde 422 `DELETION_TOO_LARGE` con «Este borrado supera el límite de la papelera. No se eliminó nada.» y sin `sizeBytes` ni `maxBytes` en el cuerpo. El código `SNAPSHOT_TOO_LARGE` desaparece antes de llegar a producción (#708).
+- Los `DELETE` de cuentas, tarjetas, instituciones, categorías, comercios y movimientos aceptan `?permanent=true`: el borrado se ejecuta sin guardar snapshot en la papelera, aunque el snapshot habría superado el tope, y la respuesta omite `undoId` porque no hay nada que deshacer. Sin la marca no cambia nada; el cliente solo borra definitivamente cuando lo pide (#708).
+
 ## [0.135.20] - 2026-12-13
 
 ### Cambiado
