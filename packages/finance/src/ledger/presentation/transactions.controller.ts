@@ -16,7 +16,8 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { CurrentUser, RequiresEnabledModule } from '@personal-os/core';
+import { CurrentUser, RequiresEnabledModule, Timeout } from '@personal-os/core';
+import { MOVEMENT_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { AdjustBalanceUseCase } from '../application/adjust-balance.use-case';
 import { ConfirmTransactionUseCase } from '../application/confirm-transaction.use-case';
 import { CreateTransactionUseCase } from '../application/create-transaction.use-case';
@@ -109,6 +110,7 @@ export class TransactionsController {
   }
 
   @Delete('transactions/:id')
+  @Timeout(MOVEMENT_TIMEOUT_MS)
   @ApiOperation({ summary: 'Borra una transacción manual' })
   @ApiOkResponse({ type: DeleteResponseDto })
   remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
@@ -116,6 +118,7 @@ export class TransactionsController {
   }
 
   @Post('transactions/:id/restore')
+  @Timeout(MOVEMENT_TIMEOUT_MS)
   @ApiOperation({ summary: 'Deshace un borrado desde el journal' })
   @ApiOkResponse({ type: SuccessResponseDto })
   restore(@CurrentUser('sub') userId: string, @Param('id') id: string) {
@@ -163,6 +166,7 @@ export class TransactionsController {
   }
 
   @Post('transactions/:id/merge')
+  @Timeout(MOVEMENT_TIMEOUT_MS)
   @ApiOperation({
     summary: 'Borra un posible duplicado y conserva el otro',
   })

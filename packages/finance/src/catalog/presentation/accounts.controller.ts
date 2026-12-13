@@ -19,6 +19,7 @@ import {
   CurrentUser,
   CursorQueryDto,
   RequiresEnabledModule,
+  Timeout,
 } from '@personal-os/core';
 import { CatalogService } from '../application/catalog.service';
 import { InstrumentHistoryService } from '../application/instrument-history.service';
@@ -28,6 +29,7 @@ import {
   AccountResponseDto,
   InstrumentHistoryPageResponseDto,
 } from './dto/account-response.dto';
+import { CASCADE_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { SuccessResponseDto } from '../../shared/presentation/success-response.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 
@@ -84,6 +86,7 @@ export class AccountsController {
   }
 
   @Delete('accounts/:id')
+  @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOperation({
     summary:
       'Borra de forma definitiva la cuenta, sus tarjetas de débito y sus movimientos',
@@ -94,6 +97,7 @@ export class AccountsController {
   }
 
   @Post('accounts/:id/restore')
+  @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOperation({ summary: 'Deshace un borrado desde el journal' })
   @ApiOkResponse({ type: SuccessResponseDto })
   restore(@CurrentUser('sub') userId: string, @Param('id') id: string) {

@@ -23,6 +23,7 @@ import {
   CurrentUser,
   CursorQueryDto,
   RequiresEnabledModule,
+  Timeout,
 } from '@personal-os/core';
 import type { LogoUploadFile } from '@personal-os/logos';
 import { CatalogService } from '../application/catalog.service';
@@ -31,6 +32,7 @@ import {
   InstitutionPageResponseDto,
   InstitutionResponseDto,
 } from './dto/institution-response.dto';
+import { CASCADE_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { SuccessResponseDto } from '../../shared/presentation/success-response.dto';
 import { UpdateInstitutionDto } from './dto/update-institution.dto';
 
@@ -81,6 +83,7 @@ export class InstitutionsController {
   }
 
   @Delete('institutions/:id')
+  @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOperation({
     summary: 'Borra de forma definitiva la institución y sus dependientes',
   })
@@ -90,6 +93,7 @@ export class InstitutionsController {
   }
 
   @Post('institutions/:id/restore')
+  @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOperation({ summary: 'Deshace un borrado desde el journal' })
   @ApiOkResponse({ type: SuccessResponseDto })
   restore(@CurrentUser('sub') userId: string, @Param('id') id: string) {

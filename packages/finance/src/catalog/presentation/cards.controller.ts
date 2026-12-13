@@ -19,6 +19,7 @@ import {
   CurrentUser,
   CursorQueryDto,
   RequiresEnabledModule,
+  Timeout,
 } from '@personal-os/core';
 import { CatalogService } from '../application/catalog.service';
 import { InstrumentHistoryService } from '../application/instrument-history.service';
@@ -29,6 +30,7 @@ import {
   CardResponseDto,
 } from './dto/card-response.dto';
 import { InstrumentHistoryPageResponseDto } from './dto/account-response.dto';
+import { CASCADE_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { SuccessResponseDto } from '../../shared/presentation/success-response.dto';
 import { UpdateCardBalanceDto } from './dto/update-card-balance.dto';
 import { UpdateCardCreditLimitDto } from './dto/update-card-credit-limit.dto';
@@ -87,6 +89,7 @@ export class CardsController {
   }
 
   @Delete('cards/:id')
+  @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOperation({
     summary: 'Borra de forma definitiva la tarjeta y sus movimientos',
   })
@@ -96,6 +99,7 @@ export class CardsController {
   }
 
   @Post('cards/:id/restore')
+  @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOperation({ summary: 'Deshace un borrado desde el journal' })
   @ApiOkResponse({ type: SuccessResponseDto })
   restore(@CurrentUser('sub') userId: string, @Param('id') id: string) {

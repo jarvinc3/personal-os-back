@@ -20,8 +20,9 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { CurrentUser, RequiresEnabledModule } from '@personal-os/core';
+import { CurrentUser, RequiresEnabledModule, Timeout } from '@personal-os/core';
 import type { LogoUploadFile } from '@personal-os/logos';
+import { CASCADE_TIMEOUT_MS } from '../../shared/presentation/cascade-timeout';
 import { SuccessResponseDto } from '../../shared/presentation/success-response.dto';
 import { MerchantsService } from '../application/merchants.service';
 import { CreateMerchantDto } from './dto/create-merchant.dto';
@@ -124,6 +125,7 @@ export class MerchantsController {
   }
 
   @Delete('merchants/:id')
+  @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOperation({ summary: 'Borra el comercio y lo guarda en la papelera' })
   @ApiOkResponse({ type: SuccessResponseDto })
   remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
@@ -131,6 +133,7 @@ export class MerchantsController {
   }
 
   @Post('merchants/:id/restore')
+  @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOperation({ summary: 'Devuelve el comercio desde la papelera' })
   @ApiOkResponse({ type: SuccessResponseDto })
   restore(@CurrentUser('sub') userId: string, @Param('id') id: string) {
@@ -138,6 +141,7 @@ export class MerchantsController {
   }
 
   @Post('merchants/:id/merge')
+  @Timeout(CASCADE_TIMEOUT_MS)
   @ApiOperation({ summary: 'Mueve los movimientos de un comercio a otro' })
   @ApiCreatedResponse({ type: MerchantResponseDto })
   merge(

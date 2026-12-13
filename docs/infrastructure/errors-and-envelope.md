@@ -27,6 +27,8 @@ Errores de dominio Nest típicos: `statusCode`, `message`, `path`. 409 de catál
 
 Módulo finance deshabilitado: **403** `Finance module is disabled` (no 404).
 
+Una petición que agota su límite de tiempo responde **408** con `details.code` `REQUEST_TIMEOUT` y `details.maxMs` con el límite aplicado (5 s por defecto, o el `@Timeout` de la ruta). El código dice que la respuesta se cortó por el límite y no por un fallo del handler; el mensaje avisa de que la operación pudo aplicarse igual, porque el interceptor corta la espera y no el trabajo. Evidencia: `packages/core/src/interceptors/timeout.interceptor.ts`.
+
 ## Idempotencia de mutaciones
 
 `POST`, `PATCH` y `DELETE` aceptan `Idempotency-Key`. El interceptor guarda la respuesta y la repite mientras la clave viva (24 h).
