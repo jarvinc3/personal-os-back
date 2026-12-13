@@ -1,31 +1,30 @@
-import type {
-  FinCardType,
-  FinTransactionType,
-  Prisma,
-} from '@personal-os/database';
-import type { StoredMovement } from '../../shared/domain/deletion-snapshot';
+import { Prisma } from '@personal-os/database';
+import type { FinCardType, FinTransactionType } from '@personal-os/database';
 import type { LedgerTarget } from '../../shared/domain/ledger-rules';
 import {
   cardPaymentDelta,
   signedAmount,
 } from '../../shared/domain/ledger-rules';
-import {
-  statusAffectsLedger,
-  type FinTransactionStatusValue,
-} from '../../shared/domain/transaction-status';
 
 export { signedAmount } from '../../shared/domain/ledger-rules';
 export type { LedgerTarget } from '../../shared/domain/ledger-rules';
 
 type TxClient = Prisma.TransactionClient;
 
+/** Un incremento exacto: un número de una fila o la suma ya acumulada. */
+type BalanceDelta = number | Prisma.Decimal;
+
+function isZeroDelta(delta: BalanceDelta): boolean {
+  return typeof delta === 'number' ? delta === 0 : delta.isZero();
+}
+
 /** Only CONFIRMED movements should call this. */
 export async function applyAccountBalanceDelta(
   tx: TxClient,
   accountId: string | null | undefined,
-  delta: number,
+  delta: BalanceDelta,
 ): Promise<void> {
-  if (!accountId || delta === 0) {
+  if (!accountId || isZeroDelta(delta)) {
     return;
   }
   await tx.finAccount.update({
@@ -38,9 +37,9 @@ export async function applyCardBalanceDelta(
   tx: TxClient,
   cardId: string | null | undefined,
   currency: string,
-  delta: number,
+  delta: BalanceDelta,
 ): Promise<void> {
-  if (!cardId || delta === 0) {
+  if (!cardId || isZeroDelta(delta)) {
     return;
   }
 
@@ -69,80 +68,71 @@ export async function applyBalanceForTransaction(
     direction?: 1 | -1;
   },
 ): Promise<void> {
+  const effect = balanceEffect(params);
+  if (!effect) {
+    return;
+  }
+  await applyBalanceEffect(tx, effect);
+}
+
+/** El destino y el monto que una fila del ledger mueve. */
+export type BalanceEffect = {
+  accountId?: string;
+  card?: { cardId: string; currency: string };
+  delta: number;
+};
+
+export function balanceEffect(params: {
+  accountId?: string | null;
+  cardId?: string | null;
+  cardType?: FinCardType | null;
+  derivedAccountId?: string | null;
+  currency: string;
+  type: FinTransactionType;
+  amount: number;
+  direction?: 1 | -1;
+}): BalanceEffect | null {
   const direction = params.direction ?? 1;
   const delta =
     params.type === 'CARD_PAYMENT'
       ? cardPaymentDelta(params.amount, Boolean(params.cardId)) * direction
       : signedAmount(params.type, params.amount) * direction;
+  const card = params.cardId
+    ? { cardId: params.cardId, currency: params.currency }
+    : null;
 
-  if (params.type === 'CARD_PAYMENT') {
-    if (params.cardId) {
-      await applyCardBalanceDelta(tx, params.cardId, params.currency, delta);
-      return;
-    }
-    await applyAccountBalanceDelta(tx, params.accountId, delta);
-    return;
+  if (params.type === 'CARD_PAYMENT' || params.type === 'ADJUSTMENT') {
+    return card ? { card, delta } : accountEffect(params.accountId, delta);
   }
-
-  if (params.type === 'ADJUSTMENT') {
-    if (params.cardId) {
-      await applyCardBalanceDelta(tx, params.cardId, params.currency, delta);
-      return;
-    }
-    await applyAccountBalanceDelta(tx, params.accountId, delta);
-    return;
+  if (card) {
+    return params.cardType === 'CREDIT'
+      ? { card, delta }
+      : accountEffect(params.derivedAccountId, delta);
   }
-
-  if (params.cardId) {
-    if (params.cardType === 'CREDIT') {
-      await applyCardBalanceDelta(tx, params.cardId, params.currency, delta);
-      return;
-    }
-    const accountId = params.derivedAccountId ?? null;
-    await applyAccountBalanceDelta(tx, accountId, delta);
-    return;
-  }
-
-  await applyAccountBalanceDelta(tx, params.accountId, delta);
+  return accountEffect(params.accountId, delta);
 }
 
-/**
- * Applies again the balance and budget effect of movements the journal holds.
- * The rows come back as JSON, so dates and decimals are read from strings.
- */
-export async function restoreLedgerRows(
+function accountEffect(
+  accountId: string | null | undefined,
+  delta: number,
+): BalanceEffect | null {
+  return accountId ? { accountId, delta } : null;
+}
+
+async function applyBalanceEffect(
   tx: TxClient,
-  userId: string,
-  movements: readonly StoredMovement[],
+  effect: BalanceEffect,
 ): Promise<void> {
-  for (const movement of movements) {
-    if (!statusAffectsLedger(movement.status as FinTransactionStatusValue)) {
-      continue;
-    }
-    const card = movement.cardId
-      ? await tx.finCard.findFirst({ where: { id: movement.cardId, userId } })
-      : null;
-    await applyBalanceForTransaction(tx, {
-      accountId: movement.accountId,
-      cardId: movement.cardId,
-      cardType: card?.type ?? null,
-      derivedAccountId: card?.type === 'DEBIT' ? card.accountId : null,
-      currency: movement.ledgerCurrency ?? movement.currency,
-      type: movement.type as FinTransactionType,
-      amount: Number(movement.ledgerAmount ?? movement.amount),
-      direction: 1,
-    });
-    await adjustBudgetSpent(tx, {
-      userId,
-      categoryId: movement.categoryId,
-      type: movement.type as FinTransactionType,
-      amountBaseCurrency: Number(
-        movement.amountBaseCurrency ?? movement.amount,
-      ),
-      transactionDate: new Date(movement.transactionDate),
-      direction: 1,
-    });
+  if (effect.card) {
+    await applyCardBalanceDelta(
+      tx,
+      effect.card.cardId,
+      effect.card.currency,
+      effect.delta,
+    );
+    return;
   }
+  await applyAccountBalanceDelta(tx, effect.accountId, effect.delta);
 }
 
 export async function adjustBudgetSpent(
@@ -173,8 +163,7 @@ export async function adjustBudgetSpent(
     return [];
   }
 
-  const dateOnly = new Date(params.transactionDate);
-  dateOnly.setUTCHours(0, 0, 0, 0);
+  const dateOnly = startOfUtcDay(params.transactionDate);
 
   const budgets = await tx.finBudget.findMany({
     where: {
@@ -215,6 +204,13 @@ export async function adjustBudgetSpent(
   }
 
   return crossed;
+}
+
+/** El día calendario de un movimiento, en UTC como lo guarda la base. */
+export function startOfUtcDay(date: Date): Date {
+  const day = new Date(date);
+  day.setUTCHours(0, 0, 0, 0);
+  return day;
 }
 
 export async function resolveLedgerTarget(

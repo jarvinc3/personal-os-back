@@ -18,8 +18,8 @@ import type { LedgerTransactionRow } from '../application/ports/ledger.repositor
 import {
   adjustBudgetSpent,
   applyBalanceForTransaction,
-  restoreLedgerRows,
 } from './balance.helpers';
+import { restoreLedgerRows } from './restore-ledger-rows';
 import { ledgerFields, loadCardContext } from './ledger-row-context';
 import { revertPlanningLinks } from './planning-link-reversal';
 
