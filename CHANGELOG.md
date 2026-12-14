@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.135.22] - 2026-12-13
+
+### Eliminado
+
+- Archify sale del repositorio: se borran `.archify/`, `.agents/skills/archify/` y su entrada en `skills-lock.json`, y la API deja de montar los diagramas como estáticos en `/docs/diagramas` (`apps/api/src/bootstrap/diagram-assets.ts` y su llamada en `main.ts`). Los diagramas viven ahora en `personal-os-web` con un visor interno para ADMIN; ningún endpoint ni dato cambia ([#710](https://github.com/jarvinc3/personal-os-back/issues/710)).
+
 ## [0.135.21] - 2026-12-13
 
 ### Corregido
