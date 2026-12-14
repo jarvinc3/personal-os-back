@@ -7,7 +7,6 @@ import 'dotenv/config';
 import { isBullMqEnabled } from '@personal-os/config';
 import type { Env } from '@personal-os/config';
 import { AppModule } from './app.module';
-import { mountDiagramAssets } from './bootstrap/diagram-assets';
 import { applyHttpApplication } from './bootstrap/http-application';
 import { setupOpenApiDocument } from './bootstrap/openapi';
 import { logStartup, warnIfBullMqDisabled } from './bootstrap/startup-log';
@@ -37,10 +36,6 @@ async function bootstrap(): Promise<void> {
 
   warnIfBullMqDisabled({ logger, nodeEnv, bullMqEnabled });
   applyHttpApplication({ app, apiPrefix });
-  // Diagrams are static documentation and need no CORS headers.
-  if (!isProduction) {
-    mountDiagramAssets({ app, logger, port });
-  }
   app.enableCors(
     buildCorsConfiguration({
       isProduction,
