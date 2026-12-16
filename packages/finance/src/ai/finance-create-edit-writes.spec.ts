@@ -755,7 +755,8 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
       capabilityId: string;
       args: JsonObject;
       mutate: (harness: Harness) => void;
-      expectMethod: keyof ReturnType<typeof createFakeFacade>;
+      untouchedMethod: keyof FakeFacade;
+      expectedCode: string;
     }[] = [
       {
         capabilityId: 'finance_account_update',
@@ -764,7 +765,8 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
           harness.facade.getAccount.mockRejectedValue(
             new NotFoundException('Cuenta no encontrada'),
           ),
-        expectMethod: 'updateAccount',
+        untouchedMethod: 'updateAccount',
+        expectedCode: 'ACCOUNT_OR_CARD_NOT_FOUND',
       },
       {
         capabilityId: 'finance_card_update',
@@ -773,7 +775,8 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
           harness.facade.getCard.mockRejectedValue(
             new NotFoundException('Tarjeta no encontrada'),
           ),
-        expectMethod: 'updateCard',
+        untouchedMethod: 'updateCard',
+        expectedCode: 'ACCOUNT_OR_CARD_NOT_FOUND',
       },
       {
         capabilityId: 'finance_institution_update',
@@ -782,7 +785,8 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
           harness.facade.getInstitution.mockRejectedValue(
             new NotFoundException('Institución no encontrada'),
           ),
-        expectMethod: 'updateInstitution',
+        untouchedMethod: 'updateInstitution',
+        expectedCode: 'INSTITUTION_NOT_FOUND',
       },
       {
         capabilityId: 'finance_budget_update',
@@ -791,29 +795,28 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
           harness.facade.getBudget.mockRejectedValue(
             new NotFoundException('Presupuesto no encontrado'),
           ),
-        expectMethod: 'updateBudget',
+        untouchedMethod: 'updateBudget',
+        expectedCode: 'BUDGET_NOT_FOUND',
       },
       {
         capabilityId: 'finance_loan_update',
         args: { loanId: UNKNOWN_ID, currentBalance: '100.00' },
-        mutate: (harness) => {
+        mutate: (harness) =>
           harness.facade.getLoan.mockRejectedValue(
             new NotFoundException('Préstamo no encontrado'),
-          );
-          harness.facade.listLoans.mockResolvedValue([]);
-        },
-        expectMethod: 'updateLoan',
+          ),
+        untouchedMethod: 'updateLoan',
+        expectedCode: 'LOAN_NOT_FOUND',
       },
       {
         capabilityId: 'finance_receivable_update',
         args: { receivableId: UNKNOWN_ID, amount: '100.00' },
-        mutate: (harness) => {
+        mutate: (harness) =>
           harness.facade.getReceivable.mockRejectedValue(
             new NotFoundException('Cobro no encontrado'),
-          );
-          harness.facade.listReceivables.mockResolvedValue([]);
-        },
-        expectMethod: 'updateReceivable',
+          ),
+        untouchedMethod: 'updateReceivable',
+        expectedCode: 'RECEIVABLE_NOT_FOUND',
       },
       {
         capabilityId: 'finance_subscription_update',
@@ -823,7 +826,8 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
             new NotFoundException('Suscripción no encontrada'),
           );
         },
-        expectMethod: 'updateSubscription',
+        untouchedMethod: 'updateSubscription',
+        expectedCode: 'SUBSCRIPTION_NOT_FOUND',
       },
       {
         capabilityId: 'finance_recurring_create',
@@ -837,14 +841,16 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
           harness.facade.getMerchant.mockRejectedValue(
             new NotFoundException('Comercio no encontrado'),
           ),
-        expectMethod: 'createRecurring',
+        untouchedMethod: 'createRecurring',
+        expectedCode: 'MERCHANT_NOT_FOUND',
       },
       {
         capabilityId: 'finance_recurring_update',
         args: { patternId: UNKNOWN_ID, status: 'CONFIRMED' },
         mutate: (harness) =>
           harness.facade.getRecurringPattern.mockResolvedValue(null),
-        expectMethod: 'updateRecurring',
+        untouchedMethod: 'updateRecurring',
+        expectedCode: 'RECURRING_NOT_FOUND',
       },
       {
         capabilityId: 'finance_merchant_duplicate_restore',
@@ -856,7 +862,8 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
           harness.facade.getMerchant.mockRejectedValue(
             new NotFoundException('Comercio no encontrado'),
           ),
-        expectMethod: 'undoDismissMerchantDuplicate',
+        untouchedMethod: 'undoDismissMerchantDuplicate',
+        expectedCode: 'MERCHANT_NOT_FOUND',
       },
       {
         capabilityId: 'finance_transfer_update',
@@ -865,7 +872,8 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
           harness.facade.getOperationLegs.mockRejectedValue(
             new NotFoundException('Transacción no encontrada'),
           ),
-        expectMethod: 'updateTransfer',
+        untouchedMethod: 'updateTransfer',
+        expectedCode: 'TRANSFER_NOT_FOUND',
       },
       {
         capabilityId: 'finance_card_payment_update',
@@ -874,7 +882,8 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
           harness.facade.getOperationLegs.mockRejectedValue(
             new NotFoundException('Transacción no encontrada'),
           ),
-        expectMethod: 'updateCardPayment',
+        untouchedMethod: 'updateCardPayment',
+        expectedCode: 'TRANSFER_NOT_FOUND',
       },
     ];
 
@@ -890,10 +899,12 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
         capabilityId: isolationCase.capabilityId,
         rejected: thrown instanceof Error,
       }).toEqual({ capabilityId: isolationCase.capabilityId, rejected: true });
-      expect((thrown as { code?: string }).code).not.toBe(
-        'CAPABILITY_EXECUTION_FAILED',
+      expect((thrown as { code?: string }).code).toBe(
+        isolationCase.expectedCode,
       );
-      expect(harness.facade[isolationCase.expectMethod]).not.toHaveBeenCalled();
+      expect(
+        harness.facade[isolationCase.untouchedMethod],
+      ).not.toHaveBeenCalled();
     }
   });
 

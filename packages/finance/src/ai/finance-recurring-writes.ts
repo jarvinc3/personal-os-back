@@ -13,8 +13,15 @@ import {
 } from '@personal-os/contracts';
 import { z } from 'zod';
 import type { FinanceFacade } from '../finance.facade';
-import type { CreateRecurringDto } from '../recurring/presentation/dto/create-recurring.dto';
-import type { UpdateRecurringDto } from '../recurring/presentation/dto/update-recurring.dto';
+import { RECURRING_PERIODICITIES } from '../recurring/domain/recurring-detection';
+import {
+  RECURRING_KINDS,
+  type CreateRecurringDto,
+} from '../recurring/presentation/dto/create-recurring.dto';
+import {
+  RECURRING_STATUSES,
+  type UpdateRecurringDto,
+} from '../recurring/presentation/dto/update-recurring.dto';
 import { toMoney } from '../shared/domain/money';
 import { financeActionInput } from './finance-action-input';
 import { REVERSIBLE_WRITE_CONFIRMATION } from './finance-ai-confirmation';
@@ -30,9 +37,6 @@ const MONEY_PATTERN = /^\d+(\.\d{1,2})?$/;
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 const MERCHANT_MAX_CHARS = 160;
-const PERIODICITIES = [7, 14, 30, 365] as const;
-const RECURRING_KINDS = ['SUBSCRIPTION', 'BILL', 'INCOME', 'OTHER'] as const;
-const RECURRING_STATUSES = ['SUGGESTED', 'CONFIRMED', 'DISMISSED'] as const;
 const CONFIRMED = 'CONFIRMED';
 const DISMISSED = 'DISMISSED';
 
@@ -54,10 +58,10 @@ type PatternView = NonNullable<
 >;
 
 const FREQUENCY_INPUT = z.union([
-  z.literal(7),
-  z.literal(14),
-  z.literal(30),
-  z.literal(365),
+  z.literal(RECURRING_PERIODICITIES[0]),
+  z.literal(RECURRING_PERIODICITIES[1]),
+  z.literal(RECURRING_PERIODICITIES[2]),
+  z.literal(RECURRING_PERIODICITIES[3]),
 ]);
 
 const CREATE_INPUT = z
@@ -419,7 +423,7 @@ export function recurringCreateUndo({
   return async (ctx, input) => {
     const patternId = createdPatternId(input);
     const updated = await runFinanceMutation({
-      notFoundCode: 'MERCHANT_NOT_FOUND',
+      notFoundCode: 'RECURRING_NOT_FOUND',
       run: () =>
         facade.updateRecurring(ctx.userId, patternId, { status: DISMISSED }),
     });
@@ -480,7 +484,7 @@ export async function executeRecurringUpdate({
   await assertRecurringTargets({ facade, userId, input });
   const changed = changedRecurringFields(input);
   const updated = await runFinanceMutation({
-    notFoundCode: 'MERCHANT_NOT_FOUND',
+    notFoundCode: 'RECURRING_NOT_FOUND',
     run: () =>
       facade.updateRecurring(
         userId,
@@ -507,7 +511,7 @@ async function requireOwnedPattern({
   const pattern = await findPattern({ facade, userId, patternId });
   if (!pattern) {
     throw new AiCapabilityError(
-      'MERCHANT_NOT_FOUND',
+      'RECURRING_NOT_FOUND',
       `Recurring pattern ${patternId} was not found`,
       { patternId },
     );
@@ -659,7 +663,7 @@ export function recurringUpdateUndo({
       );
     }
     await runFinanceMutation({
-      notFoundCode: 'MERCHANT_NOT_FOUND',
+      notFoundCode: 'RECURRING_NOT_FOUND',
       run: () =>
         facade.updateRecurring(
           ctx.userId,
@@ -670,6 +674,3 @@ export function recurringUpdateUndo({
     return { patternId: stored.patternId, restored: [...stored.changed] };
   };
 }
-
-/** Los valores de periodicidad que acepta la ruta REST. */
-export const RECURRING_PERIODICITY_VALUES = PERIODICITIES;
