@@ -17,10 +17,211 @@ export const MERCHANT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 export const OTHER_MERCHANT_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 export const PATTERN_ID = 'pattern-1';
 export const INSTITUTION_ID = 'institution-1';
+export const RECONCILIATION_ID = '78787878-7878-4787-8787-787878787878';
+export const IMPORT_REVIEW_ID = '89898989-8989-4899-8989-898989898989';
 export const STATEMENT_IMPORT_ID = '3f3f3f3f-3f3f-4f3f-8f3f-3f3f3f3f3f3f';
 export const STATEMENT_LINE_ID = '4f4f4f4f-4f4f-4f4f-8f4f-4f4f4f4f4f4f';
 export const OTHER_STATEMENT_LINE_ID = '5f5f5f5f-5f5f-4f5f-8f5f-5f5f5f5f5f5f';
 export const UNKNOWN_ID = '99999999-9999-4999-8999-999999999999';
+export const INSTITUTION_UUID = '12121212-1212-4212-8212-121212121212';
+export const BUDGET_ID = '6a6a6a6a-6a6a-4a6a-8a6a-6a6a6a6a6a6a';
+export const PATTERN_UUID = '7b7b7b7b-7b7b-4b7b-8b7b-7b7b7b7b7b7b';
+
+/** Una cuenta mapeada por la fachada, con su institución y su saldo. */
+export function fakeAccount(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: ACCOUNT_ID,
+    institutionId: INSTITUTION_UUID,
+    institutionName: 'Banco Uno',
+    institutionLogoUrl: null,
+    institutionColor: null,
+    name: 'Ahorro',
+    type: 'SAVINGS',
+    currency: 'DOP',
+    accountNumberLast4: '1234',
+    isDefaultForInstitution: false,
+    balance: '1000.00',
+    earmarkedAmount: '0.00',
+    freeBalance: '1000.00',
+    color: null,
+    isActive: true,
+    createdAt: '2026-01-15T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** Una tarjeta mapeada por la fachada, con sus saldos por moneda. */
+export function fakeCardDetail(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: CARD_ID,
+    institutionId: INSTITUTION_UUID,
+    institutionName: 'Banco Uno',
+    institutionLogoUrl: null,
+    institutionColor: null,
+    networkLogoUrl: null,
+    accountId: null,
+    accountName: null,
+    name: 'Visa Oro',
+    type: 'CREDIT',
+    network: 'VISA',
+    lastFour: '4242',
+    statementClosingDay: 15,
+    paymentDueDay: 5,
+    nextStatementDate: '2026-12-15',
+    nextPaymentDueDate: '2027-01-05',
+    color: null,
+    isActive: true,
+    balances: [
+      {
+        id: 'balance-1',
+        currency: 'DOP',
+        balance: '500.00',
+        creditLimit: '5000.00',
+        availableCredit: '4500.00',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** Una institución mapeada por la fachada. */
+export function fakeInstitution(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: INSTITUTION_UUID,
+    name: 'Banco Uno',
+    type: 'bank',
+    shortName: 'BU',
+    sortOrder: 0,
+    domain: 'banco.com.do',
+    color: null,
+    logoUrl: null,
+    country: 'DO',
+    isActive: true,
+    isSystem: false,
+    ...overrides,
+  };
+}
+
+/** Un presupuesto mapeado por la fachada. */
+export function fakeBudgetView(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: BUDGET_ID,
+    name: null,
+    periodType: 'MONTHLY',
+    periodStart: new Date('2026-12-01T00:00:00.000Z'),
+    periodEnd: new Date('2026-12-31T00:00:00.000Z'),
+    amountLimit: '8000.00',
+    amountSpent: '7605.00',
+    alertThresholdPct: 80,
+    includeChildren: true,
+    rollover: 'NONE',
+    recurring: false,
+    categories: [{ id: CATEGORY_ID, name: 'Súper', color: null, icon: null }],
+    category: { name: 'Súper' },
+    ...overrides,
+  };
+}
+
+/** Las dos patas de una transferencia pendiente, como las lee el agente. */
+export function fakeTransferOperation(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    transferGroupId: 'group-1',
+    legs: [
+      {
+        id: TRANSACTION_ID,
+        type: 'DEBIT',
+        legRole: 'SOURCE',
+        accountId: ACCOUNT_ID,
+        cardId: null,
+        accountName: 'Ahorro',
+        cardName: null,
+        amount: '1000.00',
+        currency: 'DOP',
+        exchangeRate: null,
+        categoryId: null,
+        status: 'PENDING',
+        transactionDate: '2026-12-05T14:30:00.000Z',
+        description: null,
+        notes: null,
+      },
+      {
+        id: '56565656-5656-4656-8656-565656565656',
+        type: 'CREDIT',
+        legRole: 'DESTINATION',
+        accountId: OTHER_ACCOUNT_ID,
+        cardId: null,
+        accountName: 'Corriente',
+        cardName: null,
+        amount: '1000.00',
+        currency: 'DOP',
+        exchangeRate: null,
+        categoryId: null,
+        status: 'PENDING',
+        transactionDate: '2026-12-05T14:30:00.000Z',
+        description: null,
+        notes: null,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** Las dos patas de un pago de tarjeta pendiente. */
+export function fakeCardPaymentOperation(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    transferGroupId: 'group-2',
+    legs: [
+      {
+        id: TRANSACTION_ID,
+        type: 'CARD_PAYMENT',
+        legRole: 'SOURCE',
+        accountId: ACCOUNT_ID,
+        cardId: null,
+        accountName: 'Ahorro',
+        cardName: null,
+        amount: '500.00',
+        currency: 'DOP',
+        exchangeRate: null,
+        categoryId: null,
+        status: 'PENDING',
+        transactionDate: '2026-12-05T14:30:00.000Z',
+        description: null,
+        notes: null,
+      },
+      {
+        id: '57575757-5757-4757-8757-575757575757',
+        type: 'CREDIT',
+        legRole: 'DESTINATION',
+        accountId: null,
+        cardId: CARD_ID,
+        accountName: null,
+        cardName: 'Visa Oro',
+        amount: '500.00',
+        currency: 'DOP',
+        exchangeRate: null,
+        categoryId: null,
+        status: 'PENDING',
+        transactionDate: '2026-12-05T14:30:00.000Z',
+        description: null,
+        notes: null,
+      },
+    ],
+    ...overrides,
+  };
+}
 
 /** Un movimiento mapeado por la fachada, con lo mínimo que leen las vistas. */
 export function fakeTransaction(
@@ -380,6 +581,77 @@ export function fakeBalanceSheet(
  * Fachada doble para las pruebas de capacidades de Finanzas: cada método es un
  * espía y los datos por defecto son una cuenta, una tarjeta y una categoría.
  */
+/** Una conciliación mapeada por la fachada. */
+export function fakeReconciliation(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: RECONCILIATION_ID,
+    accountId: ACCOUNT_ID,
+    cardId: null,
+    currency: 'DOP',
+    asOfDate: '2026-12-01',
+    appBalance: '1000.00',
+    realBalance: '800.00',
+    difference: '-200.00',
+    note: null,
+    createdAt: '2026-12-01T12:00:00.000Z',
+    adjustments: [
+      {
+        id: 'adjustment-1',
+        kind: 'COMISION',
+        amount: '-200.00',
+        transactionId: 'tx-adjustment-1',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** Un saldo desviado como lo devuelve la comprobación de integridad. */
+export function fakeDrift(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: 'drift-1',
+    accountId: ACCOUNT_ID,
+    cardId: null,
+    currency: 'DOP',
+    name: 'Ahorro',
+    storedBalance: '1000.00',
+    expectedBalance: '1200.00',
+    difference: '200.00',
+    detectedAt: '2026-12-10T00:00:00.000Z',
+    resolvedAt: null,
+    ...overrides,
+  };
+}
+
+/** Un import de correo en revisión como lo devuelve la cola. */
+export function fakeImportReview(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: IMPORT_REVIEW_ID,
+    signalId: 'signal-1',
+    sourceEmailMessageId: 'message-1',
+    reviewReason: 'TRANSACTION_DATE_SUGGESTED',
+    candidate: {
+      transaction: {
+        kind: 'TRANSACTION',
+        amount: 250.75,
+        currency: 'DOP',
+        transactionDate: '2026-11-01T18:30:00.000Z',
+        direction: 'DEBIT',
+        movementClass: 'PURCHASE',
+      },
+    },
+    createdAt: '2026-11-02T10:00:00.000Z',
+    updatedAt: '2026-11-02T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
 /** Lo que un borrado de la cuenta Ahorro se llevaría, para la vista previa. */
 export function fakeDeletionImpact(
   overrides: Record<string, unknown> = {},
@@ -463,6 +735,62 @@ export function fakeStatementImport(
     createdAt: '2026-12-01T12:00:00.000Z',
     appliedAt: null,
     ...overrides,
+  };
+}
+
+/** Dobles de las lecturas y escrituras que usa la tanda 2 del agente. */
+function createWriteFacadeMocks() {
+  return {
+    createAccount: jest.fn().mockResolvedValue(fakeAccount()),
+    updateAccount: jest.fn().mockResolvedValue(fakeAccount()),
+    createCard: jest.fn().mockResolvedValue(fakeCardDetail()),
+    updateCard: jest.fn().mockResolvedValue(fakeCardDetail()),
+    updateCardBalance: jest.fn().mockResolvedValue({
+      id: 'balance-1',
+      cardId: CARD_ID,
+      currency: 'DOP',
+      balance: '1500.00',
+      creditLimit: '5000.00',
+    }),
+    updateCardCreditLimit: jest.fn().mockResolvedValue({
+      id: 'balance-1',
+      cardId: CARD_ID,
+      currency: 'DOP',
+      balance: '500.00',
+      creditLimit: '6000.00',
+    }),
+    getInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
+    createInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
+    updateInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
+    updateCategory: jest.fn().mockResolvedValue({
+      id: CATEGORY_ID,
+      name: 'Comida',
+      type: 'EXPENSE',
+      parentId: null,
+      icon: null,
+      color: null,
+      isSystem: false,
+    }),
+    updateMerchant: jest.fn().mockResolvedValue(fakeMerchant()),
+    updateBudget: jest.fn().mockResolvedValue(fakeBudgetView()),
+    createLoan: jest.fn().mockResolvedValue(fakeLoan()),
+    updateLoan: jest.fn().mockResolvedValue(fakeLoan()),
+    createReceivable: jest.fn().mockResolvedValue(fakeReceivable()),
+    updateReceivable: jest.fn().mockResolvedValue(fakeReceivable()),
+    createRecurring: jest
+      .fn()
+      .mockResolvedValue(fakeRecurringPattern({ id: PATTERN_UUID })),
+    getRecurringPattern: jest
+      .fn()
+      .mockResolvedValue(fakeRecurringPattern({ id: PATTERN_UUID })),
+    updateRecurring: jest
+      .fn()
+      .mockResolvedValue(fakeRecurringPattern({ id: PATTERN_UUID })),
+    createSubscription: jest.fn().mockResolvedValue(fakeSubscription()),
+    updateSubscription: jest.fn().mockResolvedValue(fakeSubscription()),
+    getOperationLegs: jest.fn().mockResolvedValue(fakeTransferOperation()),
+    updateTransfer: jest.fn().mockResolvedValue({ success: true }),
+    updateCardPayment: jest.fn().mockResolvedValue({ success: true }),
   };
 }
 
@@ -599,6 +927,7 @@ export function createFakeFacade() {
       .fn()
       .mockResolvedValue(fakeMerchant({ id: OTHER_MERCHANT_ID, name: 'Uber' })),
     deleteMerchant: jest.fn().mockResolvedValue({ success: true }),
+    deleteCardBalance: jest.fn().mockResolvedValue({ success: true }),
     dismissMerchantDuplicate: jest.fn().mockResolvedValue({ dismissed: true }),
     undoDismissMerchantDuplicate: jest
       .fn()
@@ -868,6 +1197,12 @@ export function createFakeFacade() {
     unconfirmTransaction: jest
       .fn()
       .mockResolvedValue(fakeTransaction({ status: 'PENDING' })),
+    markTransactionNotDuplicate: jest.fn().mockResolvedValue({ success: true }),
+    confirmTransfer: jest.fn().mockResolvedValue(undefined),
+    unconfirmTransfer: jest.fn().mockResolvedValue(undefined),
+    deleteTransaction: jest
+      .fn()
+      .mockResolvedValue({ success: true, undoId: 'group-1' }),
     reverseTransaction: jest
       .fn()
       .mockResolvedValue(fakeTransaction({ status: 'REVERSED' })),
@@ -914,14 +1249,13 @@ export function createFakeFacade() {
       category: { name: 'Súper' },
     }),
     deleteBudget: jest.fn().mockResolvedValue({ success: true }),
-    getBudget: jest.fn().mockResolvedValue({
-      id: 'budget-1',
-      amountLimit: '8000.00',
-      amountSpent: '0.00',
-      periodStart: new Date('2026-12-01T00:00:00.000Z'),
-      periodEnd: new Date('2026-12-31T00:00:00.000Z'),
-      category: { name: 'Súper' },
-    }),
+    getBudget: jest
+      .fn()
+      .mockResolvedValue(
+        fakeBudgetView({ id: 'budget-1', amountSpent: '0.00' }),
+      ),
+    listBudgets: jest.fn().mockResolvedValue([]),
+    ...createWriteFacadeMocks(),
     listSavingsGoals: jest.fn().mockResolvedValue([fakeSavingsGoal()]),
     getSavingsGoal: jest.fn().mockResolvedValue(fakeSavingsGoal()),
     createSavingsGoal: jest.fn().mockResolvedValue(fakeSavingsGoal()),
@@ -991,6 +1325,7 @@ export function createFakeFacade() {
     recordReceivablePayment: jest
       .fn()
       .mockResolvedValue(fakeReceivablePayment()),
+    applyReceivableCredit: jest.fn().mockResolvedValue({ success: true }),
     linkTransaction: jest.fn().mockResolvedValue({
       kind: 'LOAN_INSTALLMENT',
       targetId: INSTALLMENT_ID,
@@ -1061,6 +1396,92 @@ export function createFakeFacade() {
     applyStatementImport: jest
       .fn()
       .mockResolvedValue(fakeStatementImport({ status: 'APPLIED' })),
+    updateStatementImportLine: jest.fn().mockResolvedValue(
+      fakeStatementImport({
+        lines: [
+          {
+            ...(fakeStatementImport().lines as Record<string, unknown>[])[0],
+            decision: 'MATCH',
+            transactionId: TRANSACTION_ID,
+          },
+          ...(fakeStatementImport().lines as Record<string, unknown>[]).slice(
+            1,
+          ),
+        ],
+      }),
+    ),
+    discardStatementImport: jest.fn().mockResolvedValue(undefined),
+    updateCardStatement: jest.fn().mockResolvedValue(undefined),
+    listImportReview: jest.fn().mockResolvedValue([fakeImportReview()]),
+    getImportReview: jest.fn().mockResolvedValue(fakeImportReview()),
+    resolveImportReview: jest.fn().mockResolvedValue({
+      id: IMPORT_REVIEW_ID,
+      status: 'IMPORTED',
+      outcome: 'IMPORTED',
+      transactionId: TRANSACTION_ID,
+      reviewReason: null,
+    }),
+    listReconciliations: jest.fn().mockResolvedValue({
+      items: [fakeReconciliation()],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    getReconciliationStatus: jest.fn().mockResolvedValue({
+      month: '2026-12',
+      items: [],
+      reconciledCount: 0,
+      pendingCount: 0,
+    }),
+    getReconciliation: jest.fn().mockResolvedValue(fakeReconciliation()),
+    deleteReconciliation: jest
+      .fn()
+      .mockResolvedValue({ success: true, undoId: RECONCILIATION_ID }),
+    checkIntegrity: jest.fn().mockResolvedValue({ drifts: [fakeDrift()] }),
+    recalculateIntegrity: jest.fn().mockResolvedValue({
+      corrected: true,
+      accountId: ACCOUNT_ID,
+      cardId: null,
+      currency: 'DOP',
+      balance: '1200.00',
+    }),
+    searchBrands: jest
+      .fn()
+      .mockResolvedValue([{ name: 'Netflix', domain: 'netflix.com' }]),
+    lookupInstitution: jest.fn().mockResolvedValue({
+      id: INSTITUTION_UUID,
+      name: 'Banco Uno',
+      type: 'bank',
+      shortName: 'BU',
+      sortOrder: 0,
+      domain: null,
+      color: null,
+      logoUrl: null,
+      country: 'DO',
+      isActive: true,
+      isSystem: false,
+    }),
+    updateInstitution: jest.fn().mockResolvedValue({
+      id: INSTITUTION_UUID,
+      name: 'Banco Uno',
+      type: 'bank',
+      shortName: 'BU',
+      sortOrder: 0,
+      domain: 'bhd.com.do',
+      color: null,
+      logoUrl: 'https://cdn.example/bhd.png',
+      country: 'DO',
+      isActive: true,
+      isSystem: false,
+    }),
+    updateMerchant: jest
+      .fn()
+      .mockResolvedValue(fakeMerchant({ domain: 'netflix.com' })),
+    deleteMerchantLogo: jest
+      .fn()
+      .mockResolvedValue(fakeMerchant({ domain: null, logoUrl: null })),
+    updateSubscription: jest
+      .fn()
+      .mockResolvedValue(fakeSubscription({ domain: 'netflix.com' })),
   };
 }
 

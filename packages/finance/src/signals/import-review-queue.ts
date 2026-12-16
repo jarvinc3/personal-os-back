@@ -25,15 +25,30 @@ export class ImportReviewQueue {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: REVIEW_IMPORT_LIMIT,
     });
-    return reviewImports.map((reviewImport) => ({
-      id: reviewImport.id,
-      signalId: reviewImport.signalId,
-      sourceEmailMessageId: reviewImport.sourceEmailMessageId,
-      reviewReason: reviewImport.reviewReason,
-      candidate: reviewImport.candidate,
-      createdAt: reviewImport.createdAt.toISOString(),
-      updatedAt: reviewImport.updatedAt.toISOString(),
-    }));
+    return reviewImports.map((reviewImport) => toReviewItem(reviewImport));
+  }
+
+  async getForUser(userId: string, importId: string) {
+    const reviewImport = await this.prisma.finSignalImport.findFirst({
+      where: { id: importId, userId },
+      select: {
+        id: true,
+        signalId: true,
+        sourceEmailMessageId: true,
+        reviewReason: true,
+        status: true,
+        candidate: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    if (!reviewImport) {
+      throw new NotFoundException('Import en revisión no encontrado');
+    }
+    if (reviewImport.status !== 'REVIEW_REQUIRED') {
+      throw new ConflictException('El import ya no está en revisión');
+    }
+    return toReviewItem(reviewImport);
   }
 
   async loadOne({
@@ -87,4 +102,24 @@ export class ImportReviewQueue {
       payload: candidate as JsonObject,
     };
   }
+}
+
+function toReviewItem(reviewImport: {
+  id: string;
+  signalId: string;
+  sourceEmailMessageId: string;
+  reviewReason: string | null;
+  candidate: Prisma.JsonValue;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    id: reviewImport.id,
+    signalId: reviewImport.signalId,
+    sourceEmailMessageId: reviewImport.sourceEmailMessageId,
+    reviewReason: reviewImport.reviewReason,
+    candidate: reviewImport.candidate,
+    createdAt: reviewImport.createdAt.toISOString(),
+    updatedAt: reviewImport.updatedAt.toISOString(),
+  };
 }

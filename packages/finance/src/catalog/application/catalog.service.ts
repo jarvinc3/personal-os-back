@@ -93,6 +93,10 @@ export class CatalogService {
     return this.institutions.listInstitutionsPage(userId, query);
   }
 
+  getInstitution(userId: string, id: string) {
+    return this.institutions.getInstitution(userId, id);
+  }
+
   createInstitution(userId: string, dto: CreateInstitutionDto) {
     return this.institutions.createInstitution(userId, dto);
   }
