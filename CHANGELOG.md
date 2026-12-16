@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.138.0] - 2026-12-16
+
+### Agregado
+
+- El agente consulta la cuenta y las notificaciones y crea avisos propios con las cinco herramientas de la tanda 5 ([#716](https://github.com/jarvinc3/personal-os-back/issues/716)): `user_profile_get` (`GET /api/users/me`, solo nombre, zona horaria, idioma, inicio de semana, módulos activos y versión de Novedades vista), `notification_list` (`GET /api/notifications`, paginada y solo del usuario autenticado), `notification_unread_count` (`GET /api/notifications/unread-count`), `user_release_notes_seen_mark` (`PATCH /api/users/me/release-notes-seen`) y `notification_create` (`POST /api/notifications`, siempre para el usuario autenticado). Las dos escrituras son reversibles, siguen `ai.confirmBeforeActions`, publican vista previa y se deshacen (vuelven a la versión anterior de Novedades o borran el aviso creado); toda acción con origen en un correo siempre confirma. Las lecturas no crean acciones pendientes y el perfil no expone ajustes de IA. Quedan fuera `GET /api/users/me/data/branches`, borrar la cuenta, vaciar sus datos y los tokens push. Incluye paridad con las rutas REST, aislamiento entre usuarios, vista previa de las escrituras y dos casos nuevos por herramienta en la evaluación del agente.
+
 ## [0.137.0] - 2026-12-16
 
 ### Agregado
