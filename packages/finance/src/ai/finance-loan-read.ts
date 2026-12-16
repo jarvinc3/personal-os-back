@@ -9,14 +9,22 @@ import type { FinanceFacade } from '../finance.facade';
 import { isoDay } from '../shared/domain/local-day';
 import { toMoney } from '../shared/domain/money';
 import { financeActionInput } from './finance-action-input';
+import {
+  READ_CURSOR_INPUT,
+  READ_LIMIT_INPUT,
+  readPageQuery,
+} from './finance-ai-pagination';
 import { requireOwnedLoan } from './finance-ai-targets';
 import { asObject, moneyText } from './finance-ai-views';
 import {
+  LOAN_DETAIL_PROPERTIES,
   LOAN_INSTALLMENT_VIEW_PROPERTIES,
   LOAN_VIEW_PROPERTIES,
   installmentView,
+  loanDetailView,
   loanView,
   validateInstallmentView,
+  validateLoanDetailView,
   validateLoanView,
   viewSchema,
 } from './finance-planning-views';
@@ -53,6 +61,26 @@ const SCHEDULE_INPUT = z
       .max(MAX_SCHEDULE_PAGE)
       .describe('Cuotas que quieres ver como máximo, desde la primera.')
       .optional(),
+  })
+  .strict();
+
+const GET_INPUT = z
+  .object({
+    loanId: z
+      .string()
+      .uuid()
+      .describe('Id de un préstamo que devolvió finance_loan_list.'),
+  })
+  .strict();
+
+const INSTALLMENTS_INPUT = z
+  .object({
+    loanId: z
+      .string()
+      .uuid()
+      .describe('Id de un préstamo que devolvió finance_loan_list.'),
+    limit: READ_LIMIT_INPUT,
+    cursor: READ_CURSOR_INPUT,
   })
   .strict();
 
@@ -121,6 +149,86 @@ export function loanListDefinition({
       }
       output.items.forEach(validateLoanView);
       return output as JsonObject;
+    },
+  });
+}
+
+export function loanGetDefinition({
+  handler,
+}: {
+  handler: AiActionHandler;
+}): AiCapabilityDefinition {
+  return defineAiAction({
+    id: 'finance_loan_get',
+    moduleSlug: 'finance',
+    title: 'Ver el detalle de un préstamo',
+    version: 1,
+    description:
+      'Devuelve un préstamo propio con su saldo, su cuota, cuántas cuotas lleva pagadas, la próxima fecha, la tasa, el seguro, la penalidad de prepago y su cuenta e institución. Un id ajeno o inexistente responde como no encontrado.',
+    input: financeActionInput(GET_INPUT),
+    outputSchema: {
+      type: 'object',
+      properties: { ...LOAN_DETAIL_PROPERTIES },
+      required: Object.keys(LOAN_DETAIL_PROPERTIES),
+      additionalProperties: false,
+    },
+    effect: 'READ',
+    handler,
+    validateOutput: validateLoanDetailView,
+  });
+}
+
+export function loanInstallmentsDefinition({
+  handler,
+}: {
+  handler: AiActionHandler;
+}): AiCapabilityDefinition {
+  return defineAiAction({
+    id: 'finance_loan_installments',
+    moduleSlug: 'finance',
+    title: 'Ver las cuotas de un préstamo',
+    version: 1,
+    description:
+      'Devuelve una página de las cuotas de un préstamo propio, más antiguas primero, con vencimiento, capital, interés, seguro, cargos y estado. Úsala para responder cómo va un préstamo; el plan completo con tope está en finance_loan_schedule. Un id ajeno o inexistente responde como no encontrado.',
+    input: financeActionInput(INSTALLMENTS_INPUT),
+    outputSchema: {
+      type: 'object',
+      properties: {
+        loanId: { type: 'string' },
+        currency: { type: 'string' },
+        totalInstallments: { type: 'number' },
+        paidInstallments: { type: 'number' },
+        installments: {
+          type: 'array',
+          items: viewSchema(LOAN_INSTALLMENT_VIEW_PROPERTIES),
+        },
+        nextCursor: { type: ['string', 'null'] },
+        hasMore: { type: 'boolean' },
+      },
+      required: [
+        'loanId',
+        'currency',
+        'totalInstallments',
+        'paidInstallments',
+        'installments',
+        'nextCursor',
+        'hasMore',
+      ],
+      additionalProperties: false,
+    },
+    effect: 'READ',
+    handler,
+    validateOutput(value) {
+      const output = asObject(value);
+      if (
+        !output ||
+        typeof output.loanId !== 'string' ||
+        !Array.isArray(output.installments)
+      ) {
+        throw new Error('Finance loan installments output is invalid');
+      }
+      output.installments.forEach(validateInstallmentView);
+      return output;
     },
   });
 }
@@ -225,6 +333,51 @@ export async function executeLoanList({
   return {
     items: loans.slice(0, pageSize).map((loan) => loanView(loan)),
     hasMore: loans.length > pageSize,
+  };
+}
+
+export async function executeLoanGet({
+  facade,
+  userId,
+  args,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  args: unknown;
+}): Promise<JsonObject> {
+  const { loanId } = GET_INPUT.parse(args);
+  const loan = await requireOwnedLoan({ facade, userId, loanId });
+  return loanDetailView(loan);
+}
+
+export async function executeLoanInstallments({
+  facade,
+  userId,
+  args,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  args: unknown;
+}): Promise<JsonObject> {
+  const input = INSTALLMENTS_INPUT.parse(args);
+  const loan = await requireOwnedLoan({
+    facade,
+    userId,
+    loanId: input.loanId,
+  });
+  const page = await facade.listLoanInstallmentsPage(
+    userId,
+    input.loanId,
+    readPageQuery(input),
+  );
+  return {
+    loanId: input.loanId,
+    currency: loan.currency,
+    totalInstallments: loan.totalInstallments,
+    paidInstallments: loan.paidInstallments,
+    installments: page.items.map((installment) => installmentView(installment)),
+    nextCursor: page.nextCursor,
+    hasMore: page.hasMore,
   };
 }
 

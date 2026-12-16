@@ -66,6 +66,31 @@ export function moneyText(value: MoneyLike): string {
   return toMoney(value).toFixed(2);
 }
 
+/** Un importe opcional; `null` se queda como ausencia, no como cero. */
+export function nullableMoneyText(value: MoneyLike | undefined): string | null {
+  return value === null || value === undefined ? null : moneyText(value);
+}
+
+/** Una fecha-hora del dominio como el ISO que publica el REST. */
+export function dateTimeText(
+  value: Date | string | null | undefined,
+): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return value instanceof Date ? value.toISOString() : value;
+}
+
+/** Un día del dominio como `AAAA-MM-DD`, o el texto que ya venía. */
+export function dayText(
+  value: Date | string | null | undefined,
+): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return value instanceof Date ? value.toISOString().slice(0, 10) : value;
+}
+
 export function asObject(value: unknown): JsonObject | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as JsonObject)

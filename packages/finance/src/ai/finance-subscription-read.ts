@@ -10,7 +10,21 @@ import { SUBSCRIPTION_BREAKDOWNS } from '../subscriptions/presentation/dto/subsc
 import { SUBSCRIPTION_FREQUENCIES } from '../subscriptions/domain/subscription-list';
 import { SUBSCRIPTION_STATUSES } from '../subscriptions/presentation/dto/list-subscriptions-query.dto';
 import { financeActionInput } from './finance-action-input';
-import { asObject, moneyText } from './finance-ai-views';
+import {
+  READ_CURSOR_INPUT,
+  READ_LIMIT_INPUT,
+  readPageQuery,
+} from './finance-ai-pagination';
+import {
+  requireOwnedSubscription,
+  withDomainNotFound,
+} from './finance-ai-targets';
+import {
+  asObject,
+  dateTimeText,
+  moneyText,
+  nullableMoneyText,
+} from './finance-ai-views';
 
 const DEFAULT_PAGE = 20;
 const MAX_PAGE = 50;
@@ -118,6 +132,109 @@ const UPCOMING_ITEM_PROPERTIES: Record<string, JsonObject> = {
   date: { type: 'string' },
   daysUntil: { type: 'number' },
   paymentMethod: { type: ['string', 'null'] },
+};
+
+const GET_INPUT = z
+  .object({
+    subscriptionId: z
+      .string()
+      .uuid()
+      .describe(
+        'Id de una suscripción que devolvió finance_subscription_list.',
+      ),
+  })
+  .strict();
+
+const PAYMENTS_INPUT = z
+  .object({
+    subscriptionId: z
+      .string()
+      .uuid()
+      .describe(
+        'Id de una suscripción que devolvió finance_subscription_list.',
+      ),
+    limit: READ_LIMIT_INPUT,
+    cursor: READ_CURSOR_INPUT,
+  })
+  .strict();
+
+const PAYMENT_METHOD_PROPERTIES: Record<string, JsonObject> = {
+  type: { type: 'string' },
+  id: { type: 'string' },
+  name: { type: 'string' },
+  institution: { type: ['string', 'null'] },
+  last4: { type: ['string', 'null'] },
+};
+
+const SUBSCRIPTION_DETAIL_PROPERTIES: Record<string, JsonObject> = {
+  subscriptionId: { type: 'string' },
+  name: { type: 'string' },
+  amount: { type: 'string' },
+  currency: { type: 'string' },
+  billingCycle: { type: 'string' },
+  billingInterval: { type: 'number' },
+  anchorDate: { type: ['string', 'null'] },
+  nextBillingDate: { type: 'string' },
+  trialEndsAt: { type: ['string', 'null'] },
+  status: { type: 'string' },
+  pausedAt: { type: ['string', 'null'] },
+  cancelledAt: { type: ['string', 'null'] },
+  reminderDaysBefore: { type: ['number', 'null'] },
+  lastChargeMismatch: { type: 'boolean' },
+  lastPaymentAmount: { type: ['string', 'null'] },
+  lastRemindedFor: { type: ['string', 'null'] },
+  cardId: { type: ['string', 'null'] },
+  cardName: { type: ['string', 'null'] },
+  accountId: { type: ['string', 'null'] },
+  accountName: { type: ['string', 'null'] },
+  categoryId: { type: ['string', 'null'] },
+  categoryName: { type: ['string', 'null'] },
+  paymentMethod: {
+    type: ['object', 'null'],
+    properties: { ...PAYMENT_METHOD_PROPERTIES },
+    required: Object.keys(PAYMENT_METHOD_PROPERTIES),
+    additionalProperties: false,
+  },
+  domain: { type: ['string', 'null'] },
+  manageUrl: { type: ['string', 'null'] },
+  notes: { type: ['string', 'null'] },
+  sourcePatternId: { type: ['string', 'null'] },
+  monthlyEquivalent: { type: 'string' },
+  annualEquivalent: { type: 'string' },
+  daysUntil: { type: 'number' },
+  createdAt: { type: ['string', 'null'] },
+  updatedAt: { type: ['string', 'null'] },
+};
+
+const SUBSCRIPTION_PAYMENT_PROPERTIES: Record<string, JsonObject> = {
+  paymentId: { type: 'string' },
+  amount: { type: 'string' },
+  currency: { type: 'string' },
+  paidAt: { type: 'string' },
+  source: { type: 'string' },
+  transactionId: { type: ['string', 'null'] },
+  transaction: {
+    type: ['object', 'null'],
+    properties: {
+      transactionId: { type: 'string' },
+      merchant: { type: ['string', 'null'] },
+      amount: { type: 'string' },
+      currency: { type: 'string' },
+      transactionDate: { type: 'string' },
+      accountName: { type: ['string', 'null'] },
+      cardName: { type: ['string', 'null'] },
+    },
+    required: [
+      'transactionId',
+      'merchant',
+      'amount',
+      'currency',
+      'transactionDate',
+      'accountName',
+      'cardName',
+    ],
+    additionalProperties: false,
+  },
 };
 
 const ALERT_PROPERTIES: Record<string, JsonObject> = {
@@ -373,6 +490,89 @@ export function subscriptionAlertListDefinition({
   });
 }
 
+export function subscriptionGetDefinition({
+  handler,
+}: {
+  handler: AiActionHandler;
+}): AiCapabilityDefinition {
+  return defineAiAction({
+    id: 'finance_subscription_get',
+    moduleSlug: 'finance',
+    title: 'Ver el detalle de una suscripción',
+    version: 1,
+    description:
+      'Devuelve una suscripción propia con su importe, ciclo, próximo cobro, estado, método de pago, categoría, equivalencias y notas. Un id ajeno o inexistente responde como no encontrado.',
+    input: financeActionInput(GET_INPUT),
+    outputSchema: {
+      type: 'object',
+      properties: { ...SUBSCRIPTION_DETAIL_PROPERTIES },
+      required: Object.keys(SUBSCRIPTION_DETAIL_PROPERTIES),
+      additionalProperties: false,
+    },
+    effect: 'READ',
+    handler,
+    validateOutput(value) {
+      const output = asObject(value);
+      if (
+        !output ||
+        typeof output.subscriptionId !== 'string' ||
+        typeof output.name !== 'string'
+      ) {
+        throw new Error('Finance subscription detail output is invalid');
+      }
+      return output;
+    },
+  });
+}
+
+export function subscriptionPaymentsDefinition({
+  handler,
+}: {
+  handler: AiActionHandler;
+}): AiCapabilityDefinition {
+  return defineAiAction({
+    id: 'finance_subscription_payments',
+    moduleSlug: 'finance',
+    title: 'Ver los pagos de una suscripción',
+    version: 1,
+    description:
+      'Devuelve una página del historial de pagos de una suscripción propia, más recientes primero, con su fuente y el movimiento vinculado si existe. Un id ajeno o inexistente responde como no encontrado.',
+    input: financeActionInput(PAYMENTS_INPUT),
+    outputSchema: {
+      type: 'object',
+      properties: {
+        subscriptionId: { type: 'string' },
+        payments: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { ...SUBSCRIPTION_PAYMENT_PROPERTIES },
+            required: Object.keys(SUBSCRIPTION_PAYMENT_PROPERTIES),
+            additionalProperties: false,
+          },
+        },
+        nextCursor: { type: ['string', 'null'] },
+        hasMore: { type: 'boolean' },
+      },
+      required: ['subscriptionId', 'payments', 'nextCursor', 'hasMore'],
+      additionalProperties: false,
+    },
+    effect: 'READ',
+    handler,
+    validateOutput(value) {
+      const output = asObject(value);
+      if (
+        !output ||
+        typeof output.subscriptionId !== 'string' ||
+        !Array.isArray(output.payments)
+      ) {
+        throw new Error('Finance subscription payments output is invalid');
+      }
+      return output;
+    },
+  });
+}
+
 export async function executeSubscriptionList({
   facade,
   userId,
@@ -409,6 +609,51 @@ export async function executeSubscriptionList({
       daysUntil: row.daysUntil,
       lastChargeMismatch: row.lastChargeMismatch,
     })),
+    hasMore: page.hasMore,
+  };
+}
+
+export async function executeSubscriptionGet({
+  facade,
+  userId,
+  args,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  args: unknown;
+}): Promise<JsonObject> {
+  const { subscriptionId } = GET_INPUT.parse(args);
+  const subscription = await requireOwnedSubscription({
+    facade,
+    userId,
+    subscriptionId,
+  });
+  return subscriptionDetailView(subscription);
+}
+
+export async function executeSubscriptionPayments({
+  facade,
+  userId,
+  args,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  args: unknown;
+}): Promise<JsonObject> {
+  const input = PAYMENTS_INPUT.parse(args);
+  const page = await withDomainNotFound({
+    code: 'SUBSCRIPTION_NOT_FOUND',
+    run: () =>
+      facade.listSubscriptionPayments(
+        userId,
+        input.subscriptionId,
+        readPageQuery(input),
+      ),
+  });
+  return {
+    subscriptionId: input.subscriptionId,
+    payments: page.items.map(subscriptionPaymentView),
+    nextCursor: page.nextCursor,
     hasMore: page.hasMore,
   };
 }
@@ -588,5 +833,88 @@ export async function executeSubscriptionAlertList({
       daysUntil: alert.daysUntil,
     })),
     hasMore: alerts.length > ALERT_LIMIT,
+  };
+}
+
+type SubscriptionDetailRow = Awaited<
+  ReturnType<FinanceFacade['getSubscription']>
+>;
+
+type SubscriptionPaymentRow = Awaited<
+  ReturnType<FinanceFacade['listSubscriptionPayments']>
+>['items'][number];
+
+function subscriptionDetailView(
+  subscription: SubscriptionDetailRow,
+): JsonObject {
+  const method = subscription.paymentMethod;
+  return {
+    subscriptionId: subscription.id,
+    name: subscription.name,
+    amount: moneyText(subscription.amount),
+    currency: subscription.currency,
+    billingCycle: subscription.billingCycle,
+    billingInterval: subscription.billingInterval,
+    anchorDate: subscription.anchorDate ?? null,
+    nextBillingDate: subscription.nextBillingDate,
+    trialEndsAt: subscription.trialEndsAt,
+    status: subscription.status,
+    pausedAt: dateTimeText(subscription.pausedAt),
+    cancelledAt: dateTimeText(subscription.cancelledAt),
+    reminderDaysBefore: subscription.reminderDaysBefore ?? null,
+    lastChargeMismatch: subscription.lastChargeMismatch,
+    lastPaymentAmount: nullableMoneyText(subscription.lastPaymentAmount),
+    lastRemindedFor: subscription.lastRemindedFor,
+    cardId: subscription.cardId,
+    cardName: subscription.cardName,
+    accountId: subscription.accountId,
+    accountName: subscription.accountName,
+    categoryId: subscription.categoryId,
+    categoryName: subscription.category?.name ?? null,
+    paymentMethod: method
+      ? {
+          type: method.type,
+          id: method.id,
+          name: method.name,
+          institution: method.institution,
+          last4: method.last4,
+        }
+      : null,
+    domain: subscription.domain,
+    manageUrl: subscription.manageUrl,
+    notes: subscription.notes,
+    sourcePatternId: subscription.sourcePatternId,
+    monthlyEquivalent: moneyText(
+      subscription.monthlyEquivalent ?? subscription.amount,
+    ),
+    annualEquivalent: moneyText(
+      subscription.annualEquivalent ?? subscription.amount,
+    ),
+    daysUntil: subscription.daysUntil ?? 0,
+    createdAt: dateTimeText(subscription.createdAt),
+    updatedAt: dateTimeText(subscription.updatedAt),
+  };
+}
+
+function subscriptionPaymentView(payment: SubscriptionPaymentRow): JsonObject {
+  return {
+    paymentId: payment.id,
+    amount: moneyText(payment.amount),
+    currency: payment.currency,
+    paidAt: dateTimeText(payment.paidAt) ?? '',
+    source: payment.source,
+    transactionId: payment.transactionId,
+    transaction: payment.transaction
+      ? {
+          transactionId: payment.transaction.id,
+          merchant: payment.transaction.merchant,
+          amount: moneyText(payment.transaction.amount),
+          currency: payment.transaction.currency,
+          transactionDate:
+            dateTimeText(payment.transaction.transactionDate) ?? '',
+          accountName: payment.transaction.accountName,
+          cardName: payment.transaction.cardName,
+        }
+      : null,
   };
 }

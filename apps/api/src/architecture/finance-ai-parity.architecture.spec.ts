@@ -39,6 +39,7 @@ const SUBSCRIPTION_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const MERCHANT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const OTHER_MERCHANT_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 const STATEMENT_ID = 'statement-1';
+const BUDGET_ID = '0f5a1b0c-3c9c-4c58-b0e6-9c4b1e2a7d10';
 const INSTITUTION_UUID = '12121212-1212-4212-8212-121212121212';
 const OTHER_TRANSACTION_ID = '56565656-5656-4656-8656-565656565656';
 const STATEMENT_IMPORT_ID = '34343434-3434-4434-8434-343434343434';
@@ -431,6 +432,135 @@ const PARITY: readonly ParityCase[] = [
     path: '/api/finance/institutions',
     valid: { limit: 20 },
     invalid: { limit: 500 },
+  },
+  {
+    capabilityId: 'finance_account_get',
+    method: 'get',
+    path: '/api/finance/accounts/{id}',
+    valid: { accountId: ACCOUNT_ID },
+    invalid: { accountId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_account_history',
+    method: 'get',
+    path: '/api/finance/accounts/{id}/history',
+    valid: { accountId: ACCOUNT_ID, limit: 10 },
+    invalid: { accountId: ACCOUNT_ID, limit: 0 },
+  },
+  {
+    capabilityId: 'finance_card_get',
+    method: 'get',
+    path: '/api/finance/cards/{id}',
+    valid: { cardId: CARD_ID },
+    invalid: { cardId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_card_history',
+    method: 'get',
+    path: '/api/finance/cards/{id}/history',
+    valid: { cardId: CARD_ID },
+    invalid: { cardId: CARD_ID, limit: 0 },
+  },
+  {
+    capabilityId: 'finance_budget_get',
+    method: 'get',
+    path: '/api/finance/budgets/{id}',
+    valid: { budgetId: BUDGET_ID },
+    invalid: { budgetId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_budget_transactions',
+    method: 'get',
+    path: '/api/finance/budgets/{id}/transactions',
+    valid: { budgetId: BUDGET_ID },
+    invalid: { budgetId: BUDGET_ID, limit: 0 },
+  },
+  {
+    capabilityId: 'finance_currency_list',
+    method: 'get',
+    path: '/api/finance/currencies',
+    valid: {},
+    invalid: { limit: 1 },
+  },
+  {
+    capabilityId: 'finance_entity_lookup',
+    method: 'post',
+    path: '/api/finance/entities/lookup',
+    valid: { refs: [{ type: 'account', id: ACCOUNT_ID }] },
+    invalid: { refs: [] },
+  },
+  {
+    capabilityId: 'finance_quick_entry_parse',
+    method: 'post',
+    path: '/api/finance/quick-entry/parse',
+    valid: { text: 'gasté 500 en el súper ayer' },
+    invalid: { text: 'x' },
+  },
+  {
+    capabilityId: 'finance_merchant_suggest',
+    method: 'get',
+    path: '/api/finance/merchants/suggest',
+    valid: { merchant: 'Uber' },
+    invalid: { merchant: 42 },
+  },
+  {
+    capabilityId: 'finance_merchant_get',
+    method: 'get',
+    path: '/api/finance/merchants/{id}',
+    valid: { merchantId: MERCHANT_ID },
+    invalid: { merchantId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_merchant_duplicates',
+    method: 'get',
+    path: '/api/finance/merchants/{id}/duplicates',
+    valid: { merchantId: MERCHANT_ID },
+    invalid: { merchantId: 42 },
+  },
+  {
+    capabilityId: 'finance_loan_get',
+    method: 'get',
+    path: '/api/finance/loans/{id}',
+    valid: { loanId: LOAN_ID },
+    invalid: { loanId: 'el-prestamo' },
+  },
+  {
+    capabilityId: 'finance_loan_installments',
+    method: 'get',
+    path: '/api/finance/loans/{id}/installments',
+    valid: { loanId: LOAN_ID, limit: 10 },
+    invalid: { loanId: LOAN_ID, limit: 0 },
+  },
+  {
+    capabilityId: 'finance_savings_goal_get',
+    method: 'get',
+    path: '/api/finance/savings-goals/{id}',
+    valid: { savingsGoalId: SAVINGS_GOAL_ID },
+    invalid: { savingsGoalId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_savings_goal_allocations',
+    method: 'get',
+    path: [
+      '/api/finance/savings-goals/{id}/allocations',
+      '/api/finance/savings-goals/{id}/contributions',
+    ],
+    valid: { savingsGoalId: SAVINGS_GOAL_ID, limit: 10 },
+    invalid: { savingsGoalId: SAVINGS_GOAL_ID, limit: 0 },
+  },
+  {
+    capabilityId: 'finance_subscription_get',
+    method: 'get',
+    path: '/api/finance/subscriptions/{id}',
+    valid: { subscriptionId: SUBSCRIPTION_ID },
+    invalid: { subscriptionId: 42 },
+  },
+  {
+    capabilityId: 'finance_subscription_payments',
+    method: 'get',
+    path: '/api/finance/subscriptions/{id}/payments',
+    valid: { subscriptionId: SUBSCRIPTION_ID, limit: 10 },
+    invalid: { subscriptionId: SUBSCRIPTION_ID, limit: 0 },
   },
   {
     capabilityId: 'finance_account_delete',
@@ -1025,6 +1155,7 @@ function createFakeFacade() {
     listInstitutions: jest
       .fn()
       .mockResolvedValue({ items: [], nextCursor: null, hasMore: false }),
+    listCurrencies: jest.fn().mockResolvedValue(['DOP', 'USD']),
     getRecycleBin: jest.fn().mockResolvedValue({
       archived: [],
       items: [
@@ -1541,6 +1672,53 @@ describe('paridad de las capacidades de Finanzas entre el agente y la API', () =
         undoable: !REVERSIBLE_WITHOUT_UNDO.includes(parity.capabilityId),
       });
     }
+  });
+
+  it('las lecturas nuevas no crean acciones pendientes ni piden confirmación', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    const readIds = [
+      'finance_account_get',
+      'finance_account_history',
+      'finance_card_get',
+      'finance_card_history',
+      'finance_budget_get',
+      'finance_budget_transactions',
+      'finance_currency_list',
+      'finance_entity_lookup',
+      'finance_quick_entry_parse',
+      'finance_merchant_suggest',
+      'finance_merchant_get',
+      'finance_merchant_duplicates',
+      'finance_loan_get',
+      'finance_loan_installments',
+      'finance_savings_goal_get',
+      'finance_savings_goal_allocations',
+      'finance_subscription_get',
+      'finance_subscription_payments',
+    ];
+
+    for (const capabilityId of readIds) {
+      const descriptor = harness.descriptor(capabilityId);
+      expect({
+        capabilityId,
+        effect: descriptor.effect,
+        hasPolicy: Boolean(descriptor.actionPolicy),
+        hasConfirmation: Boolean(descriptor.confirmation),
+      }).toEqual({
+        capabilityId,
+        effect: 'READ',
+        hasPolicy: false,
+        hasConfirmation: false,
+      });
+    }
+
+    const executed = await harness.registry.execute(
+      CONTEXT,
+      'finance_currency_list',
+      {},
+    );
+    expect(executed).toEqual({ currencies: ['DOP', 'USD'] });
+    expect(harness.rows.size).toBe(0);
   });
 
   it('resuelve la confirmación con la preferencia y con el origen correo', () => {

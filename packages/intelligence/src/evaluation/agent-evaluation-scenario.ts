@@ -395,4 +395,163 @@ export const EVALUATION_READ_RESULTS: Readonly<
     }
     return { ...found };
   },
+  finance_account_get: (args) => {
+    const found =
+      ACCOUNTS.find((account) => account.accountId === args.accountId) ??
+      ACCOUNTS[0];
+    return {
+      accountId: found.accountId,
+      name: found.name,
+      type: found.type,
+      currency: found.currency,
+      balance: found.balance,
+      earmarkedAmount: '0.00',
+      freeBalance: found.freeBalance,
+      institutionId: '718293a4-b5c6-4bd7-9ce8-7d8e9fa0b1c2',
+      institutionName: found.institutionName,
+      accountNumberLast4: '4321',
+      isDefaultForInstitution: false,
+      isActive: found.isActive,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    };
+  },
+  finance_account_history: (args) => ({
+    accountId:
+      typeof args.accountId === 'string'
+        ? args.accountId
+        : EVALUATION_ACCOUNT_ID.ahorros,
+    items: [
+      {
+        historyId: 'event-account-1',
+        kind: 'ADJUSTMENT',
+        at: '2026-12-05T14:30:00.000Z',
+        amount: '1500.00',
+        currency: EVALUATION_BASE_CURRENCY,
+        payload: { transactionId: EVALUATION_TRANSACTION_ID.supermercado },
+      },
+    ],
+    nextCursor: null,
+    hasMore: false,
+  }),
+  finance_card_get: () => {
+    const found = CARDS[0];
+    return {
+      cardId: found.cardId,
+      name: found.name,
+      type: found.type,
+      network: found.network,
+      lastFour: found.lastFour,
+      institutionId: '718293a4-b5c6-4bd7-9ce8-7d8e9fa0b1c2',
+      institutionName: found.institutionName,
+      accountId: EVALUATION_ACCOUNT_ID.ahorros,
+      accountName: 'Ahorros',
+      statementClosingDay: 15,
+      paymentDueDay: 5,
+      nextStatementDate: '2026-12-15',
+      nextPaymentDueDate: '2027-01-05',
+      isActive: found.isActive,
+      balances: found.balances.map((balance) => ({ ...balance })),
+    };
+  },
+  finance_card_history: (args) => ({
+    cardId:
+      typeof args.cardId === 'string' ? args.cardId : EVALUATION_CARD_ID.visa,
+    items: [
+      {
+        historyId: 'event-card-1',
+        kind: 'CREDIT_LIMIT',
+        at: '2026-12-06T10:00:00.000Z',
+        amount: null,
+        currency: null,
+        payload: { creditLimit: '50000.00' },
+      },
+    ],
+    nextCursor: null,
+    hasMore: false,
+  }),
+  finance_budget_get: (args) => {
+    const found =
+      BUDGETS.find((budget) => budget.budgetId === args.budgetId) ?? BUDGETS[0];
+    const categoryId =
+      found.categoryName === 'Transporte'
+        ? EVALUATION_CATEGORY_ID.transporte
+        : EVALUATION_CATEGORY_ID.comida;
+    return {
+      budgetId: found.budgetId,
+      name: found.categoryName,
+      categoryId,
+      categoryName: found.categoryName,
+      categories: [{ categoryId, name: found.categoryName }],
+      includeChildren: true,
+      rollover: 'NONE',
+      recurring: false,
+      periodType: 'MONTHLY',
+      periodStart: found.periodStart,
+      periodEnd: found.periodEnd,
+      amountLimit: found.limitAmount,
+      carriedOver: '0.00',
+      effectiveLimit: found.effectiveLimit,
+      amountSpent: found.spentAmount,
+      alertThresholdPct: found.alertThresholdPct,
+      percentUsed: found.percentUsed,
+      isOverLimit: found.isOverLimit,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-02T00:00:00.000Z',
+    };
+  },
+  finance_budget_transactions: (args) => ({
+    budgetId:
+      typeof args.budgetId === 'string'
+        ? args.budgetId
+        : EVALUATION_BUDGET_ID.comida,
+    items: TRANSACTIONS.filter(
+      (transaction) => transaction.status === 'CONFIRMED',
+    ).map((transaction) => ({ ...transaction })),
+    nextCursor: null,
+    hasMore: false,
+  }),
+  finance_currency_list: () => ({ currencies: ['DOP', 'EUR', 'USD'] }),
+  finance_entity_lookup: (args) => {
+    const refs = Array.isArray(args.refs) ? args.refs : [];
+    return {
+      items: refs.map((ref) => {
+        if (typeof ref !== 'object' || ref === null || Array.isArray(ref)) {
+          return null;
+        }
+        if (ref.type !== 'account' || typeof ref.id !== 'string') {
+          return null;
+        }
+        const account = ACCOUNTS.find(
+          (candidate) => candidate.accountId === ref.id,
+        );
+        return account
+          ? {
+              id: account.accountId,
+              name: account.name,
+              type: account.type,
+              currency: account.currency,
+              balance: account.balance,
+              freeBalance: account.freeBalance,
+              isActive: account.isActive,
+            }
+          : null;
+      }),
+    };
+  },
+  finance_quick_entry_parse: () => ({
+    draft: {
+      type: 'DEBIT',
+      amount: '500.00',
+      currency: EVALUATION_BASE_CURRENCY,
+      categoryId: EVALUATION_CATEGORY_ID.comida,
+      accountId: EVALUATION_ACCOUNT_ID.ahorros,
+      cardId: null,
+      date: `${EVALUATION_MONTH}-14`,
+      merchant: 'Supermercado Nacional',
+      description: null,
+    },
+    confidence: 0.9,
+    missing: [],
+  }),
 };

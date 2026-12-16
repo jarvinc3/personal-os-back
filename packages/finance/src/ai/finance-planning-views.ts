@@ -1,7 +1,12 @@
 import type { JsonObject } from '@personal-os/contracts';
 import { isoDay } from '../shared/domain/local-day';
 import { toMoney, type Decimal, type MoneyLike } from '../shared/domain/money';
-import { asObject, moneyText } from './finance-ai-views';
+import {
+  asObject,
+  dateTimeText,
+  moneyText,
+  nullableMoneyText,
+} from './finance-ai-views';
 
 /** Lo que la vista de una meta necesita de la fila ya mapeada por la fachada. */
 export type SavingsGoalLike = {
@@ -35,6 +40,41 @@ export type LoanLike = {
   accountId: string | null;
   account: { name: string } | null;
   institution: { name: string } | null;
+};
+
+export type LoanDetailLike = LoanLike & {
+  institutionId?: string | null;
+  rateType?: string;
+  insuranceAmount?: MoneyLike;
+  lateFeePolicy?: unknown;
+  prepaymentPenaltyPct?: MoneyLike;
+  disbursementDate?: Date | string | null;
+  disbursementAccountId?: string | null;
+  disbursementAccount?: { name: string } | null;
+  notes?: string | null;
+  isActive?: boolean;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+};
+
+export type SavingsGoalDetailLike = SavingsGoalLike & {
+  completedAt?: Date | string | null;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+};
+
+export type SavingsGoalAllocationLike = {
+  id: string;
+  goalId: string;
+  amount: MoneyLike;
+  contributedAt: Date | string;
+  accountId: string | null;
+  destinationAccountId: string | null;
+  transactionId: string | null;
+  kind: string;
+  transferGroupId: string | null;
+  notes: string | null;
+  createdAt?: Date | string;
 };
 
 export type LoanInstallmentLike = {
@@ -98,6 +138,27 @@ export const SAVINGS_GOAL_VIEW_PROPERTIES: Record<string, JsonObject> = {
   isCompleted: { type: 'boolean' },
 };
 
+export const SAVINGS_GOAL_DETAIL_PROPERTIES: Record<string, JsonObject> = {
+  ...SAVINGS_GOAL_VIEW_PROPERTIES,
+  completedAt: NULLABLE_STRING,
+  createdAt: NULLABLE_STRING,
+  updatedAt: NULLABLE_STRING,
+};
+
+export const SAVINGS_GOAL_ALLOCATION_PROPERTIES: Record<string, JsonObject> = {
+  allocationId: { type: 'string' },
+  savingsGoalId: { type: 'string' },
+  kind: { type: 'string' },
+  amount: { type: 'string' },
+  contributedAt: { type: 'string' },
+  accountId: NULLABLE_STRING,
+  destinationAccountId: NULLABLE_STRING,
+  transactionId: NULLABLE_STRING,
+  transferGroupId: NULLABLE_STRING,
+  notes: NULLABLE_STRING,
+  createdAt: NULLABLE_STRING,
+};
+
 export const LOAN_VIEW_PROPERTIES: Record<string, JsonObject> = {
   loanId: { type: 'string' },
   name: NULLABLE_STRING,
@@ -115,6 +176,22 @@ export const LOAN_VIEW_PROPERTIES: Record<string, JsonObject> = {
   interestRate: NULLABLE_STRING,
   accountId: NULLABLE_STRING,
   accountName: NULLABLE_STRING,
+};
+
+export const LOAN_DETAIL_PROPERTIES: Record<string, JsonObject> = {
+  ...LOAN_VIEW_PROPERTIES,
+  institutionId: NULLABLE_STRING,
+  rateType: { type: 'string' },
+  insuranceAmount: NULLABLE_STRING,
+  lateFeePolicy: { type: ['object', 'null'] },
+  prepaymentPenaltyPct: NULLABLE_STRING,
+  disbursementDate: NULLABLE_STRING,
+  disbursementAccountId: NULLABLE_STRING,
+  disbursementAccountName: NULLABLE_STRING,
+  notes: NULLABLE_STRING,
+  isActive: { type: 'boolean' },
+  createdAt: NULLABLE_STRING,
+  updatedAt: NULLABLE_STRING,
 };
 
 export const LOAN_INSTALLMENT_VIEW_PROPERTIES: Record<string, JsonObject> = {
@@ -234,6 +311,55 @@ export function validateSavingsGoalView(value: unknown): JsonObject {
   });
 }
 
+export function savingsGoalDetailView({
+  goal,
+  accountName,
+}: {
+  goal: SavingsGoalDetailLike;
+  accountName: string | null;
+}): JsonObject {
+  return {
+    ...savingsGoalView({ goal, accountName }),
+    completedAt: dateTimeText(goal.completedAt),
+    createdAt: dateTimeText(goal.createdAt),
+    updatedAt: dateTimeText(goal.updatedAt),
+  };
+}
+
+export function validateSavingsGoalDetailView(value: unknown): JsonObject {
+  return requireView({
+    value,
+    properties: SAVINGS_GOAL_DETAIL_PROPERTIES,
+    label: 'Finance savings goal detail view',
+  });
+}
+
+export function savingsGoalAllocationView(
+  allocation: SavingsGoalAllocationLike,
+): JsonObject {
+  return {
+    allocationId: allocation.id,
+    savingsGoalId: allocation.goalId,
+    kind: allocation.kind,
+    amount: moneyText(allocation.amount),
+    contributedAt: dateTimeText(allocation.contributedAt) ?? '',
+    accountId: allocation.accountId,
+    destinationAccountId: allocation.destinationAccountId,
+    transactionId: allocation.transactionId,
+    transferGroupId: allocation.transferGroupId,
+    notes: allocation.notes,
+    createdAt: dateTimeText(allocation.createdAt),
+  };
+}
+
+export function validateSavingsGoalAllocationView(value: unknown): JsonObject {
+  return requireView({
+    value,
+    properties: SAVINGS_GOAL_ALLOCATION_PROPERTIES,
+    label: 'Finance savings goal allocation view',
+  });
+}
+
 export function loanView(loan: LoanLike): JsonObject {
   return {
     loanId: loan.id,
@@ -263,6 +389,36 @@ export function validateLoanView(value: unknown): JsonObject {
     value,
     properties: LOAN_VIEW_PROPERTIES,
     label: 'Finance loan view',
+  });
+}
+
+export function loanDetailView(loan: LoanDetailLike): JsonObject {
+  return {
+    ...loanView(loan),
+    institutionId: loan.institutionId ?? null,
+    rateType: loan.rateType ?? 'FIXED',
+    insuranceAmount: nullableMoneyText(loan.insuranceAmount),
+    lateFeePolicy: asObject(loan.lateFeePolicy),
+    prepaymentPenaltyPct:
+      loan.prepaymentPenaltyPct === null ||
+      loan.prepaymentPenaltyPct === undefined
+        ? null
+        : loan.prepaymentPenaltyPct.toString(),
+    disbursementDate: dateTimeText(loan.disbursementDate),
+    disbursementAccountId: loan.disbursementAccountId ?? null,
+    disbursementAccountName: loan.disbursementAccount?.name ?? null,
+    notes: loan.notes ?? null,
+    isActive: loan.isActive ?? true,
+    createdAt: dateTimeText(loan.createdAt),
+    updatedAt: dateTimeText(loan.updatedAt),
+  };
+}
+
+export function validateLoanDetailView(value: unknown): JsonObject {
+  return requireView({
+    value,
+    properties: LOAN_DETAIL_PROPERTIES,
+    label: 'Finance loan detail view',
   });
 }
 
