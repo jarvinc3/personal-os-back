@@ -84,6 +84,16 @@ export type EmailProductProposalProductLookup = {
   institution: { name: string; domain: string | null };
 };
 
+export const EMAIL_PRODUCT_PROPOSAL_DRAFT_SOURCE =
+  'EMAIL_PRODUCT_PROPOSAL_DRAFT_SOURCE';
+
+export interface EmailProductProposalDraftSourcePort {
+  readDraft(
+    userId: string,
+    proposalId: string,
+  ): Promise<EmailProductProposalDraft | null>;
+}
+
 export interface EmailProductProposalCatalogPort {
   prepareAccountNumber(input: {
     accountNumber?: string | null;

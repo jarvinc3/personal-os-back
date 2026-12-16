@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { EmailProductProposalDraft } from '@personal-os/contracts';
 import { PrismaService } from '@personal-os/database';
 import { AiSignalConsumerRegistry } from '../signals/ai-signal-consumer.registry';
 import { AiSignalsService } from '../signals/ai-signals.service';
@@ -6,6 +7,7 @@ import type { UpdateEmailProductProposalDto } from './dto/email-product-proposal
 import { EmailProductProposalCatalogRegistry } from './email-product-proposal-catalog.registry';
 import { EmailProductProposalApproval } from './email-product-proposals.approval';
 import { MAX_DISCOVERY_LIMIT } from './email-product-proposals.constants';
+import { parseDraft } from './email-product-proposals.draft';
 import { EmailProductProposalDiscovery } from './email-product-proposals.discovery';
 import { EmailProductProposalReader } from './email-product-proposals.reader';
 import { EmailProductProposalSignals } from './email-product-proposals.signals';
@@ -103,5 +105,32 @@ export class EmailProductProposalsService {
 
   async get(userId: string, proposalId: string): Promise<ProposalView> {
     return this.reader.get(userId, proposalId);
+  }
+
+  /** Borrador de una propuesta propia para el paso de Finanzas de su aprobación. */
+  async readDraftForApproval(
+    userId: string,
+    proposalId: string,
+  ): Promise<EmailProductProposalDraft> {
+    const proposal = await this.reader.findProposal(userId, proposalId);
+    return parseDraft(proposal.draft);
+  }
+
+  /** Primer correo de la evidencia: el origen de una acción sobre la propuesta. */
+  async firstEvidenceMessageId(
+    userId: string,
+    proposalId: string,
+  ): Promise<string | null> {
+    const proposal = await this.prisma.aiEmailProductProposal.findFirst({
+      where: { id: proposalId, userId },
+      select: {
+        evidence: {
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { messageId: true },
+        },
+      },
+    });
+    return proposal?.evidence[0]?.messageId ?? null;
   }
 }

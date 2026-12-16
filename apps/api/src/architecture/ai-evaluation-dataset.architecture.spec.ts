@@ -1,6 +1,7 @@
 import {
   createFinanceEvaluationFacade,
   FinanceAiCapabilities,
+  FinanceEmailProductAiCapabilities,
   FinanceSettingsAiCapabilities,
   type FinanceEvaluationPreviewData,
 } from '@personal-os/finance';
@@ -9,6 +10,7 @@ import {
   AI_EVALUATION_LOTS,
   AI_EVALUATION_QUESTION_TOOL_ID,
   AI_EVALUATION_SUITE,
+  AiEmailAiCapabilities,
   AiKnowledgeAiCapabilities,
   EVALUATION_KNOWLEDGE_COUNTS,
   EVALUATION_PREVIEW_INPUTS,
@@ -47,10 +49,21 @@ function registeredCapabilityIds(): ReadonlySet<string> {
       {} as never,
       evaluationFacade(),
     ),
+    new FinanceEmailProductAiCapabilities({} as never, {} as never),
     new FinanceSettingsAiCapabilities({} as never, {} as never),
     new UsersAiCapabilities({} as never),
     new NotificationsAiCapabilities({} as never),
     new AiKnowledgeAiCapabilities(knowledgeCounts() as never, {} as never),
+    new AiEmailAiCapabilities(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    ),
   ];
   return new Set(
     providers.flatMap((provider) =>

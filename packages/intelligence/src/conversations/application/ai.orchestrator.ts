@@ -1062,7 +1062,7 @@ export class AiOrchestrator {
     }
     if (descriptor.effect === 'WRITE') {
       try {
-        const action = await this.actions.propose({
+        const proposal = {
           ctx,
           capability: descriptor,
           rawArguments: call.arguments,
@@ -1072,8 +1072,22 @@ export class AiOrchestrator {
             conversationId: ctx.correlationId,
           },
           model,
-        });
-        proposedActions.push(action);
+        };
+        const actionResults =
+          typeof this.actions.proposeAll === 'function'
+            ? await this.actions.proposeAll(proposal)
+            : [await this.actions.propose(proposal)];
+        proposedActions.push(...actionResults);
+        const action = actionResults[0];
+        if (!action) {
+          return {
+            content: JSON.stringify({
+              ok: false,
+              error: 'ACTION_POLICY_FAILED',
+            }),
+            ok: false,
+          };
+        }
         const ok = !['FORBIDDEN', 'FAILED'].includes(action.outcome);
         return {
           content: JSON.stringify({

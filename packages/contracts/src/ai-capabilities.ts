@@ -55,6 +55,10 @@ export interface AiCapabilityDefinition {
    * Se calcula al proponer y se recalcula al confirmar.
    */
   preview?: AiActionPreviewHandler;
+  /** Pasos de una propuesta que toca más de un módulo; ausente = una acción. */
+  plan?: AiActionPlanner;
+  /** Correo del que nace la acción cuando el origen de la propuesta es el chat. */
+  emailOrigin?: AiActionEmailOriginResolver;
 }
 
 /** Si una escritura aplicada puede volver al valor que tenía. */
@@ -75,6 +79,30 @@ export type AiActionHandler = (
   ctx: AiExecutionContext,
   args: JsonObject,
 ) => Promise<JsonValue>;
+
+/** Un paso que devuelve una capacidad que se propone como grupo entre módulos. */
+export type AiActionPlannedStep = {
+  capabilityId: string;
+  arguments: JsonObject;
+};
+
+/**
+ * Un plan de pasos para una capacidad que toca más de un módulo. Devolver
+ * `null` conserva la propuesta de una sola acción.
+ */
+export type AiActionPlanner = (
+  ctx: AiExecutionContext,
+  args: JsonObject,
+) => Promise<readonly AiActionPlannedStep[] | null>;
+
+/**
+ * Busca el correo del que nace una acción cuando el origen de la propuesta no
+ * es el mensaje: el back lo fija con el id del mensaje o devuelve `null`.
+ */
+export type AiActionEmailOriginResolver = (
+  ctx: AiExecutionContext,
+  args: JsonObject,
+) => Promise<string | null>;
 
 /** Tope de ejemplos de una vista previa: más es una lista que nadie lee. */
 export const AI_ACTION_PREVIEW_EXAMPLE_LIMIT = 10;
@@ -279,7 +307,11 @@ export type AiDomainErrorCode =
   | 'STATEMENT_IMPORT_NOT_FOUND'
   | 'STATEMENT_IMPORT_NOT_APPLICABLE'
   | 'RECEIVABLE_WRITE_OFF_INVALID'
-  | 'KNOWLEDGE_DELETE_FAILED';
+  | 'KNOWLEDGE_DELETE_FAILED'
+  | 'EMAIL_MESSAGE_NOT_FOUND'
+  | 'EMAIL_SAMPLE_IMPORT_NOT_FOUND'
+  | 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND'
+  | 'EMAIL_PRODUCT_PROPOSAL_CONFLICT';
 
 /** Lo que devuelve una propuesta y su confirmación, cancelación o deshacer. */
 export type AiActionOutcome =
@@ -334,6 +366,21 @@ export interface AiCapabilityRegistryPort {
     capabilityId: string,
     input: AiActionUndoInput,
   ): Promise<AiActionUndoBlock | null>;
+  /**
+   * Pasos de una acción entre módulos; `null` cuando la capacidad propone una
+   * sola acción o no declara plan.
+   */
+  planAction?(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    args: unknown,
+  ): Promise<readonly AiActionPlannedStep[] | null>;
+  /** Correo del que nace una acción de origen chat, o `null` si no viene de uno. */
+  resolveActionEmailOrigin?(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    args: unknown,
+  ): Promise<string | null>;
   /**
    * La misma comprobación para varias acciones de una capacidad. Sin
    * `undoCheckBatch` en la definición, el registro pregunta fila por fila.

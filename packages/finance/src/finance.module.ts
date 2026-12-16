@@ -19,6 +19,7 @@ import { FinanceWipeModule } from './shared/wipe-finance.module';
 import { FinanceStatementsModule } from './statements/statements.module';
 import { FinanceSubscriptionsModule } from './subscriptions/subscriptions.module';
 import { FinanceAiCapabilities } from './ai/finance-ai-capabilities';
+import { FinanceEmailProductAiCapabilities } from './ai/finance-email-product-create';
 import { FinanceSettingsAiCapabilities } from './ai/finance-settings-ai-capabilities';
 import { FinanceEmailProductHints } from './ledger/application/email-product-hints.service';
 import { ImportReviewResolutionService } from './signals/import-review-resolution.service';
@@ -58,6 +59,7 @@ import { PrismaUnusualExpenseRepository } from './notifications/prisma-unusual-e
   providers: [
     FinanceFacade,
     FinanceAiCapabilities,
+    FinanceEmailProductAiCapabilities,
     FinanceSettingsAiCapabilities,
     ImportReviewResolutionService,
     FinanceEmailProductProposalCatalog,
@@ -70,6 +72,7 @@ import { PrismaUnusualExpenseRepository } from './notifications/prisma-unusual-e
   exports: [
     FinanceFacade,
     FinanceAiCapabilities,
+    FinanceEmailProductAiCapabilities,
     FinanceSettingsAiCapabilities,
     FinanceEmailProductProposalCatalog,
     FinanceEmailProductHints,
