@@ -35,7 +35,10 @@ export const AI_EVALUATION_LOT = {
   FOUR: 4,
   FIVE: 5,
   SIX: 6,
+  /** El correo y las propuestas de producto (#717) ocupan el 7. */
   SEVEN: 7,
+  /** La tanda 7 de Inteligencia (#718) usa el 8: el correo ya tomó el 7. */
+  EIGHT: 8,
 } as const;
 export type AiEvaluationLot =
   (typeof AI_EVALUATION_LOT)[keyof typeof AI_EVALUATION_LOT];

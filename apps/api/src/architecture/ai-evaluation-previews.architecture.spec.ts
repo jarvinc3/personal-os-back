@@ -52,6 +52,7 @@ function definitions(): readonly AiCapabilityDefinition[] {
     ...new AiKnowledgeAiCapabilities(
       knowledgeCounts() as never,
       {} as never,
+      {} as never,
     ).describe(),
   ];
 }

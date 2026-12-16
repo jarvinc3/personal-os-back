@@ -1450,6 +1450,124 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
         ? 'Producto existente reutilizado'
         : 'Producto creado',
   },
+  ai_review_queue_list: {
+    effect: 'READ',
+    subject: () => 'la cola de revisión',
+    summary: 'Cola de revisión',
+    applied: () => 'Cola de revisión',
+  },
+  ai_review_group_list: {
+    effect: 'READ',
+    subject: () => 'los grupos de revisión',
+    summary: 'Grupos de revisión',
+    applied: () => 'Grupos de revisión',
+  },
+  ai_run_list: {
+    effect: 'READ',
+    subject: () => 'las corridas de evaluación',
+    summary: 'Corridas de evaluación',
+    applied: () => 'Corridas de evaluación',
+  },
+  ai_knowledge_list: {
+    effect: 'READ',
+    subject: () => 'tu conocimiento de IA',
+    summary: 'Conocimiento de IA',
+    applied: () => 'Conocimiento de IA',
+  },
+  ai_knowledge_export: {
+    effect: 'READ',
+    subject: () => 'tu exportación de datos de IA',
+    summary: 'Exportación de datos de IA',
+    applied: () => 'Exportación de datos de IA',
+  },
+  ai_memory_list: {
+    effect: 'READ',
+    subject: () => 'tus memorias',
+    summary: 'Memorias',
+    applied: () => 'Memorias',
+  },
+  ai_signal_list: {
+    effect: 'READ',
+    subject: () => 'tus señales',
+    summary: 'Señales',
+    applied: () => 'Señales',
+  },
+  ai_signal_get: {
+    effect: 'READ',
+    subject: () => 'la señal',
+    summary: 'Señal',
+    applied: () => 'Señal',
+  },
+  ai_review_group_verify: {
+    effect: 'WRITE',
+    subject: () => 'la verificación del grupo',
+    summary: 'Verificar grupo',
+    applied: (_payload, appliedResult) => {
+      const verified = appliedResult?.verified;
+      return typeof verified === 'number'
+        ? `Correos verificados: ${verified}`
+        : 'Grupo verificado';
+    },
+  },
+  ai_message_verify_batch: {
+    effect: 'WRITE',
+    subject: () => 'la verificación de correos',
+    summary: 'Verificar correos',
+    applied: (_payload, appliedResult) => {
+      const verified = appliedResult?.verified;
+      return typeof verified === 'number'
+        ? `Correos verificados: ${verified}`
+        : 'Correos verificados';
+    },
+  },
+  ai_message_verify: {
+    effect: 'WRITE',
+    subject: () => 'la verificación del correo',
+    summary: 'Verificar correo',
+    applied: (_payload, appliedResult) =>
+      appliedResult?.verdict === 'REJECTED'
+        ? 'Correo rechazado'
+        : 'Correo verificado',
+  },
+  ai_run_evaluate: {
+    effect: 'WRITE',
+    subject: () => 'la evaluación de corridas',
+    summary: 'Evaluar corridas',
+    applied: () => 'Corrida evaluada',
+  },
+  ai_run_compare: {
+    effect: 'WRITE',
+    subject: () => 'la comparación de corridas',
+    summary: 'Comparar corridas',
+    applied: () => 'Corridas comparadas',
+  },
+  ai_memory_update: {
+    effect: 'WRITE',
+    subject: () => 'la memoria',
+    summary: 'Editar memoria',
+    applied: (payload, appliedResult) => {
+      const content = categoryName(appliedResult?.content ?? payload.content);
+      return content ? `Memoria editada: ${content}` : 'Memoria actualizada';
+    },
+  },
+  ai_memory_confirm: {
+    effect: 'WRITE',
+    subject: () => 'la memoria',
+    summary: 'Confirmar memoria',
+    applied: () => 'Memoria confirmada',
+  },
+  ai_memory_discard: {
+    effect: 'WRITE',
+    subject: () => 'la memoria',
+    summary: 'Descartar memoria',
+    applied: () => 'Memoria descartada',
+  },
+  ai_memory_delete: {
+    effect: 'WRITE',
+    subject: () => 'la memoria',
+    summary: 'Borrar memoria',
+    applied: () => 'Memoria borrada',
+  },
 };
 
 /** Texto legible de una acción ya aplicada, o null si no hay etiqueta. */

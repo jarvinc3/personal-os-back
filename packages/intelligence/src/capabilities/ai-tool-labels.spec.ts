@@ -275,6 +275,23 @@ describe('aiToolLabels', () => {
       { capabilityId: 'ai_product_proposal_approve', effect: 'WRITE' },
       { capabilityId: 'ai_product_proposal_discard', effect: 'WRITE' },
       { capabilityId: 'finance_email_product_create', effect: 'WRITE' },
+      { capabilityId: 'ai_review_queue_list', effect: 'READ' },
+      { capabilityId: 'ai_review_group_list', effect: 'READ' },
+      { capabilityId: 'ai_run_list', effect: 'READ' },
+      { capabilityId: 'ai_knowledge_list', effect: 'READ' },
+      { capabilityId: 'ai_knowledge_export', effect: 'READ' },
+      { capabilityId: 'ai_memory_list', effect: 'READ' },
+      { capabilityId: 'ai_signal_list', effect: 'READ' },
+      { capabilityId: 'ai_signal_get', effect: 'READ' },
+      { capabilityId: 'ai_review_group_verify', effect: 'WRITE' },
+      { capabilityId: 'ai_message_verify_batch', effect: 'WRITE' },
+      { capabilityId: 'ai_message_verify', effect: 'WRITE' },
+      { capabilityId: 'ai_run_evaluate', effect: 'WRITE' },
+      { capabilityId: 'ai_run_compare', effect: 'WRITE' },
+      { capabilityId: 'ai_memory_update', effect: 'WRITE' },
+      { capabilityId: 'ai_memory_confirm', effect: 'WRITE' },
+      { capabilityId: 'ai_memory_discard', effect: 'WRITE' },
+      { capabilityId: 'ai_memory_delete', effect: 'WRITE' },
     ]);
   });
 });

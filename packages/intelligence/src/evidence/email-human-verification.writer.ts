@@ -65,6 +65,147 @@ export class EmailHumanVerificationWriter {
     this.logger = logger;
   }
 
+  async previewReviewGroupVerification(
+    userId: string,
+    dto: CreateReviewGroupVerificationDto,
+  ) {
+    assertHumanVerificationLabels(dto);
+    const dataset = await this.dataset.prepare(userId);
+    const messages = await this.prisma.aiEmailMessage.findMany({
+      where: {
+        userId,
+        fromAddress: dto.fromAddress,
+        templateFingerprint: dto.templateFingerprint ?? null,
+      },
+      select: { id: true, subject: true, fromAddress: true },
+      orderBy: [{ receivedAt: 'asc' }, { id: 'asc' }],
+    });
+    if (!messages.length) {
+      throw new NotFoundException('Grupo de revisión no encontrado');
+    }
+    const messageIds = messages.map(({ id }) => id);
+    const [items, verifications] = await Promise.all([
+      this.prisma.aiDatasetItem.findMany({
+        where: {
+          datasetId: dataset.id,
+          userId,
+          sourceType: EMAIL_SOURCE_TYPE,
+          sourceId: { in: messageIds },
+        },
+        select: { sourceId: true, partition: true },
+      }),
+      this.prisma.aiHumanVerification.findMany({
+        where: {
+          userId,
+          targetType: REVIEW_TARGET_TYPE,
+          targetId: { in: messageIds },
+        },
+        distinct: ['targetId'],
+        select: { targetId: true },
+      }),
+    ]);
+    const partitionByMessageId = new Map(
+      items.map(({ sourceId, partition }) => [sourceId, partition]),
+    );
+    const verifiedMessageIds = new Set(
+      verifications.flatMap(({ targetId }) => (targetId ? [targetId] : [])),
+    );
+    const groupMessages = messages.flatMap(({ id, subject, fromAddress }) => {
+      const partition = partitionByMessageId.get(id);
+      return partition ? [{ id, subject, fromAddress, partition }] : [];
+    });
+    const pending = groupMessages.filter(
+      ({ id, partition }) =>
+        !verifiedMessageIds.has(id) && partition !== 'HOLDOUT',
+    );
+    const alreadyVerified = groupMessages.filter(({ id }) =>
+      verifiedMessageIds.has(id),
+    ).length;
+    const holdoutExcluded = groupMessages.filter(
+      ({ id, partition }) =>
+        !verifiedMessageIds.has(id) && partition === 'HOLDOUT',
+    ).length;
+    return {
+      fromAddress: dto.fromAddress,
+      templateFingerprint: dto.templateFingerprint ?? null,
+      pending: pending.length,
+      holdoutExcluded,
+      alreadyVerified,
+      samples: pending.slice(0, 10).map(({ id, subject, fromAddress }) => ({
+        id,
+        subject,
+        fromAddress,
+      })),
+    };
+  }
+
+  async previewReviewSelectionVerification(
+    userId: string,
+    dto: CreateReviewSelectionVerificationDto,
+  ) {
+    assertHumanVerificationLabels(dto);
+    const messageIds = [...dto.messageIds];
+    const messages = await this.prisma.aiEmailMessage.findMany({
+      where: { userId, id: { in: messageIds } },
+      select: { id: true, subject: true, fromAddress: true },
+    });
+    if (messages.length !== messageIds.length) {
+      throw new NotFoundException('Uno o más correos no se encontraron');
+    }
+    const dataset = await this.dataset.prepare(userId);
+    const items = await this.prisma.aiDatasetItem.findMany({
+      where: {
+        datasetId: dataset.id,
+        userId,
+        sourceType: EMAIL_SOURCE_TYPE,
+        sourceId: { in: messageIds },
+      },
+      select: { sourceId: true },
+    });
+    const itemIds = new Set(items.map(({ sourceId }) => sourceId));
+    if (messageIds.some((id) => !itemIds.has(id))) {
+      throw new NotFoundException('Uno o más correos no se encontraron');
+    }
+    const byId = new Map(messages.map((message) => [message.id, message]));
+    const samples = messageIds.map((id) => {
+      const message = byId.get(id);
+      return {
+        id,
+        subject: message?.subject ?? '',
+        fromAddress: message?.fromAddress ?? '',
+      };
+    });
+    return { total: messageIds.length, samples };
+  }
+
+  async previewMessageVerification(
+    userId: string,
+    messageId: string,
+    dto: CreateHumanVerificationDto,
+  ) {
+    assertHumanVerificationLabels(dto);
+    const dataset = await this.dataset.prepare(userId);
+    const [message, item] = await Promise.all([
+      this.prisma.aiEmailMessage.findFirst({
+        where: { id: messageId, userId },
+        select: { id: true, subject: true, fromAddress: true },
+      }),
+      this.prisma.aiDatasetItem.findFirst({
+        where: {
+          datasetId: dataset.id,
+          userId,
+          sourceType: EMAIL_SOURCE_TYPE,
+          sourceId: messageId,
+        },
+        select: { partition: true },
+      }),
+    ]);
+    if (!message || !item) {
+      throw new NotFoundException('Mensaje no encontrado');
+    }
+    return message;
+  }
+
   async verifyReviewGroup(
     userId: string,
     dto: CreateReviewGroupVerificationDto,

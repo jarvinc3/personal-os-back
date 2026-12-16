@@ -42,6 +42,8 @@ Las acciones masivas o destructivas declaran `preview` en su definición: una fu
 
 El modelo recibe la vista previa en el resultado de su llamada (`preview` con `summary`, `total`, `examples` y `warnings`), así que puede decir qué va a cambiar antes de que el usuario confirme. La firma se compara con el mismo JSON canónico que el resto de la acción, en `ai-action-preview.ts`.
 
+Toda escritura de la tanda 7 de Inteligencia (#718) declara vista previa: las verificaciones muestran los correos o grupos afectados con su etiqueta resultante, las memorias muestran el contenido o el dato que se borra, y las corridas dicen qué evalúan o comparan. Las acciones irreversibles incluyen el aviso que empieza por «Esta acción no se puede deshacer»; las reversibles no.
+
 El lote 5 de Finanzas (#641) aplica todo esto: las quince escrituras y las dos lecturas de la papelera y la conciliación lo declaran, y `ai_knowledge_delete` también. Vaciar los datos de la cuenta y resetear el corpus del correo no se declaran: no hay capacidad que los ejecute.
 
 ## Niveles de confirmación y ajustes de IA
@@ -73,6 +75,8 @@ La tanda 3 de cobertura de Finanzas (#714) agrega dieciséis acciones que tambi�
 El lote 2 de Finanzas (#638) sigue la misma tabla: crear o editar una meta de ahorro, apartar o retirar dinero y unir un movimiento con su cuota, cobro o meta son `USER_PREFERENCE` y declaran su inversa; pagar la próxima cuota, prepagar capital y registrar el pago de un cobro son `ALWAYS`, no declaran inversa y el historial los marca como no deshacibles. El pago de un cobro es irreversible por decisión de Jarvin del 9 dic 2026. Unir un movimiento a un cobro aplica un efecto parecido a un pago, pero el reporte de paridad lo clasifica reversible porque `DELETE /transactions/:id/link` lo deshace; si el owner prefiere confirmación obligatoria, se cambia su nivel en la definición.
 
 La tanda 6 de cobertura (#717) agrega las acciones de correo y propuestas de producto. Sincronizar, la sync BHD, iniciar la muestra y buscar propuestas son reversibles sin deshacer ofrecido y siguen `ai.confirmBeforeActions`; las cuatro publican su vista previa. Editar, aprobar y descartar una propuesta siempre confirman porque nacen de un correo: la edición es reversible sin deshacer ofrecido, y aprobar y descartar son irreversibles con vista previa y un aviso que empieza por «Esta acción no se puede deshacer». Conectar el correo es una lectura que solo devuelve el enlace de Google. Aprobar sin producto crea un grupo con `proposeGroup`: un paso de Inteligencia y otro de Finanzas (`finance_email_product_create`) con el mismo `group_id`, cada uno con su vista previa y su confirmación.
+
+La tanda 7 de Inteligencia (#718) declara el módulo `ai` con la misma tabla: `ai_review_group_verify`, `ai_message_verify`, `ai_message_verify_batch`, `ai_memory_discard` y `ai_memory_delete` son irreversibles, confirman siempre (`ALWAYS`), no declaran inversa y su vista previa avisa que no se puede deshacer; las tres verificaciones muestran los correos o grupos y la etiqueta resultante, y las memorias muestran el dato que se borra. `ai_memory_update` y `ai_memory_confirm` son reversibles, siguen `ai.confirmBeforeActions` y se deshacen restaurando el contenido y la confirmación anteriores si el registro sigue intacto. `ai_run_evaluate` y `ai_run_compare` siguen `ai.confirmBeforeActions` y se declaran reversibles sin botón de deshacer (`undoOffered: false`), porque una corrida es un registro de auditoría y comparar no cambia datos. Todas publican vista previa; el lote de verificación acepta hasta 20 correos y, si se supera, responde `VERIFICATION_BATCH_TOO_LARGE` con un motivo en español para que el agente pregunte.
 
 La tanda 2 de cobertura (#713) agrega las altas y ediciones del catálogo y de la planificación con la misma tabla: las reversibles declaran `confirmation: USER_PREFERENCE` y su inversa; las que mueven saldo —cambiar el saldo de una tarjeta, crear un préstamo, editar una transferencia o un pago de tarjeta pendientes— declaran `ALWAYS` e `IRREVERSIBLE`, y su vista previa incluye el aviso que empieza por «Esta acción no se puede deshacer» y muestra los saldos o montos antes y después. Todas publican `preview` porque pueden quedar pendientes con la preferencia encendida.
 
@@ -171,7 +175,7 @@ El enlace usa `PUBLIC_WEB_URL` (o el primer `CORS_ORIGIN` si falta) y apunta a `
 
 Se publica igual en el `done` del turno, en el historial de la conversación, en la lista y el detalle de acciones. La notificación proactiva sigue llevando `actionId`; la tarjeta abre la acción y lee la fuente de su detalle, sin duplicar datos.
 
-No hay capacidades de dominio `WRITE` registradas todavía; AI-10 aporta el límite común y las siguientes capacidades deberán proponer una política concreta. Sin política expresa, el comportamiento es fail-closed.
+Las capacidades de dominio `WRITE` declaran su política y su nivel de confirmación en la definición única de la acción; sin política expresa, el comportamiento es fail-closed.
 
 ## Definición única de una acción
 

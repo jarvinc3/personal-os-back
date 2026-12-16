@@ -11,17 +11,21 @@ import {
 } from '@personal-os/contracts';
 import { PrismaService } from '@personal-os/database';
 import { z } from 'zod';
+import { IRREVERSIBLE_WARNING } from '../capabilities/ai-capability-preview';
+import {
+  AI_MODULE_SLUG,
+  isAiModuleEnabled,
+} from '../capabilities/ai-module-availability';
 import { AiDataDeletionService } from './ai-data-deletion.service';
-
-/** El módulo de IA en `modules`: su interruptor decide si el agente borra. */
-const AI_MODULE_SLUG = 'ai';
+import { AiKnowledgeService } from './ai-knowledge.service';
+import {
+  knowledgeExportDefinition,
+  knowledgeListDefinition,
+} from './ai-knowledge-ai-reads';
 
 /** La oferta de exportar antes de borrar: la tarjeta la muestra siempre. */
 const EXPORT_OFFER =
   'Puedes exportar tus datos de IA y correo antes de borrarlos desde Ajustes → Inteligencia → Exportar. La exportación es opcional: si no la pides, el borrado sigue igual.';
-
-const IRREVERSIBLE_WARNING =
-  'Esta acción no se puede deshacer, así que no habrá botón para revertirla.';
 
 const DELETE_INPUT = z.object({}).strict();
 
@@ -41,9 +45,10 @@ type KnowledgeCounts = {
 };
 
 /**
- * La única acción del agente sobre sus propios datos: borrar el conocimiento de
- * IA, con confirmación obligatoria y la oferta de exportar primero (#641). Vaciar
- * los datos de la cuenta y resetear el correo quedan fuera del agente.
+ * Las acciones del agente sobre sus propios datos: leer y exportar su
+ * conocimiento y borrar el de IA, con confirmación obligatoria y la oferta de
+ * exportar primero (#641, #718). Vaciar los datos de la cuenta y resetear el
+ * correo quedan fuera del agente.
  */
 @Injectable()
 export class AiKnowledgeAiCapabilities implements AiCapabilityProvider {
@@ -52,22 +57,19 @@ export class AiKnowledgeAiCapabilities implements AiCapabilityProvider {
   constructor(
     private readonly prisma: PrismaService,
     private readonly deletion: AiDataDeletionService,
+    private readonly knowledge: AiKnowledgeService,
   ) {}
 
   describe(): readonly AiCapabilityDefinition[] {
-    return [this.knowledgeDeleteDefinition()];
+    return [
+      this.knowledgeDeleteDefinition(),
+      knowledgeListDefinition({ knowledge: this.knowledge }),
+      knowledgeExportDefinition({ deletion: this.deletion }),
+    ];
   }
 
-  async isAvailable(ctx: AiExecutionContext): Promise<boolean> {
-    const enabled = await this.prisma.userModule.findFirst({
-      where: {
-        userId: ctx.userId,
-        isEnabled: true,
-        module: { slug: AI_MODULE_SLUG },
-      },
-      select: { id: true },
-    });
-    return Boolean(enabled);
+  isAvailable(ctx: AiExecutionContext): Promise<boolean> {
+    return isAiModuleEnabled(this.prisma, ctx.userId);
   }
 
   /**

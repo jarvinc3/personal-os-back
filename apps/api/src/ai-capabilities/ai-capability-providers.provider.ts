@@ -10,7 +10,10 @@ import {
 } from '@personal-os/finance';
 import {
   AiEmailAiCapabilities,
+  AiEvidenceAiCapabilities,
   AiKnowledgeAiCapabilities,
+  AiMemoriesAiCapabilities,
+  AiSignalsAiCapabilities,
 } from '@personal-os/intelligence';
 import { NotificationsAiCapabilities } from '@personal-os/notifications';
 import { UsersAiCapabilities } from '@personal-os/users';
@@ -27,6 +30,9 @@ export const AI_CAPABILITY_PROVIDERS_DEFINITION: FactoryProvider<
     notifications: NotificationsAiCapabilities,
     knowledge: AiKnowledgeAiCapabilities,
     email: AiEmailAiCapabilities,
+    evidence: AiEvidenceAiCapabilities,
+    memories: AiMemoriesAiCapabilities,
+    signals: AiSignalsAiCapabilities,
   ): readonly AiCapabilityProvider[] => [
     finance,
     financeEmailProduct,
@@ -35,6 +41,9 @@ export const AI_CAPABILITY_PROVIDERS_DEFINITION: FactoryProvider<
     notifications,
     knowledge,
     email,
+    evidence,
+    memories,
+    signals,
   ],
   inject: [
     FinanceAiCapabilities,
@@ -44,5 +53,8 @@ export const AI_CAPABILITY_PROVIDERS_DEFINITION: FactoryProvider<
     NotificationsAiCapabilities,
     AiKnowledgeAiCapabilities,
     AiEmailAiCapabilities,
+    AiEvidenceAiCapabilities,
+    AiMemoriesAiCapabilities,
+    AiSignalsAiCapabilities,
   ],
 };

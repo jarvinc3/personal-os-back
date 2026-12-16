@@ -34,6 +34,20 @@ Al armar el turno entran al prompt solo las memorias **confirmadas** del módulo
 
 La rama de datos `ai.memories` cuenta y borra las memorias de la cuenta, y `GET /api/intelligence/knowledge/me/export` incluye `memories` con sus filas.
 
+## Desde el agente
+
+El módulo `ai` declara las cinco herramientas de memorias con confirmación y validaciones equivalentes a la ruta REST: una memoria ajena o inexistente responde `MEMORY_NOT_FOUND`. La lista es una lectura, no pide confirmación y devuelve hasta 200 memorias; los filtros de módulo y estado son los mismos de la API.
+
+| Herramienta         | Efecto | Confirmación              | Vista previa y deshacer                                                                                              |
+| ------------------- | ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `ai_memory_list`    | READ   | —                         | No crea acciones pendientes                                                                                          |
+| `ai_memory_update`  | WRITE  | `ai.confirmBeforeActions` | Muestra el contenido anterior y el nuevo; se deshace restaurando ambos y la confirmación anterior si nadie la cambió |
+| `ai_memory_confirm` | WRITE  | `ai.confirmBeforeActions` | Muestra el dato que pasa a confirmado; se deshace volviendo a pendiente si la memoria sigue como la dejó             |
+| `ai_memory_discard` | WRITE  | `ALWAYS`                  | Muestra el dato que se descarta y el aviso «Esta acción no se puede deshacer»; no tiene inversa                      |
+| `ai_memory_delete`  | WRITE  | `ALWAYS`                  | Muestra el dato que se borra y el aviso «Esta acción no se puede deshacer»; no tiene inversa                         |
+
+Confirmar una memoria que ya estaba confirmada es un no-op y su deshacer la deja confirmada. El tope de 100 confirmadas responde `MEMORY_LIMIT_REACHED` al agente, igual que el 409 de la ruta REST. Editar con un dato sensible se rechaza con `CAPABILITY_INVALID_ARGUMENTS` antes de crear la propuesta.
+
 ## Pruebas
 
 - `ai-memory-rules.spec.ts`: normalización, largo, datos sensibles, módulo desde la ruta, corte de 6 meses para `unused` y recorte del bloque.

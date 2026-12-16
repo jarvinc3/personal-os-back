@@ -42,6 +42,9 @@ import { AiDataDeletionService } from './knowledge/ai-data-deletion.service';
 import { AiEmailAiCapabilities } from './email/ai-email-ai-capabilities';
 import { EmailProductProposalDraftSource } from './email/email-product-proposal-draft-source';
 import { AiKnowledgeAiCapabilities } from './knowledge/ai-knowledge-ai-capabilities';
+import { AiEvidenceAiCapabilities } from './evidence/ai-evidence-ai-capabilities';
+import { AiMemoriesAiCapabilities } from './memories/ai-memories-ai-capabilities';
+import { AiSignalsAiCapabilities } from './signals/ai-signals-ai-capabilities';
 import { AiKnowledgeController } from './knowledge/ai-knowledge.controller';
 import { AiEmailClassificationService } from './email/ai-email-classification.service';
 import { AiEmailReclassificationService } from './email/email-reclassification.service';
@@ -180,6 +183,9 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
       provide: EMAIL_PRODUCT_PROPOSAL_DRAFT_SOURCE,
       useExisting: EmailProductProposalDraftSource,
     },
+    AiEvidenceAiCapabilities,
+    AiMemoriesAiCapabilities,
+    AiSignalsAiCapabilities,
     {
       provide: AI_TASK_MODELS,
       useFactory: (config: ConfigService<Env, true>) =>
@@ -213,6 +219,9 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiEmailAiCapabilities,
     EmailProductProposalDraftSource,
     EMAIL_PRODUCT_PROPOSAL_DRAFT_SOURCE,
+    AiEvidenceAiCapabilities,
+    AiMemoriesAiCapabilities,
+    AiSignalsAiCapabilities,
     AiCapabilityRegistry,
     AiActionsService,
     AiMemoriesService,

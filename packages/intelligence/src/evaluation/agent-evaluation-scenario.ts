@@ -1,4 +1,5 @@
 import type { JsonObject } from '@personal-os/contracts';
+import { INTELLIGENCE_READ_RESULTS } from './agent-evaluation-scenario-intelligence';
 import { PLANNING_READ_RESULTS } from './agent-evaluation-scenario-planning';
 import { EMAIL_READ_RESULTS } from './agent-evaluation-scenario-email';
 import { RECYCLE_BIN_READ_RESULTS } from './agent-evaluation-scenario-recycle-bin';
@@ -321,6 +322,7 @@ export const EVALUATION_READ_RESULTS: Readonly<
   ...SUBSCRIPTION_READ_RESULTS,
   ...SETTINGS_READ_RESULTS,
   ...RECYCLE_BIN_READ_RESULTS,
+  ...INTELLIGENCE_READ_RESULTS,
   finance_monthly_summary: (args) => ({
     month: requestedMonth(args),
     baseCurrency: EVALUATION_BASE_CURRENCY,
