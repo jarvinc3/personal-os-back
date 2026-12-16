@@ -20,13 +20,17 @@ import type {
   UpdateTransactionCommand,
 } from './ledger/application/commands/ledger.commands';
 import { ConfirmTransactionUseCase } from './ledger/application/confirm-transaction.use-case';
+import { ConfirmTransferUseCase } from './ledger/application/confirm-transfer.use-case';
 import { CreateCardPaymentUseCase } from './ledger/application/create-card-payment.use-case';
 import { CreateTransactionUseCase } from './ledger/application/create-transaction.use-case';
 import { CreateTransferUseCase } from './ledger/application/create-transfer.use-case';
+import { DeleteTransactionUseCase } from './ledger/application/delete-transaction.use-case';
 import { LedgerQueryService } from './ledger/application/ledger-query.service';
+import { MarkNotDuplicateUseCase } from './ledger/application/mark-not-duplicate.use-case';
 import { ReverseTransactionUseCase } from './ledger/application/reverse-transaction.use-case';
 import { ReverseTransferUseCase } from './ledger/application/reverse-transfer.use-case';
 import { UnconfirmTransactionUseCase } from './ledger/application/unconfirm-transaction.use-case';
+import { UnconfirmTransferUseCase } from './ledger/application/unconfirm-transfer.use-case';
 import { UpdateTransactionUseCase } from './ledger/application/update-transaction.use-case';
 import { MerchantsService } from './merchants/application/merchants.service';
 import type { MerchantMergeImpact } from './merchants/application/merchants.service';
@@ -42,6 +46,7 @@ import type { PendingDeletion } from './shared/domain/recycle-bin';
 import { AllocateToGoalUseCase } from './planning/application/allocate-to-goal.use-case';
 import type { LoanPrepaymentCommand } from './planning/application/apply-loan-prepayment.use-case';
 import { ApplyLoanPrepaymentUseCase } from './planning/application/apply-loan-prepayment.use-case';
+import { ApplyReceivableCreditUseCase } from './planning/application/apply-receivable-credit.use-case';
 import {
   LinkTransactionUseCase,
   type LinkTransactionCommand,
@@ -52,6 +57,7 @@ import { PlanningService } from './planning/application/planning.service';
 import { RecordReceivablePaymentUseCase } from './planning/application/record-receivable-payment.use-case';
 import { RemoveSavingsGoalContributionUseCase } from './planning/application/remove-savings-goal-contribution.use-case';
 import { UnlinkTransactionUseCase } from './planning/application/unlink-transaction.use-case';
+import type { ApplyReceivableCreditDto } from './planning/presentation/dto/apply-receivable-credit.dto';
 import type { CreateBudgetDto } from './planning/presentation/dto/create-budget.dto';
 import type { CreateReceivablePaymentDto } from './planning/presentation/dto/create-receivable-payment.dto';
 import type { CreateSavingsGoalAllocationDto } from './planning/presentation/dto/create-savings-goal-allocation.dto';
@@ -88,6 +94,10 @@ export class FinanceFacade {
     private readonly confirmTx: ConfirmTransactionUseCase,
     private readonly adjustBalanceTx: AdjustBalanceUseCase,
     private readonly unconfirmTx: UnconfirmTransactionUseCase,
+    private readonly confirmTransferTx: ConfirmTransferUseCase,
+    private readonly unconfirmTransferTx: UnconfirmTransferUseCase,
+    private readonly deleteTx: DeleteTransactionUseCase,
+    private readonly markNotDuplicateTx: MarkNotDuplicateUseCase,
     private readonly reverseTx: ReverseTransactionUseCase,
     private readonly reverseTransferTx: ReverseTransferUseCase,
     private readonly createTransfer: CreateTransferUseCase,
@@ -99,6 +109,7 @@ export class FinanceFacade {
     private readonly allocateToGoal: AllocateToGoalUseCase,
     private readonly removeGoalContribution: RemoveSavingsGoalContributionUseCase,
     private readonly recordReceivable: RecordReceivablePaymentUseCase,
+    private readonly applyReceivableCreditTx: ApplyReceivableCreditUseCase,
     private readonly analytics: AnalyticsService,
     private readonly weeklySummaryReport: WeeklySummaryService,
     private readonly balanceSheetReport: BalanceSheetService,
@@ -192,6 +203,22 @@ export class FinanceFacade {
   }
   confirmTransaction(userId: string, id: string) {
     return this.confirmTx.execute(userId, id);
+  }
+  markTransactionNotDuplicate(userId: string, id: string) {
+    return this.markNotDuplicateTx.execute(userId, id);
+  }
+  confirmTransfer(userId: string, legId: string) {
+    return this.confirmTransferTx.execute(userId, legId);
+  }
+  unconfirmTransfer(userId: string, legId: string) {
+    return this.unconfirmTransferTx.execute(userId, legId);
+  }
+  deleteTransaction(
+    userId: string,
+    id: string,
+    options: { permanent?: boolean } = {},
+  ) {
+    return this.deleteTx.execute(userId, id, options);
   }
   adjustBalance(userId: string, command: AdjustBalanceCommand) {
     return this.adjustBalanceTx.execute(userId, command);
@@ -369,6 +396,18 @@ export class FinanceFacade {
       now: new Date(),
     });
   }
+  applyReceivableCredit(
+    userId: string,
+    receivableId: string,
+    dto: ApplyReceivableCreditDto,
+  ) {
+    return this.applyReceivableCreditTx.execute({
+      userId,
+      sourceReceivableId: receivableId,
+      dto,
+      now: new Date(),
+    });
+  }
   listLoans(userId: string) {
     return this.planning.listLoans(userId);
   }
@@ -408,6 +447,9 @@ export class FinanceFacade {
   }
   deleteMerchant(userId: string, id: string) {
     return this.merchants.delete(userId, id);
+  }
+  deleteCardBalance(userId: string, cardId: string, currency: string) {
+    return this.catalog.deleteCardBalance(userId, cardId, currency);
   }
   dismissMerchantDuplicate(userId: string, id: string, otherId: string) {
     return this.merchants.dismissDuplicate(userId, id, otherId);

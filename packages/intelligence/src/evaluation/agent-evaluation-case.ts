@@ -34,6 +34,7 @@ export const AI_EVALUATION_LOT = {
   THREE: 3,
   FOUR: 4,
   FIVE: 5,
+  SIX: 6,
 } as const;
 export type AiEvaluationLot =
   (typeof AI_EVALUATION_LOT)[keyof typeof AI_EVALUATION_LOT];

@@ -644,6 +644,14 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     'el movimiento',
     'Movimiento borrado',
   ),
+  finance_category_delete: deletionLabel('la categoría', 'Categoría borrada'),
+  finance_budget_delete: deletionLabel('el presupuesto', 'Presupuesto borrado'),
+  finance_merchant_delete: deletionLabel('el comercio', 'Comercio borrado'),
+  finance_receivable_delete: deletionLabel('el cobro', 'Cobro borrado'),
+  finance_savings_goal_delete: deletionLabel(
+    'la meta de ahorro',
+    'Meta borrada',
+  ),
   finance_recycle_bin_list: {
     effect: 'READ',
     subject: () => 'la papelera',
@@ -740,6 +748,82 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
       const difference = moneyLabel(appliedResult?.difference);
       return difference ? `Conciliado: ${difference}` : 'Conciliado';
     },
+  },
+  finance_card_payment_confirm: {
+    effect: 'WRITE',
+    subject: () => 'el pago de tarjeta',
+    summary: 'Confirmar pago de tarjeta',
+    applied: () => 'Pago de tarjeta confirmado',
+  },
+  finance_card_payment_unconfirm: {
+    effect: 'WRITE',
+    subject: () => 'el pago de tarjeta',
+    summary: 'Devolver pago a pendiente',
+    applied: () => 'Pago de tarjeta pendiente',
+  },
+  finance_card_payment_delete: {
+    effect: 'WRITE',
+    subject: () => 'el pago de tarjeta',
+    summary: 'Borrar pago de tarjeta',
+    applied: () => 'Pago de tarjeta borrado',
+  },
+  finance_transfer_confirm: {
+    effect: 'WRITE',
+    subject: () => 'la transferencia',
+    summary: 'Confirmar transferencia',
+    applied: () => 'Transferencia confirmada',
+  },
+  finance_transfer_unconfirm: {
+    effect: 'WRITE',
+    subject: () => 'la transferencia',
+    summary: 'Devolver transferencia a pendiente',
+    applied: () => 'Transferencia pendiente',
+  },
+  finance_transfer_delete: {
+    effect: 'WRITE',
+    subject: () => 'la transferencia',
+    summary: 'Borrar transferencia',
+    applied: () => 'Transferencia borrada',
+  },
+  finance_transaction_unconfirm: {
+    effect: 'WRITE',
+    subject: () => 'el movimiento',
+    summary: 'Devolver a pendiente',
+    applied: () => 'Movimiento pendiente',
+  },
+  finance_transaction_not_duplicate: {
+    effect: 'WRITE',
+    subject: () => 'la marca de duplicado',
+    summary: 'Quitar duplicado',
+    applied: () => 'Marca de duplicado quitada',
+  },
+  finance_card_balance_delete: {
+    effect: 'WRITE',
+    subject: () => 'la moneda de la tarjeta',
+    summary: 'Borrar saldo de tarjeta',
+    applied: (_payload, appliedResult) => {
+      const currency = currencyName(appliedResult?.currency);
+      return currency
+        ? `Saldo de tarjeta borrado: ${currency}`
+        : 'Saldo de tarjeta borrado';
+    },
+  },
+  finance_receivable_credit_apply: {
+    effect: 'WRITE',
+    subject: () => 'el saldo a favor del cobro',
+    summary: 'Aplicar saldo a favor',
+    applied: (_payload, appliedResult) => {
+      const amount = moneyLabel(appliedResult?.amount);
+      return amount
+        ? `Saldo a favor aplicado: ${amount}`
+        : 'Saldo a favor aplicado';
+    },
+  },
+  finance_savings_goal_allocation_delete: {
+    effect: 'WRITE',
+    subject: () => 'la asignación de la meta',
+    summary: 'Quitar asignación',
+    applied: () => 'Asignación eliminada',
   },
   ai_knowledge_delete: {
     effect: 'WRITE',

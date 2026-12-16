@@ -1,4 +1,5 @@
 import { DESTRUCTIVE_EVALUATION_CASES } from './agent-evaluation-cases-lot-5';
+import { COVERAGE_EVALUATION_CASES } from './agent-evaluation-cases-lot-6';
 import { FINANCE_EVALUATION_CASES } from './agent-evaluation-cases-finance';
 import { PLANNING_EVALUATION_CASES } from './agent-evaluation-cases-lot-2';
 import { SETTINGS_EVALUATION_CASES } from './agent-evaluation-cases-lot-4';
@@ -15,7 +16,7 @@ import {
 import { DESTRUCTIVE_EVALUATION_PREVIEWS } from './agent-evaluation-lot-5-previews';
 
 /** Versión del conjunto: cambia cuando se agregan o corrigen pedidos. */
-export const AI_EVALUATION_DATASET_VERSION = 'ai-eval-es-v3';
+export const AI_EVALUATION_DATASET_VERSION = 'ai-eval-es-v4';
 
 /** Un lote de paridad con los pedidos que lo cubren. */
 export type AiEvaluationCaseGroup = {
@@ -33,6 +34,7 @@ export const AI_EVALUATION_CASE_GROUPS: readonly AiEvaluationCaseGroup[] = [
   { lot: AI_EVALUATION_LOT.THREE, cases: SUBSCRIPTION_EVALUATION_CASES },
   { lot: AI_EVALUATION_LOT.FOUR, cases: SETTINGS_EVALUATION_CASES },
   { lot: AI_EVALUATION_LOT.FIVE, cases: DESTRUCTIVE_EVALUATION_CASES },
+  { lot: AI_EVALUATION_LOT.SIX, cases: COVERAGE_EVALUATION_CASES },
 ];
 
 /**

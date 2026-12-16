@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@personal-os/database';
 import { PrismaService } from '@personal-os/database';
 import {
   DELETION_IMPACT_KIND,
@@ -52,6 +53,16 @@ export class DeletionImpactService {
         return this.forLoan(ref);
       case DELETION_IMPACT_KIND.transaction:
         return this.forTransaction(ref);
+      case DELETION_IMPACT_KIND.category:
+        return this.forCategory(ref);
+      case DELETION_IMPACT_KIND.budget:
+        return this.forBudget(ref);
+      case DELETION_IMPACT_KIND.merchant:
+        return this.forMerchant(ref);
+      case DELETION_IMPACT_KIND.receivable:
+        return this.forReceivable(ref);
+      case DELETION_IMPACT_KIND.savingsGoal:
+        return this.forSavingsGoal(ref);
     }
   }
 
@@ -181,6 +192,189 @@ export class DeletionImpactService {
     };
   }
 
+  private async forCategory(ref: DeletionRef): Promise<DeletionImpact | null> {
+    const category = await this.prisma.finCategory.findFirst({
+      where: { id: ref.id, userId: ref.userId, isSystem: false },
+      select: { name: true },
+    });
+    if (!category) {
+      return null;
+    }
+    const children = await this.prisma.finCategory.findMany({
+      where: { userId: ref.userId, parentId: ref.id },
+      select: { id: true },
+    });
+    const categoryIds = [ref.id, ...children.map((child) => child.id)];
+    const [budgets, transactions, samples] = await Promise.all([
+      this.prisma.finBudget.findMany({
+        where: { userId: ref.userId, categoryId: { in: categoryIds } },
+        select: { alerts: { select: { id: true } } },
+      }),
+      this.prisma.finTransaction.count({
+        where: { userId: ref.userId, categoryId: { in: categoryIds } },
+      }),
+      this.movementSamples({
+        userId: ref.userId,
+        categoryId: { in: categoryIds },
+      }),
+    ]);
+    return {
+      kind: ref.kind,
+      id: ref.id,
+      name: category.name,
+      counts: {
+        ...NO_COUNTS,
+        categories: children.length,
+        budgets: budgets.length,
+        budgetAlerts: budgets.reduce(
+          (total, budget) => total + budget.alerts.length,
+          0,
+        ),
+        transactions,
+      },
+      samples,
+    };
+  }
+
+  private async forBudget(ref: DeletionRef): Promise<DeletionImpact | null> {
+    const budget = await this.prisma.finBudget.findFirst({
+      where: { id: ref.id, userId: ref.userId },
+      select: {
+        name: true,
+        category: { select: { name: true } },
+        categories: { select: { category: { select: { name: true } } } },
+        _count: { select: { alerts: true, categories: true } },
+      },
+    });
+    if (!budget) {
+      return null;
+    }
+    const name =
+      budget.name?.trim() ||
+      budget.category?.name ||
+      budget.categories[0]?.category.name ||
+      'Presupuesto';
+    return {
+      kind: ref.kind,
+      id: ref.id,
+      name,
+      counts: {
+        ...NO_COUNTS,
+        categories: budget._count.categories,
+        budgetAlerts: budget._count.alerts,
+      },
+      samples: [],
+    };
+  }
+
+  private async forMerchant(ref: DeletionRef): Promise<DeletionImpact | null> {
+    const merchant = await this.prisma.finMerchant.findFirst({
+      where: { id: ref.id, userId: ref.userId },
+      select: { name: true },
+    });
+    if (!merchant) {
+      return null;
+    }
+    const [aliases, transactions, patterns, dismissals, samples] =
+      await Promise.all([
+        this.prisma.finMerchantAlias.count({
+          where: { userId: ref.userId, merchantId: ref.id },
+        }),
+        this.prisma.finTransaction.count({
+          where: { userId: ref.userId, merchantId: ref.id },
+        }),
+        this.prisma.finRecurringPattern.count({
+          where: { userId: ref.userId, merchantId: ref.id },
+        }),
+        this.prisma.finMerchantDuplicateDismissal.count({
+          where: {
+            userId: ref.userId,
+            OR: [{ merchantId: ref.id }, { otherMerchantId: ref.id }],
+          },
+        }),
+        this.movementSamples({ userId: ref.userId, merchantId: ref.id }),
+      ]);
+    return {
+      kind: ref.kind,
+      id: ref.id,
+      name: merchant.name,
+      counts: {
+        ...NO_COUNTS,
+        aliases,
+        transactions,
+        patterns,
+        dismissals,
+      },
+      samples,
+    };
+  }
+
+  private async forReceivable(
+    ref: DeletionRef,
+  ): Promise<DeletionImpact | null> {
+    const receivable = await this.prisma.finReceivable.findFirst({
+      where: { id: ref.id, userId: ref.userId },
+      select: { debtorName: true, currency: true },
+    });
+    if (!receivable) {
+      return null;
+    }
+    const [payments, rows] = await Promise.all([
+      this.prisma.finReceivablePayment.count({
+        where: { receivableId: ref.id },
+      }),
+      this.prisma.finReceivablePayment.findMany({
+        where: { receivableId: ref.id },
+        orderBy: { paidAt: 'desc' },
+        take: SAMPLE_LIMIT,
+        select: { amount: true, paidAt: true },
+      }),
+    ]);
+    return {
+      kind: ref.kind,
+      id: ref.id,
+      name: receivable.debtorName,
+      counts: { ...NO_COUNTS, payments },
+      samples: rows.map((payment) => ({
+        label: 'Pago',
+        detail: `${receivable.currency} ${Number(payment.amount).toFixed(2)} · ${payment.paidAt.toISOString().slice(0, 10)}`,
+      })),
+    };
+  }
+
+  private async forSavingsGoal(
+    ref: DeletionRef,
+  ): Promise<DeletionImpact | null> {
+    const goal = await this.prisma.finSavingsGoal.findFirst({
+      where: { id: ref.id, userId: ref.userId },
+      select: { name: true, currency: true },
+    });
+    if (!goal) {
+      return null;
+    }
+    const [contributions, rows] = await Promise.all([
+      this.prisma.finSavingsGoalContribution.count({
+        where: { goalId: ref.id },
+      }),
+      this.prisma.finSavingsGoalContribution.findMany({
+        where: { goalId: ref.id },
+        orderBy: { contributedAt: 'desc' },
+        take: SAMPLE_LIMIT,
+        select: { amount: true, kind: true, contributedAt: true },
+      }),
+    ]);
+    return {
+      kind: ref.kind,
+      id: ref.id,
+      name: goal.name,
+      counts: { ...NO_COUNTS, contributions },
+      samples: rows.map((contribution) => ({
+        label: contribution.kind === 'WITHDRAWAL' ? 'Retiro' : 'Aporte',
+        detail: `${goal.currency} ${Number(contribution.amount).toFixed(2)} · ${contribution.contributedAt.toISOString().slice(0, 10)}`,
+      })),
+    };
+  }
+
   /** Movimientos de una institución: los de sus cuentas y los de sus tarjetas. */
   private async institutionMovements(
     userId: string,
@@ -212,11 +406,9 @@ export class DeletionImpactService {
     return { count, samples: rows.map(movementSample) };
   }
 
-  private async movementSamples(where: {
-    userId: string;
-    accountId?: string;
-    cardId?: string;
-  }): Promise<DeletionImpactSample[]> {
+  private async movementSamples(
+    where: Prisma.FinTransactionWhereInput,
+  ): Promise<DeletionImpactSample[]> {
     const rows = await this.prisma.finTransaction.findMany({
       where,
       orderBy: { transactionDate: 'desc' },
