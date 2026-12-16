@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.139.0] - 2026-12-16
+
+### Agregado
+
+- El agente crea y edita cuentas, tarjetas y sus saldos o límites, categorías, instituciones, comercios, presupuestos, préstamos, cobros, recurrentes, suscripciones, transferencias y pagos de tarjeta: tanda 2 de la cobertura del agente (#713). Finanzas suma veintidós capacidades declaradas con `defineAiAction`, cada una con título en español, versión, vista previa y la misma validación y los mismos servicios que la ruta REST:
+  - **Catálogo:** `finance_account_create`, `finance_account_update`, `finance_card_create`, `finance_card_update`, `finance_card_credit_limit_update`, `finance_category_update`, `finance_institution_create` y `finance_institution_update`. El número completo de cuenta no viaja al modelo; solo los últimos cuatro dígitos.
+  - **Comercios y presupuestos:** `finance_merchant_update`, `finance_merchant_duplicate_restore` y `finance_budget_update`, que cambia todos los campos del `PATCH` (no solo el tope) y se deshace devolviendo los valores anteriores.
+  - **Planificación:** `finance_loan_create`, `finance_loan_update`, `finance_receivable_create`, `finance_receivable_update`, `finance_recurring_create`, `finance_recurring_update`, `finance_subscription_create` y `finance_subscription_update`.
+  - **Movimientos pendientes:** `finance_card_balance_update`, `finance_transfer_update` y `finance_card_payment_update`.
+- Las escrituras que mueven saldo (`finance_card_balance_update`, `finance_loan_create`, `finance_transfer_update` y `finance_card_payment_update`) declaran `confirmation: ALWAYS` e `IRREVERSIBLE`: confirman aunque `ai.confirmBeforeActions` sea `false`, publican vista previa con los saldos o montos antes y después y el aviso que empieza por «Esta acción no se puede deshacer». Las reversibles siguen la preferencia del usuario y declaran su inversa; toda acción con origen en un correo queda pendiente (#625). Todas publican `preview` y un id ajeno responde como no encontrado con el código de la entidad.
+- Un presupuesto se edita por el agente en todos sus campos aceptados por el `PATCH`: nombre, categorías, periodo, tope, umbral de aviso, subcategorías, arrastre y repetición, con su deshacer.
+- Pruebas: `finance-create-edit-writes.spec.ts` cubre los niveles, el flujo proponer y confirmar, la preferencia apagada, el origen correo, el aislamiento entre usuarios, el aviso irreversible con el antes y el después, el recálculo de la vista previa y la paridad con el DTO de la ruta REST ante la misma entrada inválida. La tabla de paridad de arquitectura suma las veintidós capacidades y el conjunto de evaluación agrega el lote 6 con cuarenta y cuatro casos; `ai-tool-labels` tiene la etiqueta en español de cada herramienta.
+- Documentación actualizada en `docs/modules/finance/contracts/finance-tools.md`, `docs/modules/finance/capabilities/intelligence.md`, `docs/modules/intelligence/capabilities/tool-parity.md` y `docs/modules/intelligence/capabilities/actions.md`.
+
 ## [0.138.0] - 2026-12-16
 
 ### Agregado

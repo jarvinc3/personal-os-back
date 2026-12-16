@@ -37,6 +37,10 @@ export class RecurringService {
     return this.write.create(userId, dto, now);
   }
 
+  get(userId: string, id: string, now = new Date()) {
+    return this.write.find(userId, id, now);
+  }
+
   update(input: {
     userId: string;
     id: string;

@@ -749,6 +749,219 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
       return difference ? `Conciliado: ${difference}` : 'Conciliado';
     },
   },
+  finance_account_create: {
+    effect: 'WRITE',
+    subject: () => 'la cuenta',
+    summary: 'Cuenta nueva',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Cuenta ${name}` : 'Cuenta nueva';
+    },
+  },
+  finance_account_update: {
+    effect: 'WRITE',
+    subject: () => 'la cuenta',
+    summary: 'Cambio de cuenta',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Cuenta ${name}` : 'Cuenta actualizada';
+    },
+  },
+  finance_card_create: {
+    effect: 'WRITE',
+    subject: () => 'la tarjeta',
+    summary: 'Tarjeta nueva',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Tarjeta ${name}` : 'Tarjeta nueva';
+    },
+  },
+  finance_card_update: {
+    effect: 'WRITE',
+    subject: () => 'la tarjeta',
+    summary: 'Cambio de tarjeta',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Tarjeta ${name}` : 'Tarjeta actualizada';
+    },
+  },
+  finance_card_balance_update: {
+    effect: 'WRITE',
+    subject: () => 'el saldo de la tarjeta',
+    summary: 'Saldo de tarjeta',
+    applied: (payload, appliedResult) => {
+      const amount = moneyLabel(appliedResult?.balance ?? payload.balance);
+      return amount ? `Saldo de tarjeta ${amount}` : 'Saldo de tarjeta';
+    },
+  },
+  finance_card_credit_limit_update: {
+    effect: 'WRITE',
+    subject: () => 'el límite de la tarjeta',
+    summary: 'Límite de tarjeta',
+    applied: (payload, appliedResult) => {
+      const amount = moneyLabel(
+        appliedResult?.creditLimit ?? payload.creditLimit,
+      );
+      return amount ? `Límite de tarjeta ${amount}` : 'Límite de tarjeta';
+    },
+  },
+  finance_category_update: {
+    effect: 'WRITE',
+    subject: () => 'la categoría',
+    summary: 'Cambio de categoría',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Categoría ${name}` : 'Categoría actualizada';
+    },
+  },
+  finance_institution_create: {
+    effect: 'WRITE',
+    subject: () => 'la institución',
+    summary: 'Institución nueva',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Institución ${name}` : 'Institución nueva';
+    },
+  },
+  finance_institution_update: {
+    effect: 'WRITE',
+    subject: () => 'la institución',
+    summary: 'Cambio de institución',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Institución ${name}` : 'Institución actualizada';
+    },
+  },
+  finance_merchant_update: {
+    effect: 'WRITE',
+    subject: () => 'el comercio',
+    summary: 'Cambio de comercio',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Comercio ${name}` : 'Comercio actualizado';
+    },
+  },
+  finance_merchant_duplicate_restore: {
+    effect: 'WRITE',
+    subject: () => 'el duplicado descartado',
+    summary: 'Duplicado recuperado',
+    applied: () => 'Par recuperado',
+  },
+  finance_budget_update: {
+    effect: 'WRITE',
+    subject: () => 'el presupuesto',
+    summary: 'Cambio de presupuesto',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.categoryName ?? payload.name);
+      return name ? `Presupuesto de ${name}` : 'Presupuesto actualizado';
+    },
+  },
+  finance_loan_create: {
+    effect: 'WRITE',
+    subject: () => 'el préstamo',
+    summary: 'Préstamo nuevo',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(
+        appliedResult?.name ?? appliedResult?.lenderName ?? payload.lenderName,
+      );
+      return name ? `Préstamo ${name}` : 'Préstamo nuevo';
+    },
+  },
+  finance_loan_update: {
+    effect: 'WRITE',
+    subject: () => 'el préstamo',
+    summary: 'Cambio de préstamo',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(
+        appliedResult?.name ?? appliedResult?.lenderName ?? payload.lenderName,
+      );
+      return name ? `Préstamo ${name}` : 'Préstamo actualizado';
+    },
+  },
+  finance_receivable_create: {
+    effect: 'WRITE',
+    subject: () => 'el cobro',
+    summary: 'Cobro nuevo',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(
+        appliedResult?.debtorName ?? payload.debtorName,
+      );
+      return name ? `Cobro de ${name}` : 'Cobro nuevo';
+    },
+  },
+  finance_receivable_update: {
+    effect: 'WRITE',
+    subject: () => 'el cobro',
+    summary: 'Cambio de cobro',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(
+        appliedResult?.debtorName ?? payload.debtorName,
+      );
+      return name ? `Cobro de ${name}` : 'Cobro actualizado';
+    },
+  },
+  finance_recurring_create: {
+    effect: 'WRITE',
+    subject: () => 'el pago recurrente',
+    summary: 'Recurrente nuevo',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(
+        appliedResult?.merchantName ?? payload.merchant,
+      );
+      return name ? `Recurrente de ${name}` : 'Recurrente nuevo';
+    },
+  },
+  finance_recurring_update: {
+    effect: 'WRITE',
+    subject: () => 'el pago recurrente',
+    summary: 'Cambio de recurrente',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(
+        appliedResult?.merchantName ?? payload.merchant,
+      );
+      return name ? `Recurrente de ${name}` : 'Recurrente actualizado';
+    },
+  },
+  finance_subscription_create: {
+    effect: 'WRITE',
+    subject: () => 'la suscripción',
+    summary: 'Suscripción nueva',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Suscripción ${name}` : 'Suscripción nueva';
+    },
+  },
+  finance_subscription_update: {
+    effect: 'WRITE',
+    subject: () => 'la suscripción',
+    summary: 'Cambio de suscripción',
+    applied: (payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name ?? payload.name);
+      return name ? `Suscripción ${name}` : 'Suscripción actualizada';
+    },
+  },
+  finance_transfer_update: {
+    effect: 'WRITE',
+    subject: () => 'la transferencia',
+    summary: 'Cambio de transferencia',
+    applied: (payload, appliedResult) => {
+      const amount = movementAmountLabel(payload, appliedResult);
+      return amount
+        ? `Transferencia de ${amount}`
+        : 'Transferencia actualizada';
+    },
+  },
+  finance_card_payment_update: {
+    effect: 'WRITE',
+    subject: () => 'el pago de tarjeta',
+    summary: 'Cambio de pago de tarjeta',
+    applied: (payload, appliedResult) => {
+      const amount = movementAmountLabel(payload, appliedResult);
+      return amount
+        ? `Pago de tarjeta de ${amount}`
+        : 'Pago de tarjeta actualizado';
+    },
+  },
   finance_card_payment_confirm: {
     effect: 'WRITE',
     subject: () => 'el pago de tarjeta',
