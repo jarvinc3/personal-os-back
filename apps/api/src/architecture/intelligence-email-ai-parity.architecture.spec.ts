@@ -539,7 +539,7 @@ describe('Paridad del agente para correo y propuestas de producto (#717)', () =>
       'ai_email_sync',
       'ai_product_proposal_discover',
     ]) {
-      const result = await harness.actions.propose({
+      const proposal = await harness.actions.propose({
         ctx: CONTEXT,
         capability: harness.descriptorOf(capabilityId),
         rawArguments:
@@ -548,8 +548,8 @@ describe('Paridad del agente para correo y propuestas de producto (#717)', () =>
       });
       expect({
         capabilityId,
-        outcome: result.outcome,
-        status: result.action.status,
+        outcome: proposal.outcome,
+        status: proposal.action.status,
       }).toEqual({
         capabilityId,
         outcome: 'EXECUTED',
@@ -568,7 +568,7 @@ describe('Paridad del agente para correo y propuestas de producto (#717)', () =>
       'ai_product_proposal_discard',
       'ai_product_proposal_approve',
     ]) {
-      const result = await harness.actions.propose({
+      const proposal = await harness.actions.propose({
         ctx: CONTEXT,
         capability: harness.descriptorOf(capabilityId),
         rawArguments: { proposalId: PROPOSAL_ID },
@@ -576,9 +576,8 @@ describe('Paridad del agente para correo y propuestas de producto (#717)', () =>
       });
       expect({
         capabilityId,
-        outcome: result.outcome,
-        status: result.action.status,
-        warning: result.action.preview?.warnings.join(' ') ?? '',
+        outcome: proposal.outcome,
+        status: proposal.action.status,
       }).toMatchObject({
         capabilityId,
         outcome: 'PENDING_CONFIRMATION',
@@ -589,14 +588,14 @@ describe('Paridad del agente para correo y propuestas de producto (#717)', () =>
 
   it('aprobar sin producto registra dos pasos con el mismo grupo y origen correo', async () => {
     const harness = createHarness({ confirmBeforeActions: false });
-    const result = await harness.actions.propose({
+    const approvalProposal = await harness.actions.propose({
       ctx: CONTEXT,
       capability: harness.descriptorOf('ai_product_proposal_approve'),
       rawArguments: { proposalId: PROPOSAL_ID },
       origin: ORIGIN,
     });
 
-    expect(result.outcome).toBe('PENDING_CONFIRMATION');
+    expect(approvalProposal.outcome).toBe('PENDING_CONFIRMATION');
     const created = [...harness.rows.values()];
     expect(created).toHaveLength(2);
     expect(created.map((action) => action.targetModule)).toEqual([
@@ -659,15 +658,15 @@ describe('Paridad del agente para correo y propuestas de producto (#717)', () =>
       new NotFoundException('Propuesta no encontrada'),
     );
 
-    const result = await harness.actions.propose({
+    const discardProposal = await harness.actions.propose({
       ctx: CONTEXT,
       capability: harness.descriptorOf('ai_product_proposal_discard'),
       rawArguments: { proposalId: PROPOSAL_ID },
       origin: ORIGIN,
     });
 
-    expect(result.outcome).toBe('FAILED');
-    expect(result.action.result).toEqual({
+    expect(discardProposal.outcome).toBe('FAILED');
+    expect(discardProposal.action.result).toEqual({
       ok: false,
       error: 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND',
     });

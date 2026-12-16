@@ -381,13 +381,13 @@ describe('AiEmailAiCapabilities', () => {
   it('el dashboard combina el estado del correo y el avance de la sincronización', async () => {
     const { definitionOf, email } = setup();
 
-    const result = await definitionOf('ai_email_dashboard_get').handler?.(
+    const dashboard = await definitionOf('ai_email_dashboard_get').handler?.(
       CONTEXT,
       {},
     );
 
     expect(email.dashboard).toHaveBeenCalledWith('user-1');
-    expect(result).toMatchObject({
+    expect(dashboard).toMatchObject({
       connection: {
         connected: true,
         syncProgress: { status: 'completed' },
@@ -396,7 +396,7 @@ describe('AiEmailAiCapabilities', () => {
       counters: { importedMessages: 4, recentMessages: 2 },
     });
     expect(
-      (result as { receivedRange: { firstMessageAt: string } }).receivedRange
+      (dashboard as { receivedRange: { firstMessageAt: string } }).receivedRange
         .firstMessageAt,
     ).toBe('2026-12-01T00:00:00.000Z');
   });
@@ -404,7 +404,7 @@ describe('AiEmailAiCapabilities', () => {
   it('lista correos con campos mínimos, texto delimitado y sin cuerpo', async () => {
     const { definitionOf, email } = setup();
 
-    const result = await definitionOf('ai_email_message_list').handler?.(
+    const page = await definitionOf('ai_email_message_list').handler?.(
       CONTEXT,
       { q: ' consumo ', status: 'PROCESSED', limit: 10 },
     );
@@ -416,7 +416,7 @@ describe('AiEmailAiCapabilities', () => {
       q: 'consumo',
       status: 'PROCESSED',
     });
-    const items = (result as { items: Array<Record<string, unknown>> }).items;
+    const items = (page as { items: Array<Record<string, unknown>> }).items;
     expect(items[0]).toMatchObject({
       id: MESSAGE_ID,
       receivedAt: '2026-12-10T09:00:00.000Z',
@@ -425,20 +425,20 @@ describe('AiEmailAiCapabilities', () => {
     });
     expect(String(items[0]?.subject)).toContain(UNTRUSTED_EMAIL_OPEN);
     expect(String(items[0]?.fromAddress)).toContain(UNTRUSTED_EMAIL_OPEN);
-    expect(JSON.stringify(result)).not.toContain('fingerprint');
-    expect(JSON.stringify(result)).not.toContain('CUERPO');
+    expect(JSON.stringify(page)).not.toContain('fingerprint');
+    expect(JSON.stringify(page)).not.toContain('CUERPO');
   });
 
   it('el detalle de un correo nunca incluye cuerpo, destinatarios ni encabezados', async () => {
     const { definitionOf, email } = setup();
 
-    const result = await definitionOf('ai_email_message_get').handler?.(
+    const message = await definitionOf('ai_email_message_get').handler?.(
       CONTEXT,
       { messageId: MESSAGE_ID },
     );
 
     expect(email.getMessage).toHaveBeenCalledWith('user-1', MESSAGE_ID);
-    expect(Object.keys(result as object).sort()).toEqual([
+    expect(Object.keys(message as object).sort()).toEqual([
       'classification',
       'classificationModel',
       'classificationProvider',
@@ -448,7 +448,7 @@ describe('AiEmailAiCapabilities', () => {
       'receivedAt',
       'subject',
     ]);
-    expect(result).toMatchObject({
+    expect(message).toMatchObject({
       id: MESSAGE_ID,
       classificationProvider: 'Groq',
       classificationModel: 'model-1',
@@ -459,7 +459,7 @@ describe('AiEmailAiCapabilities', () => {
         confidence: 0.9,
       },
     });
-    const serialized = JSON.stringify(result);
+    const serialized = JSON.stringify(message);
     expect(serialized).toContain(UNTRUSTED_EMAIL_OPEN);
     expect(serialized).not.toContain('CUERPO');
     expect(serialized).not.toContain('rawBody');
@@ -536,17 +536,19 @@ describe('AiEmailAiCapabilities', () => {
   it('entrega el enlace de conexión con el mismo período y filtro que la ruta', async () => {
     const { definitionOf, email } = setup();
 
-    const result = await definitionOf('ai_email_connect_link').handler?.(
-      CONTEXT,
-      { period: 'LAST_MONTH', senderFilter: 'bhd.com.do' },
-    );
+    const connectionLink = await definitionOf(
+      'ai_email_connect_link',
+    ).handler?.(CONTEXT, {
+      period: 'LAST_MONTH',
+      senderFilter: 'bhd.com.do',
+    });
 
     expect(email.createAuthorizationUrl).toHaveBeenCalledWith({
       userId: 'user-1',
       period: 'LAST_MONTH',
       senderFilter: 'bhd.com.do',
     });
-    expect(result).toEqual({
+    expect(connectionLink).toEqual({
       authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
     });
     await expect(
@@ -559,13 +561,12 @@ describe('AiEmailAiCapabilities', () => {
   it('lista propuestas con evidencia mínima y el texto del correo delimitado', async () => {
     const { definitionOf, proposals } = setup();
 
-    const result = await definitionOf('ai_product_proposal_list').handler?.(
-      CONTEXT,
-      { status: 'PENDING' },
-    );
+    const proposalPage = await definitionOf(
+      'ai_product_proposal_list',
+    ).handler?.(CONTEXT, { status: 'PENDING' });
 
     expect(proposals.list).toHaveBeenCalledWith('user-1', 'PENDING');
-    const listed = result as {
+    const listed = proposalPage as {
       proposals: Array<{
         id: string;
         draft: Record<string, unknown>;
@@ -584,7 +585,7 @@ describe('AiEmailAiCapabilities', () => {
     expect(String(listed.proposals[0]?.evidence[0]?.subject)).toContain(
       UNTRUSTED_EMAIL_OPEN,
     );
-    expect(JSON.stringify(result)).not.toContain('rawBody');
+    expect(JSON.stringify(proposalPage)).not.toContain('rawBody');
   });
 
   it('busca propuestas y muestra una vista previa con su tope', async () => {
@@ -600,16 +601,15 @@ describe('AiEmailAiCapabilities', () => {
     });
     expect(preview?.warnings.join(' ')).toContain('propuestas');
 
-    const result = await definitionOf('ai_product_proposal_discover').handler?.(
-      CONTEXT,
-      { messageIds: [MESSAGE_ID], limit: 20 },
-    );
+    const discovery = await definitionOf(
+      'ai_product_proposal_discover',
+    ).handler?.(CONTEXT, { messageIds: [MESSAGE_ID], limit: 20 });
     expect(proposals.discover).toHaveBeenCalledWith({
       userId: 'user-1',
       messageIds: [MESSAGE_ID],
       limit: 20,
     });
-    expect(result).toMatchObject({ scanned: 2, created: 1 });
+    expect(discovery).toMatchObject({ scanned: 2, created: 1 });
   });
 
   it('edita una propuesta con vista previa y siempre confirmación', async () => {
@@ -631,14 +631,17 @@ describe('AiEmailAiCapabilities', () => {
       definition.emailOrigin?.(CONTEXT, { proposalId: PROPOSAL_ID }),
     ).resolves.toBe(MESSAGE_ID);
 
-    const result = await definition.handler?.(CONTEXT, {
+    const updatedProposal = await definition.handler?.(CONTEXT, {
       proposalId: PROPOSAL_ID,
       name: 'Ahorros BHD',
     });
     expect(proposals.update).toHaveBeenCalledWith('user-1', PROPOSAL_ID, {
       name: 'Ahorros BHD',
     });
-    expect(result).toMatchObject({ id: PROPOSAL_ID, status: 'PENDING' });
+    expect(updatedProposal).toMatchObject({
+      id: PROPOSAL_ID,
+      status: 'PENDING',
+    });
     expect(() =>
       definition.validateInput({ proposalId: PROPOSAL_ID, lastFour: '12' }),
     ).toThrow();
@@ -727,9 +730,9 @@ describe('AiEmailAiCapabilities', () => {
 
     const preview = await definition.preview?.(CONTEXT, {});
     expect(preview?.warnings.join(' ')).toContain('presupuesto de IA');
-    const result = await definition.handler?.(CONTEXT, {});
+    const syncOutcome = await definition.handler?.(CONTEXT, {});
     expect(sync.syncForUser).toHaveBeenCalledWith('user-1');
-    expect(result).toEqual({ connected: true, syncStarted: true });
+    expect(syncOutcome).toEqual({ connected: true, syncStarted: true });
   });
 
   it('sincroniza BHD con la ventana, el tope por defecto y el token de página', async () => {
