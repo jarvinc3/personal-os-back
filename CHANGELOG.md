@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.138.0] - 2026-12-16
+
+### Agregado
+
+- El agente cubre importaciones, conciliaciones, integridad y logos con 19 herramientas nuevas, declaradas con `defineAiAction` y con la misma validación que la ruta REST: `finance_statement_import_get`, `finance_import_review_list`, `finance_reconciliation_status`, `finance_reconciliation_list`, `finance_reconciliation_get`, `finance_integrity_check`, `brand_search`, `finance_card_statement_import`, `finance_account_statement_import`, `finance_statement_import_line_update`, `finance_statement_import_discard`, `finance_card_statement_update`, `finance_import_review_resolve`, `finance_reconciliation_delete`, `finance_integrity_recalculate`, `finance_institution_logo_set`, `finance_merchant_logo_set`, `finance_merchant_logo_delete` y `finance_subscription_logo_set` ([#715](https://github.com/jarvinc3/personal-os-back/issues/715)).
+- Descartar una importación, borrar una conciliación, recalcular la integridad y quitar el logo propio confirman siempre, publican su vista previa y avisan que no se puede deshacer. Resolver una revisión, cambiar una línea o editar un estado de cuenta también confirman siempre; las subidas de PDF y los logos de marca siguen `ai.confirmBeforeActions`.
+- El chat sigue sin recibir archivos: las subidas de PDF validan el destino y responden `STATEMENT_IMPORT_REQUIRES_WEB_UPLOAD` para que el agente pida subir el documento desde la web; los logos usan el dominio devuelto por `brand_search`.
+
 ## [0.137.0] - 2026-12-16
 
 ### Agregado
