@@ -264,6 +264,34 @@ import {
   reconciliationCreateDefinition,
   reconciliationPreviewDefinition,
 } from './finance-reconciliation';
+import {
+  reconciliationDeleteDefinition,
+  reconciliationGetDefinition,
+  reconciliationListDefinition,
+  reconciliationStatusDefinition,
+} from './finance-reconciliation-ops';
+import {
+  cardStatementUpdateDefinition,
+  statementImportDiscardDefinition,
+  statementImportGetDefinition,
+  statementImportLineUpdateDefinition,
+  statementImportUploadDefinitions,
+} from './finance-statement-imports-ai';
+import {
+  importReviewListDefinition,
+  importReviewResolveDefinition,
+} from './finance-import-review-ai';
+import {
+  integrityCheckDefinition,
+  integrityRecalculateDefinition,
+} from './finance-integrity-ai';
+import {
+  brandSearchDefinition,
+  institutionLogoSetDefinition,
+  merchantLogoDeleteDefinition,
+  merchantLogoSetDefinition,
+  subscriptionLogoSetDefinition,
+} from './finance-logos-ai';
 
 const monthlySummaryInput = z
   .object({
@@ -474,6 +502,13 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
       recycleBinListDefinition({ facade: this.facade }),
       reconciliationPreviewDefinition({ facade: this.facade }),
       ...this.detailReadDefinitions(),
+      statementImportGetDefinition({ facade: this.facade }),
+      importReviewListDefinition({ facade: this.facade }),
+      reconciliationStatusDefinition({ facade: this.facade }),
+      reconciliationListDefinition({ facade: this.facade }),
+      reconciliationGetDefinition({ facade: this.facade }),
+      integrityCheckDefinition({ facade: this.facade }),
+      brandSearchDefinition({ facade: this.facade }),
     ];
   }
 
@@ -880,6 +915,17 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
       subscriptionCancelDefinition({ facade: this.facade }),
       receivableWriteOffDefinition({ facade: this.facade }),
       reconciliationCreateDefinition({ facade: this.facade }),
+      ...statementImportUploadDefinitions({ facade: this.facade }),
+      statementImportLineUpdateDefinition({ facade: this.facade }),
+      statementImportDiscardDefinition({ facade: this.facade }),
+      cardStatementUpdateDefinition({ facade: this.facade }),
+      importReviewResolveDefinition({ facade: this.facade }),
+      reconciliationDeleteDefinition({ facade: this.facade }),
+      integrityRecalculateDefinition({ facade: this.facade }),
+      institutionLogoSetDefinition({ facade: this.facade }),
+      merchantLogoSetDefinition({ facade: this.facade }),
+      merchantLogoDeleteDefinition({ facade: this.facade }),
+      subscriptionLogoSetDefinition({ facade: this.facade }),
     ];
   }
 

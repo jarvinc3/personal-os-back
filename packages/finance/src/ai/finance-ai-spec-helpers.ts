@@ -17,6 +17,9 @@ export const MERCHANT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 export const OTHER_MERCHANT_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 export const PATTERN_ID = 'pattern-1';
 export const INSTITUTION_ID = 'institution-1';
+export const INSTITUTION_UUID = '67676767-6767-4767-8767-676767676767';
+export const RECONCILIATION_ID = '78787878-7878-4787-8787-787878787878';
+export const IMPORT_REVIEW_ID = '89898989-8989-4899-8989-898989898989';
 export const STATEMENT_IMPORT_ID = '3f3f3f3f-3f3f-4f3f-8f3f-3f3f3f3f3f3f';
 export const STATEMENT_LINE_ID = '4f4f4f4f-4f4f-4f4f-8f4f-4f4f4f4f4f4f';
 export const OTHER_STATEMENT_LINE_ID = '5f5f5f5f-5f5f-4f5f-8f5f-5f5f5f5f5f5f';
@@ -380,6 +383,77 @@ export function fakeBalanceSheet(
  * Fachada doble para las pruebas de capacidades de Finanzas: cada método es un
  * espía y los datos por defecto son una cuenta, una tarjeta y una categoría.
  */
+/** Una conciliación mapeada por la fachada. */
+export function fakeReconciliation(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: RECONCILIATION_ID,
+    accountId: ACCOUNT_ID,
+    cardId: null,
+    currency: 'DOP',
+    asOfDate: '2026-12-01',
+    appBalance: '1000.00',
+    realBalance: '800.00',
+    difference: '-200.00',
+    note: null,
+    createdAt: '2026-12-01T12:00:00.000Z',
+    adjustments: [
+      {
+        id: 'adjustment-1',
+        kind: 'COMISION',
+        amount: '-200.00',
+        transactionId: 'tx-adjustment-1',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** Un saldo desviado como lo devuelve la comprobación de integridad. */
+export function fakeDrift(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: 'drift-1',
+    accountId: ACCOUNT_ID,
+    cardId: null,
+    currency: 'DOP',
+    name: 'Ahorro',
+    storedBalance: '1000.00',
+    expectedBalance: '1200.00',
+    difference: '200.00',
+    detectedAt: '2026-12-10T00:00:00.000Z',
+    resolvedAt: null,
+    ...overrides,
+  };
+}
+
+/** Un import de correo en revisión como lo devuelve la cola. */
+export function fakeImportReview(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: IMPORT_REVIEW_ID,
+    signalId: 'signal-1',
+    sourceEmailMessageId: 'message-1',
+    reviewReason: 'TRANSACTION_DATE_SUGGESTED',
+    candidate: {
+      transaction: {
+        kind: 'TRANSACTION',
+        amount: 250.75,
+        currency: 'DOP',
+        transactionDate: '2026-11-01T18:30:00.000Z',
+        direction: 'DEBIT',
+        movementClass: 'PURCHASE',
+      },
+    },
+    createdAt: '2026-11-02T10:00:00.000Z',
+    updatedAt: '2026-11-02T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
 /** Lo que un borrado de la cuenta Ahorro se llevaría, para la vista previa. */
 export function fakeDeletionImpact(
   overrides: Record<string, unknown> = {},
@@ -1061,6 +1135,92 @@ export function createFakeFacade() {
     applyStatementImport: jest
       .fn()
       .mockResolvedValue(fakeStatementImport({ status: 'APPLIED' })),
+    updateStatementImportLine: jest.fn().mockResolvedValue(
+      fakeStatementImport({
+        lines: [
+          {
+            ...(fakeStatementImport().lines as Record<string, unknown>[])[0],
+            decision: 'MATCH',
+            transactionId: TRANSACTION_ID,
+          },
+          ...(fakeStatementImport().lines as Record<string, unknown>[]).slice(
+            1,
+          ),
+        ],
+      }),
+    ),
+    discardStatementImport: jest.fn().mockResolvedValue(undefined),
+    updateCardStatement: jest.fn().mockResolvedValue(undefined),
+    listImportReview: jest.fn().mockResolvedValue([fakeImportReview()]),
+    getImportReview: jest.fn().mockResolvedValue(fakeImportReview()),
+    resolveImportReview: jest.fn().mockResolvedValue({
+      id: IMPORT_REVIEW_ID,
+      status: 'IMPORTED',
+      outcome: 'IMPORTED',
+      transactionId: TRANSACTION_ID,
+      reviewReason: null,
+    }),
+    listReconciliations: jest.fn().mockResolvedValue({
+      items: [fakeReconciliation()],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    getReconciliationStatus: jest.fn().mockResolvedValue({
+      month: '2026-12',
+      items: [],
+      reconciledCount: 0,
+      pendingCount: 0,
+    }),
+    getReconciliation: jest.fn().mockResolvedValue(fakeReconciliation()),
+    deleteReconciliation: jest
+      .fn()
+      .mockResolvedValue({ success: true, undoId: RECONCILIATION_ID }),
+    checkIntegrity: jest.fn().mockResolvedValue({ drifts: [fakeDrift()] }),
+    recalculateIntegrity: jest.fn().mockResolvedValue({
+      corrected: true,
+      accountId: ACCOUNT_ID,
+      cardId: null,
+      currency: 'DOP',
+      balance: '1200.00',
+    }),
+    searchBrands: jest
+      .fn()
+      .mockResolvedValue([{ name: 'Netflix', domain: 'netflix.com' }]),
+    lookupInstitution: jest.fn().mockResolvedValue({
+      id: INSTITUTION_UUID,
+      name: 'Banco Uno',
+      type: 'bank',
+      shortName: 'BU',
+      sortOrder: 0,
+      domain: null,
+      color: null,
+      logoUrl: null,
+      country: 'DO',
+      isActive: true,
+      isSystem: false,
+    }),
+    updateInstitution: jest.fn().mockResolvedValue({
+      id: INSTITUTION_UUID,
+      name: 'Banco Uno',
+      type: 'bank',
+      shortName: 'BU',
+      sortOrder: 0,
+      domain: 'bhd.com.do',
+      color: null,
+      logoUrl: 'https://cdn.example/bhd.png',
+      country: 'DO',
+      isActive: true,
+      isSystem: false,
+    }),
+    updateMerchant: jest
+      .fn()
+      .mockResolvedValue(fakeMerchant({ domain: 'netflix.com' })),
+    deleteMerchantLogo: jest
+      .fn()
+      .mockResolvedValue(fakeMerchant({ domain: null, logoUrl: null })),
+    updateSubscription: jest
+      .fn()
+      .mockResolvedValue(fakeSubscription({ domain: 'netflix.com' })),
   };
 }
 
