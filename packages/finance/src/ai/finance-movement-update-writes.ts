@@ -559,6 +559,69 @@ function accountBalanceAfter({
   return { before, after: moved.toFixed(2) };
 }
 
+type PreviewAccount = Awaited<
+  ReturnType<FinanceFacade['listAccounts']>
+>[number];
+
+/** Los ejemplos de la transferencia: importe antes y después y saldos. */
+function transferPreviewExamples({
+  from,
+  to,
+  operation,
+  nextAmount,
+  currency,
+}: {
+  from: PreviewAccount;
+  to: PreviewAccount;
+  operation: TransferOperation;
+  nextAmount: string;
+  currency: string;
+}): { label: string; detail: string }[] {
+  return [
+    accountTransferExample({
+      account: from,
+      direction: 'out',
+      amount: nextAmount,
+      currency,
+      fallbackDetail: `${moneyText(operation.debit.amount)} → ${nextAmount}`,
+    }),
+    accountTransferExample({
+      account: to,
+      direction: 'in',
+      amount: nextAmount,
+      currency,
+      fallbackDetail: `${operation.credit.amount} de destino`,
+    }),
+  ];
+}
+
+function accountTransferExample({
+  account,
+  direction,
+  amount,
+  currency,
+  fallbackDetail,
+}: {
+  account: PreviewAccount;
+  direction: 'out' | 'in';
+  amount: string;
+  currency: string;
+  fallbackDetail: string;
+}): { label: string; detail: string } {
+  if (account.currency !== currency) {
+    return { label: account.name, detail: fallbackDetail };
+  }
+  const balance = accountBalanceAfter({
+    balance: account.balance,
+    amount,
+    direction,
+  });
+  return {
+    label: account.name,
+    detail: `Saldo ${balance.before} → ${balance.after}`,
+  };
+}
+
 export async function previewTransferUpdate({
   facade,
   ctx,
@@ -594,38 +657,13 @@ export async function previewTransferUpdate({
   ]);
   const nextAmount = input.amount ?? moneyText(operation.debit.amount);
   const currency = input.currency ?? operation.debit.currency;
-  const examples = [
-    {
-      label: from.name,
-      detail: `${moneyText(operation.debit.amount)} → ${nextAmount}`,
-    },
-    {
-      label: to.name,
-      detail: `${operation.credit.amount} de destino`,
-    },
-  ];
-  if (from.currency === currency) {
-    const balance = accountBalanceAfter({
-      balance: from.balance,
-      amount: nextAmount,
-      direction: 'out',
-    });
-    examples[0] = {
-      label: from.name,
-      detail: `Saldo ${balance.before} → ${balance.after}`,
-    };
-  }
-  if (to.currency === currency) {
-    const balance = accountBalanceAfter({
-      balance: to.balance,
-      amount: nextAmount,
-      direction: 'in',
-    });
-    examples[1] = {
-      label: to.name,
-      detail: `Saldo ${balance.before} → ${balance.after}`,
-    };
-  }
+  const examples = transferPreviewExamples({
+    from,
+    to,
+    operation,
+    nextAmount,
+    currency,
+  });
   return financePreview({
     summary: `Se reemplaza la transferencia de ${from.name} a ${to.name}: ${previewMoney(moneyText(operation.debit.amount), currency)} → ${previewMoney(nextAmount, currency)}`,
     total: 2,
@@ -757,53 +795,103 @@ export async function previewCardPaymentUpdate({
   });
   const nextAmount = input.amount ?? moneyText(operation.debit.amount);
   const currency = input.currency ?? operation.debit.currency;
-  const examples: { label: string; detail: string }[] = [];
-  if (operation.debit.accountId) {
-    const account = await requireOwnedAccount({
-      facade,
-      userId: ctx.userId,
-      accountId: operation.debit.accountId,
-    });
-    if (account.currency === currency) {
-      const balance = accountBalanceAfter({
-        balance: account.balance,
-        amount: nextAmount,
-        direction: 'out',
-      });
-      examples.push({
-        label: account.name,
-        detail: `Saldo ${balance.before} → ${balance.after}`,
-      });
-    } else {
-      examples.push({
-        label: account.name,
-        detail: moneyText(account.balance),
-      });
-    }
-  }
-  if (operation.credit.cardId) {
-    const card = await requireOwnedCard({
-      facade,
-      userId: ctx.userId,
-      cardId: operation.credit.cardId,
-    });
-    const row = card.balances.find(
-      (candidate) => candidate.currency === currency,
-    );
-    const balance = accountBalanceAfter({
-      balance: row ? moneyText(row.balance) : '0.00',
-      amount: nextAmount,
-      direction: 'in',
-    });
-    examples.push({
-      label: card.name,
-      detail: `Saldo ${balance.before} → ${balance.after}`,
-    });
-  }
+  const examples = await cardPaymentPreviewExamples({
+    facade,
+    userId: ctx.userId,
+    operation,
+    nextAmount,
+    currency,
+  });
   return financePreview({
     summary: `Se cambia el pago de ${operation.credit.cardName ?? 'la tarjeta'}: ${previewMoney(moneyText(operation.debit.amount), currency)} → ${previewMoney(nextAmount, currency)}`,
     total: 2,
     examples,
     warnings: [IRREVERSIBLE_WARNING],
   });
+}
+
+/** Los saldos que toca el pago de tarjeta, con su antes y después. */
+async function cardPaymentPreviewExamples({
+  facade,
+  userId,
+  operation,
+  nextAmount,
+  currency,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  operation: CardPaymentOperation;
+  nextAmount: string;
+  currency: string;
+}): Promise<{ label: string; detail: string }[]> {
+  const examples: { label: string; detail: string }[] = [];
+  if (operation.debit.accountId) {
+    const account = await requireOwnedAccount({
+      facade,
+      userId,
+      accountId: operation.debit.accountId,
+    });
+    examples.push(
+      paymentAccountExample({
+        account,
+        amount: nextAmount,
+        currency,
+      }),
+    );
+  }
+  if (operation.credit.cardId) {
+    const card = await requireOwnedCard({
+      facade,
+      userId,
+      cardId: operation.credit.cardId,
+    });
+    examples.push(paymentCardExample({ card, amount: nextAmount, currency }));
+  }
+  return examples;
+}
+
+function paymentAccountExample({
+  account,
+  amount,
+  currency,
+}: {
+  account: PreviewAccount;
+  amount: string;
+  currency: string;
+}): { label: string; detail: string } {
+  if (account.currency !== currency) {
+    return { label: account.name, detail: moneyText(account.balance) };
+  }
+  const balance = accountBalanceAfter({
+    balance: account.balance,
+    amount,
+    direction: 'out',
+  });
+  return {
+    label: account.name,
+    detail: `Saldo ${balance.before} → ${balance.after}`,
+  };
+}
+
+function paymentCardExample({
+  card,
+  amount,
+  currency,
+}: {
+  card: Awaited<ReturnType<FinanceFacade['getCard']>>;
+  amount: string;
+  currency: string;
+}): { label: string; detail: string } {
+  const row = card.balances.find(
+    (candidate) => candidate.currency === currency,
+  );
+  const balance = accountBalanceAfter({
+    balance: row ? moneyText(row.balance) : '0.00',
+    amount,
+    direction: 'in',
+  });
+  return {
+    label: card.name,
+    detail: `Saldo ${balance.before} → ${balance.after}`,
+  };
 }

@@ -552,6 +552,22 @@ export async function executeSubscriptionUpdate({
   };
 }
 
+function subscriptionUpdateDetail({
+  input,
+  current,
+}: {
+  input: z.infer<typeof UPDATE_INPUT>;
+  current: SubscriptionView;
+}): string | null {
+  if (input.amount !== undefined) {
+    return `Importe ${moneyText(current.amount)} → ${input.amount}`;
+  }
+  if (input.status !== undefined) {
+    return `Estado ${current.status} → ${input.status}`;
+  }
+  return null;
+}
+
 export async function previewSubscriptionUpdate({
   facade,
   ctx,
@@ -568,12 +584,7 @@ export async function previewSubscriptionUpdate({
     subscriptionId: input.subscriptionId,
   });
   const changed = changedSubscriptionFields(input);
-  const detail =
-    input.amount !== undefined
-      ? `Importe ${moneyText(current.amount)} → ${input.amount}`
-      : input.status !== undefined
-        ? `Estado ${current.status} → ${input.status}`
-        : null;
+  const detail = subscriptionUpdateDetail({ input, current });
   return financePreview({
     summary:
       changed.length > 0

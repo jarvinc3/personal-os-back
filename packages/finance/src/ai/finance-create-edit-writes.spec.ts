@@ -34,6 +34,7 @@ import {
   UNKNOWN_ID,
   asFacade,
   createFakeFacade,
+  type FakeFacade,
   fakeAccount,
   fakeBudgetView,
   fakeCardDetail,
@@ -411,122 +412,135 @@ function createHarness({
 
 type Harness = ReturnType<typeof createHarness>;
 
-function prepareFacadeFor(harness: Harness, capabilityId: string): void {
-  const facade = harness.facade;
-  if (capabilityId === 'finance_category_update') {
-    facade.listCategories.mockResolvedValue([
-      {
-        id: CATEGORY_ID,
-        name: 'Súper',
-        type: 'EXPENSE',
-        parentId: null,
-        icon: null,
-        color: null,
-        isSystem: false,
-      },
-    ]);
-  }
-  if (
-    capabilityId === 'finance_merchant_update' ||
-    capabilityId === 'finance_merchant_duplicate_restore'
-  ) {
-    facade.getMerchant.mockResolvedValue({
-      id: MERCHANT_ID,
-      name: 'Súper Nacional',
-      categoryId: CATEGORY_ID,
-      aliases: ['Super Nacional'],
-      domain: null,
-    });
-  }
-  if (capabilityId === 'finance_recurring_update') {
-    facade.getRecurringPattern.mockResolvedValue({
-      id: PATTERN_UUID,
-      merchantId: MERCHANT_ID,
-      merchant: 'Spotify',
-      merchantName: 'Spotify',
-      categoryId: CATEGORY_ID,
-      avgAmount: '300.00',
-      currency: 'DOP',
-      frequency: 30,
-      nextExpectedDate: '2026-12-20',
-      status: 'SUGGESTED',
-      kind: 'SUBSCRIPTION',
-      amountTolerancePct: 5,
-      monthlyEquivalent: '300.00',
-      annualEquivalent: '3600.00',
-      daysUntil: 10,
-    });
-  }
-  if (capabilityId === 'finance_budget_update') {
-    facade.getBudget.mockResolvedValue(fakeBudgetView());
-  }
-  if (capabilityId === 'finance_account_update') {
-    facade.getAccount.mockResolvedValue(fakeAccount());
-  }
-  if (capabilityId === 'finance_card_update') {
-    facade.getCard.mockResolvedValue(fakeCardDetail());
-  }
-  if (capabilityId === 'finance_institution_update') {
-    facade.getInstitution.mockResolvedValue(fakeInstitution());
-  }
-  if (capabilityId === 'finance_loan_update') {
-    facade.getLoan.mockResolvedValue({
-      ...fakeLoanForTest(),
-      currentBalance: '75000.00',
-      nextDueDate: new Date('2027-01-05T00:00:00.000Z'),
-      interestRate: '0.1800',
-      disbursementDate: null,
-    });
-  }
-  if (capabilityId === 'finance_receivable_update') {
-    facade.getReceivable.mockResolvedValue({
-      id: RECEIVABLE_ID,
-      debtorName: 'Carlos',
-      description: 'Préstamo personal',
-      amount: '1500.00',
-      paidAmount: '500.00',
-      currency: 'DOP',
-      dueDate: new Date('2027-01-15T00:00:00.000Z'),
-      status: 'PARTIAL',
-      creditBalance: '0.00',
-      writtenOffAmount: '0.00',
-      notes: null,
-    });
-  }
-  if (capabilityId === 'finance_merchant_duplicate_restore') {
-    facade.dismissedMerchantPairs.mockResolvedValue(new Map());
-  }
-  if (capabilityId === 'finance_transfer_update') {
-    facade.getOperationLegs.mockResolvedValue(fakeTransferOperation());
-    facade.listAccounts.mockResolvedValue([
-      {
-        id: ACCOUNT_ID,
-        name: 'Ahorro',
-        institutionName: 'Banco Uno',
-        type: 'SAVINGS',
-        currency: 'DOP',
-        balance: '1000.00',
-        freeBalance: '1000.00',
-        isActive: true,
-      },
-      {
-        id: OTHER_ACCOUNT_ID,
-        name: 'Corriente',
-        institutionName: 'Banco Uno',
-        type: 'CHECKING',
-        currency: 'DOP',
-        balance: '2000.00',
-        freeBalance: '2000.00',
-        isActive: true,
-      },
-    ]);
-  }
-  if (capabilityId === 'finance_card_payment_update') {
-    facade.getOperationLegs.mockResolvedValue(fakeCardPaymentOperation());
-  }
+type FacadeFixture = (facade: FakeFacade) => void;
+
+function prepareCategoryList(facade: FakeFacade): void {
+  facade.listCategories.mockResolvedValue([
+    {
+      id: CATEGORY_ID,
+      name: 'Súper',
+      type: 'EXPENSE',
+      parentId: null,
+      icon: null,
+      color: null,
+      isSystem: false,
+    },
+  ]);
 }
 
-function fakeLoanForTest(): Record<string, unknown> {
+function prepareMerchantView(facade: FakeFacade): void {
+  facade.getMerchant.mockResolvedValue({
+    id: MERCHANT_ID,
+    name: 'Súper Nacional',
+    categoryId: CATEGORY_ID,
+    aliases: ['Super Nacional'],
+    domain: null,
+  });
+}
+
+function prepareRecurringView(facade: FakeFacade): void {
+  facade.getRecurringPattern.mockResolvedValue({
+    id: PATTERN_UUID,
+    merchantId: MERCHANT_ID,
+    merchant: 'Spotify',
+    merchantName: 'Spotify',
+    categoryId: CATEGORY_ID,
+    avgAmount: '300.00',
+    currency: 'DOP',
+    frequency: 30,
+    nextExpectedDate: '2026-12-20',
+    status: 'SUGGESTED',
+    kind: 'SUBSCRIPTION',
+    amountTolerancePct: 5,
+    monthlyEquivalent: '300.00',
+    annualEquivalent: '3600.00',
+    daysUntil: 10,
+  });
+}
+
+function prepareLoanView(facade: FakeFacade): void {
+  facade.getLoan.mockResolvedValue({
+    ...fakeLoanRecord(),
+    currentBalance: '75000.00',
+    nextDueDate: new Date('2027-01-05T00:00:00.000Z'),
+    interestRate: '0.1800',
+    disbursementDate: null,
+  });
+}
+
+function prepareReceivableView(facade: FakeFacade): void {
+  facade.getReceivable.mockResolvedValue({
+    id: RECEIVABLE_ID,
+    debtorName: 'Carlos',
+    description: 'Préstamo personal',
+    amount: '1500.00',
+    paidAmount: '500.00',
+    currency: 'DOP',
+    dueDate: new Date('2027-01-15T00:00:00.000Z'),
+    status: 'PARTIAL',
+    creditBalance: '0.00',
+    writtenOffAmount: '0.00',
+    notes: null,
+  });
+}
+
+function prepareTransferPreview(facade: FakeFacade): void {
+  facade.getOperationLegs.mockResolvedValue(fakeTransferOperation());
+  facade.listAccounts.mockResolvedValue([
+    {
+      id: ACCOUNT_ID,
+      name: 'Ahorro',
+      institutionName: 'Banco Uno',
+      type: 'SAVINGS',
+      currency: 'DOP',
+      balance: '1000.00',
+      freeBalance: '1000.00',
+      isActive: true,
+    },
+    {
+      id: OTHER_ACCOUNT_ID,
+      name: 'Corriente',
+      institutionName: 'Banco Uno',
+      type: 'CHECKING',
+      currency: 'DOP',
+      balance: '2000.00',
+      freeBalance: '2000.00',
+      isActive: true,
+    },
+  ]);
+}
+
+function prepareDuplicateRestore(facade: FakeFacade): void {
+  prepareMerchantView(facade);
+  facade.dismissedMerchantPairs.mockResolvedValue(new Map());
+}
+
+/** Lecturas dobles que cada herramienta de la tanda 2 necesita antes de correr. */
+const FACADE_FIXTURES: Record<string, FacadeFixture> = {
+  finance_category_update: prepareCategoryList,
+  finance_merchant_update: prepareMerchantView,
+  finance_merchant_duplicate_restore: prepareDuplicateRestore,
+  finance_recurring_update: prepareRecurringView,
+  finance_budget_update: (facade) =>
+    facade.getBudget.mockResolvedValue(fakeBudgetView()),
+  finance_account_update: (facade) =>
+    facade.getAccount.mockResolvedValue(fakeAccount()),
+  finance_card_update: (facade) =>
+    facade.getCard.mockResolvedValue(fakeCardDetail()),
+  finance_institution_update: (facade) =>
+    facade.getInstitution.mockResolvedValue(fakeInstitution()),
+  finance_loan_update: prepareLoanView,
+  finance_receivable_update: prepareReceivableView,
+  finance_transfer_update: prepareTransferPreview,
+  finance_card_payment_update: (facade) =>
+    facade.getOperationLegs.mockResolvedValue(fakeCardPaymentOperation()),
+};
+
+function prepareFacadeFor(harness: Harness, capabilityId: string): void {
+  FACADE_FIXTURES[capabilityId]?.(harness.facade);
+}
+
+function fakeLoanRecord(): Record<string, unknown> {
   return {
     id: LOAN_ID,
     name: 'Carro',
@@ -659,11 +673,11 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
   });
 
   it('una acción con origen en un correo siempre queda pendiente', async () => {
-    const reversible = createHarness({ confirmBeforeActions: false });
-    prepareFacadeFor(reversible, 'finance_account_update');
-    const proposal = await reversible.actions.propose({
+    const emailHarness = createHarness({ confirmBeforeActions: false });
+    prepareFacadeFor(emailHarness, 'finance_account_update');
+    const proposal = await emailHarness.actions.propose({
       ctx: CONTEXT,
-      capability: reversible.descriptor('finance_account_update'),
+      capability: emailHarness.descriptor('finance_account_update'),
       rawArguments: validArguments().finance_account_update,
       origin: {
         type: 'AGENT_EMAIL',
@@ -672,7 +686,7 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
       },
     });
     expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
-    expect(reversible.facade.updateAccount).not.toHaveBeenCalled();
+    expect(emailHarness.facade.updateAccount).not.toHaveBeenCalled();
   });
 
   it('las acciones que mueven saldo avisan que no se puede deshacer y muestran el antes y el después', async () => {
@@ -737,7 +751,7 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
   });
 
   it('un id ajeno responde como no encontrado y no toca el dominio', async () => {
-    const cases: readonly {
+    const isolationCases: readonly {
       capabilityId: string;
       args: JsonObject;
       mutate: (harness: Harness) => void;
@@ -864,31 +878,29 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
       },
     ];
 
-    for (const entry of cases) {
+    for (const isolationCase of isolationCases) {
       const harness = createHarness({ confirmBeforeActions: false });
-      entry.mutate(harness);
-      const definition = harness.definition(entry.capabilityId);
+      isolationCase.mutate(harness);
+      const definition = harness.definition(isolationCase.capabilityId);
       const thrown: unknown = await definition.handler!(
         CONTEXT,
-        entry.args,
+        isolationCase.args,
       ).catch((error: unknown) => error);
       expect({
-        capabilityId: entry.capabilityId,
+        capabilityId: isolationCase.capabilityId,
         rejected: thrown instanceof Error,
-      }).toEqual({ capabilityId: entry.capabilityId, rejected: true });
+      }).toEqual({ capabilityId: isolationCase.capabilityId, rejected: true });
       expect((thrown as { code?: string }).code).not.toBe(
         'CAPABILITY_EXECUTION_FAILED',
       );
-      expect(harness.facade[entry.expectMethod]).not.toHaveBeenCalled();
+      expect(harness.facade[isolationCase.expectMethod]).not.toHaveBeenCalled();
     }
   });
 
   it('crear una cuenta se deshace mandándola a la papelera y editar deshace los campos', async () => {
     const harness = createHarness({ confirmBeforeActions: false });
-    const created = await harness.definition('finance_account_create').handler!(
-      CONTEXT,
-      validArguments().finance_account_create,
-    );
+    const createdAccount = await harness.definition('finance_account_create')
+      .handler!(CONTEXT, validArguments().finance_account_create);
     expect(harness.facade.createAccount).toHaveBeenCalledWith(
       USER_ID,
       expect.objectContaining({
@@ -901,7 +913,7 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
     const createDefinition = harness.definition('finance_account_create');
     await createDefinition.undo!(CONTEXT, {
       payload: validArguments().finance_account_create,
-      appliedResult: created as JsonObject,
+      appliedResult: createdAccount as JsonObject,
       executedAt: new Date(),
     });
     expect(harness.facade.deleteEntity).toHaveBeenCalledWith(USER_ID, {
@@ -910,17 +922,15 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
     });
 
     prepareFacadeFor(harness, 'finance_account_update');
-    const updated = await harness.definition('finance_account_update').handler!(
-      CONTEXT,
-      { accountId: ACCOUNT_ID, name: 'Ahorro viaje' },
-    );
-    expect(updated).toMatchObject({
+    const updatedAccount = await harness.definition('finance_account_update')
+      .handler!(CONTEXT, { accountId: ACCOUNT_ID, name: 'Ahorro viaje' });
+    expect(updatedAccount).toMatchObject({
       changed: ['name'],
       previous: { name: 'Ahorro' },
     });
     await harness.definition('finance_account_update').undo!(CONTEXT, {
       payload: { accountId: ACCOUNT_ID, name: 'Ahorro viaje' },
-      appliedResult: updated as JsonObject,
+      appliedResult: updatedAccount as JsonObject,
       executedAt: new Date(),
     });
     expect(harness.facade.updateAccount).toHaveBeenLastCalledWith(
@@ -933,22 +943,24 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
   it('editar un presupuesto cambia campos distintos del tope y se deshace', async () => {
     const harness = createHarness({ confirmBeforeActions: false });
     prepareFacadeFor(harness, 'finance_budget_update');
-    const updated = await harness.definition('finance_budget_update').handler!(
-      CONTEXT,
-      { budgetId: BUDGET_ID, alertThresholdPct: 90, name: 'Comida del mes' },
-    );
+    const updatedBudget = await harness.definition('finance_budget_update')
+      .handler!(CONTEXT, {
+      budgetId: BUDGET_ID,
+      alertThresholdPct: 90,
+      name: 'Comida del mes',
+    });
     expect(harness.facade.updateBudget).toHaveBeenCalledWith(
       USER_ID,
       BUDGET_ID,
       { alertThresholdPct: 90, name: 'Comida del mes' },
     );
-    expect(updated).toMatchObject({
+    expect(updatedBudget).toMatchObject({
       changed: ['name', 'alertThresholdPct'],
       previous: { alertThresholdPct: 80, name: null },
     });
     await harness.definition('finance_budget_update').undo!(CONTEXT, {
       payload: { budgetId: BUDGET_ID, alertThresholdPct: 90 },
-      appliedResult: updated as JsonObject,
+      appliedResult: updatedBudget as JsonObject,
       executedAt: new Date(),
     });
     expect(harness.facade.updateBudget).toHaveBeenLastCalledWith(
@@ -1043,7 +1055,7 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
   });
 
   it('rechaza por el agente la misma entrada inválida que rechaza el DTO de la ruta REST', async () => {
-    const table: readonly {
+    const parityCases: readonly {
       capabilityId: string;
       dto: new (...args: never[]) => object;
       restBody: Record<string, unknown>;
@@ -1232,21 +1244,24 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
     ];
 
     const harness = createHarness();
-    for (const entry of table) {
-      const instance = plainToInstance(entry.dto, entry.restBody);
-      const restErrors = await validate(instance as object);
+    for (const parityCase of parityCases) {
+      const restInput = plainToInstance(parityCase.dto, parityCase.restBody);
+      const restErrors = await validate(restInput as object);
       expect({
-        capabilityId: entry.capabilityId,
+        capabilityId: parityCase.capabilityId,
         restRejected: restErrors.length > 0,
-      }).toEqual({ capabilityId: entry.capabilityId, restRejected: true });
+      }).toEqual({ capabilityId: parityCase.capabilityId, restRejected: true });
       let agentCode = 'ACCEPTED';
       try {
-        harness.registry.validateInput(entry.capabilityId, entry.agentInvalid);
+        harness.registry.validateInput(
+          parityCase.capabilityId,
+          parityCase.agentInvalid,
+        );
       } catch (error) {
         agentCode = (error as { code?: string }).code ?? 'UNKNOWN';
       }
-      expect({ capabilityId: entry.capabilityId, agentCode }).toEqual({
-        capabilityId: entry.capabilityId,
+      expect({ capabilityId: parityCase.capabilityId, agentCode }).toEqual({
+        capabilityId: parityCase.capabilityId,
         agentCode: 'CAPABILITY_INVALID_ARGUMENTS',
       });
     }

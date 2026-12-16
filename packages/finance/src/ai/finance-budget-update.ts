@@ -190,13 +190,29 @@ function budgetPreviousValues(budget: BudgetView): JsonObject {
   };
 }
 
-type BudgetCategoryRow = { id?: string; name?: string; categoryId?: string };
+type BudgetCategoryRow = { id: string; name?: string };
 
+/** Las categorías del presupuesto como las publica el mapeo de la fachada. */
 function budgetCategoryRows(budget: BudgetView): BudgetCategoryRow[] {
-  const rows = (budget.categories ?? []) as unknown as BudgetCategoryRow[];
-  return rows.flatMap((row) =>
-    row.id ? [{ id: row.id, name: row.name }] : [],
-  );
+  const categories: unknown = budget.categories;
+  if (!Array.isArray(categories)) {
+    return [];
+  }
+  return categories.flatMap((category: unknown) => {
+    if (category === null || typeof category !== 'object') {
+      return [];
+    }
+    const row = category as Record<string, unknown>;
+    if (typeof row.id !== 'string') {
+      return [];
+    }
+    return [
+      {
+        id: row.id,
+        ...(typeof row.name === 'string' ? { name: row.name } : {}),
+      },
+    ];
+  });
 }
 
 function budgetCategories(budget: BudgetView): string[] {

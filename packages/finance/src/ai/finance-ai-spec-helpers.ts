@@ -663,6 +663,65 @@ export function fakeStatementImport(
   };
 }
 
+/** Dobles de las lecturas y escrituras que usa la tanda 2 del agente. */
+function createWriteFacadeMocks() {
+  return {
+    getAccount: jest.fn().mockResolvedValue(fakeAccount()),
+    createAccount: jest.fn().mockResolvedValue(fakeAccount()),
+    updateAccount: jest.fn().mockResolvedValue(fakeAccount()),
+    getCard: jest.fn().mockResolvedValue(fakeCardDetail()),
+    createCard: jest.fn().mockResolvedValue(fakeCardDetail()),
+    updateCard: jest.fn().mockResolvedValue(fakeCardDetail()),
+    updateCardBalance: jest.fn().mockResolvedValue({
+      id: 'balance-1',
+      cardId: CARD_ID,
+      currency: 'DOP',
+      balance: '1500.00',
+      creditLimit: '5000.00',
+    }),
+    updateCardCreditLimit: jest.fn().mockResolvedValue({
+      id: 'balance-1',
+      cardId: CARD_ID,
+      currency: 'DOP',
+      balance: '500.00',
+      creditLimit: '6000.00',
+    }),
+    deleteCardBalance: jest.fn().mockResolvedValue({ success: true }),
+    getInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
+    createInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
+    updateInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
+    updateCategory: jest.fn().mockResolvedValue({
+      id: CATEGORY_ID,
+      name: 'Comida',
+      type: 'EXPENSE',
+      parentId: null,
+      icon: null,
+      color: null,
+      isSystem: false,
+    }),
+    updateMerchant: jest.fn().mockResolvedValue(fakeMerchant()),
+    updateBudget: jest.fn().mockResolvedValue(fakeBudgetView()),
+    createLoan: jest.fn().mockResolvedValue(fakeLoan()),
+    updateLoan: jest.fn().mockResolvedValue(fakeLoan()),
+    createReceivable: jest.fn().mockResolvedValue(fakeReceivable()),
+    updateReceivable: jest.fn().mockResolvedValue(fakeReceivable()),
+    createRecurring: jest
+      .fn()
+      .mockResolvedValue(fakeRecurringPattern({ id: PATTERN_UUID })),
+    getRecurringPattern: jest
+      .fn()
+      .mockResolvedValue(fakeRecurringPattern({ id: PATTERN_UUID })),
+    updateRecurring: jest
+      .fn()
+      .mockResolvedValue(fakeRecurringPattern({ id: PATTERN_UUID })),
+    createSubscription: jest.fn().mockResolvedValue(fakeSubscription()),
+    updateSubscription: jest.fn().mockResolvedValue(fakeSubscription()),
+    getOperationLegs: jest.fn().mockResolvedValue(fakeTransferOperation()),
+    updateTransfer: jest.fn().mockResolvedValue({ success: true }),
+    updateCardPayment: jest.fn().mockResolvedValue({ success: true }),
+  };
+}
+
 export function createFakeFacade() {
   return {
     getBaseCurrency: jest.fn().mockResolvedValue('DOP'),
@@ -970,59 +1029,7 @@ export function createFakeFacade() {
       .mockResolvedValue(
         fakeBudgetView({ id: 'budget-1', amountSpent: '0.00' }),
       ),
-    getAccount: jest.fn().mockResolvedValue(fakeAccount()),
-    createAccount: jest.fn().mockResolvedValue(fakeAccount()),
-    updateAccount: jest.fn().mockResolvedValue(fakeAccount()),
-    getCard: jest.fn().mockResolvedValue(fakeCardDetail()),
-    createCard: jest.fn().mockResolvedValue(fakeCardDetail()),
-    updateCard: jest.fn().mockResolvedValue(fakeCardDetail()),
-    updateCardBalance: jest.fn().mockResolvedValue({
-      id: 'balance-1',
-      cardId: CARD_ID,
-      currency: 'DOP',
-      balance: '1500.00',
-      creditLimit: '5000.00',
-    }),
-    updateCardCreditLimit: jest.fn().mockResolvedValue({
-      id: 'balance-1',
-      cardId: CARD_ID,
-      currency: 'DOP',
-      balance: '500.00',
-      creditLimit: '6000.00',
-    }),
-    deleteCardBalance: jest.fn().mockResolvedValue({ success: true }),
-    getInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
-    createInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
-    updateInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
-    updateCategory: jest.fn().mockResolvedValue({
-      id: CATEGORY_ID,
-      name: 'Comida',
-      type: 'EXPENSE',
-      parentId: null,
-      icon: null,
-      color: null,
-      isSystem: false,
-    }),
-    updateMerchant: jest.fn().mockResolvedValue(fakeMerchant()),
-    updateBudget: jest.fn().mockResolvedValue(fakeBudgetView()),
-    createLoan: jest.fn().mockResolvedValue(fakeLoan()),
-    updateLoan: jest.fn().mockResolvedValue(fakeLoan()),
-    createReceivable: jest.fn().mockResolvedValue(fakeReceivable()),
-    updateReceivable: jest.fn().mockResolvedValue(fakeReceivable()),
-    createRecurring: jest
-      .fn()
-      .mockResolvedValue(fakeRecurringPattern({ id: PATTERN_UUID })),
-    getRecurringPattern: jest
-      .fn()
-      .mockResolvedValue(fakeRecurringPattern({ id: PATTERN_UUID })),
-    updateRecurring: jest
-      .fn()
-      .mockResolvedValue(fakeRecurringPattern({ id: PATTERN_UUID })),
-    createSubscription: jest.fn().mockResolvedValue(fakeSubscription()),
-    updateSubscription: jest.fn().mockResolvedValue(fakeSubscription()),
-    getOperationLegs: jest.fn().mockResolvedValue(fakeTransferOperation()),
-    updateTransfer: jest.fn().mockResolvedValue({ success: true }),
-    updateCardPayment: jest.fn().mockResolvedValue({ success: true }),
+    ...createWriteFacadeMocks(),
     listSavingsGoals: jest.fn().mockResolvedValue([fakeSavingsGoal()]),
     getSavingsGoal: jest.fn().mockResolvedValue(fakeSavingsGoal()),
     createSavingsGoal: jest.fn().mockResolvedValue(fakeSavingsGoal()),

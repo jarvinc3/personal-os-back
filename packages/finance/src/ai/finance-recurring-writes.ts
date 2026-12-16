@@ -515,6 +515,25 @@ async function requireOwnedPattern({
   return pattern;
 }
 
+function recurringUpdateDetail({
+  input,
+  pattern,
+}: {
+  input: z.infer<typeof UPDATE_INPUT>;
+  pattern: PatternView;
+}): string | null {
+  if (input.status === CONFIRMED) {
+    return 'Se confirma el patrón';
+  }
+  if (input.status === DISMISSED) {
+    return 'Se descarta el patrón';
+  }
+  if (input.avgAmount !== undefined) {
+    return `Importe ${moneyText(pattern.avgAmount)} → ${input.avgAmount}`;
+  }
+  return null;
+}
+
 export async function previewRecurringUpdate({
   facade,
   ctx,
@@ -531,14 +550,7 @@ export async function previewRecurringUpdate({
     patternId: input.patternId,
   });
   const changed = changedRecurringFields(input);
-  const detail =
-    input.status === CONFIRMED
-      ? 'Se confirma el patrón'
-      : input.status === DISMISSED
-        ? 'Se descarta el patrón'
-        : input.avgAmount !== undefined
-          ? `Importe ${moneyText(pattern.avgAmount)} → ${input.avgAmount}`
-          : null;
+  const detail = recurringUpdateDetail({ input, pattern });
   return financePreview({
     summary:
       changed.length > 0

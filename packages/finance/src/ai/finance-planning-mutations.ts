@@ -20,7 +20,7 @@ import type { UpdateLoanDto } from '../planning/presentation/dto/update-loan.dto
 import type { UpdateReceivableDto } from '../planning/presentation/dto/update-receivable.dto';
 import { isoDay } from '../shared/domain/local-day';
 import { decimalToNullableString } from '../shared/domain/mappers';
-import { toMoney } from '../shared/domain/money';
+import { toMoney, type MoneyLike } from '../shared/domain/money';
 import { financeActionInput } from './finance-action-input';
 import {
   ALWAYS_CONFIRM,
@@ -508,9 +508,32 @@ export function receivableUpdateDefinition({
   });
 }
 
+type RequiredLoanTerms = Pick<
+  CreateLoanDto,
+  | 'lenderName'
+  | 'originalAmount'
+  | 'currentBalance'
+  | 'installmentAmount'
+  | 'installmentFreq'
+  | 'totalInstallments'
+  | 'nextDueDate'
+>;
+
+type OptionalLoanTerms = Partial<Omit<CreateLoanDto, keyof RequiredLoanTerms>>;
+
 function createLoanCommand(
   input: z.infer<typeof CREATE_LOAN_INPUT>,
 ): CreateLoanDto {
+  return {
+    ...requiredLoanTerms(input),
+    ...loanAssignmentFields(input),
+    ...loanOptionalTerms(input),
+  };
+}
+
+function requiredLoanTerms(
+  input: z.infer<typeof CREATE_LOAN_INPUT>,
+): RequiredLoanTerms {
   return {
     lenderName: input.lenderName,
     originalAmount: toMoney(input.originalAmount).toNumber(),
@@ -519,13 +542,30 @@ function createLoanCommand(
     installmentFreq: input.installmentFreq,
     totalInstallments: input.totalInstallments,
     nextDueDate: input.nextDueDate,
-    ...(input.name !== undefined ? { name: input.name } : {}),
+  };
+}
+
+function loanAssignmentFields(
+  input: z.infer<typeof CREATE_LOAN_INPUT>,
+): OptionalLoanTerms {
+  return {
     ...(input.institutionId ? { institutionId: input.institutionId } : {}),
     ...(input.accountId ? { accountId: input.accountId } : {}),
-    ...(input.currency ? { currency: input.currency } : {}),
     ...(input.paidInstallments !== undefined
       ? { paidInstallments: input.paidInstallments }
       : {}),
+    ...(input.disbursementAccountId
+      ? { disbursementAccountId: input.disbursementAccountId }
+      : {}),
+  };
+}
+
+function loanOptionalTerms(
+  input: z.infer<typeof CREATE_LOAN_INPUT>,
+): OptionalLoanTerms {
+  return {
+    ...(input.name !== undefined ? { name: input.name } : {}),
+    ...(input.currency ? { currency: input.currency } : {}),
     ...(input.interestRate !== undefined
       ? { interestRate: input.interestRate }
       : {}),
@@ -539,9 +579,6 @@ function createLoanCommand(
       : {}),
     ...(input.disbursementDate !== undefined && input.disbursementDate !== null
       ? { disbursementDate: input.disbursementDate }
-      : {}),
-    ...(input.disbursementAccountId
-      ? { disbursementAccountId: input.disbursementAccountId }
       : {}),
   };
 }
@@ -781,55 +818,130 @@ function storedLoanUpdate(input: AiActionUndoInput): {
   };
 }
 
-function loanFieldText({
+type LoanMoneyField =
+  'originalAmount' | 'currentBalance' | 'installmentAmount' | 'insuranceAmount';
+type LoanRateField = 'interestRate' | 'prepaymentPenaltyPct';
+type LoanDayField = 'nextDueDate' | 'disbursementDate';
+type LoanPlainField = Exclude<
+  LoanField,
+  LoanMoneyField | LoanRateField | LoanDayField
+>;
+
+function isLoanMoneyField(field: LoanField): field is LoanMoneyField {
+  return (
+    field === 'originalAmount' ||
+    field === 'currentBalance' ||
+    field === 'installmentAmount' ||
+    field === 'insuranceAmount'
+  );
+}
+
+function isLoanRateField(field: LoanField): field is LoanRateField {
+  return field === 'interestRate' || field === 'prepaymentPenaltyPct';
+}
+
+function isLoanDayField(field: LoanField): field is LoanDayField {
+  return field === 'nextDueDate' || field === 'disbursementDate';
+}
+
+function loanMoneyFieldValue({
   loan,
   field,
 }: {
   loan: LoanView;
-  field: LoanField;
-}): string | boolean | number | null {
+  field: LoanMoneyField;
+}): MoneyLike {
   switch (field) {
     case 'originalAmount':
-      return moneyText(loan.originalAmount);
+      return loan.originalAmount;
     case 'currentBalance':
-      return moneyText(loan.currentBalance);
+      return loan.currentBalance;
     case 'installmentAmount':
-      return moneyText(loan.installmentAmount);
+      return loan.installmentAmount;
     case 'insuranceAmount':
-      return decimalToNullableString(loan.insuranceAmount);
-    case 'interestRate':
-      return decimalToNullableString(loan.interestRate);
-    case 'prepaymentPenaltyPct':
-      return decimalToNullableString(loan.prepaymentPenaltyPct);
-    case 'nextDueDate':
-      return isoDay(loan.nextDueDate);
-    case 'disbursementDate':
-      return loan.disbursementDate ? isoDay(loan.disbursementDate) : null;
-    case 'institutionId':
-      return loan.institutionId ?? null;
-    case 'accountId':
-      return loan.accountId ?? null;
-    case 'name':
-      return loan.name ?? null;
-    case 'notes':
-      return loan.notes ?? null;
-    case 'currency':
-      return loan.currency;
-    case 'installmentFreq':
-      return loan.installmentFreq;
-    case 'isActive':
-      return loan.isActive;
-    case 'lenderName':
-      return loan.lenderName;
-    case 'paidInstallments':
-      return loan.paidInstallments;
-    case 'rateType':
-      return loan.rateType;
-    case 'totalInstallments':
-      return loan.totalInstallments;
-    default:
-      return null;
+      return loan.insuranceAmount;
   }
+}
+
+function loanRateFieldValue({
+  loan,
+  field,
+}: {
+  loan: LoanView;
+  field: LoanRateField;
+}): MoneyLike {
+  return field === 'interestRate'
+    ? loan.interestRate
+    : loan.prepaymentPenaltyPct;
+}
+
+function loanDayFieldValue({
+  loan,
+  field,
+}: {
+  loan: LoanView;
+  field: LoanDayField;
+}): string | null {
+  if (field === 'nextDueDate') {
+    return isoDay(loan.nextDueDate);
+  }
+  return loan.disbursementDate ? isoDay(loan.disbursementDate) : null;
+}
+
+function loanPlainFieldValue({
+  loan,
+  field,
+}: {
+  loan: LoanView;
+  field: LoanPlainField;
+}): string | boolean | number | null {
+  const values = {
+    name: loan.name ?? null,
+    lenderName: loan.lenderName,
+    institutionId: loan.institutionId ?? null,
+    accountId: loan.accountId ?? null,
+    currency: loan.currency,
+    installmentFreq: loan.installmentFreq,
+    totalInstallments: loan.totalInstallments,
+    paidInstallments: loan.paidInstallments,
+    notes: loan.notes ?? null,
+    rateType: loan.rateType,
+    isActive: loan.isActive,
+  } satisfies Record<LoanPlainField, string | boolean | number | null>;
+  return values[field];
+}
+
+function loanMoneyMatchesPayload({
+  currentValue,
+  expected,
+}: {
+  currentValue: MoneyLike;
+  expected: unknown;
+}): boolean {
+  if (expected === null) {
+    return currentValue === null || currentValue === undefined;
+  }
+  if (typeof expected !== 'string' || currentValue === null) {
+    return false;
+  }
+  return toMoney(currentValue).equals(toMoney(expected));
+}
+
+function loanRateMatchesPayload({
+  currentValue,
+  expected,
+}: {
+  currentValue: MoneyLike;
+  expected: unknown;
+}): boolean {
+  const currentText = decimalToNullableString(currentValue);
+  if (expected === null) {
+    return currentText === null;
+  }
+  if (currentText === null || typeof expected !== 'number') {
+    return false;
+  }
+  return toMoney(currentText).equals(toMoney(String(expected)));
 }
 
 function loanMatchesPayload({
@@ -842,46 +954,22 @@ function loanMatchesPayload({
   payload: JsonObject;
 }): boolean {
   const expected = payload[field];
-  if (
-    field === 'originalAmount' ||
-    field === 'currentBalance' ||
-    field === 'installmentAmount' ||
-    field === 'insuranceAmount'
-  ) {
-    const currentValue =
-      field === 'originalAmount'
-        ? loan.originalAmount
-        : field === 'currentBalance'
-          ? loan.currentBalance
-          : field === 'installmentAmount'
-            ? loan.installmentAmount
-            : loan.insuranceAmount;
-    if (expected === null) {
-      return currentValue === null || currentValue === undefined;
-    }
-    if (typeof expected !== 'string' || currentValue === null) {
-      return false;
-    }
-    return toMoney(currentValue).equals(toMoney(expected));
+  if (isLoanMoneyField(field)) {
+    return loanMoneyMatchesPayload({
+      currentValue: loanMoneyFieldValue({ loan, field }),
+      expected,
+    });
   }
-  if (field === 'interestRate' || field === 'prepaymentPenaltyPct') {
-    const current =
-      field === 'interestRate' ? loan.interestRate : loan.prepaymentPenaltyPct;
-    const currentText = decimalToNullableString(current);
-    if (expected === null) {
-      return currentText === null;
-    }
-    return (
-      currentText !== null &&
-      typeof expected === 'number' &&
-      toMoney(currentText).equals(toMoney(String(expected)))
-    );
+  if (isLoanRateField(field)) {
+    return loanRateMatchesPayload({
+      currentValue: loanRateFieldValue({ loan, field }),
+      expected,
+    });
   }
-  const currentValue = loanFieldText({ loan, field });
-  if (field === 'nextDueDate' || field === 'disbursementDate') {
-    return currentValue === (expected ?? null);
+  if (isLoanDayField(field)) {
+    return loanDayFieldValue({ loan, field }) === (expected ?? null);
   }
-  return currentValue === expected;
+  return loanPlainFieldValue({ loan, field }) === expected;
 }
 
 export function loanUpdateUndoCheck({
