@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.139.0] - 2026-12-16
+
+### Agregado
+
+- El agente consulta el correo conectado y gestiona las propuestas de producto detectadas en correos con 16 herramientas del módulo `ai` (#717): estado del correo, lista y detalle de mensajes con solo asunto, remitente, fecha, estado y clasificación, uso de clasificación, dataset, diagnóstico OAuth, enlace de conexión, sincronización, sync BHD de piloto, muestra de correos, búsqueda, edición, aprobación y descarte de propuestas. Las lecturas nunca crean acciones pendientes y el texto de correo viaja delimitado como dato; nunca se envían cuerpo, destinatarios ni encabezados. Sincronizar, iniciar la muestra y buscar propuestas siguen `ai.confirmBeforeActions` y publican su vista previa; editar, aprobar y descartar una propuesta siempre confirman por nacer de un correo, y aprobar y descartar son irreversibles con aviso «Esta acción no se puede deshacer». Aprobar una propuesta que crea producto en Finanzas se registra con `proposeGroup` en dos pasos con el mismo `group_id` (Inteligencia y Finanzas). Las operaciones del piloto responden `CAPABILITY_UNAVAILABLE` en producción, igual que su ruta REST.
+- Se actualizan la evaluación del agente con el lote 7 (34 casos), las etiquetas de herramientas y la documentación de paridad, acciones y datos enviados al modelo. Quedan fuera `GET /users/me/data/branches`, el consentimiento de correo, los enlaces para compartir cobros y `POST /intelligence/email/reset`.
+
 ## [0.138.0] - 2026-12-16
 
 ### Agregado
