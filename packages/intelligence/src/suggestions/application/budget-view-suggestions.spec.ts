@@ -2,6 +2,7 @@ import {
   formatPercentLabel,
   parseBudgetUsage,
   planBudgetSuggestions,
+  proposedBudgetLimit,
   type BudgetUsageSnapshot,
 } from './budget-view-suggestions';
 
@@ -12,10 +13,14 @@ function budget(
     budgetId: 'budget-1',
     categoryName: 'Alimentación',
     currency: 'DOP',
-    percentUsed: 117,
+    spentAmount: '7605.00',
+    limitAmount: '6500.00',
     effectiveLimit: '6500.00',
+    percentUsed: 117,
     alertThresholdPct: 80,
     isOverLimit: true,
+    periodStart: '2026-12-01',
+    periodEnd: '2026-12-31',
     ...overrides,
   };
 }
@@ -47,10 +52,14 @@ describe('parseBudgetUsage', () => {
         budgetId: 'budget-1',
         categoryName: 'Alimentación',
         currency: 'DOP',
-        percentUsed: 117,
+        spentAmount: '7605.00',
+        limitAmount: '6500.00',
         effectiveLimit: '6500.00',
+        percentUsed: 117,
         alertThresholdPct: 80,
         isOverLimit: true,
+        periodStart: '2026-12-01',
+        periodEnd: '2026-12-31',
       },
     ]);
   });
@@ -75,9 +84,13 @@ describe('parseBudgetUsage', () => {
             budgetId: 'budget-1',
             categoryName: 'Transporte',
             currency: 'DOP',
-            percentUsed: 53,
+            spentAmount: '2120.00',
+            limitAmount: '4000.00',
             effectiveLimit: '4000.00',
+            percentUsed: 53,
             isOverLimit: false,
+            periodStart: '2026-12-01',
+            periodEnd: '2026-12-31',
           },
         ],
       }),
@@ -92,10 +105,14 @@ describe('parseBudgetUsage', () => {
             budgetId: 'budget-1',
             categoryName: 'Transporte',
             currency: 'DOP',
-            percentUsed: 53,
+            spentAmount: '2120.00',
+            limitAmount: '4000.00',
             effectiveLimit: '4000.00',
+            percentUsed: 53,
             alertThresholdPct: 80,
             isOverLimit: false,
+            periodStart: '2026-12-01',
+            periodEnd: '2026-12-31',
             campoNuevo: 'x',
           },
         ],
@@ -126,6 +143,66 @@ describe('planBudgetSuggestions', () => {
     expect(planned[1]).toMatchObject({
       suggestionKey: 'budget_limit:budget-1',
       badge: { kind: 'budget_limit', limit: '6500.00' },
+      action: {
+        actionType: 'finance_budget_update_limit',
+        arguments: {
+          budgetId: 'budget-1',
+          categoryName: 'Alimentación',
+          currency: 'DOP',
+          spentAmount: '7605.00',
+          currentLimit: '6500.00',
+          proposedLimit: '9507.00',
+          periodStart: '2026-12-01',
+          periodEnd: '2026-12-31',
+          reason: 'Con 9507.00 quedarías en un 80% y saldrías de la alerta.',
+        },
+      },
+    });
+    expect(planned[0]).not.toHaveProperty('action');
+  });
+
+  it('propone el tope que deja el gasto en el umbral, redondeado a la unidad', () => {
+    expect(proposedBudgetLimit(budget())).toBe('9507.00');
+    expect(
+      proposedBudgetLimit(
+        budget({ spentAmount: '5000.00', alertThresholdPct: 50 }),
+      ),
+    ).toBe('10000.00');
+  });
+
+  it('usa el tope guardado y no el efectivo con arrastre', () => {
+    const limit = planBudgetSuggestions([
+      budget({ spentAmount: '7800.00', effectiveLimit: '7000.00' }),
+    ])[1];
+
+    expect(limit?.badge.limit).toBe('7000.00');
+    expect(limit?.action?.arguments).toMatchObject({
+      currentLimit: '6500.00',
+      spentAmount: '7800.00',
+      proposedLimit: '9750.00',
+    });
+  });
+
+  it('sube al siguiente múltiplo de 100 cuando el gasto está justo en el umbral', () => {
+    const limit = planBudgetSuggestions([
+      budget({ spentAmount: '5200.00', percentUsed: 80 }),
+    ])[1];
+
+    expect(limit?.action?.arguments).toMatchObject({
+      currentLimit: '6500.00',
+      proposedLimit: '6600.00',
+      reason: 'Con 6600.00 quedarías en un 78.8% y saldrías de la alerta.',
+    });
+  });
+
+  it('amplía un paso cuando el presupuesto no tiene umbral de alerta', () => {
+    const limit = planBudgetSuggestions([
+      budget({ alertThresholdPct: 0, percentUsed: 117 }),
+    ])[1];
+
+    expect(limit?.action?.arguments).toMatchObject({
+      proposedLimit: '6600.00',
+      reason: 'Con 6600.00 amplías el margen del presupuesto.',
     });
   });
 

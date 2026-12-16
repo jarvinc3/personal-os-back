@@ -240,19 +240,36 @@ presupuestos reales del usuario. La forma admitida suma un campo opcional
         "limit": "6500.00",
         "currency": "DOP"
       },
-      "action": null
+      "action": {
+        "id": "a1b2c3d4-1111-4222-8333-444455556666",
+        "actionType": "finance_budget_update_limit",
+        "targetModule": "finance",
+        "policy": "CONFIRM_REQUIRED",
+        "status": "PENDING",
+        "payload": {
+          "budgetId": "0f5a1b0c-3c9c-4c58-b0e6-9c4b1e2a7d10",
+          "categoryName": "Alimentación",
+          "currency": "DOP",
+          "spentAmount": "7605.00",
+          "currentLimit": "6500.00",
+          "proposedLimit": "9507.00",
+          "periodStart": "2026-12-01",
+          "periodEnd": "2026-12-31",
+          "reason": "Con 9507.00 quedarías en un 80% y saldrías de la alerta."
+        }
+      }
     }
   ]
 }
 ```
 
-| Campo         | Regla                                                                                           |
-| ------------- | ----------------------------------------------------------------------------------------------- |
-| `badge.kind`  | `budget_usage` (uso de la categoría) o `budget_limit` (tope vigente).                           |
-| `percentUsed` | Número con dos decimales como máximo (`117`, `117.5`).                                          |
-| `limit`       | Monto con dos decimales; la web lo pinta con `formatFinanceMoney`/`currencyGlyph` (`money.ts`). |
-| `badge`       | Ausente o `null` en las sugerencias que siguen generando el modelo (otras vistas).              |
-| `action`      | Siempre `null` en estas dos: el cambio se propone desde el chat, no desde el chip.              |
+| Campo         | Regla                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| `badge.kind`  | `budget_usage` (uso de la categoría) o `budget_limit` (tope vigente).                                  |
+| `percentUsed` | Número con dos decimales como máximo (`117`, `117.5`).                                                 |
+| `limit`       | Monto con dos decimales; la web lo pinta con `formatFinanceMoney`/`currencyGlyph` (`money.ts`).        |
+| `badge`       | Ausente o `null` en las sugerencias que siguen generando el modelo (otras vistas).                     |
+| `action`      | En `budget_limit`, la propuesta `finance_budget_update_limit` en `PENDING`; en `budget_usage`, `null`. |
 
 Reglas de generación en Planificación:
 
@@ -267,8 +284,28 @@ Reglas de generación en Planificación:
    desaparece, la sugerencia desaparece; el descarte se conserva.
 5. Sin presupuestos, `{ "suggestions": [] }` sin error. No se llama al modelo,
    así que no consume cupo ni costo.
-6. `action` va `null` en estas dos. La propuesta de cambio de tope sale del chat
-   (card «Aplicar»), no del chip; tocar el chip solo precarga el prompt.
+6. El chip `budget_limit` propone el cambio de tope con `finance_budget_update_limit`;
+   el chip `budget_usage` sigue con `action: null` y solo precarga su pregunta.
+
+### Acción del chip del tope
+
+El payload de `action` es exactamente el de `finance_budget_update_limit`
+descrito arriba, así que la web pinta la misma card «Aplicar» del chat y la
+confirma o cancela con las rutas de acciones vigentes. No hace falta esperar al
+turno: la propuesta ya viene en el GET de sugerencias.
+
+- `currentLimit` es el tope guardado (`limitAmount`), no el efectivo con arrastre
+  del `badge.limit`; confirmar compara contra ese valor.
+- `proposedLimit` deja el gasto actual en el umbral de alerta, redondeado hacia
+  arriba a la unidad de moneda. Si la cifra no supera el tope guardado, o el
+  umbral es 0, propone el siguiente múltiplo de 100 por encima del tope guardado.
+- `reason` es una frase en español que dice en qué porcentaje quedaría el gasto
+  con el tope nuevo.
+- La propuesta se crea una vez al guardar la fila y no se recalcula en cada
+  lectura. Si el gasto o el tope cambian después, confirmar falla con los códigos
+  tipados ya listados y el dominio no se toca.
+- Descartar la sugerencia, vencer su fila de 24 h o dejar de corresponder a un
+  presupuesto en alerta cancela la propuesta pendiente.
 
 ## Clave de contexto de «última conversación»
 

@@ -31,13 +31,32 @@ describe('BudgetViewSuggestionPlanner', () => {
   it('arma las sugerencias con el resultado de la capacidad del agente', async () => {
     const { planner, capabilities } = setup();
 
-    await expect(planner.plan('user-1')).resolves.toEqual([
+    const suggestions = await planner.plan('user-1');
+
+    expect(suggestions).toEqual([
       expect.objectContaining({
         suggestionKey: 'budget_usage:budget-1',
         label: 'Alimentación 117%',
       }),
-      expect.objectContaining({ suggestionKey: 'budget_limit:budget-1' }),
+      expect.objectContaining({
+        suggestionKey: 'budget_limit:budget-1',
+        action: {
+          actionType: 'finance_budget_update_limit',
+          arguments: {
+            budgetId: 'budget-1',
+            categoryName: 'Alimentación',
+            currency: 'DOP',
+            spentAmount: '7605.00',
+            currentLimit: '6500.00',
+            proposedLimit: '9507.00',
+            periodStart: '2026-12-01',
+            periodEnd: '2026-12-31',
+            reason: 'Con 9507.00 quedarías en un 80% y saldrías de la alerta.',
+          },
+        },
+      }),
     ]);
+    expect(suggestions[0]).not.toHaveProperty('action');
     expect(capabilities.execute).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'user-1' }),
       'finance_budget_overview',

@@ -97,7 +97,12 @@ export class ViewSuggestionDto {
   })
   badge?: ViewSuggestionBadgeDto | null;
 
-  @ApiPropertyOptional({ type: () => ViewSuggestionActionDto, nullable: true })
+  @ApiPropertyOptional({
+    type: () => ViewSuggestionActionDto,
+    nullable: true,
+    description:
+      'Propuesta confirmable que ejecuta el chip al elegirla; en Planificación la trae el chip del tope y las demás van null',
+  })
   action!: ViewSuggestionActionDto | null;
 }
 

@@ -59,6 +59,19 @@ export type ViewSuggestionView = {
 
 type PendingSuggestion = GeneratedSuggestion & { suggestionKey: string };
 
+function toActionView(
+  action: StoredViewSuggestionAction,
+): ViewSuggestionActionView {
+  return {
+    id: action.id,
+    actionType: action.actionType,
+    targetModule: action.targetModule,
+    policy: action.policy,
+    status: action.status,
+    payload: action.payload,
+  };
+}
+
 type GenerationAttempt =
   | { outcome: 'GENERATED'; generated: GeneratedSuggestions }
   | { outcome: 'FAILED'; knownCostUsd: number | null };
@@ -418,13 +431,7 @@ export class ViewSuggestionsService {
     userId: string,
     suggestions: StoredViewSuggestion[],
   ): Promise<ViewSuggestionView[]> {
-    const actionIds = suggestions.flatMap((suggestion) =>
-      suggestion.actionId ? [suggestion.actionId] : [],
-    );
-    const actions = actionIds.length
-      ? await this.suggestions.findActions({ userId, actionIds })
-      : [];
-    const actionById = new Map(actions.map((action) => [action.id, action]));
+    const actionById = await this.findActionById(userId, suggestions);
     return suggestions.map((suggestion) => {
       const action = suggestion.actionId
         ? actionById.get(suggestion.actionId)
@@ -434,18 +441,22 @@ export class ViewSuggestionsService {
         label: suggestion.label,
         prompt: suggestion.prompt,
         badge: null,
-        action: action
-          ? {
-              id: action.id,
-              actionType: action.actionType,
-              targetModule: action.targetModule,
-              policy: action.policy,
-              status: action.status,
-              payload: action.payload,
-            }
-          : null,
+        action: action ? toActionView(action) : null,
       };
     });
+  }
+
+  private async findActionById(
+    userId: string,
+    suggestions: readonly StoredViewSuggestion[],
+  ): Promise<Map<string, StoredViewSuggestionAction>> {
+    const actionIds = suggestions.flatMap((suggestion) =>
+      suggestion.actionId ? [suggestion.actionId] : [],
+    );
+    const actions = actionIds.length
+      ? await this.suggestions.findActions({ userId, actionIds })
+      : [];
+    return new Map(actions.map((action) => [action.id, action]));
   }
 
   /**
@@ -474,6 +485,7 @@ export class ViewSuggestionsService {
         suggestionKey: suggestion.suggestionKey,
         label: suggestion.label,
         prompt: suggestion.prompt,
+        action: suggestion.action,
       })),
       expiresAt: new Date(now.getTime() + PLANNED_SUGGESTION_TTL_MS),
     });
@@ -483,7 +495,55 @@ export class ViewSuggestionsService {
       now,
       limit: MAX_VIEW_SUGGESTIONS,
     });
-    return this.withPlannedData(active, planned);
+    const withActionIds = await this.attachPlannedActions({
+      userId,
+      active,
+      planned,
+    });
+    return this.withPlannedData({ userId, active: withActionIds, planned });
+  }
+
+  /**
+   * Una fila activa que se guardó sin propuesta (o cuya propuesta no llegó a
+   * crearse) recibe la suya en la siguiente lectura: el chip dura 24 h y no
+   * debe quedarse sin acción hasta que la fila venza o se descarte.
+   */
+  private async attachPlannedActions({
+    userId,
+    active,
+    planned,
+  }: {
+    userId: string;
+    active: readonly StoredViewSuggestion[];
+    planned: PlannedBudgetSuggestion[];
+  }): Promise<StoredViewSuggestion[]> {
+    const plannedByKey = new Map(
+      planned.map((suggestion) => [suggestion.suggestionKey, suggestion]),
+    );
+    const withActionIds: StoredViewSuggestion[] = [];
+    for (const suggestion of active) {
+      const action = suggestion.actionId
+        ? undefined
+        : plannedByKey.get(suggestion.suggestionKey)?.action;
+      const actionId =
+        action &&
+        (await this.proposeAction({
+          userId,
+          suggestionId: suggestion.id,
+          action,
+        }));
+      if (!actionId) {
+        withActionIds.push(suggestion);
+        continue;
+      }
+      await this.suggestions.setActionId({
+        userId,
+        suggestionId: suggestion.id,
+        actionId,
+      });
+      withActionIds.push({ ...suggestion, actionId });
+    }
+    return withActionIds;
   }
 
   /** Borra las filas activas que ya no corresponden a un presupuesto en alerta. */
@@ -511,16 +571,25 @@ export class ViewSuggestionsService {
     if (!stale.length) {
       return;
     }
+    for (const suggestion of stale) {
+      await this.cancelAction(userId, suggestion.actionId);
+    }
     await this.suggestions.deleteByIds({
       userId,
       suggestionIds: stale.map((suggestion) => suggestion.id),
     });
   }
 
-  private withPlannedData(
-    active: StoredViewSuggestion[],
-    planned: PlannedBudgetSuggestion[],
-  ): ViewSuggestionView[] {
+  private async withPlannedData({
+    userId,
+    active,
+    planned,
+  }: {
+    userId: string;
+    active: StoredViewSuggestion[];
+    planned: PlannedBudgetSuggestion[];
+  }): Promise<ViewSuggestionView[]> {
+    const actionById = await this.findActionById(userId, active);
     const plannedByKey = new Map(
       planned.map((suggestion) => [suggestion.suggestionKey, suggestion]),
     );
@@ -529,13 +598,16 @@ export class ViewSuggestionsService {
       if (!current) {
         return [];
       }
+      const action = suggestion.actionId
+        ? actionById.get(suggestion.actionId)
+        : undefined;
       return [
         {
           id: suggestion.id,
           label: current.label,
           prompt: current.prompt,
           badge: current.badge,
-          action: null,
+          action: action ? toActionView(action) : null,
         },
       ];
     });
