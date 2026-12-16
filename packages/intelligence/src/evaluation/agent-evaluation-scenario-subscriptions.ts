@@ -307,4 +307,125 @@ export const SUBSCRIPTION_READ_RESULTS: EvaluationReadResults = {
     ],
     hasMore: false,
   }),
+  finance_merchant_suggest: (args) => {
+    const query =
+      typeof args.merchant === 'string' ? args.merchant.toLowerCase() : '';
+    const found = MERCHANTS.find((merchant) => {
+      const name = typeof merchant.name === 'string' ? merchant.name : '';
+      return query.length > 0 && name.toLowerCase().includes(query);
+    });
+    if (!found) {
+      return { suggestion: null };
+    }
+    return {
+      suggestion: {
+        merchantId: found.merchantId,
+        name: found.name,
+        categoryId: found.categoryId,
+        categorySource: null,
+      },
+    };
+  },
+  finance_merchant_get: (args) => {
+    const found =
+      MERCHANTS.find((merchant) => merchant.merchantId === args.merchantId) ??
+      MERCHANTS[0];
+    const name = typeof found.name === 'string' ? found.name : 'Comercio';
+    return {
+      merchantId: found.merchantId,
+      name,
+      normalizedKey: name.toLowerCase(),
+      aliases: Array.isArray(found.aliases) ? found.aliases : [],
+      categoryId: found.categoryId ?? null,
+      categorySource: null,
+      domain: null,
+      createdAt: '2026-01-15T00:00:00.000Z',
+      monthSpend: found.monthSpend ?? '0.00',
+      monthMovements: found.monthMovements ?? 0,
+    };
+  },
+  finance_merchant_duplicates: (args) => ({
+    merchantId:
+      typeof args.merchantId === 'string'
+        ? args.merchantId
+        : EVALUATION_MERCHANT_ID.uber,
+    duplicates: [
+      {
+        merchantId: EVALUATION_MERCHANT_ID.supermercado,
+        name: 'Supermercado Nacional',
+        monthSpend: '7605.00',
+        monthMovements: 4,
+        reason: 'NAME_VARIANT',
+      },
+    ],
+  }),
+  finance_subscription_get: (args) => {
+    const found =
+      SUBSCRIPTIONS.find(
+        (subscription) => subscription.subscriptionId === args.subscriptionId,
+      ) ?? SUBSCRIPTIONS[0];
+    const cardId = typeof found.cardId === 'string' ? found.cardId : null;
+    const cardName = typeof found.cardName === 'string' ? found.cardName : null;
+    return {
+      subscriptionId: found.subscriptionId,
+      name: found.name,
+      amount: found.amount,
+      currency: found.currency,
+      billingCycle: found.billingCycle,
+      billingInterval: 1,
+      anchorDate: '2026-01-15',
+      nextBillingDate: found.nextBillingDate,
+      trialEndsAt: null,
+      status: found.status,
+      pausedAt: null,
+      cancelledAt: null,
+      reminderDaysBefore: 3,
+      lastChargeMismatch: false,
+      lastPaymentAmount: null,
+      lastRemindedFor: null,
+      cardId,
+      cardName,
+      accountId: null,
+      accountName: null,
+      categoryId: found.categoryId ?? null,
+      categoryName: found.categoryName ?? null,
+      paymentMethod: cardId
+        ? {
+            type: 'CARD',
+            id: cardId,
+            name: cardName ?? 'Tarjeta',
+            institution: 'Banco Popular',
+            last4: '4321',
+          }
+        : null,
+      domain: null,
+      manageUrl: null,
+      notes: null,
+      sourcePatternId: null,
+      monthlyEquivalent: found.amount,
+      annualEquivalent: found.amount,
+      daysUntil: 5,
+      createdAt: '2026-01-15T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    };
+  },
+  finance_subscription_payments: (args) => ({
+    subscriptionId:
+      typeof args.subscriptionId === 'string'
+        ? args.subscriptionId
+        : EVALUATION_SUBSCRIPTION_ID.netflix,
+    payments: [
+      {
+        paymentId: 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f',
+        amount: '900.00',
+        currency: 'DOP',
+        paidAt: '2026-12-15T12:00:00.000Z',
+        source: 'MANUAL',
+        transactionId: null,
+        transaction: null,
+      },
+    ],
+    nextCursor: null,
+    hasMore: false,
+  }),
 };

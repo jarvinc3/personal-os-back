@@ -54,6 +54,30 @@ import {
   institutionListDefinition,
 } from './finance-catalog-read';
 import {
+  accountGetDefinition,
+  accountHistoryDefinition,
+  cardGetDefinition,
+  cardHistoryDefinition,
+  currencyListDefinition,
+  executeAccountGet,
+  executeAccountHistory,
+  executeCardGet,
+  executeCardHistory,
+  executeCurrencyList,
+} from './finance-catalog-detail-read';
+import {
+  budgetGetDefinition,
+  budgetTransactionsDefinition,
+  executeBudgetGet,
+  executeBudgetTransactions,
+} from './finance-budget-detail-read';
+import {
+  entityLookupDefinition,
+  executeEntityLookup,
+  executeQuickEntryParse,
+  quickEntryParseDefinition,
+} from './finance-utility-read';
+import {
   categoryCreateDefinition,
   categoryCreateUndo,
   categoryCreateUndoCheck,
@@ -92,8 +116,14 @@ import {
   executeCardStatementList,
 } from './finance-statement-read';
 import {
+  executeMerchantDuplicates,
+  executeMerchantGet,
   executeMerchantList,
+  executeMerchantSuggest,
+  merchantDuplicatesDefinition,
+  merchantGetDefinition,
   merchantListDefinition,
+  merchantSuggestDefinition,
 } from './finance-merchant-read';
 import {
   executeMerchantCreate,
@@ -111,11 +141,15 @@ import {
 } from './finance-recurring-read';
 import {
   executeSubscriptionAlertList,
+  executeSubscriptionGet,
   executeSubscriptionList,
+  executeSubscriptionPayments,
   executeSubscriptionSummary,
   executeSubscriptionUpcoming,
   subscriptionAlertListDefinition,
+  subscriptionGetDefinition,
   subscriptionListDefinition,
+  subscriptionPaymentsDefinition,
   subscriptionSummaryDefinition,
   subscriptionUpcomingDefinition,
 } from './finance-subscription-read';
@@ -158,7 +192,11 @@ import {
   transactionUpdateUndoCheck,
 } from './finance-transaction-update';
 import {
+  executeSavingsGoalAllocations,
+  executeSavingsGoalGet,
   executeSavingsGoalList,
+  savingsGoalAllocationsDefinition,
+  savingsGoalGetDefinition,
   savingsGoalListDefinition,
 } from './finance-savings-goal-read';
 import {
@@ -180,9 +218,13 @@ import {
   savingsGoalAllocateUndoCheck,
 } from './finance-savings-goal-allocate';
 import {
+  executeLoanGet,
+  executeLoanInstallments,
   executeLoanList,
   executeLoanPrepaymentPreview,
   executeLoanSchedule,
+  loanGetDefinition,
+  loanInstallmentsDefinition,
   loanListDefinition,
   loanPrepaymentPreviewDefinition,
   loanScheduleDefinition,
@@ -436,6 +478,136 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
       }),
       recycleBinListDefinition({ facade: this.facade }),
       reconciliationPreviewDefinition({ facade: this.facade }),
+      ...this.detailReadDefinitions(),
+    ];
+  }
+
+  /** Tanda 1 de cobertura: detalle y lecturas básicas de Finanzas (#712). */
+  private detailReadDefinitions(): readonly AiCapabilityDefinition[] {
+    return [
+      accountGetDefinition({
+        handler: (ctx, args) =>
+          executeAccountGet({ facade: this.facade, userId: ctx.userId, args }),
+      }),
+      accountHistoryDefinition({
+        handler: (ctx, args) =>
+          executeAccountHistory({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      cardGetDefinition({
+        handler: (ctx, args) =>
+          executeCardGet({ facade: this.facade, userId: ctx.userId, args }),
+      }),
+      cardHistoryDefinition({
+        handler: (ctx, args) =>
+          executeCardHistory({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      currencyListDefinition({
+        handler: () => executeCurrencyList({ facade: this.facade }),
+      }),
+      budgetGetDefinition({
+        handler: (ctx, args) =>
+          executeBudgetGet({ facade: this.facade, userId: ctx.userId, args }),
+      }),
+      budgetTransactionsDefinition({
+        handler: (ctx, args) =>
+          executeBudgetTransactions({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      entityLookupDefinition({
+        handler: (ctx, args) =>
+          executeEntityLookup({
+            entities: this.entities,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      quickEntryParseDefinition({
+        handler: (ctx, args) =>
+          executeQuickEntryParse({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      merchantSuggestDefinition({
+        handler: (ctx, args) =>
+          executeMerchantSuggest({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      merchantGetDefinition({
+        handler: (ctx, args) =>
+          executeMerchantGet({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      merchantDuplicatesDefinition({
+        handler: (ctx, args) =>
+          executeMerchantDuplicates({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      loanGetDefinition({
+        handler: (ctx, args) =>
+          executeLoanGet({ facade: this.facade, userId: ctx.userId, args }),
+      }),
+      loanInstallmentsDefinition({
+        handler: (ctx, args) =>
+          executeLoanInstallments({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      savingsGoalGetDefinition({
+        handler: (ctx, args) =>
+          executeSavingsGoalGet({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      savingsGoalAllocationsDefinition({
+        handler: (ctx, args) =>
+          executeSavingsGoalAllocations({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      subscriptionGetDefinition({
+        handler: (ctx, args) =>
+          executeSubscriptionGet({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
+      subscriptionPaymentsDefinition({
+        handler: (ctx, args) =>
+          executeSubscriptionPayments({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+      }),
     ];
   }
 

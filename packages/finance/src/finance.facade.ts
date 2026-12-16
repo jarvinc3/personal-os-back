@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { CursorQueryDto } from '@personal-os/core';
 import { AnalyticsService } from './analytics/application/analytics.service';
 import { WeeklySummaryService } from './analytics/application/weekly-summary.service';
@@ -78,6 +78,10 @@ import type {
 import { WipeFinanceUserDataUseCase } from './shared/application/wipe-finance-user-data.use-case';
 import { CardStatementsService } from './statements/application/card-statements.service';
 import { StatementImportsService } from './statements/application/statement-imports.service';
+import { InstrumentHistoryService } from './catalog/application/instrument-history.service';
+import { QuickEntryService } from './quick-entry/application/quick-entry.service';
+import { EXCHANGE_RATE_PORT } from './shared/application/tokens';
+import type { ExchangeRatePort } from './fx/application/ports/exchange-rate.port';
 import { SubscriptionsService } from './subscriptions/application/subscriptions.service';
 import type { SubscriptionBreakdown } from './subscriptions/presentation/dto/subscription-breakdown-query.dto';
 import type { UpcomingSubscriptionsQueryDto } from './subscriptions/presentation/dto/upcoming-subscriptions-query.dto';
@@ -103,6 +107,10 @@ export class FinanceFacade {
     private readonly createTransfer: CreateTransferUseCase,
     private readonly createCardPaymentTx: CreateCardPaymentUseCase,
     private readonly catalog: CatalogService,
+    private readonly history: InstrumentHistoryService,
+    private readonly quickEntry: QuickEntryService,
+    @Inject(EXCHANGE_RATE_PORT)
+    private readonly exchangeRatesPort: ExchangeRatePort,
     private readonly planning: PlanningService,
     private readonly payLoanInstallment: PayNextLoanInstallmentUseCase,
     private readonly prepayLoanTx: ApplyLoanPrepaymentUseCase,
@@ -147,8 +155,26 @@ export class FinanceFacade {
   listAccounts(userId: string) {
     return this.catalog.listAccounts(userId);
   }
+  getAccount(userId: string, id: string) {
+    return this.catalog.getAccount(userId, id);
+  }
+  getAccountHistory(userId: string, accountId: string, query: CursorQueryDto) {
+    return this.history.getAccountHistory(userId, accountId, query);
+  }
   listCards(userId: string) {
     return this.catalog.listCards(userId);
+  }
+  getCard(userId: string, id: string) {
+    return this.catalog.getCard(userId, id);
+  }
+  getCardHistory(userId: string, cardId: string, query: CursorQueryDto) {
+    return this.history.getCardHistory(userId, cardId, query);
+  }
+  listCurrencies() {
+    return this.exchangeRatesPort.listCurrencies();
+  }
+  parseQuickEntry(userId: string, text: string) {
+    return this.quickEntry.parse(userId, text);
   }
   listInstitutions(userId: string, limit: number) {
     return this.catalog.listInstitutionsPage(userId, { limit });
@@ -285,6 +311,9 @@ export class FinanceFacade {
   getBudget(userId: string, id: string) {
     return this.planning.getBudget(userId, id);
   }
+  getBudgetTransactions(userId: string, id: string, query: CursorQueryDto) {
+    return this.planning.getBudgetTransactions(userId, id, query);
+  }
   lookupBudgetLimits(userId: string, ids: readonly string[]) {
     return this.planning.lookupBudgetLimits(userId, ids);
   }
@@ -310,6 +339,13 @@ export class FinanceFacade {
   }
   getLoanSchedule(userId: string, loanId: string) {
     return this.planning.listLoanInstallments(userId, loanId);
+  }
+  listLoanInstallmentsPage(
+    userId: string,
+    loanId: string,
+    query: CursorQueryDto,
+  ) {
+    return this.planning.listLoanInstallmentsPage(userId, loanId, query);
   }
   getLoan(userId: string, id: string) {
     return this.planning.getLoan(userId, id);
@@ -348,6 +384,13 @@ export class FinanceFacade {
   }
   getSavingsGoal(userId: string, id: string) {
     return this.planning.getSavingsGoal(userId, id);
+  }
+  listSavingsGoalContributions(
+    userId: string,
+    goalId: string,
+    query: CursorQueryDto,
+  ) {
+    return this.planning.listSavingsGoalContributions(userId, goalId, query);
   }
   getSavingsGoalContribution(
     userId: string,
@@ -442,6 +485,12 @@ export class FinanceFacade {
   getMerchant(userId: string, id: string) {
     return this.merchants.get(userId, id);
   }
+  suggestMerchant(userId: string, rawName: string | null | undefined) {
+    return this.merchants.suggest(userId, rawName);
+  }
+  listMerchantDuplicates(userId: string, id: string) {
+    return this.merchants.duplicates(userId, id);
+  }
   createMerchant(userId: string, dto: CreateMerchantDto) {
     return this.merchants.create(userId, dto);
   }
@@ -479,6 +528,9 @@ export class FinanceFacade {
   }
   getSubscription(userId: string, id: string) {
     return this.subscriptions.get(userId, id);
+  }
+  listSubscriptionPayments(userId: string, id: string, query: CursorQueryDto) {
+    return this.subscriptions.listPayments(userId, id, query);
   }
   getSubscriptionsBreakdown(userId: string, by: SubscriptionBreakdown) {
     return this.subscriptions.breakdown(userId, by);

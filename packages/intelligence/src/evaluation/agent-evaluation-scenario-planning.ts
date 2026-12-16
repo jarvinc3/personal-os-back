@@ -168,6 +168,70 @@ export const PLANNING_READ_RESULTS: EvaluationReadResults = {
     hasMore: false,
   }),
   finance_loan_prepayment_preview: () => ({ ...LOAN_PREPAYMENT_PREVIEW }),
+  finance_loan_get: (args) => {
+    const found = LOANS.find((loan) => loan.loanId === args.loanId) ?? LOANS[0];
+    return {
+      ...found,
+      institutionId: '718293a4-b5c6-4bd7-9ce8-7d8e9fa0b1c2',
+      rateType: 'FIXED',
+      insuranceAmount: null,
+      lateFeePolicy: null,
+      prepaymentPenaltyPct: null,
+      disbursementDate: null,
+      disbursementAccountId: null,
+      disbursementAccountName: null,
+      notes: null,
+      isActive: true,
+      createdAt: '2026-01-05T12:00:00.000Z',
+      updatedAt: '2026-12-01T12:00:00.000Z',
+    };
+  },
+  finance_loan_installments: (args) => ({
+    loanId:
+      typeof args.loanId === 'string' ? args.loanId : EVALUATION_LOAN_ID.carro,
+    currency: 'DOP',
+    totalInstallments: 48,
+    paidInstallments: 12,
+    installments: LOAN_SCHEDULE_ITEMS.map((installment) => ({
+      ...installment,
+    })),
+    nextCursor: null,
+    hasMore: false,
+  }),
+  finance_savings_goal_get: (args) => {
+    const found =
+      SAVINGS_GOALS.find((goal) => goal.savingsGoalId === args.savingsGoalId) ??
+      SAVINGS_GOALS[0];
+    return {
+      ...found,
+      completedAt: null,
+      createdAt: '2026-11-01T12:00:00.000Z',
+      updatedAt: '2026-12-01T12:00:00.000Z',
+    };
+  },
+  finance_savings_goal_allocations: (args) => ({
+    savingsGoalId:
+      typeof args.savingsGoalId === 'string'
+        ? args.savingsGoalId
+        : EVALUATION_SAVINGS_GOAL_ID.viaje,
+    allocations: [
+      {
+        allocationId: 'b0c1d2e3-f4a5-4b6c-8d7e-9f0a1b2c3d4e',
+        savingsGoalId: EVALUATION_SAVINGS_GOAL_ID.viaje,
+        kind: 'CONTRIBUTION',
+        amount: '300.00',
+        contributedAt: '2026-12-09T14:00:00.000Z',
+        accountId: '5c1b7a90-2d4e-4f83-91ab-8c7d6e5f4a3b',
+        destinationAccountId: null,
+        transactionId: null,
+        transferGroupId: null,
+        notes: null,
+        createdAt: '2026-12-09T14:00:00.000Z',
+      },
+    ],
+    nextCursor: null,
+    hasMore: false,
+  }),
   finance_receivable_list: () => ({
     items: RECEIVABLES.map((receivable) => ({ ...receivable })),
     hasMore: false,

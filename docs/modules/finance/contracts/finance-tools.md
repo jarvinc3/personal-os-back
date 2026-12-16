@@ -305,9 +305,41 @@ recalcula al confirmar y responde `PREVIEW_CHANGED` si cambió lo afectado.
   `POST /api/users/me/data/wipe` y el reset del correo; compartir un cobro por
   enlace sigue siendo una exclusión documentada.
 
+## Tanda 1 de cobertura — detalle y lecturas básicas (#712)
+
+Las dieciocho lecturas de esta tanda cubren los diecinueve endpoints de la tabla: las contribuciones comparten herramienta con las asignaciones. Todas son `READ`: no declaran política de acción, no piden confirmación y nunca crean una acción pendiente. Usan los mismos servicios y validaciones que su ruta REST, reciben el usuario del `AiExecutionContext` —nunca de los argumentos del modelo— y un id ajeno o inexistente responde como no encontrado con el código de su dominio. Las páginas llevan 20 filas por defecto y 50 como máximo, con cursor opaco.
+
+| Endpoint REST                                  | Capacidad                          | Entrada                             | Salida                                                                                        |
+| ---------------------------------------------- | ---------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| `GET /finance/accounts/:id`                    | `finance_account_get`              | `accountId`                         | detalle de la cuenta con saldos, lo apartado, institución y número parcial                    |
+| `GET /finance/accounts/:id/history`            | `finance_account_history`          | `accountId`, `limit`, `cursor`      | página de eventos y ajustes con `historyId`, `kind`, `at`, `amount`, `currency` y `payload`   |
+| `GET /finance/cards/:id`                       | `finance_card_get`                 | `cardId`                            | detalle de la tarjeta con red, últimos cuatro, fechas del ciclo, cuenta y saldos              |
+| `GET /finance/cards/:id/history`               | `finance_card_history`             | `cardId`, `limit`, `cursor`         | página de eventos y ajustes de la tarjeta                                                     |
+| `GET /finance/budgets/:id`                     | `finance_budget_get`               | `budgetId`                          | detalle del presupuesto con tope, gasto, tope efectivo, porcentaje, categorías y periodo      |
+| `GET /finance/budgets/:id/transactions`        | `finance_budget_transactions`      | `budgetId`, `limit`, `cursor`       | página de movimientos confirmados del presupuesto, con su categoría                           |
+| `GET /finance/currencies`                      | `finance_currency_list`            | —                                   | `currencies[]` con las monedas ISO que conoce Finanzas                                        |
+| `POST /finance/entities/lookup`                | `finance_entity_lookup`            | `refs[]` (1 a 50 de `{ type, id }`) | `items[]` con la misma representación pública que el REST, en el mismo orden, o `null`        |
+| `POST /finance/quick-entry/parse`              | `finance_quick_entry_parse`        | `text` (2 a 280 caracteres)         | `draft`, `confidence` y `missing`; no guarda ningún movimiento                                |
+| `GET /finance/merchants/suggest`               | `finance_merchant_suggest`         | `merchant` opcional (hasta 160)     | `suggestion` con el comercio sugerido o `null`                                                |
+| `GET /finance/merchants/:id`                   | `finance_merchant_get`             | `merchantId`                        | detalle del comercio con nombre normalizado, alias, categoría, dominio y gasto del mes        |
+| `GET /finance/merchants/:id/duplicates`        | `finance_merchant_duplicates`      | `merchantId`                        | `duplicates[]` con el otro comercio, su gasto, movimientos y motivo                           |
+| `GET /finance/loans/:id`                       | `finance_loan_get`                 | `loanId`                            | detalle del préstamo con saldo, cuota, cuotas pagadas, tasa, seguro y cuenta                  |
+| `GET /finance/loans/:id/installments`          | `finance_loan_installments`        | `loanId`, `limit`, `cursor`         | `installments[]` paginados, más el total y las pagadas                                        |
+| `GET /finance/savings-goals/:id`               | `finance_savings_goal_get`         | `savingsGoalId`                     | detalle de la meta con objetivo, apartado, pendiente, cuenta y completado                     |
+| `GET /finance/savings-goals/:id/allocations`   | `finance_savings_goal_allocations` | `savingsGoalId`, `limit`, `cursor`  | `allocations[]` paginadas con importe, tipo y movimiento                                      |
+| `GET /finance/savings-goals/:id/contributions` | `finance_savings_goal_allocations` | la misma                            | es el alias deprecado de las asignaciones: devuelve lo mismo                                  |
+| `GET /finance/subscriptions/:id`               | `finance_subscription_get`         | `subscriptionId`                    | detalle de la suscripción con ciclo, próximo cobro, estado, método, categoría y equivalencias |
+| `GET /finance/subscriptions/:id/payments`      | `finance_subscription_payments`    | `subscriptionId`, `limit`, `cursor` | `payments[]` paginados con fuente y movimiento vinculado                                      |
+
+- **Lecturas sin confirmación:** ninguna de estas herramientas declara `actionPolicy`, `reversibility` ni `confirmation`. Si el usuario quiere registrar el borrador de `finance_quick_entry_parse`, se usa `finance_transaction_create` con su confirmación habitual.
+- **Un id ajeno o inexistente:** responde `ACCOUNT_OR_CARD_NOT_FOUND` (cuentas y tarjetas), `BUDGET_NOT_FOUND`, `MERCHANT_NOT_FOUND`, `LOAN_NOT_FOUND`, `SAVINGS_GOAL_NOT_FOUND` o `SUBSCRIPTION_NOT_FOUND`, igual que la ruta REST. `finance_entity_lookup` devuelve `null` en la posición de la referencia ajena, como el REST.
+- **Paginación acotada:** los historiales, movimientos del presupuesto, cuotas, asignaciones y pagos aceptan `limit` de 1 a 50 y `cursor`; el `nextCursor` de la página viaja en la salida para pedir la siguiente. La lista de cuotas del plan completo sigue en `finance_loan_schedule`.
+- **Divisas y sugerencia:** `finance_currency_list` devuelve las monedas que ya resolvía la ruta y `finance_merchant_suggest` puede devolver `suggestion: null` cuando ningún comercio del usuario coincide.
+- **Fuera de la tanda:** `GET /users/me/data/branches` no se expone porque es parte del vaciado de datos; las lecturas de integridad, conciliaciones, importaciones y marcas van en la tanda 4.
+
 ## Lo que el agente todavía no puede hacer
 
-El lote 5 cierra la brecha del issue #619 salvo lo que Jarvin dejó fuera: vaciar los datos de la cuenta y resetear el correo no son capacidades del agente. Borrar comercios va en #649. La tabla completa, con el tipo, la reversibilidad y cada capacidad declarada, está en [paridad de herramientas](../../intelligence/capabilities/tool-parity.md).
+El lote 5 y las tandas 1 (#712) y 3 (#714) de cobertura dejan el detalle, las lecturas básicas y las acciones de borrar, confirmar y devolver a pendiente al alcance del agente. Siguen fuera a propósito: vaciar los datos de la cuenta y resetear el correo no son capacidades del agente, `GET /users/me/data/branches` no se expone y compartir un cobro por enlace queda fuera de `tool-parity.md`. La tabla completa, con el tipo, la reversibilidad y cada capacidad declarada, está en [paridad de herramientas](../../intelligence/capabilities/tool-parity.md).
 
 ## Related
 
