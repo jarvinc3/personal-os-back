@@ -15,6 +15,7 @@ import {
   AI_CAPABILITY_REGISTRY,
   AiCapabilityError,
   type AiActionOutcome,
+  type AiActionPlannedStep,
   type AiActionPolicy,
   type AiActionPreview,
   type AiActionUndoBlock,
@@ -148,6 +149,15 @@ export type AiActionGroupStep = {
   rawArguments: JsonObject;
 };
 
+type ProposeActionInput = {
+  ctx: AiExecutionContext;
+  capability: AiCapabilityDescriptor;
+  rawArguments: JsonObject;
+  origin: ProposalOrigin;
+  /** Llamada que propuso la acción; falta solo en una propuesta sin modelo. */
+  model?: AiActionModel;
+};
+
 export type AiActionResult = {
   outcome: AiActionOutcome;
   action: StoredAiAction;
@@ -178,20 +188,124 @@ export class AiActionsService {
     rawArguments,
     origin,
     model,
-  }: {
-    ctx: AiExecutionContext;
-    capability: AiCapabilityDescriptor;
-    rawArguments: JsonObject;
-    origin: ProposalOrigin;
-    /** Llamada que propuso la acción; falta solo en una propuesta sin modelo. */
-    model?: AiActionModel;
-  }): Promise<AiActionResult> {
-    return this.createProposal({
+  }: ProposeActionInput): Promise<AiActionResult> {
+    const [first] = await this.proposeAll({
       ctx,
       capability,
       rawArguments,
       origin,
       model,
+    });
+    if (!first) {
+      throw new BadRequestException('La acción no tiene pasos');
+    }
+    return first;
+  }
+
+  /**
+   * Propone una capacidad que puede dividirse en varios pasos entre módulos.
+   * Un plan ausente conserva la propuesta de una sola acción.
+   */
+  async proposeAll(input: ProposeActionInput): Promise<AiActionResult[]> {
+    const origin = await this.originForCapability(input);
+    const plan = await this.planForCapability(input);
+    if (!plan) {
+      return [
+        await this.createProposal({
+          ...input,
+          origin,
+        }),
+      ];
+    }
+    return this.proposeGroup({
+      ctx: input.ctx,
+      steps: this.groupStepsFromPlan(plan),
+      origin,
+      model: input.model,
+    });
+  }
+
+  private async originForCapability({
+    ctx,
+    capability,
+    rawArguments,
+    origin,
+  }: ProposeActionInput): Promise<ProposalOrigin> {
+    if (
+      origin.type !== AI_ACTION_ORIGIN_TYPE.CONVERSATION ||
+      typeof this.capabilities.resolveActionEmailOrigin !== 'function'
+    ) {
+      return origin;
+    }
+    let messageId: string | null;
+    try {
+      messageId = await this.capabilities.resolveActionEmailOrigin(
+        ctx,
+        capability.id,
+        rawArguments,
+      );
+    } catch (error) {
+      if (
+        error instanceof AiCapabilityError &&
+        error.code === 'CAPABILITY_INVALID_ARGUMENTS'
+      ) {
+        return origin;
+      }
+      throw error;
+    }
+    if (!messageId) {
+      return origin;
+    }
+    return {
+      ...origin,
+      type: AI_ACTION_ORIGIN_TYPE.EMAIL,
+      reference: messageId,
+    };
+  }
+
+  private async planForCapability({
+    ctx,
+    capability,
+    rawArguments,
+  }: ProposeActionInput): Promise<readonly AiActionPlannedStep[] | null> {
+    if (typeof this.capabilities.planAction !== 'function') {
+      return null;
+    }
+    try {
+      return await this.capabilities.planAction(
+        ctx,
+        capability.id,
+        rawArguments,
+      );
+    } catch (error) {
+      if (
+        error instanceof AiCapabilityError &&
+        error.code === 'CAPABILITY_INVALID_ARGUMENTS'
+      ) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  private groupStepsFromPlan(
+    planned: readonly AiActionPlannedStep[],
+  ): readonly AiActionGroupStep[] {
+    const descriptors = new Map(
+      this.capabilities
+        .discover()
+        .map((descriptor) => [descriptor.id, descriptor]),
+    );
+    return planned.map((step) => {
+      const capability = descriptors.get(step.capabilityId);
+      if (!capability) {
+        throw new AiCapabilityError(
+          'CAPABILITY_NOT_FOUND',
+          `Capability ${step.capabilityId} is not registered`,
+          { capabilityId: step.capabilityId },
+        );
+      }
+      return { capability, rawArguments: step.arguments };
     });
   }
 

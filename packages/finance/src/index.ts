@@ -1,6 +1,7 @@
 export { FinanceFacade } from './finance.facade';
 export { FinanceEmailProductProposalCatalog } from './catalog/application/email-product-proposal-catalog';
 export { FinanceAiCapabilities } from './ai/finance-ai-capabilities';
+export { FinanceEmailProductAiCapabilities } from './ai/finance-email-product-create';
 export {
   createFinanceEvaluationFacade,
   merchantMergeKey,

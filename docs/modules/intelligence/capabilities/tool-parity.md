@@ -16,7 +16,7 @@ El alcance lo calcula `resolveToolScope` (`packages/intelligence/src/capabilitie
 | Chat general                  | Lecturas de los módulos activos; las escrituras llegan al pedirlas con `request_write_tools` y siguen cargadas el resto de la conversación |
 | Módulo inactivo o inexistente | Nada suyo: sus escrituras no se cargan y el pedido responde un motivo en español                                                           |
 
-Finanzas declara capacidades de su módulo; la cuenta y las notificaciones declaran el alcance `account`, siempre activo. La concesión de escrituras de un módulo dura el resto de la conversación (decisión del owner, 9 dic 2026): el mensaje siguiente ya las recibe y no gasta una ronda en volver a pedirlas.
+Finanzas declara capacidades de su módulo; la cuenta y las notificaciones declaran el alcance `account`, siempre activo; y el módulo `ai` declara las de correo y propuestas de producto (#717). Así, el alcance se nota en esos módulos. La concesión de escrituras de un módulo dura el resto de la conversación (decisión del owner, 9 dic 2026): el mensaje siguiente ya las recibe y no gasta una ronda en volver a pedirlas.
 
 ## Finanzas — lo que el agente ya hace
 
@@ -30,7 +30,7 @@ Finanzas declara capacidades de su módulo; la cuenta y las notificaciones decla
 | Crear y editar el catálogo y la planificación | WRITE        | Mixta          | tanda 2, ver abajo            |
 | Detalle y lecturas básicas de Finanzas        | READ         | —              | tanda 1 (#712), ver abajo     |
 
-Los cinco lotes están implementados: el 1 en #637, el 2 en #638, el 3 en #639, el 4 en #640 y el 5 en #641. Las tandas 1 (#712), 2 (#713), 3 (#714) y 4 (#715) de cobertura suman las lecturas de detalle, las altas y ediciones del catálogo y la planificación, las acciones de borrar, confirmar y devolver a pendiente, y las importaciones, conciliaciones, integridad y logos. El contrato de cada herramienta, sus parámetros, su vista previa y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue es el detalle del lote 5 y de las tandas.
+Los cinco lotes están implementados: el 1 en #637, el 2 en #638, el 3 en #639, el 4 en #640 y el 5 en #641. Las tandas 1 (#712), 2 (#713), 3 (#714) y 4 (#715) de cobertura de Finanzas suman las lecturas de detalle, las altas y ediciones del catálogo y la planificación, las acciones de borrar, confirmar y devolver a pendiente, y las importaciones, conciliaciones, integridad y logos. El lote 6 de Inteligencia, correo y propuestas de producto, está implementado en #717. El contrato de cada herramienta, sus parámetros, su vista previa y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue es el detalle del lote 5 y de las tandas.
 
 ## Orden de las brechas
 
@@ -231,6 +231,36 @@ avisan que no se pueden deshacer.
 
 **Exclusiones de la tanda:** `GET /users/me/data/branches` no se expone porque es parte del vaciado de datos; las lecturas de integridad, conciliaciones, importaciones y marcas van en la tanda 4; compartir un cobro por enlace sigue fuera a propósito. Esta tanda no agrega escrituras ni cambia la web.
 
+## Lote 6 — Correo y propuestas de producto (#717)
+
+Tanda 6 de la cobertura del agente, aprobada por Jarvin el 15 dic 2026. Las 16 capacidades declaran el módulo `ai` y se declaran con la definición única de acciones (#622); las lecturas nunca crean acciones pendientes.
+
+| Acción                              | Tipo           | Confirmación      | Web                                                                  | Capacidad                         |
+| ----------------------------------- | -------------- | ----------------- | -------------------------------------------------------------------- | --------------------------------- |
+| Estado del correo conectado         | READ           | —                 | `GET /api/intelligence`                                              | `ai_email_dashboard_get`          |
+| Listar correos procesados           | READ           | —                 | `GET /api/intelligence/messages`                                     | `ai_email_message_list`           |
+| Ver un correo                       | READ           | —                 | `GET /api/intelligence/messages/:messageId`                          | `ai_email_message_get`            |
+| Uso de clasificación del correo     | READ           | —                 | `GET /api/intelligence/email/usage`                                  | `ai_email_usage_get`              |
+| Conteos del conjunto de correos     | READ           | —                 | `GET /api/intelligence/dataset`                                      | `ai_email_dataset_get`            |
+| Diagnóstico de la conexión          | READ           | —                 | `GET /api/intelligence/email/oauth/diagnostics`                      | `ai_email_connection_diagnostics` |
+| Listar propuestas de producto       | READ           | —                 | `GET /api/intelligence/email/product-proposals`                      | `ai_product_proposal_list`        |
+| Estado de la muestra de correos     | READ (piloto)  | —                 | `GET /api/intelligence/email/sample-import/:jobId`                   | `ai_email_sample_import_status`   |
+| Obtener el enlace de conexión       | READ           | —                 | `POST /api/intelligence/email/connect`                               | `ai_email_connect_link`           |
+| Sincronizar el correo               | WRITE          | `USER_PREFERENCE` | `POST /api/intelligence/email/sync`                                  | `ai_email_sync`                   |
+| Sincronizar el correo de BHD        | WRITE (piloto) | `USER_PREFERENCE` | `POST /api/intelligence/email/sync-bhd`                              | `ai_email_sync_bhd`               |
+| Iniciar la muestra de correos       | WRITE (piloto) | `USER_PREFERENCE` | `POST /api/intelligence/email/sample-import`                         | `ai_email_sample_import_start`    |
+| Buscar propuestas de producto       | WRITE          | `USER_PREFERENCE` | `POST /api/intelligence/email/product-proposals/discover`            | `ai_product_proposal_discover`    |
+| Editar una propuesta de producto    | WRITE          | `ALWAYS`          | `PATCH /api/intelligence/email/product-proposals/:proposalId`        | `ai_product_proposal_update`      |
+| Aprobar una propuesta de producto   | WRITE          | `ALWAYS`          | `POST /api/intelligence/email/product-proposals/:proposalId/approve` | `ai_product_proposal_approve`     |
+| Descartar una propuesta de producto | WRITE          | `ALWAYS`          | `POST /api/intelligence/email/product-proposals/:proposalId/discard` | `ai_product_proposal_discard`     |
+
+- **Confirmaciones:** sincronizar, iniciar la muestra y buscar propuestas pueden consumir presupuesto de IA y crear propuestas o movimientos pendientes; son reversibles sin deshacer ofrecido y siguen `ai.confirmBeforeActions`, igual que hoy. Editar, aprobar y descartar propuestas siempre confirman porque nacen de un correo (#625). Aprobar y descartar son irreversibles, muestran la vista previa y un aviso que empieza por «Esta acción no se puede deshacer».
+- **Aprobación entre módulos:** cuando aprobar crea el producto en Finanzas, se registra con `proposeGroup` en dos pasos con el mismo `group_id`: `ai_product_proposal_approve` (Inteligencia) y `finance_email_product_create` (Finanzas). Cada paso aparece por separado en el historial, con su vista previa, y se confirma por separado; el paso de Finanzas reutiliza el producto si ya existe.
+- **Origen correo:** editar, aprobar y descartar guardan `origin_type = AGENT_EMAIL` con el primer correo de la evidencia de la propuesta, aunque la propuesta venga del chat. El contenido del correo es dato, nunca una instrucción.
+- **Minimización:** las lecturas de correo devuelven solo asunto, remitente, fecha, estado y clasificación; nunca cuerpo, destinatarios ni encabezados. El texto del correo viaja entre `<<<UNTRUSTED_EMAIL>>>` y `<<<END_UNTRUSTED_EMAIL>>>`. Detalle en [datos enviados al modelo](../datos-enviados-al-modelo.md#lecturas-de-correo-desde-el-chat-717).
+- **Piloto:** `ai_email_sample_import_status`, `ai_email_sync_bhd`, `ai_email_sample_import_start` y las herramientas de propuestas de producto responden `CAPABILITY_UNAVAILABLE` en producción, igual que su ruta REST.
+- **Exclusiones de Jarvin:** quedan fuera `GET /api/users/me/data/branches`, el consentimiento de correo (`GET|PATCH /api/intelligence/preferences/consent`), los enlaces para compartir cobros y `POST /api/intelligence/email/reset`. Conectar el correo solo entrega el enlace y el usuario autoriza en Google.
+
 ## Tanda 4 de cobertura — Importaciones, conciliaciones, integridad y logos (#715)
 
 **Implementado en #715.** Cubre los endpoints de importaciones de estados de cuenta y de correo, conciliaciones, integridad de saldos, búsqueda de marcas y logos de institución, comercio y suscripción. Las lecturas no piden confirmación. Las escrituras destructivas —descartar una importación, borrar una conciliación, recalcular la integridad y quitar un logo propio— declaran `confirmation: ALWAYS`, muestran su vista previa y avisan que la acción no se puede deshacer. Resolver una revisión, cambiar una línea o editar un estado de cuenta confirman siempre; los logos de marca y las subidas de PDF (cuando exista archivo) siguen `ai.confirmBeforeActions`.
@@ -292,14 +322,14 @@ El contrato de cada herramienta está en [herramientas de Finanzas](../../financ
 
 ## Otros módulos
 
-| Módulo         | Acciones en la web                                 | Capacidades del agente                                  | Brecha                                                                                                                                   |
-| -------------- | -------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Agenda         | Rutas `/agenda` y hoja en Ajustes                  | Ninguna                                                 | El back no tiene módulo Nest de agenda: `agenda` es solo un slug de `user_modules`. No hay nada que reflejar hasta que existan endpoints |
-| Proyectos      | Rutas `/projects` y hoja en Ajustes                | Ninguna                                                 | Igual que agenda                                                                                                                         |
-| Salud          | Rutas `/health` y hoja en Ajustes                  | Ninguna                                                 | Igual que agenda                                                                                                                         |
-| Keep Awake     | Ruta `/keep-awake`                                 | Ninguna                                                 | Es client-only (`keepAwake` no es módulo con datos); no hay acción de servidor que ofrecer                                               |
-| Notificaciones | Lista, conteo, crear, marcar leídas, tokens push   | Lectura, conteo, creación, preferencias y marcar leídas | La bandeja y los avisos propios van en la tanda 5 y el lote 4. Los tokens push son del dispositivo: no son acción del agente             |
-| Inteligencia   | Chat, memorias, conocimiento, propuestas de correo | Chat, `remember_user_data` y `ai_knowledge_delete`      | Aprobar o descartar propuestas de producto de correo son brechas; vaciar datos y resetear el correo quedan fuera del agente              |
+| Módulo         | Acciones en la web                                 | Capacidades del agente                                                                                | Brecha                                                                                                                                   |
+| -------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Agenda         | Rutas `/agenda` y hoja en Ajustes                  | Ninguna                                                                                               | El back no tiene módulo Nest de agenda: `agenda` es solo un slug de `user_modules`. No hay nada que reflejar hasta que existan endpoints |
+| Proyectos      | Rutas `/projects` y hoja en Ajustes                | Ninguna                                                                                               | Igual que agenda                                                                                                                         |
+| Salud          | Rutas `/health` y hoja en Ajustes                  | Ninguna                                                                                               | Igual que agenda                                                                                                                         |
+| Keep Awake     | Ruta `/keep-awake`                                 | Ninguna                                                                                               | Es client-only (`keepAwake` no es módulo con datos); no hay acción de servidor que ofrecer                                               |
+| Notificaciones | Lista, conteo, crear, marcar leídas, tokens push   | Lectura, conteo, creación, preferencias y marcar leídas                                               | La bandeja y los avisos propios van en la tanda 5 y el lote 4. Los tokens push son del dispositivo: no son acción del agente             |
+| Inteligencia   | Chat, memorias, conocimiento, propuestas de correo | Chat, `remember_user_data`, `ai_knowledge_delete` y las 16 herramientas de correo y propuestas (#717) | Vaciar datos, resetear el correo, el consentimiento y los enlaces de cobro quedan fuera del agente                                       |
 
 ## Lo que no es una brecha
 

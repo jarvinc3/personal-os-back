@@ -1340,6 +1340,116 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     summary: 'Datos de IA',
     applied: () => 'Datos de IA borrados',
   },
+  ai_email_dashboard_get: {
+    effect: 'READ',
+    subject: () => 'el estado de tu correo',
+    summary: 'Correo',
+    applied: () => 'Estado del correo',
+  },
+  ai_email_message_list: {
+    effect: 'READ',
+    subject: () => 'tus correos procesados',
+    summary: 'Correos',
+    applied: () => 'Correos',
+  },
+  ai_email_message_get: {
+    effect: 'READ',
+    subject: () => 'el correo',
+    summary: 'Correo',
+    applied: () => 'Correo',
+  },
+  ai_email_usage_get: {
+    effect: 'READ',
+    subject: () => 'el uso de clasificación de correo',
+    summary: 'Uso del correo',
+    applied: () => 'Uso del correo',
+  },
+  ai_email_dataset_get: {
+    effect: 'READ',
+    subject: () => 'el conjunto de correos',
+    summary: 'Conjunto de correos',
+    applied: () => 'Conjunto de correos',
+  },
+  ai_email_connection_diagnostics: {
+    effect: 'READ',
+    subject: () => 'el diagnóstico de la conexión de correo',
+    summary: 'Diagnóstico de correo',
+    applied: () => 'Diagnóstico de correo',
+  },
+  ai_email_connect_link: {
+    effect: 'READ',
+    subject: () => 'el enlace para conectar tu correo',
+    summary: 'Conectar correo',
+    applied: () => 'Enlace de conexión',
+  },
+  ai_product_proposal_list: {
+    effect: 'READ',
+    subject: () => 'las propuestas de producto',
+    summary: 'Propuestas',
+    applied: () => 'Propuestas',
+  },
+  ai_email_sample_import_status: {
+    effect: 'READ',
+    subject: () => 'el avance de la muestra de correos',
+    summary: 'Muestra de correos',
+    applied: () => 'Muestra de correos',
+  },
+  ai_email_sync: {
+    effect: 'WRITE',
+    subject: () => 'la sincronización del correo',
+    summary: 'Sincronizar correo',
+    applied: () => 'Correo sincronizado',
+  },
+  ai_email_sync_bhd: {
+    effect: 'WRITE',
+    subject: () => 'la sincronización acotada de BHD',
+    summary: 'Sincronizar BHD',
+    applied: () => 'Sincronización BHD',
+  },
+  ai_email_sample_import_start: {
+    effect: 'WRITE',
+    subject: () => 'la importación de muestra de correos',
+    summary: 'Muestra de correos',
+    applied: () => 'Muestra de correos iniciada',
+  },
+  ai_product_proposal_discover: {
+    effect: 'WRITE',
+    subject: () => 'la búsqueda de propuestas de producto',
+    summary: 'Buscar propuestas',
+    applied: () => 'Propuestas buscadas',
+  },
+  ai_product_proposal_update: {
+    effect: 'WRITE',
+    subject: () => 'la propuesta de producto',
+    summary: 'Editar propuesta',
+    applied: () => 'Propuesta actualizada',
+  },
+  ai_product_proposal_approve: {
+    effect: 'WRITE',
+    subject: () => 'la aprobación de la propuesta',
+    summary: 'Aprobar propuesta',
+    applied: (_payload, appliedResult) => {
+      const proposal = appliedResult?.proposal as
+        { draft?: { name?: unknown } } | undefined;
+      const name = categoryName(proposal?.draft?.name);
+      return name ? `Propuesta aprobada: ${name}` : 'Propuesta aprobada';
+    },
+  },
+  ai_product_proposal_discard: {
+    effect: 'WRITE',
+    subject: () => 'el descarte de la propuesta',
+    summary: 'Descartar propuesta',
+    applied: () => 'Propuesta descartada',
+  },
+  finance_email_product_create: {
+    effect: 'WRITE',
+    subject: () => 'el producto de la propuesta de correo',
+    summary: 'Crear producto',
+    applied: (_payload, appliedResult) =>
+      appliedResult?.duplicate === true
+        ? 'Producto existente reutilizado'
+        : 'Producto creado',
+  },
 };
 
 /** Texto legible de una acción ya aplicada, o null si no hay etiqueta. */

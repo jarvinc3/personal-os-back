@@ -11,6 +11,7 @@ import {
   type AiActionUndoHandler,
   type AiActionUndoInput,
   type AiActionUndoResult,
+  type AiActionPlannedStep,
   type AiCapabilityDefinition,
   type AiCapabilityDescriptor,
   type AiCapabilityProvider,
@@ -36,6 +37,47 @@ type RegisteredCapability = {
   provider: AiCapabilityProvider;
   definition: AiCapabilityDefinition;
 };
+
+function readPlannedSteps(
+  value: unknown,
+  capabilityId: string,
+): readonly AiActionPlannedStep[] | null {
+  if (value === null) {
+    return null;
+  }
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new AiCapabilityError(
+      'CAPABILITY_INVALID_DEFINITION',
+      `Plan for capability ${capabilityId} must be a non-empty array or null`,
+      { capabilityId },
+    );
+  }
+  return value.map((entry: unknown) => {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw new AiCapabilityError(
+        'CAPABILITY_INVALID_DEFINITION',
+        `Plan step for capability ${capabilityId} must be an object`,
+        { capabilityId },
+      );
+    }
+    const step = entry as Record<string, unknown>;
+    if (
+      typeof step.capabilityId !== 'string' ||
+      !step.capabilityId.trim() ||
+      !isJsonObject(step.arguments)
+    ) {
+      throw new AiCapabilityError(
+        'CAPABILITY_INVALID_DEFINITION',
+        `Plan step for capability ${capabilityId} is invalid`,
+        { capabilityId },
+      );
+    }
+    return {
+      capabilityId: step.capabilityId,
+      arguments: step.arguments,
+    };
+  });
+}
 
 type MutationAuthorization = {
   registered: RegisteredCapability;
@@ -291,6 +333,60 @@ export class AiCapabilityRegistry implements AiCapabilityRegistryPort {
         { capabilityId },
       );
     }
+  }
+
+  /** Los pasos de una propuesta entre módulos; sin plan, una sola acción. */
+  async planAction(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    args: unknown,
+  ): Promise<readonly AiActionPlannedStep[] | null> {
+    const registered = this.capabilities.get(capabilityId);
+    if (!registered) {
+      throw new AiCapabilityError(
+        'CAPABILITY_NOT_FOUND',
+        `Capability ${capabilityId} is not registered`,
+        { capabilityId },
+      );
+    }
+    const planner = registered.definition.plan;
+    if (!planner) {
+      return null;
+    }
+    const planned = await planner(ctx, this.validateInput(capabilityId, args));
+    return readPlannedSteps(planned, capabilityId);
+  }
+
+  /** El correo del que nace una acción propuesta desde el chat, o `null`. */
+  async resolveActionEmailOrigin(
+    ctx: AiExecutionContext,
+    capabilityId: string,
+    args: unknown,
+  ): Promise<string | null> {
+    const registered = this.capabilities.get(capabilityId);
+    if (!registered) {
+      throw new AiCapabilityError(
+        'CAPABILITY_NOT_FOUND',
+        `Capability ${capabilityId} is not registered`,
+        { capabilityId },
+      );
+    }
+    const resolver = registered.definition.emailOrigin;
+    if (!resolver) {
+      return null;
+    }
+    const emailMessageId = await resolver(
+      ctx,
+      this.validateInput(capabilityId, args),
+    );
+    if (emailMessageId !== null && typeof emailMessageId !== 'string') {
+      throw new AiCapabilityError(
+        'CAPABILITY_INVALID_DEFINITION',
+        `Email origin for capability ${capabilityId} must be a string or null`,
+        { capabilityId },
+      );
+    }
+    return emailMessageId;
   }
 
   async readContext(

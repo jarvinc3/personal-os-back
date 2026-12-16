@@ -4,6 +4,7 @@ import {
   COVERAGE_EVALUATION_CASES,
   CREATE_EDIT_EVALUATION_CASES,
 } from './agent-evaluation-cases-lot-6';
+import { EMAIL_EVALUATION_CASES } from './agent-evaluation-cases-lot-7';
 import { FINANCE_EVALUATION_CASES } from './agent-evaluation-cases-finance';
 import { PLANNING_EVALUATION_CASES } from './agent-evaluation-cases-lot-2';
 import { SETTINGS_EVALUATION_CASES } from './agent-evaluation-cases-lot-4';
@@ -46,6 +47,7 @@ export const AI_EVALUATION_CASE_GROUPS: readonly AiEvaluationCaseGroup[] = [
       ...AGENT_COVERAGE_4_EVALUATION_CASES,
     ],
   },
+  { lot: AI_EVALUATION_LOT.SEVEN, cases: EMAIL_EVALUATION_CASES },
 ];
 
 /**

@@ -1342,4 +1342,79 @@ describe('AiActionsService: pasos entre módulos', () => {
       error: 'ACCOUNT_OR_CARD_NOT_FOUND',
     });
   });
+
+  it('propone un plan de varios pasos y guarda el origen correo en cada uno', async () => {
+    const { service, capabilities, ctx, descriptor, rows } = setup(
+      'CONFIRM_REQUIRED',
+      { confirmation: 'USER_PREFERENCE', confirmBeforeActions: false },
+    );
+    const agenda = {
+      ...descriptor,
+      id: 'agenda.create_task',
+      moduleSlug: 'agenda',
+    };
+    capabilities.discover.mockReturnValue([descriptor, agenda]);
+    capabilities.planAction = jest.fn().mockResolvedValue([
+      {
+        capabilityId: descriptor.id,
+        arguments: { budgetId: 'budget-1' },
+      },
+      {
+        capabilityId: agenda.id,
+        arguments: { title: 'Pagar la luz' },
+      },
+    ]);
+    capabilities.resolveActionEmailOrigin = jest
+      .fn()
+      .mockResolvedValue('message-1');
+
+    const results = await service.proposeAll({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: ORIGIN,
+    });
+
+    expect(results.map((result) => result.outcome)).toEqual([
+      'PENDING_CONFIRMATION',
+      'PENDING_CONFIRMATION',
+    ]);
+    expect(results[0].action.groupId).toEqual(expect.any(String));
+    expect(results[1].action.groupId).toBe(results[0].action.groupId);
+    expect(results.map((result) => result.action.targetModule)).toEqual([
+      'finance',
+      'agenda',
+    ]);
+    expect(results.map((result) => result.action.originType)).toEqual([
+      'AGENT_EMAIL',
+      'AGENT_EMAIL',
+    ]);
+    expect(results.map((result) => result.action.originReference)).toEqual([
+      'message-1',
+      'message-1',
+    ]);
+    expect(rows.size).toBe(2);
+  });
+
+  it('una entrada inválida para el plan cae a la propuesta fallida de siempre', async () => {
+    const { service, capabilities, ctx, descriptor, rows } = setup();
+    capabilities.planAction = jest
+      .fn()
+      .mockRejectedValue(
+        new AiCapabilityError(
+          'CAPABILITY_INVALID_ARGUMENTS',
+          'Falta el identificador',
+        ),
+      );
+
+    const proposal = await service.propose({
+      ctx,
+      capability: descriptor,
+      rawArguments: { budgetId: 'budget-1' },
+      origin: ORIGIN,
+    });
+
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(rows.size).toBe(1);
+  });
 });

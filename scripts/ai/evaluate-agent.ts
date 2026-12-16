@@ -16,12 +16,16 @@ import { join } from 'node:path';
 import {
   createFinanceEvaluationFacade,
   FinanceAiCapabilities,
+  FinanceEmailProductAiCapabilities,
   FinanceSettingsAiCapabilities,
   type FinanceEvaluationPreviewData,
 } from '@personal-os/finance';
 import { UsersAiCapabilities } from '@personal-os/users';
 import { NotificationsAiCapabilities } from '@personal-os/notifications';
-import { AiKnowledgeAiCapabilities } from '@personal-os/intelligence';
+import {
+  AiEmailAiCapabilities,
+  AiKnowledgeAiCapabilities,
+} from '@personal-os/intelligence';
 import {
   AI_EVALUATION_DATASET_VERSION,
   AI_TASK,
@@ -204,11 +208,25 @@ function capabilityDefinitions() {
       {} as never,
       facade,
     ).describe(),
+    ...new FinanceEmailProductAiCapabilities(
+      {} as never,
+      {} as never,
+    ).describe(),
     ...new FinanceSettingsAiCapabilities({} as never, {} as never).describe(),
     ...new UsersAiCapabilities({} as never).describe(),
     ...new NotificationsAiCapabilities({} as never).describe(),
     ...new AiKnowledgeAiCapabilities(
       knowledgeCounts() as never,
+      {} as never,
+    ).describe(),
+    ...new AiEmailAiCapabilities(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
       {} as never,
     ).describe(),
   ];

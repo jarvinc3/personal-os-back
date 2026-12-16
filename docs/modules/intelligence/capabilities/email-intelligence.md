@@ -109,9 +109,15 @@ nunca duplica una institución compatible. `POST .../:proposalId/discard`
 descarta una propuesta pendiente. Aprobar y descartar responden igual ante el
 mismo id: 404 si la propuesta no existe o es de otra cuenta, y 409 solo si
 existe y ya no está pendiente (aprobada, descartada o aprobándose), porque es
-un conflicto de estado. Las rutas responden 404 en producción. Cada
-propuesta se deduplica por usuario, institución, tipo de producto y últimos
-cuatro, y la evidencia por mensaje es única.
+un conflicto de estado. Las rutas responden 404 en producción, y las
+herramientas del agente que las cubren responden `CAPABILITY_UNAVAILABLE` en
+producción (#717). Cada propuesta se deduplica por usuario, institución, tipo de
+producto y últimos cuatro, y la evidencia por mensaje es única. El agente puede
+listar, editar, aprobar y descartar propuestas con las herramientas
+`ai_product_proposal_*`; aprobar sin producto registra dos pasos con el mismo
+`group_id` (Inteligencia y Finanzas) y siempre pide confirmación. Las lecturas
+de correo del agente solo devuelven los campos mínimos y el texto del correo
+viaja delimitado como dato (#627).
 
 El descubrimiento no crea una propuesta cuando ya existe un producto activo
 compatible con los mismos últimos 4: lo cuenta en `alreadyExists` o en

@@ -5,9 +5,13 @@ import {
 } from '@personal-os/contracts';
 import {
   FinanceAiCapabilities,
+  FinanceEmailProductAiCapabilities,
   FinanceSettingsAiCapabilities,
 } from '@personal-os/finance';
-import { AiKnowledgeAiCapabilities } from '@personal-os/intelligence';
+import {
+  AiEmailAiCapabilities,
+  AiKnowledgeAiCapabilities,
+} from '@personal-os/intelligence';
 import { NotificationsAiCapabilities } from '@personal-os/notifications';
 import { UsersAiCapabilities } from '@personal-os/users';
 
@@ -17,22 +21,28 @@ export const AI_CAPABILITY_PROVIDERS_DEFINITION: FactoryProvider<
   provide: AI_CAPABILITY_PROVIDERS,
   useFactory: (
     finance: FinanceAiCapabilities,
+    financeEmailProduct: FinanceEmailProductAiCapabilities,
     financeSettings: FinanceSettingsAiCapabilities,
     account: UsersAiCapabilities,
     notifications: NotificationsAiCapabilities,
     knowledge: AiKnowledgeAiCapabilities,
+    email: AiEmailAiCapabilities,
   ): readonly AiCapabilityProvider[] => [
     finance,
+    financeEmailProduct,
     financeSettings,
     account,
     notifications,
     knowledge,
+    email,
   ],
   inject: [
     FinanceAiCapabilities,
+    FinanceEmailProductAiCapabilities,
     FinanceSettingsAiCapabilities,
     UsersAiCapabilities,
     NotificationsAiCapabilities,
     AiKnowledgeAiCapabilities,
+    AiEmailAiCapabilities,
   ],
 };

@@ -258,6 +258,23 @@ describe('aiToolLabels', () => {
       { capabilityId: 'finance_merchant_logo_delete', effect: 'WRITE' },
       { capabilityId: 'finance_subscription_logo_set', effect: 'WRITE' },
       { capabilityId: 'ai_knowledge_delete', effect: 'WRITE' },
+      { capabilityId: 'ai_email_dashboard_get', effect: 'READ' },
+      { capabilityId: 'ai_email_message_list', effect: 'READ' },
+      { capabilityId: 'ai_email_message_get', effect: 'READ' },
+      { capabilityId: 'ai_email_usage_get', effect: 'READ' },
+      { capabilityId: 'ai_email_dataset_get', effect: 'READ' },
+      { capabilityId: 'ai_email_connection_diagnostics', effect: 'READ' },
+      { capabilityId: 'ai_email_connect_link', effect: 'READ' },
+      { capabilityId: 'ai_product_proposal_list', effect: 'READ' },
+      { capabilityId: 'ai_email_sample_import_status', effect: 'READ' },
+      { capabilityId: 'ai_email_sync', effect: 'WRITE' },
+      { capabilityId: 'ai_email_sync_bhd', effect: 'WRITE' },
+      { capabilityId: 'ai_email_sample_import_start', effect: 'WRITE' },
+      { capabilityId: 'ai_product_proposal_discover', effect: 'WRITE' },
+      { capabilityId: 'ai_product_proposal_update', effect: 'WRITE' },
+      { capabilityId: 'ai_product_proposal_approve', effect: 'WRITE' },
+      { capabilityId: 'ai_product_proposal_discard', effect: 'WRITE' },
+      { capabilityId: 'finance_email_product_create', effect: 'WRITE' },
     ]);
   });
 });
