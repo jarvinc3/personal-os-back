@@ -644,6 +644,14 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     'el movimiento',
     'Movimiento borrado',
   ),
+  finance_category_delete: deletionLabel('la categoría', 'Categoría borrada'),
+  finance_budget_delete: deletionLabel('el presupuesto', 'Presupuesto borrado'),
+  finance_merchant_delete: deletionLabel('el comercio', 'Comercio borrado'),
+  finance_receivable_delete: deletionLabel('el cobro', 'Cobro borrado'),
+  finance_savings_goal_delete: deletionLabel(
+    'la meta de ahorro',
+    'Meta borrada',
+  ),
   finance_recycle_bin_list: {
     effect: 'READ',
     subject: () => 'la papelera',
@@ -953,6 +961,190 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
         ? `Pago de tarjeta de ${amount}`
         : 'Pago de tarjeta actualizado';
     },
+  },
+  finance_card_payment_confirm: {
+    effect: 'WRITE',
+    subject: () => 'el pago de tarjeta',
+    summary: 'Confirmar pago de tarjeta',
+    applied: () => 'Pago de tarjeta confirmado',
+  },
+  finance_card_payment_unconfirm: {
+    effect: 'WRITE',
+    subject: () => 'el pago de tarjeta',
+    summary: 'Devolver pago a pendiente',
+    applied: () => 'Pago de tarjeta pendiente',
+  },
+  finance_card_payment_delete: {
+    effect: 'WRITE',
+    subject: () => 'el pago de tarjeta',
+    summary: 'Borrar pago de tarjeta',
+    applied: () => 'Pago de tarjeta borrado',
+  },
+  finance_transfer_confirm: {
+    effect: 'WRITE',
+    subject: () => 'la transferencia',
+    summary: 'Confirmar transferencia',
+    applied: () => 'Transferencia confirmada',
+  },
+  finance_transfer_unconfirm: {
+    effect: 'WRITE',
+    subject: () => 'la transferencia',
+    summary: 'Devolver transferencia a pendiente',
+    applied: () => 'Transferencia pendiente',
+  },
+  finance_transfer_delete: {
+    effect: 'WRITE',
+    subject: () => 'la transferencia',
+    summary: 'Borrar transferencia',
+    applied: () => 'Transferencia borrada',
+  },
+  finance_transaction_unconfirm: {
+    effect: 'WRITE',
+    subject: () => 'el movimiento',
+    summary: 'Devolver a pendiente',
+    applied: () => 'Movimiento pendiente',
+  },
+  finance_transaction_not_duplicate: {
+    effect: 'WRITE',
+    subject: () => 'la marca de duplicado',
+    summary: 'Quitar duplicado',
+    applied: () => 'Marca de duplicado quitada',
+  },
+  finance_card_balance_delete: {
+    effect: 'WRITE',
+    subject: () => 'la moneda de la tarjeta',
+    summary: 'Borrar saldo de tarjeta',
+    applied: (_payload, appliedResult) => {
+      const currency = currencyName(appliedResult?.currency);
+      return currency
+        ? `Saldo de tarjeta borrado: ${currency}`
+        : 'Saldo de tarjeta borrado';
+    },
+  },
+  finance_receivable_credit_apply: {
+    effect: 'WRITE',
+    subject: () => 'el saldo a favor del cobro',
+    summary: 'Aplicar saldo a favor',
+    applied: (_payload, appliedResult) => {
+      const amount = moneyLabel(appliedResult?.amount);
+      return amount
+        ? `Saldo a favor aplicado: ${amount}`
+        : 'Saldo a favor aplicado';
+    },
+  },
+  finance_savings_goal_allocation_delete: {
+    effect: 'WRITE',
+    subject: () => 'la asignación de la meta',
+    summary: 'Quitar asignación',
+    applied: () => 'Asignación eliminada',
+  },
+  finance_account_get: {
+    effect: 'READ',
+    subject: () => 'el detalle de la cuenta',
+    summary: 'Detalle de cuenta',
+    applied: () => 'Detalle de cuenta',
+  },
+  finance_account_history: {
+    effect: 'READ',
+    subject: () => 'el historial de la cuenta',
+    summary: 'Historial de cuenta',
+    applied: () => 'Historial de cuenta',
+  },
+  finance_card_get: {
+    effect: 'READ',
+    subject: () => 'el detalle de la tarjeta',
+    summary: 'Detalle de tarjeta',
+    applied: () => 'Detalle de tarjeta',
+  },
+  finance_card_history: {
+    effect: 'READ',
+    subject: () => 'el historial de la tarjeta',
+    summary: 'Historial de tarjeta',
+    applied: () => 'Historial de tarjeta',
+  },
+  finance_budget_get: {
+    effect: 'READ',
+    subject: () => 'el detalle del presupuesto',
+    summary: 'Detalle de presupuesto',
+    applied: () => 'Detalle de presupuesto',
+  },
+  finance_budget_transactions: {
+    effect: 'READ',
+    subject: () => 'los movimientos del presupuesto',
+    summary: 'Movimientos del presupuesto',
+    applied: () => 'Movimientos del presupuesto',
+  },
+  finance_currency_list: {
+    effect: 'READ',
+    subject: () => 'las monedas disponibles',
+    summary: 'Monedas',
+    applied: () => 'Monedas',
+  },
+  finance_entity_lookup: {
+    effect: 'READ',
+    subject: () => 'las entidades de Finanzas',
+    summary: 'Entidades de Finanzas',
+    applied: () => 'Entidades de Finanzas',
+  },
+  finance_quick_entry_parse: {
+    effect: 'READ',
+    subject: () => 'el borrador de la entrada rápida',
+    summary: 'Entrada rápida',
+    applied: () => 'Entrada rápida',
+  },
+  finance_merchant_suggest: {
+    effect: 'READ',
+    subject: () => 'la sugerencia de comercio',
+    summary: 'Sugerencia de comercio',
+    applied: () => 'Sugerencia de comercio',
+  },
+  finance_merchant_get: {
+    effect: 'READ',
+    subject: () => 'el detalle del comercio',
+    summary: 'Detalle de comercio',
+    applied: () => 'Detalle de comercio',
+  },
+  finance_merchant_duplicates: {
+    effect: 'READ',
+    subject: () => 'los duplicados del comercio',
+    summary: 'Duplicados de comercio',
+    applied: () => 'Duplicados de comercio',
+  },
+  finance_loan_get: {
+    effect: 'READ',
+    subject: () => 'el detalle del préstamo',
+    summary: 'Detalle de préstamo',
+    applied: () => 'Detalle de préstamo',
+  },
+  finance_loan_installments: {
+    effect: 'READ',
+    subject: () => 'las cuotas del préstamo',
+    summary: 'Cuotas del préstamo',
+    applied: () => 'Cuotas del préstamo',
+  },
+  finance_savings_goal_get: {
+    effect: 'READ',
+    subject: () => 'el detalle de la meta de ahorro',
+    summary: 'Detalle de meta de ahorro',
+    applied: () => 'Detalle de meta de ahorro',
+  },
+  finance_savings_goal_allocations: {
+    effect: 'READ',
+    subject: () => 'las asignaciones de la meta de ahorro',
+    summary: 'Asignaciones de meta de ahorro',
+    applied: () => 'Asignaciones de meta de ahorro',
+  },
+  finance_subscription_get: {
+    effect: 'READ',
+    subject: () => 'el detalle de la suscripción',
+    summary: 'Detalle de suscripción',
+    applied: () => 'Detalle de suscripción',
+  },
+  finance_subscription_payments: {
+    effect: 'READ',
+    subject: () => 'los pagos de la suscripción',
+    summary: 'Pagos de suscripción',
+    applied: () => 'Pagos de suscripción',
   },
   ai_knowledge_delete: {
     effect: 'WRITE',

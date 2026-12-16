@@ -2,7 +2,7 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
-## [0.137.0] - 2026-12-16
+## [0.139.0] - 2026-12-16
 
 ### Agregado
 
@@ -15,6 +15,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [Se
 - Un presupuesto se edita por el agente en todos sus campos aceptados por el `PATCH`: nombre, categorías, periodo, tope, umbral de aviso, subcategorías, arrastre y repetición, con su deshacer.
 - Pruebas: `finance-create-edit-writes.spec.ts` cubre los niveles, el flujo proponer y confirmar, la preferencia apagada, el origen correo, el aislamiento entre usuarios, el aviso irreversible con el antes y el después, el recálculo de la vista previa y la paridad con el DTO de la ruta REST ante la misma entrada inválida. La tabla de paridad de arquitectura suma las veintidós capacidades y el conjunto de evaluación agrega el lote 6 con cuarenta y cuatro casos; `ai-tool-labels` tiene la etiqueta en español de cada herramienta.
 - Documentación actualizada en `docs/modules/finance/contracts/finance-tools.md`, `docs/modules/finance/capabilities/intelligence.md`, `docs/modules/intelligence/capabilities/tool-parity.md` y `docs/modules/intelligence/capabilities/actions.md`.
+
+## [0.138.0] - 2026-12-16
+
+### Agregado
+
+- El agente de Finanzas cubre la tanda 3 de acciones: confirmar, devolver a pendiente y borrar pagos de tarjeta, transferencias y movimientos; quitar la marca de posible duplicado; borrar una moneda guardada de la tarjeta; borrar categorías, presupuestos, comercios, cobros y metas de ahorro; aplicar el saldo a favor de un cobro a otro; y quitar asignaciones de metas, incluido el alias deprecado de aportes. Las dieciséis capacidades nuevas confirman siempre, publican vista previa con movimientos, saldos, dependientes y avance de presupuestos, metas o cobros, y las irreversibles avisan que no se pueden deshacer; usan los mismos servicios y validaciones que la ruta REST y responden no encontrado para un id ajeno ([#714](https://github.com/jarvinc3/personal-os-back/issues/714)).
+
+## [0.137.0] - 2026-12-16
+
+### Agregado
+
+- El agente de Finanzas suma 18 herramientas de lectura que cubren los 19 endpoints de la tanda 1 de cobertura: detalle e historial de cuentas y tarjetas, detalle y movimientos de presupuestos, monedas, resolución de entidades en lote, interpretación de entrada rápida, sugerencia, detalle y duplicados de comercios, detalle y cuotas de préstamos, detalle y asignaciones de metas, y detalle y pagos de suscripciones. Todas son `READ`: usan los mismos servicios y validaciones que su ruta REST, no piden confirmación ni crean acciones pendientes, acotan las páginas a 20 filas por defecto y 50 como máximo, y responden como no encontrado ante un id ajeno. `finance_savings_goal_allocations` cubre también el alias deprecado de contribuciones; el borrador de `finance_quick_entry_parse` no registra ningún movimiento; `GET /users/me/data/branches` queda fuera por ser parte del vaciado de datos. Incluye pruebas de paridad, aislamiento, paginación y borrador sin escritura, y actualiza el conjunto de evaluación del agente ([#712](https://github.com/jarvinc3/personal-os-back/issues/712)).
 
 ## [0.136.0] - 2026-12-16
 

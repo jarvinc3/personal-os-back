@@ -39,11 +39,13 @@ const SUBSCRIPTION_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const MERCHANT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const OTHER_MERCHANT_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 const STATEMENT_ID = 'statement-1';
+const BUDGET_ID = '0f5a1b0c-3c9c-4c58-b0e6-9c4b1e2a7d10';
 const INSTITUTION_UUID = '12121212-1212-4212-8212-121212121212';
 const OTHER_TRANSACTION_ID = '56565656-5656-4656-8656-565656565656';
 const STATEMENT_IMPORT_ID = '34343434-3434-4434-8434-343434343434';
-const BUDGET_ID = '6a6a6a6a-6a6a-4a6a-8a6a-6a6a6a6a6a6a';
 const PATTERN_UUID = '7b7b7b7b-7b7b-4b7b-8b7b-7b7b7b7b7b7b';
+const OTHER_RECEIVABLE_ID = 'abababab-abab-4bab-8bab-abababababab';
+const ALLOCATION_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 type ParityCase = {
   capabilityId: string;
@@ -205,7 +207,10 @@ const PARITY: readonly ParityCase[] = [
   {
     capabilityId: 'finance_savings_goal_allocate',
     method: 'post',
-    path: '/api/finance/savings-goals/{id}/allocations',
+    path: [
+      '/api/finance/savings-goals/{id}/allocations',
+      '/api/finance/savings-goals/{id}/contributions',
+    ],
     valid: { savingsGoalId: SAVINGS_GOAL_ID, amount: '300' },
     invalid: { savingsGoalId: SAVINGS_GOAL_ID, amount: '0' },
   },
@@ -433,6 +438,135 @@ const PARITY: readonly ParityCase[] = [
     path: '/api/finance/institutions',
     valid: { limit: 20 },
     invalid: { limit: 500 },
+  },
+  {
+    capabilityId: 'finance_account_get',
+    method: 'get',
+    path: '/api/finance/accounts/{id}',
+    valid: { accountId: ACCOUNT_ID },
+    invalid: { accountId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_account_history',
+    method: 'get',
+    path: '/api/finance/accounts/{id}/history',
+    valid: { accountId: ACCOUNT_ID, limit: 10 },
+    invalid: { accountId: ACCOUNT_ID, limit: 0 },
+  },
+  {
+    capabilityId: 'finance_card_get',
+    method: 'get',
+    path: '/api/finance/cards/{id}',
+    valid: { cardId: CARD_ID },
+    invalid: { cardId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_card_history',
+    method: 'get',
+    path: '/api/finance/cards/{id}/history',
+    valid: { cardId: CARD_ID },
+    invalid: { cardId: CARD_ID, limit: 0 },
+  },
+  {
+    capabilityId: 'finance_budget_get',
+    method: 'get',
+    path: '/api/finance/budgets/{id}',
+    valid: { budgetId: BUDGET_ID },
+    invalid: { budgetId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_budget_transactions',
+    method: 'get',
+    path: '/api/finance/budgets/{id}/transactions',
+    valid: { budgetId: BUDGET_ID },
+    invalid: { budgetId: BUDGET_ID, limit: 0 },
+  },
+  {
+    capabilityId: 'finance_currency_list',
+    method: 'get',
+    path: '/api/finance/currencies',
+    valid: {},
+    invalid: { limit: 1 },
+  },
+  {
+    capabilityId: 'finance_entity_lookup',
+    method: 'post',
+    path: '/api/finance/entities/lookup',
+    valid: { refs: [{ type: 'account', id: ACCOUNT_ID }] },
+    invalid: { refs: [] },
+  },
+  {
+    capabilityId: 'finance_quick_entry_parse',
+    method: 'post',
+    path: '/api/finance/quick-entry/parse',
+    valid: { text: 'gasté 500 en el súper ayer' },
+    invalid: { text: 'x' },
+  },
+  {
+    capabilityId: 'finance_merchant_suggest',
+    method: 'get',
+    path: '/api/finance/merchants/suggest',
+    valid: { merchant: 'Uber' },
+    invalid: { merchant: 42 },
+  },
+  {
+    capabilityId: 'finance_merchant_get',
+    method: 'get',
+    path: '/api/finance/merchants/{id}',
+    valid: { merchantId: MERCHANT_ID },
+    invalid: { merchantId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_merchant_duplicates',
+    method: 'get',
+    path: '/api/finance/merchants/{id}/duplicates',
+    valid: { merchantId: MERCHANT_ID },
+    invalid: { merchantId: 42 },
+  },
+  {
+    capabilityId: 'finance_loan_get',
+    method: 'get',
+    path: '/api/finance/loans/{id}',
+    valid: { loanId: LOAN_ID },
+    invalid: { loanId: 'el-prestamo' },
+  },
+  {
+    capabilityId: 'finance_loan_installments',
+    method: 'get',
+    path: '/api/finance/loans/{id}/installments',
+    valid: { loanId: LOAN_ID, limit: 10 },
+    invalid: { loanId: LOAN_ID, limit: 0 },
+  },
+  {
+    capabilityId: 'finance_savings_goal_get',
+    method: 'get',
+    path: '/api/finance/savings-goals/{id}',
+    valid: { savingsGoalId: SAVINGS_GOAL_ID },
+    invalid: { savingsGoalId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_savings_goal_allocations',
+    method: 'get',
+    path: [
+      '/api/finance/savings-goals/{id}/allocations',
+      '/api/finance/savings-goals/{id}/contributions',
+    ],
+    valid: { savingsGoalId: SAVINGS_GOAL_ID, limit: 10 },
+    invalid: { savingsGoalId: SAVINGS_GOAL_ID, limit: 0 },
+  },
+  {
+    capabilityId: 'finance_subscription_get',
+    method: 'get',
+    path: '/api/finance/subscriptions/{id}',
+    valid: { subscriptionId: SUBSCRIPTION_ID },
+    invalid: { subscriptionId: 42 },
+  },
+  {
+    capabilityId: 'finance_subscription_payments',
+    method: 'get',
+    path: '/api/finance/subscriptions/{id}/payments',
+    valid: { subscriptionId: SUBSCRIPTION_ID, limit: 10 },
+    invalid: { subscriptionId: SUBSCRIPTION_ID, limit: 0 },
   },
   {
     capabilityId: 'finance_account_delete',
@@ -778,6 +912,129 @@ const PARITY: readonly ParityCase[] = [
     valid: { paymentId: TRANSACTION_ID, amount: '500' },
     invalid: { paymentId: TRANSACTION_ID, amount: '-1' },
   },
+  {
+    capabilityId: 'finance_card_payment_confirm',
+    method: 'post',
+    path: '/api/finance/card-payments/{id}/confirm',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_card_payment_unconfirm',
+    method: 'post',
+    path: '/api/finance/card-payments/{id}/unconfirm',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_card_payment_delete',
+    method: 'delete',
+    path: '/api/finance/card-payments/{id}',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_transaction_unconfirm',
+    method: 'post',
+    path: '/api/finance/transactions/{id}/unconfirm',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_transaction_not_duplicate',
+    method: 'post',
+    path: '/api/finance/transactions/{id}/not-duplicate',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_transfer_confirm',
+    method: 'post',
+    path: '/api/finance/transfers/{id}/confirm',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_transfer_unconfirm',
+    method: 'post',
+    path: '/api/finance/transfers/{id}/unconfirm',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_transfer_delete',
+    method: 'delete',
+    path: '/api/finance/transfers/{id}',
+    valid: { transactionId: TRANSACTION_ID },
+    invalid: { transactionId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_card_balance_delete',
+    method: 'delete',
+    path: '/api/finance/cards/{id}/balances/{currency}',
+    valid: { cardId: CARD_ID, currency: 'DOP' },
+    invalid: { cardId: CARD_ID, currency: 'dólares' },
+  },
+  {
+    capabilityId: 'finance_category_delete',
+    method: 'delete',
+    path: '/api/finance/categories/{id}',
+    valid: { categoryId: CATEGORY_ID },
+    invalid: { categoryId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_budget_delete',
+    method: 'delete',
+    path: '/api/finance/budgets/{id}',
+    valid: { budgetId: BUDGET_ID },
+    invalid: { budgetId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_merchant_delete',
+    method: 'delete',
+    path: '/api/finance/merchants/{id}',
+    valid: { merchantId: MERCHANT_ID },
+    invalid: { merchantId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_receivable_delete',
+    method: 'delete',
+    path: '/api/finance/receivables/{id}',
+    valid: { receivableId: RECEIVABLE_ID },
+    invalid: { receivableId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_receivable_credit_apply',
+    method: 'post',
+    path: '/api/finance/receivables/{id}/credit',
+    valid: {
+      receivableId: RECEIVABLE_ID,
+      targetReceivableId: OTHER_RECEIVABLE_ID,
+      amount: '500',
+    },
+    invalid: {
+      receivableId: RECEIVABLE_ID,
+      targetReceivableId: OTHER_RECEIVABLE_ID,
+      amount: '0',
+    },
+  },
+  {
+    capabilityId: 'finance_savings_goal_delete',
+    method: 'delete',
+    path: '/api/finance/savings-goals/{id}',
+    valid: { savingsGoalId: SAVINGS_GOAL_ID },
+    invalid: { savingsGoalId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_savings_goal_allocation_delete',
+    method: 'delete',
+    path: [
+      '/api/finance/savings-goals/{id}/allocations/{allocationId}',
+      '/api/finance/savings-goals/{id}/contributions/{allocationId}',
+    ],
+    valid: { savingsGoalId: SAVINGS_GOAL_ID, allocationId: ALLOCATION_ID },
+    invalid: { savingsGoalId: SAVINGS_GOAL_ID, allocationId: 'no-es-un-uuid' },
+  },
 ];
 
 const REVERSIBLE_CONFIRMATIONS = [
@@ -844,6 +1101,10 @@ const IRREVERSIBLE_CAPABILITIES = [
   'finance_transfer_update',
   'finance_card_payment_update',
   'finance_loan_create',
+  'finance_transaction_not_duplicate',
+  'finance_card_balance_delete',
+  'finance_receivable_credit_apply',
+  'finance_savings_goal_allocation_delete',
 ];
 
 /**
@@ -858,6 +1119,18 @@ const ALWAYS_CONFIRMING_REVERSIBLE = [
   'finance_transaction_delete',
   'finance_recycle_bin_restore',
   'finance_transaction_unlink',
+  'finance_card_payment_confirm',
+  'finance_card_payment_unconfirm',
+  'finance_card_payment_delete',
+  'finance_transfer_confirm',
+  'finance_transfer_unconfirm',
+  'finance_transfer_delete',
+  'finance_transaction_unconfirm',
+  'finance_category_delete',
+  'finance_budget_delete',
+  'finance_merchant_delete',
+  'finance_receivable_delete',
+  'finance_savings_goal_delete',
 ];
 
 /** Las que la autoridad declara con vista previa de lo afectado. */
@@ -877,6 +1150,22 @@ const PREVIEWED_CAPABILITIES = [
   'finance_subscription_cancel',
   'finance_receivable_write_off',
   'finance_reconciliation_apply',
+  'finance_card_payment_confirm',
+  'finance_card_payment_unconfirm',
+  'finance_card_payment_delete',
+  'finance_transfer_confirm',
+  'finance_transfer_unconfirm',
+  'finance_transfer_delete',
+  'finance_transaction_unconfirm',
+  'finance_transaction_not_duplicate',
+  'finance_category_delete',
+  'finance_budget_delete',
+  'finance_merchant_delete',
+  'finance_receivable_delete',
+  'finance_savings_goal_delete',
+  'finance_card_balance_delete',
+  'finance_receivable_credit_apply',
+  'finance_savings_goal_allocation_delete',
 ];
 
 /** El movimiento doble del arnés, con lo que leen las capacidades. */
@@ -1023,6 +1312,12 @@ function createFakeFacade() {
       .mockResolvedValue({ ...transaction, status: 'PENDING' }),
     updateTransaction: jest.fn().mockResolvedValue(transaction),
     confirmTransaction: jest.fn().mockResolvedValue(transaction),
+    markTransactionNotDuplicate: jest.fn().mockResolvedValue({ success: true }),
+    confirmTransfer: jest.fn().mockResolvedValue(undefined),
+    unconfirmTransfer: jest.fn().mockResolvedValue(undefined),
+    deleteTransaction: jest
+      .fn()
+      .mockResolvedValue({ success: true, undoId: 'group-1' }),
     reverseTransfer: jest.fn().mockResolvedValue(undefined),
     createTransferTransaction: jest.fn(),
     createCardPayment: jest.fn(),
@@ -1032,6 +1327,7 @@ function createFakeFacade() {
     createBudget: jest.fn(),
     deleteBudget: jest.fn(),
     getBudget: jest.fn(),
+    listBudgets: jest.fn().mockResolvedValue([]),
     listSavingsGoals: jest.fn().mockResolvedValue([savingsGoal]),
     getSavingsGoal: jest.fn().mockResolvedValue(savingsGoal),
     createSavingsGoal: jest.fn().mockResolvedValue(savingsGoal),
@@ -1092,6 +1388,7 @@ function createFakeFacade() {
       hasMore: false,
     }),
     recordReceivablePayment: jest.fn().mockResolvedValue(receivablePayment),
+    applyReceivableCredit: jest.fn().mockResolvedValue({ success: true }),
     linkTransaction: jest.fn().mockResolvedValue({
       kind: 'LOAN_INSTALLMENT',
       targetId: INSTALLMENT_ID,
@@ -1197,6 +1494,8 @@ function createFakeFacade() {
       id: MERCHANT_ID,
       name: 'Súper Nacional',
     }),
+    deleteMerchant: jest.fn().mockResolvedValue({ success: true }),
+    deleteCardBalance: jest.fn().mockResolvedValue({ success: true }),
     createMerchant: jest.fn().mockResolvedValue({
       id: MERCHANT_ID,
       name: 'Uber',
@@ -1259,6 +1558,7 @@ function createFakeFacade() {
     listInstitutions: jest
       .fn()
       .mockResolvedValue({ items: [], nextCursor: null, hasMore: false }),
+    listCurrencies: jest.fn().mockResolvedValue(['DOP', 'USD']),
     getRecycleBin: jest.fn().mockResolvedValue({
       archived: [],
       items: [
@@ -1614,7 +1914,283 @@ function loteFiveActions(): readonly LoteFiveAction[] {
         adjustments: [{ kind: 'COMISION', amount: '-200.00' }],
       },
     },
+    {
+      capabilityId: 'finance_card_payment_confirm',
+      args: { transactionId: TRANSACTION_ID },
+      prepare: (facade) => {
+        facade.listCards.mockResolvedValue([
+          {
+            id: CARD_ID,
+            name: 'Visa Oro',
+            type: 'CREDIT',
+            balances: [
+              {
+                currency: 'DOP',
+                balance: '500.00',
+                creditLimit: '5000.00',
+                availableCredit: '4500.00',
+              },
+            ],
+          },
+        ] as never);
+        facade.getTransaction.mockResolvedValue({
+          ...transactionFixture(),
+          status: 'PENDING',
+          transferGroupId: 'group-1',
+          transferToCardId: CARD_ID,
+          transferToCardName: 'Visa Oro',
+          transferToAmount: '450.00',
+          transferToCurrency: 'DOP',
+        });
+      },
+    },
+    {
+      capabilityId: 'finance_card_payment_unconfirm',
+      args: { transactionId: TRANSACTION_ID },
+      prepare: (facade) => {
+        facade.listCards.mockResolvedValue([
+          {
+            id: CARD_ID,
+            name: 'Visa Oro',
+            type: 'CREDIT',
+            balances: [
+              {
+                currency: 'DOP',
+                balance: '500.00',
+                creditLimit: '5000.00',
+                availableCredit: '4500.00',
+              },
+            ],
+          },
+        ] as never);
+        facade.getTransaction.mockResolvedValue({
+          ...transactionFixture(),
+          status: 'CONFIRMED',
+          transferGroupId: 'group-1',
+          transferToCardId: CARD_ID,
+          transferToCardName: 'Visa Oro',
+          transferToAmount: '450.00',
+          transferToCurrency: 'DOP',
+        });
+      },
+    },
+    {
+      capabilityId: 'finance_card_payment_delete',
+      args: { transactionId: TRANSACTION_ID },
+      prepare: (facade) => {
+        facade.listCards.mockResolvedValue([
+          {
+            id: CARD_ID,
+            name: 'Visa Oro',
+            type: 'CREDIT',
+            balances: [
+              {
+                currency: 'DOP',
+                balance: '500.00',
+                creditLimit: '5000.00',
+                availableCredit: '4500.00',
+              },
+            ],
+          },
+        ] as never);
+        facade.getTransaction.mockResolvedValue({
+          ...transactionFixture(),
+          status: 'CONFIRMED',
+          transferGroupId: 'group-1',
+          transferToCardId: CARD_ID,
+          transferToCardName: 'Visa Oro',
+          transferToAmount: '450.00',
+          transferToCurrency: 'DOP',
+        });
+      },
+    },
+    {
+      capabilityId: 'finance_transfer_confirm',
+      args: { transactionId: TRANSACTION_ID },
+      prepare: (facade) => {
+        prepareTwoAccounts(facade);
+        facade.getTransaction.mockResolvedValue({
+          ...transactionFixture(),
+          status: 'PENDING',
+          transferGroupId: 'group-1',
+          transferToAccountId: OTHER_ACCOUNT_ID,
+          transferToAccountName: 'Corriente',
+          transferToAmount: '450.00',
+          transferToCurrency: 'DOP',
+        });
+      },
+    },
+    {
+      capabilityId: 'finance_transfer_unconfirm',
+      args: { transactionId: TRANSACTION_ID },
+      prepare: (facade) => {
+        prepareTwoAccounts(facade);
+        facade.getTransaction.mockResolvedValue({
+          ...transactionFixture(),
+          status: 'CONFIRMED',
+          transferGroupId: 'group-1',
+          transferToAccountId: OTHER_ACCOUNT_ID,
+          transferToAccountName: 'Corriente',
+          transferToAmount: '450.00',
+          transferToCurrency: 'DOP',
+        });
+      },
+    },
+    {
+      capabilityId: 'finance_transfer_delete',
+      args: { transactionId: TRANSACTION_ID },
+      prepare: (facade) => {
+        prepareTwoAccounts(facade);
+        facade.getTransaction.mockResolvedValue({
+          ...transactionFixture(),
+          status: 'CONFIRMED',
+          transferGroupId: 'group-1',
+          transferToAccountId: OTHER_ACCOUNT_ID,
+          transferToAccountName: 'Corriente',
+          transferToAmount: '450.00',
+          transferToCurrency: 'DOP',
+        });
+      },
+    },
+    {
+      capabilityId: 'finance_transaction_unconfirm',
+      args: { transactionId: TRANSACTION_ID },
+      prepare: (facade) =>
+        facade.getTransaction.mockResolvedValue(transactionFixture()),
+    },
+    {
+      capabilityId: 'finance_transaction_not_duplicate',
+      args: { transactionId: TRANSACTION_ID },
+      prepare: (facade) =>
+        facade.getTransaction.mockResolvedValue({
+          ...transactionFixture(),
+          possibleDuplicateOfId: OTHER_TRANSACTION_ID,
+        }),
+    },
+    {
+      capabilityId: 'finance_category_delete',
+      args: { categoryId: CATEGORY_ID },
+    },
+    {
+      capabilityId: 'finance_budget_delete',
+      args: { budgetId: BUDGET_ID },
+    },
+    {
+      capabilityId: 'finance_merchant_delete',
+      args: { merchantId: MERCHANT_ID },
+    },
+    {
+      capabilityId: 'finance_receivable_delete',
+      args: { receivableId: RECEIVABLE_ID },
+    },
+    {
+      capabilityId: 'finance_savings_goal_delete',
+      args: { savingsGoalId: SAVINGS_GOAL_ID },
+    },
+    {
+      capabilityId: 'finance_card_balance_delete',
+      args: { cardId: CARD_ID, currency: 'DOP' },
+      prepare: (facade) =>
+        facade.listCards.mockResolvedValue([
+          {
+            id: CARD_ID,
+            name: 'Visa Oro',
+            type: 'CREDIT',
+            balances: [
+              {
+                currency: 'DOP',
+                balance: '500.00',
+                creditLimit: '5000.00',
+                availableCredit: '4500.00',
+              },
+            ],
+          },
+        ] as never),
+    },
+    {
+      capabilityId: 'finance_receivable_credit_apply',
+      args: {
+        receivableId: RECEIVABLE_ID,
+        targetReceivableId: OTHER_RECEIVABLE_ID,
+        amount: '500',
+      },
+      prepare: (facade) =>
+        facade.getReceivable.mockImplementation((_userId: string, id: string) =>
+          Promise.resolve(
+            id === RECEIVABLE_ID
+              ? {
+                  id: RECEIVABLE_ID,
+                  debtorName: 'Carlos',
+                  amount: '1500.00',
+                  paidAmount: '500.00',
+                  currency: 'DOP',
+                  dueDate: '2027-01-15',
+                  status: 'PARTIAL',
+                  creditBalance: '500.00',
+                  writtenOffAmount: '0.00',
+                  notes: null,
+                }
+              : {
+                  id: OTHER_RECEIVABLE_ID,
+                  debtorName: 'Ana',
+                  amount: '1500.00',
+                  paidAmount: '500.00',
+                  currency: 'DOP',
+                  dueDate: '2027-01-15',
+                  status: 'PARTIAL',
+                  creditBalance: '0.00',
+                  writtenOffAmount: '0.00',
+                  notes: null,
+                },
+          ),
+        ),
+    },
+    {
+      capabilityId: 'finance_savings_goal_allocation_delete',
+      args: {
+        savingsGoalId: SAVINGS_GOAL_ID,
+        allocationId: ALLOCATION_ID,
+      },
+      prepare: (facade) =>
+        facade.getSavingsGoalContribution.mockResolvedValue({
+          id: ALLOCATION_ID,
+          goalId: SAVINGS_GOAL_ID,
+          amount: '300.00',
+          contributedAt: new Date('2026-12-09T14:00:00.000Z'),
+          accountId: ACCOUNT_ID,
+          destinationAccountId: null,
+          transactionId: null,
+          kind: 'CONTRIBUTION',
+          transferGroupId: null,
+          notes: null,
+        }),
+    },
   ];
+}
+
+function prepareTwoAccounts(facade: ReturnType<typeof createFakeFacade>) {
+  facade.listAccounts.mockResolvedValue([
+    {
+      id: ACCOUNT_ID,
+      name: 'Ahorro',
+      institutionName: 'Banco Uno',
+      type: 'SAVINGS',
+      currency: 'DOP',
+      balance: '1000.00',
+      freeBalance: '1000.00',
+      isActive: true,
+    },
+    {
+      id: OTHER_ACCOUNT_ID,
+      name: 'Corriente',
+      institutionName: 'Banco Uno',
+      type: 'CHECKING',
+      currency: 'DOP',
+      balance: '200.00',
+      freeBalance: '200.00',
+      isActive: true,
+    },
+  ] as never);
 }
 
 function createHarness({
@@ -1775,6 +2351,53 @@ describe('paridad de las capacidades de Finanzas entre el agente y la API', () =
         undoable: !REVERSIBLE_WITHOUT_UNDO.includes(parity.capabilityId),
       });
     }
+  });
+
+  it('las lecturas nuevas no crean acciones pendientes ni piden confirmación', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    const readIds = [
+      'finance_account_get',
+      'finance_account_history',
+      'finance_card_get',
+      'finance_card_history',
+      'finance_budget_get',
+      'finance_budget_transactions',
+      'finance_currency_list',
+      'finance_entity_lookup',
+      'finance_quick_entry_parse',
+      'finance_merchant_suggest',
+      'finance_merchant_get',
+      'finance_merchant_duplicates',
+      'finance_loan_get',
+      'finance_loan_installments',
+      'finance_savings_goal_get',
+      'finance_savings_goal_allocations',
+      'finance_subscription_get',
+      'finance_subscription_payments',
+    ];
+
+    for (const capabilityId of readIds) {
+      const descriptor = harness.descriptor(capabilityId);
+      expect({
+        capabilityId,
+        effect: descriptor.effect,
+        hasPolicy: Boolean(descriptor.actionPolicy),
+        hasConfirmation: Boolean(descriptor.confirmation),
+      }).toEqual({
+        capabilityId,
+        effect: 'READ',
+        hasPolicy: false,
+        hasConfirmation: false,
+      });
+    }
+
+    const executed = await harness.registry.execute(
+      CONTEXT,
+      'finance_currency_list',
+      {},
+    );
+    expect(executed).toEqual({ currencies: ['DOP', 'USD'] });
+    expect(harness.rows.size).toBe(0);
   });
 
   it('resuelve la confirmación con la preferencia y con el origen correo', () => {
@@ -2014,6 +2637,52 @@ describe('paridad de las capacidades de Finanzas entre el agente y la API', () =
     expect(harness.facade.deleteEntity).not.toHaveBeenCalled();
   });
 
+  it('no aplica un borrado de transferencia si los saldos cambiaron', async () => {
+    const harness = createHarness();
+    harness.facade.getTransaction.mockResolvedValue({
+      ...transactionFixture(),
+      status: 'CONFIRMED',
+      transferGroupId: 'group-1',
+      transferToAccountId: OTHER_ACCOUNT_ID,
+      transferToAccountName: 'Corriente',
+      transferToAmount: '450.00',
+      transferToCurrency: 'DOP',
+    });
+    const capability = harness.descriptor('finance_transfer_delete');
+    const proposal = await harness.actions.propose({
+      ctx: CONTEXT,
+      capability,
+      rawArguments: { transactionId: TRANSACTION_ID },
+      origin: {
+        type: 'AGENT_CONVERSATION',
+        reference: 'conversation-1:invocation-1:call-1',
+        conversationId: 'conversation-1',
+      },
+    });
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(proposal.action.preview).toMatchObject({ total: 2 });
+
+    harness.facade.listAccounts.mockResolvedValue([
+      {
+        id: ACCOUNT_ID,
+        name: 'Ahorro',
+        institutionName: 'Banco Uno',
+        type: 'SAVINGS',
+        currency: 'DOP',
+        balance: '999.00',
+        freeBalance: '999.00',
+        isActive: true,
+      },
+    ] as never);
+    const confirmed = await harness.actions.confirm(
+      USER_ID,
+      proposal.action.id,
+    );
+    expect(confirmed.outcome).toBe('PREVIEW_CHANGED');
+    expect(confirmed.action.status).toBe('PENDING');
+    expect(harness.facade.deleteTransaction).not.toHaveBeenCalled();
+  });
+
   it('borra la cuenta confirmada y la restaura al deshacer', async () => {
     const harness = createHarness({ confirmBeforeActions: false });
     const capability = harness.descriptor('finance_account_delete');
@@ -2134,7 +2803,7 @@ describe('paridad de las capacidades de Finanzas entre el agente y la API', () =
       TRANSACTION_ID,
     );
     // El original se conserva: deshacer reversa, nunca borra.
-    expect(harness.facade).not.toHaveProperty('deleteTransaction');
+    expect(harness.facade.deleteTransaction).not.toHaveBeenCalled();
   });
 
   it('paga la próxima cuota solo con confirmación y sin deshacer', async () => {

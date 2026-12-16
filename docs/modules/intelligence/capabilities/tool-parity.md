@@ -28,8 +28,9 @@ Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente a
 | Movimientos del día a día                     | READ y WRITE | REVERSIBLE     | lote 1, ver abajo             |
 | Planificación: metas, préstamos y cobros      | READ y WRITE | Mixta          | lote 2, ver abajo             |
 | Crear y editar el catálogo y la planificación | WRITE        | Mixta          | tanda 2, ver abajo            |
+| Detalle y lecturas básicas de Finanzas        | READ         | —              | tanda 1 (#712), ver abajo     |
 
-Los cinco lotes están implementados: el 1 en #637, el 2 en #638, el 3 en #639, el 4 en #640 y el 5 en #641. El contrato de cada herramienta, sus parámetros, su vista previa y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue es el detalle del lote 5.
+Los cinco lotes están implementados: el 1 en #637, el 2 en #638, el 3 en #639, el 4 en #640 y el 5 en #641. Las tandas 1 (#712), 2 (#713) y 3 (#714) de cobertura suman las lecturas de detalle, las altas y ediciones del catálogo y la planificación, y las acciones de borrar, confirmar y devolver a pendiente. El contrato de cada herramienta, sus parámetros, su vista previa y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue es el detalle del lote 5 y de las tandas.
 
 ## Orden de las brechas
 
@@ -154,7 +155,67 @@ Las cuatro primeras y las de notificaciones declaran el alcance de la cuenta (`a
 | Conciliar un producto con ajustes                   | WRITE | IRREVERSIBLE   | `POST /api/finance/reconciliations`                | `finance_reconciliation_apply`                            | La vista previa es la lectura `finance_reconciliation_preview`; aplicarla crea los ajustes                                            |
 | Borrar el conocimiento de IA                        | WRITE | IRREVERSIBLE   | `DELETE /api/intelligence/knowledge/me`            | `ai_knowledge_delete`                                     | Declara el módulo `ai`; la vista previa ofrece exportar antes y el usuario puede saltar la exportación                                |
 
-Lo que el lote deja fuera a propósito: borrar comercios (va en #649), compartir un cobro por enlace, los roles de IA y los tokens push. La tarjeta web que pinta la vista previa va en una issue aparte de `personal-os-web`.
+Lo que el lote deja fuera a propósito: borrar comercios (va en #649 y queda cubierto en la tanda 3), compartir un cobro por enlace, los roles de IA y los tokens push. La tarjeta web que pinta la vista previa va en una issue aparte de `personal-os-web`.
+
+## Tanda 3 — Cobertura del agente (#714)
+
+**Implementada en #714.** Completa los 18 endpoints de borrar, confirmar y
+devolver a pendiente pagos de tarjeta, transferencias y movimientos, y los
+borrados y aportes de metas, cobros, presupuestos, categorías y comercios. Las
+dieciséis capacidades nuevas confirman siempre porque son destructivas,
+irreversibles o mueven saldos; todas publican vista previa y las irreversibles
+avisan que no se pueden deshacer.
+
+| Acción                                      | Tipo  | Reversibilidad | Web                                                                                                   | Capacidad declarada                      |
+| ------------------------------------------- | ----- | -------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Confirmar un pago de tarjeta                | WRITE | REVERSIBLE     | `POST /api/finance/card-payments/:id/confirm`                                                         | `finance_card_payment_confirm`           |
+| Devolver a pendiente un pago de tarjeta     | WRITE | REVERSIBLE     | `POST /api/finance/card-payments/:id/unconfirm`                                                       | `finance_card_payment_unconfirm`         |
+| Borrar un pago de tarjeta                   | WRITE | REVERSIBLE     | `DELETE /api/finance/card-payments/:id`                                                               | `finance_card_payment_delete`            |
+| Devolver a pendiente un movimiento          | WRITE | REVERSIBLE     | `POST /api/finance/transactions/:id/unconfirm`                                                        | `finance_transaction_unconfirm`          |
+| Quitar la marca de posible duplicado        | WRITE | IRREVERSIBLE   | `POST /api/finance/transactions/:id/not-duplicate`                                                    | `finance_transaction_not_duplicate`      |
+| Confirmar una transferencia                 | WRITE | REVERSIBLE     | `POST /api/finance/transfers/:id/confirm`                                                             | `finance_transfer_confirm`               |
+| Devolver a pendiente una transferencia      | WRITE | REVERSIBLE     | `POST /api/finance/transfers/:id/unconfirm`                                                           | `finance_transfer_unconfirm`             |
+| Borrar una transferencia                    | WRITE | REVERSIBLE     | `DELETE /api/finance/transfers/:id`                                                                   | `finance_transfer_delete`                |
+| Borrar una moneda guardada de la tarjeta    | WRITE | IRREVERSIBLE   | `DELETE /api/finance/cards/:id/balances/:currency`                                                    | `finance_card_balance_delete`            |
+| Borrar una categoría                        | WRITE | REVERSIBLE     | `DELETE /api/finance/categories/:id`                                                                  | `finance_category_delete`                |
+| Borrar un presupuesto                       | WRITE | REVERSIBLE     | `DELETE /api/finance/budgets/:id`                                                                     | `finance_budget_delete`                  |
+| Borrar un comercio                          | WRITE | REVERSIBLE     | `DELETE /api/finance/merchants/:id`                                                                   | `finance_merchant_delete`                |
+| Borrar un cobro                             | WRITE | REVERSIBLE     | `DELETE /api/finance/receivables/:id`                                                                 | `finance_receivable_delete`              |
+| Aplicar el saldo a favor de un cobro a otro | WRITE | IRREVERSIBLE   | `POST /api/finance/receivables/:id/credit`                                                            | `finance_receivable_credit_apply`        |
+| Borrar una meta de ahorro                   | WRITE | REVERSIBLE     | `DELETE /api/finance/savings-goals/:id`                                                               | `finance_savings_goal_delete`            |
+| Quitar una asignación o aporte de una meta  | WRITE | IRREVERSIBLE   | `DELETE /api/finance/savings-goals/:id/allocations/:allocationId` y `.../contributions/:allocationId` | `finance_savings_goal_allocation_delete` |
+| Crear un aporte (alias deprecado)           | WRITE | REVERSIBLE     | `POST /api/finance/savings-goals/:id/contributions`                                                   | `finance_savings_goal_allocate`          |
+
+- **Transferencias y pagos de tarjeta:** las acciones de borrar y confirmar/devolver muestran las dos patas y los saldos de origen y destino antes y después. Borrar una transferencia ya no se aproxima con `finance_transfer_reverse`: usa el mismo `DELETE` de la ruta y se deshace restaurando la operación.
+- **Borrados de entidades:** categoría, presupuesto, comercio, cobro y meta entran en la papelera con las mismas validaciones que la ruta REST y muestran cuántos registros dependen de ellas. `finance_receivable_credit_apply` es irreversible y muestra el saldo a favor y lo cobrado/pendiente de ambos cobros.
+- **Fuera del agente:** `GET /users/me/data/branches` no se expone porque forma parte del vaciado de datos de la cuenta, junto con las exclusiones ya documentadas.
+
+## Tanda 1 de cobertura — detalle y lecturas básicas de Finanzas
+
+**Implementada en #712.** Las diecinueve filas de la tabla se cubren con dieciocho herramientas: `finance_savings_goal_allocations` atiende también el alias deprecado de contribuciones. Todas son `READ`: usan los mismos servicios y validaciones que la ruta REST, no piden confirmación ni crean acciones pendientes, y un id ajeno o inexistente responde como no encontrado (`ACCOUNT_OR_CARD_NOT_FOUND`, `BUDGET_NOT_FOUND`, `MERCHANT_NOT_FOUND`, `LOAN_NOT_FOUND`, `SAVINGS_GOAL_NOT_FOUND` o `SUBSCRIPTION_NOT_FOUND`).
+
+| Acción                         | Tipo | Web                                                                | Capacidad declarada                | Observaciones                                                                            |
+| ------------------------------ | ---- | ------------------------------------------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------- |
+| Ver una cuenta                 | READ | `GET /api/finance/accounts/:id`                                    | `finance_account_get`              | Detalle con saldos, lo apartado, institución y número parcial                            |
+| Historial de una cuenta        | READ | `GET /api/finance/accounts/:id/history`                            | `finance_account_history`          | Página de eventos y ajustes; 20 por defecto y 50 como máximo                             |
+| Ver una tarjeta                | READ | `GET /api/finance/cards/:id`                                       | `finance_card_get`                 | Detalle con red, últimos cuatro, fechas del ciclo y saldos                               |
+| Historial de una tarjeta       | READ | `GET /api/finance/cards/:id/history`                               | `finance_card_history`             | Página de eventos y ajustes                                                              |
+| Ver un presupuesto             | READ | `GET /api/finance/budgets/:id`                                     | `finance_budget_get`               | Tope, gasto, tope efectivo, porcentaje, categorías y periodo                             |
+| Movimientos de un presupuesto  | READ | `GET /api/finance/budgets/:id/transactions`                        | `finance_budget_transactions`      | Página de movimientos confirmados, con subcategorías                                     |
+| Ver monedas                    | READ | `GET /api/finance/currencies`                                      | `finance_currency_list`            | Monedas ISO que conoce Finanzas                                                          |
+| Resolver entidades en lote     | READ | `POST /api/finance/entities/lookup`                                | `finance_entity_lookup`            | 1 a 50 referencias; misma representación pública que el REST, con `null` para las ajenas |
+| Interpretar una entrada rápida | READ | `POST /api/finance/quick-entry/parse`                              | `finance_quick_entry_parse`        | Devuelve borrador y no guarda ningún movimiento                                          |
+| Sugerir un comercio            | READ | `GET /api/finance/merchants/suggest`                               | `finance_merchant_suggest`         | Comercio sugerido o `null`                                                               |
+| Ver un comercio                | READ | `GET /api/finance/merchants/:id`                                   | `finance_merchant_get`             | Detalle con nombre normalizado, alias, categoría y gasto del mes                         |
+| Duplicados de un comercio      | READ | `GET /api/finance/merchants/:id/duplicates`                        | `finance_merchant_duplicates`      | Candidatos con gasto, movimientos y motivo                                               |
+| Ver un préstamo                | READ | `GET /api/finance/loans/:id`                                       | `finance_loan_get`                 | Detalle con saldo, cuota, tasa, seguro y cuenta                                          |
+| Cuotas de un préstamo          | READ | `GET /api/finance/loans/:id/installments`                          | `finance_loan_installments`        | Página con total y pagadas; el plan completo sigue en `finance_loan_schedule`            |
+| Ver una meta de ahorro         | READ | `GET /api/finance/savings-goals/:id`                               | `finance_savings_goal_get`         | Objetivo, apartado, pendiente y cuenta                                                   |
+| Asignaciones de una meta       | READ | `GET /api/finance/savings-goals/:id/allocations`, `/contributions` | `finance_savings_goal_allocations` | Página de asignaciones; cubre también el alias deprecado de contribuciones               |
+| Ver una suscripción            | READ | `GET /api/finance/subscriptions/:id`                               | `finance_subscription_get`         | Ciclo, próximo cobro, estado, método, categoría y equivalencias                          |
+| Pagos de una suscripción       | READ | `GET /api/finance/subscriptions/:id/payments`                      | `finance_subscription_payments`    | Página con fuente y movimiento vinculado                                                 |
+
+**Exclusiones de la tanda:** `GET /users/me/data/branches` no se expone porque es parte del vaciado de datos; las lecturas de integridad, conciliaciones, importaciones y marcas van en la tanda 4; compartir un cobro por enlace sigue fuera a propósito. Esta tanda no agrega escrituras ni cambia la web.
 
 ## Tanda 2 — Crear y editar cuentas, tarjetas y planificación (#713)
 
@@ -225,6 +286,7 @@ Se deja fuera a propósito, y no se propone como lote:
 - `packages/finance/src/shared/application/deletion-impact.service.ts` y `deletion-lifecycle.service.ts`
 - `packages/intelligence/src/conversations/application/ai.orchestrator.ts`
 - `packages/finance/src/ai/finance-ai-capabilities.ts`
+- `packages/finance/src/ai/finance-catalog-detail-read.ts`, `finance-budget-detail-read.ts`, `finance-utility-read.ts`
 - `packages/finance/src/finance.facade.ts`
 - `personal-os-web/src/shared/constants/api-endpoints.ts`
 - `personal-os-web/src/modules/finance/shared/constants/nav.ts`

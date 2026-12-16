@@ -326,6 +326,8 @@ export function fakeLoan(
     account: { id: ACCOUNT_ID, name: 'Ahorro' },
     disbursementAccount: null,
     institution: { id: 'inst-1', name: 'Banco Uno' },
+    createdAt: '2026-01-05T12:00:00.000Z',
+    updatedAt: '2026-12-01T12:00:00.000Z',
     ...overrides,
   };
 }
@@ -666,10 +668,8 @@ export function fakeStatementImport(
 /** Dobles de las lecturas y escrituras que usa la tanda 2 del agente. */
 function createWriteFacadeMocks() {
   return {
-    getAccount: jest.fn().mockResolvedValue(fakeAccount()),
     createAccount: jest.fn().mockResolvedValue(fakeAccount()),
     updateAccount: jest.fn().mockResolvedValue(fakeAccount()),
-    getCard: jest.fn().mockResolvedValue(fakeCardDetail()),
     createCard: jest.fn().mockResolvedValue(fakeCardDetail()),
     updateCard: jest.fn().mockResolvedValue(fakeCardDetail()),
     updateCardBalance: jest.fn().mockResolvedValue({
@@ -686,7 +686,6 @@ function createWriteFacadeMocks() {
       balance: '500.00',
       creditLimit: '6000.00',
     }),
-    deleteCardBalance: jest.fn().mockResolvedValue({ success: true }),
     getInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
     createInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
     updateInstitution: jest.fn().mockResolvedValue(fakeInstitution()),
@@ -855,6 +854,7 @@ export function createFakeFacade() {
       .fn()
       .mockResolvedValue(fakeMerchant({ id: OTHER_MERCHANT_ID, name: 'Uber' })),
     deleteMerchant: jest.fn().mockResolvedValue({ success: true }),
+    deleteCardBalance: jest.fn().mockResolvedValue({ success: true }),
     dismissMerchantDuplicate: jest.fn().mockResolvedValue({ dismissed: true }),
     undoDismissMerchantDuplicate: jest
       .fn()
@@ -930,6 +930,39 @@ export function createFakeFacade() {
         isActive: true,
       },
     ]),
+    getAccount: jest.fn().mockResolvedValue({
+      id: ACCOUNT_ID,
+      institutionId: 'institution-1',
+      institutionName: 'Banco Uno',
+      institutionLogoUrl: null,
+      institutionColor: null,
+      name: 'Ahorro',
+      type: 'SAVINGS',
+      currency: 'DOP',
+      accountNumberLast4: '1234',
+      isDefaultForInstitution: true,
+      balance: '1000.00',
+      earmarkedAmount: '100.00',
+      freeBalance: '900.00',
+      color: null,
+      isActive: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }),
+    getAccountHistory: jest.fn().mockResolvedValue({
+      items: [
+        {
+          id: 'event-1',
+          kind: 'ADJUSTMENT',
+          at: '2026-12-05T14:30:00.000Z',
+          amount: '100.00',
+          currency: 'DOP',
+          payload: { transactionId: TRANSACTION_ID },
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    }),
     listCards: jest.fn().mockResolvedValue([
       {
         id: CARD_ID,
@@ -949,6 +982,119 @@ export function createFakeFacade() {
         ],
       },
     ]),
+    getCard: jest.fn().mockResolvedValue({
+      id: CARD_ID,
+      institutionId: 'institution-1',
+      institutionName: 'Banco Uno',
+      institutionLogoUrl: null,
+      institutionColor: null,
+      networkLogoUrl: null,
+      accountId: ACCOUNT_ID,
+      accountName: 'Ahorro',
+      name: 'Visa Oro',
+      type: 'CREDIT',
+      network: 'VISA',
+      lastFour: '4242',
+      statementClosingDay: 15,
+      paymentDueDay: 5,
+      nextStatementDate: '2026-12-15',
+      nextPaymentDueDate: '2027-01-05',
+      color: null,
+      isActive: true,
+      balances: [
+        {
+          id: 'balance-1',
+          currency: 'DOP',
+          balance: '500.00',
+          creditLimit: '5000.00',
+          availableCredit: '4500.00',
+        },
+      ],
+    }),
+    getCardHistory: jest.fn().mockResolvedValue({
+      items: [
+        {
+          id: 'event-2',
+          kind: 'CREDIT_LIMIT',
+          at: '2026-12-06T10:00:00.000Z',
+          amount: null,
+          currency: null,
+          payload: { creditLimit: '5000.00' },
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    listCurrencies: jest.fn().mockResolvedValue(['DOP', 'EUR', 'USD']),
+    getBudgetTransactions: jest.fn().mockResolvedValue({
+      items: [fakeTransaction()],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    parseQuickEntry: jest.fn().mockResolvedValue({
+      draft: {
+        type: 'DEBIT',
+        amount: '500.00',
+        currency: 'DOP',
+        categoryId: CATEGORY_ID,
+        accountId: ACCOUNT_ID,
+        cardId: null,
+        date: '2026-12-15',
+        merchant: 'Súper',
+        description: null,
+      },
+      confidence: 0.9,
+      missing: [],
+    }),
+    suggestMerchant: jest.fn().mockResolvedValue({
+      merchantId: MERCHANT_ID,
+      name: 'Súper Nacional',
+      categoryId: CATEGORY_ID,
+      categorySource: 'MANUAL',
+    }),
+    listMerchantDuplicates: jest.fn().mockResolvedValue([
+      {
+        id: OTHER_MERCHANT_ID,
+        name: 'Súper Nacional SA',
+        logoUrl: null,
+        monthSpend: '300.00',
+        monthMovements: 2,
+        reason: 'TRAILING_NUMBER',
+      },
+    ]),
+    listLoanInstallmentsPage: jest.fn().mockResolvedValue({
+      items: [fakeInstallment()],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    listSavingsGoalContributions: jest.fn().mockResolvedValue({
+      items: [fakeAllocation()],
+      nextCursor: null,
+      hasMore: false,
+    }),
+    listSubscriptionPayments: jest.fn().mockResolvedValue({
+      items: [
+        {
+          id: PAYMENT_ID,
+          amount: '900.00',
+          currency: 'DOP',
+          paidAt: '2026-12-15T12:00:00.000Z',
+          source: 'MANUAL',
+          transactionId: TRANSACTION_ID,
+          transaction: {
+            id: TRANSACTION_ID,
+            merchant: 'Netflix',
+            amount: '900.00',
+            currency: 'DOP',
+            transactionDate: '2026-12-15T12:00:00.000Z',
+            accountName: 'Ahorro',
+            cardName: null,
+          },
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    }),
     listCategories: jest.fn().mockResolvedValue([
       {
         id: CATEGORY_ID,
@@ -978,6 +1124,12 @@ export function createFakeFacade() {
     unconfirmTransaction: jest
       .fn()
       .mockResolvedValue(fakeTransaction({ status: 'PENDING' })),
+    markTransactionNotDuplicate: jest.fn().mockResolvedValue({ success: true }),
+    confirmTransfer: jest.fn().mockResolvedValue(undefined),
+    unconfirmTransfer: jest.fn().mockResolvedValue(undefined),
+    deleteTransaction: jest
+      .fn()
+      .mockResolvedValue({ success: true, undoId: 'group-1' }),
     reverseTransaction: jest
       .fn()
       .mockResolvedValue(fakeTransaction({ status: 'REVERSED' })),
@@ -1029,6 +1181,7 @@ export function createFakeFacade() {
       .mockResolvedValue(
         fakeBudgetView({ id: 'budget-1', amountSpent: '0.00' }),
       ),
+    listBudgets: jest.fn().mockResolvedValue([]),
     ...createWriteFacadeMocks(),
     listSavingsGoals: jest.fn().mockResolvedValue([fakeSavingsGoal()]),
     getSavingsGoal: jest.fn().mockResolvedValue(fakeSavingsGoal()),
@@ -1099,6 +1252,7 @@ export function createFakeFacade() {
     recordReceivablePayment: jest
       .fn()
       .mockResolvedValue(fakeReceivablePayment()),
+    applyReceivableCredit: jest.fn().mockResolvedValue({ success: true }),
     linkTransaction: jest.fn().mockResolvedValue({
       kind: 'LOAN_INSTALLMENT',
       targetId: INSTALLMENT_ID,
