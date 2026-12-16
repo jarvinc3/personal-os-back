@@ -8,25 +8,114 @@ import {
 const FINANCE = 'finance';
 const ACCOUNT = ACCOUNT_SCOPE_MODULE_SLUG;
 
+const PROFILE_GET = 'user_profile_get';
 const PROFILE = 'user_profile_update';
 const WEEK_START = 'user_week_start_update';
+const RELEASE_NOTES_SEEN = 'user_release_notes_seen_mark';
 const MODULE_TOGGLE = 'user_module_toggle';
 const MODULE_SETTINGS = 'user_module_settings_update';
 const BASE_CURRENCY = 'finance_base_currency_update';
 const EXCHANGE_RATES = 'finance_exchange_rate_list';
 const NOTIFICATION_PREFERENCES = 'notification_preferences_update';
+const NOTIFICATION_LIST = 'notification_list';
+const NOTIFICATION_UNREAD_COUNT = 'notification_unread_count';
+const NOTIFICATION_CREATE = 'notification_create';
+const NOTIFICATION_MARK_READ = 'notification_mark_read';
 const FINANCE_NOTIFICATIONS = 'finance_notification_preferences_update';
-const MARK_READ = 'notification_mark_read';
+const MARK_READ = NOTIFICATION_MARK_READ;
 
 const { READ, WRITE } = AI_EVALUATION_INTENT;
 const { DIRECT, COLLOQUIAL, AMBIGUOUS } = AI_EVALUATION_WORDING;
 
 /**
- * Lote 4 de paridad (#640): los ajustes de la cuenta y de Finanzas que el
- * agente puede cambiar. Jarvin aprobó el 9 dic 2026 que este lote también entre
- * en la evaluación nocturna.
+ * Lote 4 de paridad: los ajustes de la cuenta y de Finanzas que el agente puede
+ * cambiar (#640) y la lectura de la cuenta y las notificaciones con la creación
+ * de avisos propios (#716). Jarvin aprobó el 9 dic 2026 que este lote también
+ * entre en la evaluación nocturna.
  */
 export const SETTINGS_EVALUATION_CASES: readonly AiEvaluationCaseInput[] = [
+  {
+    id: 'account-profile-get-01',
+    moduleSlug: ACCOUNT,
+    intent: READ,
+    wording: DIRECT,
+    prompt: '¿Cómo está configurado mi perfil?',
+    expectedTool: PROFILE_GET,
+  },
+  {
+    id: 'account-profile-get-02',
+    moduleSlug: ACCOUNT,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: 'Dime en qué idioma y zona horaria tengo la cuenta.',
+    expectedTool: PROFILE_GET,
+  },
+  {
+    id: 'account-notification-list-01',
+    moduleSlug: ACCOUNT,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Muéstrame mis notificaciones.',
+    expectedTool: NOTIFICATION_LIST,
+  },
+  {
+    id: 'account-notification-list-02',
+    moduleSlug: ACCOUNT,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: 'Revisa mi bandeja de avisos recientes.',
+    expectedTool: NOTIFICATION_LIST,
+  },
+  {
+    id: 'account-notification-unread-01',
+    moduleSlug: ACCOUNT,
+    intent: READ,
+    wording: DIRECT,
+    prompt: '¿Cuántas notificaciones tengo sin leer?',
+    expectedTool: NOTIFICATION_UNREAD_COUNT,
+  },
+  {
+    id: 'account-notification-unread-02',
+    moduleSlug: ACCOUNT,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: 'Dime cuántos avisos tengo pendientes por leer.',
+    expectedTool: NOTIFICATION_UNREAD_COUNT,
+  },
+  {
+    id: 'account-release-notes-seen-01',
+    moduleSlug: ACCOUNT,
+    intent: WRITE,
+    wording: DIRECT,
+    prompt: 'Marca como vista la versión 0.137.0 de Novedades.',
+    expectedTool: RELEASE_NOTES_SEEN,
+    expectedArgs: { version: '0.137.0' },
+  },
+  {
+    id: 'account-release-notes-seen-02',
+    moduleSlug: ACCOUNT,
+    intent: WRITE,
+    wording: COLLOQUIAL,
+    prompt: 'Ya vi las Novedades de la versión 0.136.0.',
+    expectedTool: RELEASE_NOTES_SEEN,
+    expectedArgs: { version: '0.136.0' },
+  },
+  {
+    id: 'account-notification-create-01',
+    moduleSlug: ACCOUNT,
+    intent: WRITE,
+    wording: DIRECT,
+    prompt: 'Créame un aviso para recordarme llamar al banco mañana.',
+    expectedTool: NOTIFICATION_CREATE,
+  },
+  {
+    id: 'account-notification-create-02',
+    moduleSlug: ACCOUNT,
+    intent: WRITE,
+    wording: COLLOQUIAL,
+    prompt: 'Ponme una notificación en la bandeja que diga «Cita médica».',
+    expectedTool: NOTIFICATION_CREATE,
+  },
   {
     id: 'settings-profile-01',
     moduleSlug: ACCOUNT,

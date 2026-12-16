@@ -1,14 +1,20 @@
 import { FinanceAiCapabilities } from '@personal-os/finance';
+import { NotificationsAiCapabilities } from '@personal-os/notifications';
+import { UsersAiCapabilities } from '@personal-os/users';
 // eslint-disable-next-line no-restricted-imports -- El registro de etiquetas no sale por el barrel y la paridad se comprueba contra él.
 import { labelledCapabilities } from '../../../../packages/intelligence/src/capabilities/ai-tool-labels';
 
-function financeCapabilities(): FinanceAiCapabilities {
-  return new FinanceAiCapabilities(
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-  );
+function accountCapabilities() {
+  return [
+    ...new FinanceAiCapabilities(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    ).describe(),
+    ...new UsersAiCapabilities({} as never).describe(),
+    ...new NotificationsAiCapabilities({} as never).describe(),
+  ];
 }
 
 describe('Etiquetas de herramientas del agente', () => {
@@ -17,7 +23,7 @@ describe('Etiquetas de herramientas del agente', () => {
       labelledCapabilities().map((entry) => [entry.capabilityId, entry.effect]),
     );
 
-    for (const definition of financeCapabilities().describe()) {
+    for (const definition of accountCapabilities()) {
       expect({
         id: definition.id,
         effect: labelEffects.get(definition.id),
