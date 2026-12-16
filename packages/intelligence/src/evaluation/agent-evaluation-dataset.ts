@@ -20,7 +20,7 @@ import {
 import { DESTRUCTIVE_EVALUATION_PREVIEWS } from './agent-evaluation-lot-5-previews';
 
 /** Versión del conjunto: cambia cuando se agregan o corrigen pedidos. */
-export const AI_EVALUATION_DATASET_VERSION = 'ai-eval-es-v4';
+export const AI_EVALUATION_DATASET_VERSION = 'ai-eval-es-v5';
 
 /** Un lote de paridad con los pedidos que lo cubren. */
 export type AiEvaluationCaseGroup = {

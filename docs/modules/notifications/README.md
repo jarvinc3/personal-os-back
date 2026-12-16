@@ -6,7 +6,7 @@
 | [contracts/http.md](./contracts/http.md)               | REST                          |
 | [capabilities/delivery.md](./capabilities/delivery.md) | Policy, colas, listeners      |
 
-Marcar notificaciones como leídas desde el chat y las preferencias globales de notificaciones viven en [ajustes de la cuenta](../users/capabilities/agent.md) (#640).
+Consultar la bandeja y su conteo sin leer, crear avisos propios, marcar notificaciones como leídas y las preferencias globales de notificaciones viven en [la cuenta desde el agente](../users/capabilities/agent.md) (#640, #716).
 
 **Código:** `packages/notifications/src/`
 

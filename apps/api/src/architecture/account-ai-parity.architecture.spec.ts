@@ -28,7 +28,6 @@ const CONTEXT: AiExecutionContext = {
 };
 
 const NOTIFICATION_ID = '11111111-1111-4111-8111-111111111111';
-const UNKNOWN_ID = '99999999-9999-4999-8999-999999999999';
 
 type ParityCase = {
   capabilityId: string;
@@ -43,6 +42,13 @@ type ParityCase = {
  * inválida. La ruta se comprueba contra el contrato HTTP publicado.
  */
 const PARITY: readonly ParityCase[] = [
+  {
+    capabilityId: 'user_profile_get',
+    method: 'get',
+    path: '/api/users/me',
+    valid: {},
+    invalid: { userId: 'otro-usuario' },
+  },
   {
     capabilityId: 'user_profile_update',
     method: 'patch',
@@ -82,11 +88,49 @@ const PARITY: readonly ParityCase[] = [
     invalid: { channels: { email: 'sí' } },
   },
   {
+    capabilityId: 'notification_list',
+    method: 'get',
+    path: '/api/notifications',
+    valid: { limit: 10, unreadOnly: true },
+    invalid: { channel: 'SMS' },
+  },
+  {
+    capabilityId: 'notification_unread_count',
+    method: 'get',
+    path: '/api/notifications/unread-count',
+    valid: {},
+    invalid: { userId: 'otro-usuario' },
+  },
+  {
     capabilityId: 'notification_mark_read',
     method: 'patch',
     path: '/api/notifications/{id}/read',
     valid: { notificationId: NOTIFICATION_ID },
     invalid: { notificationId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'user_release_notes_seen_mark',
+    method: 'patch',
+    path: '/api/users/me/release-notes-seen',
+    valid: { version: '0.137.0' },
+    invalid: { version: '0.137' },
+  },
+  {
+    capabilityId: 'notification_create',
+    method: 'post',
+    path: '/api/notifications',
+    valid: {
+      type: 'reminder',
+      channel: 'IN_APP',
+      title: 'Recordar cita',
+      body: 'Mañana a las 10',
+    },
+    invalid: {
+      type: 'reminder',
+      channel: 'SMS',
+      title: 'Recordar cita',
+      body: 'Mañana a las 10',
+    },
   },
   {
     capabilityId: 'finance_base_currency_update',
@@ -117,6 +161,8 @@ const REVERSIBLE_WITH_USER_PREFERENCE = [
   'user_module_toggle',
   'user_module_settings_update',
   'notification_preferences_update',
+  'user_release_notes_seen_mark',
+  'notification_create',
   'notification_mark_read',
   'finance_notification_preferences_update',
 ];
@@ -133,6 +179,7 @@ const MODULE_ROW = {
 
 /** Doble de `UsersService` que aplica los cambios como el servicio real. */
 function createFakeUsers() {
+  const initialLastSeenReleaseVersion: string | null = '0.136.0';
   const user = {
     id: USER_ID,
     fullName: 'Jarvin Collado',
@@ -141,11 +188,13 @@ function createFakeUsers() {
     locale: 'es-DO',
     preferences: {
       regional: { weekStartsOn: 1 },
+      ai: { tone: 'balanced', confirmBeforeActions: true },
       notifications: {
         channels: { push: true, email: false, inApp: true },
         quietHours: { enabled: false, start: '22:00', end: '08:00' },
       },
     },
+    lastSeenReleaseVersion: initialLastSeenReleaseVersion,
     userModules: [structuredClone(MODULE_ROW)],
   };
   return {
@@ -216,6 +265,9 @@ function createFakeUsers() {
       'projects',
       'health',
     ]),
+    markReleaseNotesSeen: jest.fn((_userId: string, version: string | null) => {
+      user.lastSeenReleaseVersion = version;
+    }),
   };
 }
 
@@ -232,37 +284,139 @@ function asNotifications(value: unknown): JsonObject {
     : {};
 }
 
-/** Doble de `NotificationsService` con una bandeja en memoria. */
+const OTHER_USER_ID = 'user-2';
+const OTHER_USER_NOTIFICATION_ID = '22222222-2222-4222-8222-222222222222';
+const NOTIFICATION_CREATED_AT = new Date('2026-12-16T12:00:00.000Z');
+
+type StoredNotification = {
+  id: string;
+  userId: string;
+  type: string;
+  channel: string;
+  title: string;
+  body: string;
+  isRead: boolean;
+  createdAt: Date;
+};
+
+/** Doble de `NotificationsService` con una bandeja en memoria por usuario. */
 function createFakeNotifications() {
-  const inbox = [{ id: NOTIFICATION_ID, isRead: false }];
+  const inbox: StoredNotification[] = [
+    {
+      id: NOTIFICATION_ID,
+      userId: USER_ID,
+      type: 'reminder',
+      channel: 'IN_APP',
+      title: 'Recordar cita',
+      body: 'Mañana a las 10',
+      isRead: false,
+      createdAt: NOTIFICATION_CREATED_AT,
+    },
+    {
+      id: OTHER_USER_NOTIFICATION_ID,
+      userId: OTHER_USER_ID,
+      type: 'reminder',
+      channel: 'IN_APP',
+      title: 'Aviso ajeno',
+      body: 'No debe verse',
+      isRead: false,
+      createdAt: NOTIFICATION_CREATED_AT,
+    },
+  ];
+  let sequence = 0;
   return {
-    listUnreadNotificationIds: jest.fn(() => ({
-      ids: inbox.filter((row) => !row.isRead).map((row) => row.id),
+    list: jest.fn(
+      (
+        userId: string,
+        query: {
+          limit?: number;
+          channel?: string;
+          unreadOnly?: boolean;
+        },
+      ) => {
+        const rows = inbox
+          .filter((row) => row.userId === userId)
+          .filter((row) => row.channel === (query.channel ?? 'IN_APP'))
+          .filter((row) => !query.unreadOnly || !row.isRead);
+        const limit = query.limit ?? 20;
+        const items = rows.slice(0, limit);
+        return {
+          items: items.map((row) => ({ ...row })),
+          nextCursor: rows.length > limit ? 'next-page' : null,
+          hasMore: rows.length > limit,
+        };
+      },
+    ),
+    unreadCount: jest.fn((userId: string) => ({
+      count: inbox.filter(
+        (row) =>
+          row.userId === userId && row.channel === 'IN_APP' && !row.isRead,
+      ).length,
+    })),
+    create: jest.fn(
+      (
+        userId: string,
+        dto: {
+          type: string;
+          channel: string;
+          title: string;
+          body: string;
+        },
+      ) => {
+        sequence += 1;
+        const created: StoredNotification = {
+          id: `created-${sequence}`,
+          userId,
+          type: dto.type,
+          channel: dto.channel,
+          title: dto.title,
+          body: dto.body,
+          isRead: false,
+          createdAt: NOTIFICATION_CREATED_AT,
+        };
+        inbox.push(created);
+        return { ...created };
+      },
+    ),
+    deleteNotification: jest.fn((userId: string, notificationId: string) => {
+      const index = inbox.findIndex(
+        (row) => row.userId === userId && row.id === notificationId,
+      );
+      if (index === -1) {
+        return { deleted: false };
+      }
+      inbox.splice(index, 1);
+      return { deleted: true };
+    }),
+    listUnreadNotificationIds: jest.fn((userId: string) => ({
+      ids: inbox
+        .filter((row) => row.userId === userId && !row.isRead)
+        .map((row) => row.id),
       hasMore: false,
     })),
-    markNotificationsRead: jest.fn((_userId: string, ids: string[]) => {
+    markNotificationsRead: jest.fn((userId: string, ids: string[]) => {
       let updated = 0;
       for (const row of inbox) {
-        if (ids.includes(row.id) && !row.isRead) {
+        if (row.userId === userId && ids.includes(row.id) && !row.isRead) {
           row.isRead = true;
           updated += 1;
         }
       }
       return { updated };
     }),
-    markNotificationsUnread: jest.fn((_userId: string, ids: string[]) => {
+    markNotificationsUnread: jest.fn((userId: string, ids: string[]) => {
       let updated = 0;
       for (const row of inbox) {
-        if (ids.includes(row.id) && row.isRead) {
+        if (row.userId === userId && ids.includes(row.id) && row.isRead) {
           row.isRead = false;
           updated += 1;
         }
       }
       return { updated };
     }),
-    notificationReadState: jest.fn((_userId: string, ids: string[]) =>
+    notificationReadState: jest.fn((userId: string, ids: string[]) =>
       inbox
-        .filter((row) => ids.includes(row.id))
+        .filter((row) => row.userId === userId && ids.includes(row.id))
         .map((row) => ({ id: row.id, isRead: row.isRead })),
     ),
   };
@@ -314,6 +468,7 @@ function createFakeActionsRepository(): FakeRepository {
         actionVersion: (input.actionVersion as number | undefined) ?? null,
         groupId: (input.groupId as string | null) ?? null,
         payload: input.payload as Record<string, unknown>,
+        preview: (input.preview as Record<string, unknown> | undefined) ?? null,
         policy: input.policy as AiActionPolicy,
         policyVersion: input.policyVersion as string,
         argumentDigest: input.argumentDigest as string,
@@ -360,6 +515,40 @@ function createFakeActionsRepository(): FakeRepository {
         result: result ?? null,
       } as unknown as StoredAiAction);
       return Promise.resolve({ count: 1 });
+    },
+    replacePreview(input: {
+      id: string;
+      userId: string;
+      preview: Record<string, unknown>;
+    }) {
+      const action = rows.get(input.id);
+      if (
+        !action ||
+        action.userId !== input.userId ||
+        action.status !== 'PENDING'
+      ) {
+        return Promise.resolve(null);
+      }
+      const refreshed = { ...action, preview: input.preview };
+      rows.set(input.id, refreshed as unknown as StoredAiAction);
+      return Promise.resolve(refreshed as unknown as StoredAiAction);
+    },
+    failPending(input: { id: string; userId: string; error: string }) {
+      const action = rows.get(input.id);
+      if (
+        !action ||
+        action.userId !== input.userId ||
+        action.status !== 'PENDING'
+      ) {
+        return Promise.resolve(null);
+      }
+      const failed = {
+        ...action,
+        status: 'FAILED',
+        result: { ok: false, error: input.error },
+      } as unknown as StoredAiAction;
+      rows.set(input.id, failed);
+      return Promise.resolve(failed);
     },
     markUndone(input: {
       id: string;
@@ -524,20 +713,25 @@ function propose({
   harness,
   capabilityId,
   rawArguments,
+  originType = 'AGENT_CONVERSATION',
 }: {
   harness: Harness;
   capabilityId: string;
   rawArguments: JsonObject;
+  originType?: 'AGENT_CONVERSATION' | 'AGENT_EMAIL';
 }) {
   return harness.actions.propose({
     ctx: CONTEXT,
     capability: harness.descriptor(capabilityId),
     rawArguments,
-    origin: {
-      type: 'AGENT_CONVERSATION',
-      reference: 'conversation-1:invocation-1:call-1',
-      conversationId: 'conversation-1',
-    },
+    origin:
+      originType === 'AGENT_EMAIL'
+        ? { type: 'AGENT_EMAIL', reference: 'email-1' }
+        : {
+            type: 'AGENT_CONVERSATION',
+            reference: 'conversation-1:invocation-1:call-1',
+            conversationId: 'conversation-1',
+          },
   });
 }
 
@@ -773,13 +967,162 @@ describe('paridad de la configuración entre el agente y la API', () => {
     );
   });
 
+  it('consulta el perfil con solo los campos permitidos', async () => {
+    const harness = createHarness();
+
+    await expect(
+      harness.registry.execute(CONTEXT, 'user_profile_get', {}),
+    ).resolves.toEqual({
+      fullName: 'Jarvin Collado',
+      timezone: 'America/Santo_Domingo',
+      locale: 'es-DO',
+      weekStartsOn: 1,
+      activeModules: ['finance'],
+      lastSeenReleaseVersion: '0.136.0',
+    });
+  });
+
+  it('lista y cuenta solo las notificaciones del usuario autenticado', async () => {
+    const harness = createHarness();
+
+    const list = (await harness.registry.execute(CONTEXT, 'notification_list', {
+      limit: 10,
+    })) as { items: Record<string, unknown>[] };
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({
+      notificationId: NOTIFICATION_ID,
+      title: 'Recordar cita',
+    });
+    expect(list.items[0]).not.toHaveProperty('userId');
+    expect(harness.notifications.list).toHaveBeenCalledWith(USER_ID, {
+      limit: 10,
+    });
+
+    await expect(
+      harness.registry.execute(CONTEXT, 'notification_unread_count', {}),
+    ).resolves.toEqual({ count: 1 });
+    expect(harness.notifications.unreadCount).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it('marca Novedades vistas con su vista previa y se deshace', async () => {
+    const harness = createHarness();
+    const proposal = await propose({
+      harness,
+      capabilityId: 'user_release_notes_seen_mark',
+      rawArguments: { version: '0.137.0' },
+    });
+
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(proposal.action.preview).toMatchObject({
+      summary: 'Marcar la versión 0.137.0 de Novedades como vista',
+      total: 1,
+      examples: [{ label: 'Versión de Novedades', detail: '0.137.0' }],
+      warnings: [],
+    });
+    expect(harness.users.markReleaseNotesSeen).not.toHaveBeenCalled();
+
+    const confirmed = await harness.actions.confirm(
+      USER_ID,
+      proposal.action.id,
+    );
+    expect(confirmed.outcome).toBe('EXECUTED');
+    expect(harness.users.markReleaseNotesSeen).toHaveBeenCalledWith(
+      USER_ID,
+      '0.137.0',
+    );
+
+    const undone = await harness.actions.undo(USER_ID, proposal.action.id);
+    expect(undone.outcome).toBe('UNDONE');
+    expect(harness.users.markReleaseNotesSeen).toHaveBeenLastCalledWith(
+      USER_ID,
+      '0.136.0',
+    );
+  });
+
+  it('crea un aviso con vista previa, confirma según la preferencia y se deshace', async () => {
+    const harness = createHarness();
+    const args = {
+      type: 'reminder',
+      channel: 'IN_APP',
+      title: 'Recordar cita',
+      body: 'Mañana a las 10',
+    };
+    const proposal = await propose({
+      harness,
+      capabilityId: 'notification_create',
+      rawArguments: args,
+    });
+
+    expect(proposal.outcome).toBe('PENDING_CONFIRMATION');
+    expect(proposal.action.preview).toMatchObject({
+      summary: 'Crear un aviso en tus notificaciones',
+      total: 1,
+      examples: [
+        { label: 'Título', detail: 'Recordar cita' },
+        { label: 'Texto', detail: 'Mañana a las 10' },
+      ],
+      warnings: [],
+    });
+    expect(harness.notifications.create).not.toHaveBeenCalled();
+
+    const confirmed = await harness.actions.confirm(
+      USER_ID,
+      proposal.action.id,
+    );
+    expect(confirmed.outcome).toBe('EXECUTED');
+    expect(harness.notifications.create).toHaveBeenCalledWith(USER_ID, args);
+
+    const undone = await harness.actions.undo(USER_ID, proposal.action.id);
+    expect(undone.outcome).toBe('UNDONE');
+    expect(harness.notifications.deleteNotification).toHaveBeenCalledWith(
+      USER_ID,
+      'created-1',
+    );
+  });
+
+  it('con la preferencia apagada aplica las escrituras reversibles y el correo siempre confirma', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+
+    const releaseNotes = await propose({
+      harness,
+      capabilityId: 'user_release_notes_seen_mark',
+      rawArguments: { version: '0.137.0' },
+    });
+    expect(releaseNotes.outcome).toBe('EXECUTED');
+
+    const created = await propose({
+      harness,
+      capabilityId: 'notification_create',
+      rawArguments: {
+        type: 'reminder',
+        channel: 'IN_APP',
+        title: 'Recordar cita',
+        body: 'Mañana a las 10',
+      },
+    });
+    expect(created.outcome).toBe('EXECUTED');
+
+    const emailCreated = await propose({
+      harness,
+      capabilityId: 'notification_create',
+      rawArguments: {
+        type: 'reminder',
+        channel: 'IN_APP',
+        title: 'Desde el correo',
+        body: 'Debe confirmarse',
+      },
+      originType: 'AGENT_EMAIL',
+    });
+    expect(emailCreated.outcome).toBe('PENDING_CONFIRMATION');
+  });
+
   it('una notificación ajena responde no encontrada', async () => {
     const harness = createHarness({ confirmBeforeActions: false });
 
     const proposal = await propose({
       harness,
       capabilityId: 'notification_mark_read',
-      rawArguments: { notificationId: UNKNOWN_ID },
+      rawArguments: { notificationId: OTHER_USER_NOTIFICATION_ID },
     });
 
     expect(proposal.outcome).toBe('FAILED');

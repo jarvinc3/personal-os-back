@@ -79,6 +79,14 @@ function categoryName(value: unknown): string | null {
     : null;
 }
 
+const RELEASE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+
+function releaseVersionName(value: unknown): string | null {
+  return typeof value === 'string' && RELEASE_VERSION_PATTERN.test(value)
+    ? value
+    : null;
+}
+
 /** La moneda como texto legible: ISO en mayúsculas o nada. */
 function currencyName(value: unknown): string | null {
   return typeof value === 'string' && /^[A-Z]{3}$/.test(value) ? value : null;
@@ -572,6 +580,12 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     summary: 'Avisos de Finanzas',
     applied: () => 'Avisos de Finanzas',
   },
+  user_profile_get: {
+    effect: 'READ',
+    subject: () => 'tu perfil',
+    summary: 'Perfil',
+    applied: () => 'Perfil',
+  },
   user_profile_update: {
     effect: 'WRITE',
     subject: () => 'tu perfil',
@@ -589,6 +603,24 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
       appliedResult?.weekStartsOn === undefined
         ? 'Inicio de semana'
         : `Semana desde ${weekdayName(appliedResult.weekStartsOn)}`,
+  },
+  user_release_notes_seen_mark: {
+    effect: 'WRITE',
+    subject: (args) => {
+      const version = releaseVersionName(args.version);
+      return version
+        ? `la versión ${version} de Novedades`
+        : 'la versión de Novedades';
+    },
+    summary: 'Novedades vistas',
+    applied: (payload, appliedResult) => {
+      const version = releaseVersionName(
+        appliedResult?.version ?? payload.version,
+      );
+      return version
+        ? `Versión de Novedades vista: ${version}`
+        : 'Novedades vistas';
+    },
   },
   user_module_toggle: {
     effect: 'WRITE',
@@ -621,6 +653,30 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     subject: () => 'tus preferencias de notificaciones',
     summary: 'Notificaciones',
     applied: () => 'Preferencias de notificaciones',
+  },
+  notification_list: {
+    effect: 'READ',
+    subject: () => 'tus notificaciones',
+    summary: 'Notificaciones',
+    applied: () => 'Notificaciones',
+  },
+  notification_unread_count: {
+    effect: 'READ',
+    subject: () => 'tus notificaciones sin leer',
+    summary: 'Notificaciones sin leer',
+    applied: () => 'Notificaciones sin leer',
+  },
+  notification_create: {
+    effect: 'WRITE',
+    subject: (args) => {
+      const title = categoryName(args.title);
+      return title ? `el aviso ${title}` : 'el aviso';
+    },
+    summary: 'Nuevo aviso',
+    applied: (payload, appliedResult) => {
+      const title = categoryName(appliedResult?.title ?? payload.title);
+      return title ? `Aviso ${title}` : 'Aviso creado';
+    },
   },
   notification_mark_read: {
     effect: 'WRITE',

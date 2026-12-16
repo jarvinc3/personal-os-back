@@ -2,7 +2,7 @@
 
 Informe del issue #619. Compara, módulo por módulo, lo que el usuario puede hacer en la web con lo que el agente puede hacer hoy, y agrupa las brechas en lotes para que el owner elija qué se implementa. **Este documento no implementa nada**: las capacidades faltantes se abren como issues aparte.
 
-- Capacidades registradas: `packages/intelligence/src/capabilities/ai-capability.registry.ts` y el proveedor `packages/finance/src/ai/finance-ai-capabilities.ts`.
+- Capacidades registradas: `packages/intelligence/src/capabilities/ai-capability.registry.ts` y los proveedores de `packages/finance/src/ai/`, `packages/users/src/ai/` y `packages/notifications/src/ai/`.
 - Acciones de la web: rutas de `personal-os-web/app/` y `src/shared/constants/api-endpoints.ts`.
 - Método: cada fila se contrastó con la ruta o el endpoint real y con el método de `FinanceFacade` que ya lo resuelve. Sin esa evidencia, la fila no entra.
 
@@ -16,7 +16,7 @@ El alcance lo calcula `resolveToolScope` (`packages/intelligence/src/capabilitie
 | Chat general                  | Lecturas de los módulos activos; las escrituras llegan al pedirlas con `request_write_tools` y siguen cargadas el resto de la conversación |
 | Módulo inactivo o inexistente | Nada suyo: sus escrituras no se cargan y el pedido responde un motivo en español                                                           |
 
-Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente ahí. La concesión de escrituras de un módulo dura el resto de la conversación (decisión del owner, 9 dic 2026): el mensaje siguiente ya las recibe y no gasta una ronda en volver a pedirlas.
+Finanzas declara capacidades de su módulo; la cuenta y las notificaciones declaran el alcance `account`, siempre activo. La concesión de escrituras de un módulo dura el resto de la conversación (decisión del owner, 9 dic 2026): el mensaje siguiente ya las recibe y no gasta una ronda en volver a pedirlas.
 
 ## Finanzas — lo que el agente ya hace
 
@@ -129,6 +129,20 @@ El tope de filas y los campos que se mandan al modelo de las tres lecturas pesad
 | Consentimiento del correo         | —     | —              | `PATCH /api/intelligence/preferences/consent`    | fuera de alcance                          | El agente no habilita el procesamiento de correo                                        |
 
 Las cuatro primeras y las de notificaciones declaran el alcance de la cuenta (`account`), no un módulo: no tienen fila en `modules` y ningún interruptor las apaga. La moneda base, los tipos de cambio y los avisos de Finanzas declaran `finance` y siguen su interruptor.
+
+## Tanda 5 — Cuenta y notificaciones
+
+**Implementado en #716.** Completa lo que el agente puede consultar y crear en la cuenta y la bandeja. Jarvin aprobó el 15 dic 2026 las lecturas del perfil y las notificaciones, el conteo sin leer y la creación de avisos propios; quedan fuera `GET /api/users/me/data/branches`, borrar la cuenta, vaciar sus datos y los tokens push. Las escrituras reversibles siguen `ai.confirmBeforeActions` y publican vista previa; no hay acciones destructivas en esta tanda.
+
+| Acción                         | Tipo  | Reversibilidad | Web                                      | Capacidad declarada            | Observaciones                                                                                              |
+| ------------------------------ | ----- | -------------- | ---------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Consultar mi perfil            | READ  | —              | `GET /api/users/me`                      | `user_profile_get`             | Solo nombre, zona, idioma, inicio de semana, módulos activos y versión de Novedades vista                  |
+| Listar mis notificaciones      | READ  | —              | `GET /api/notifications`                 | `notification_list`            | Paginada, solo de la cuenta autenticada y con los campos mínimos                                           |
+| Contar notificaciones sin leer | READ  | —              | `GET /api/notifications/unread-count`    | `notification_unread_count`    | Conteo real de la bandeja `IN_APP`, sin confirmación                                                       |
+| Marcar Novedades como vistas   | WRITE | REVERSIBLE     | `PATCH /api/users/me/release-notes-seen` | `user_release_notes_seen_mark` | Versión `X.Y.Z`; vista previa con la versión y deshacer con la versión anterior                            |
+| Crear un aviso propio          | WRITE | REVERSIBLE     | `POST /api/notifications`                | `notification_create`          | Para el usuario autenticado; vista previa con título y texto; deshacer borra el aviso si sigue sin cambios |
+
+Detalle de entradas, salidas, vista previa y exclusión en [cuenta y notificaciones](../../users/capabilities/agent.md).
 
 ## Lote 5 — Acciones masivas o destructivas
 
@@ -278,14 +292,14 @@ El contrato de cada herramienta está en [herramientas de Finanzas](../../financ
 
 ## Otros módulos
 
-| Módulo         | Acciones en la web                                 | Capacidades del agente                             | Brecha                                                                                                                                   |
-| -------------- | -------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Agenda         | Rutas `/agenda` y hoja en Ajustes                  | Ninguna                                            | El back no tiene módulo Nest de agenda: `agenda` es solo un slug de `user_modules`. No hay nada que reflejar hasta que existan endpoints |
-| Proyectos      | Rutas `/projects` y hoja en Ajustes                | Ninguna                                            | Igual que agenda                                                                                                                         |
-| Salud          | Rutas `/health` y hoja en Ajustes                  | Ninguna                                            | Igual que agenda                                                                                                                         |
-| Keep Awake     | Ruta `/keep-awake`                                 | Ninguna                                            | Es client-only (`keepAwake` no es módulo con datos); no hay acción de servidor que ofrecer                                               |
-| Notificaciones | Lista, marcar leídas, tokens push                  | Ninguna                                            | Las preferencias y marcar leídas van en el lote 4. Los tokens push son del dispositivo: no son acción del agente                         |
-| Inteligencia   | Chat, memorias, conocimiento, propuestas de correo | Chat, `remember_user_data` y `ai_knowledge_delete` | Aprobar o descartar propuestas de producto de correo son brechas; vaciar datos y resetear el correo quedan fuera del agente              |
+| Módulo         | Acciones en la web                                 | Capacidades del agente                                  | Brecha                                                                                                                                   |
+| -------------- | -------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Agenda         | Rutas `/agenda` y hoja en Ajustes                  | Ninguna                                                 | El back no tiene módulo Nest de agenda: `agenda` es solo un slug de `user_modules`. No hay nada que reflejar hasta que existan endpoints |
+| Proyectos      | Rutas `/projects` y hoja en Ajustes                | Ninguna                                                 | Igual que agenda                                                                                                                         |
+| Salud          | Rutas `/health` y hoja en Ajustes                  | Ninguna                                                 | Igual que agenda                                                                                                                         |
+| Keep Awake     | Ruta `/keep-awake`                                 | Ninguna                                                 | Es client-only (`keepAwake` no es módulo con datos); no hay acción de servidor que ofrecer                                               |
+| Notificaciones | Lista, conteo, crear, marcar leídas, tokens push   | Lectura, conteo, creación, preferencias y marcar leídas | La bandeja y los avisos propios van en la tanda 5 y el lote 4. Los tokens push son del dispositivo: no son acción del agente             |
+| Inteligencia   | Chat, memorias, conocimiento, propuestas de correo | Chat, `remember_user_data` y `ai_knowledge_delete`      | Aprobar o descartar propuestas de producto de correo son brechas; vaciar datos y resetear el correo quedan fuera del agente              |
 
 ## Lo que no es una brecha
 
@@ -308,6 +322,8 @@ Se deja fuera a propósito, y no se propone como lote:
 
 - `packages/intelligence/src/capabilities/ai-tool-scope.ts` y `.spec.ts`
 - `packages/intelligence/src/capabilities/ai-write-tool-grants.ts` y `.spec.ts`
+- `packages/users/src/ai/user-profile-get.ts` y `user-release-notes-seen-write.ts`
+- `packages/notifications/src/ai/notification-read.ts` y `notification-create.ts`
 - `packages/intelligence/src/actions/application/ai-action-preview.ts`
 - `packages/intelligence/src/knowledge/ai-knowledge-ai-capabilities.ts`
 - `packages/finance/src/ai/finance-entity-deletions.ts`, `finance-recycle-bin.ts`, `finance-transaction-destructive.ts` y `finance-reconciliation.ts`

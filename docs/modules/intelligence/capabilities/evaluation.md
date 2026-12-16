@@ -1,7 +1,8 @@
 # Evaluación del agente
 
 Refs: back #632, #661 · relacionado con #630 (modelos por tarea), #619 y sus
-lotes de paridad (#637, #638, #639, #640, #641) y #622 (acciones).
+lotes de paridad (#637, #638, #639, #640, #641), las tandas de cobertura
+(#712, #716) y #622 (acciones).
 
 Mide, sin intervención humana, si el agente elige la herramienta correcta y si
 le pone los argumentos correctos ante pedidos reales en español. Sirve para
@@ -27,11 +28,11 @@ escritura, dato faltante, pedido sin herramienta) y por forma de escribir
 
 `VERIFICADO` (código y pruebas):
 
-- Conjunto: **210 casos** en cinco grupos, uno por lote de paridad, con **al menos dos casos por capacidad registrada**:
-  - Lote 1 (#637), 92 casos: `agent-evaluation-cases-finance.ts`.
+- Conjunto: **256 casos** en cinco grupos, uno por lote de paridad, con **al menos dos casos por capacidad registrada**:
+  - Lote 1 (#637, #712), 128 casos: `agent-evaluation-cases-finance.ts`, incluida la tanda 1 de lecturas de detalle de Finanzas.
   - Lote 2 (#638), 26 casos: metas de ahorro, préstamos, cobros y el vínculo de un movimiento, en `agent-evaluation-cases-lot-2.ts`.
   - Lote 3 (#639), 38 casos: suscripciones, comercios y las consultas del módulo, en `agent-evaluation-cases-lot-3.ts`.
-  - Lote 4 (#640), 18 casos: perfil, inicio de semana, módulos y avisos, con la moneda base y los tipos de cambio, en `agent-evaluation-cases-lot-4.ts`. Jarvin aprobó el 9 dic 2026 que este lote entrara.
+  - Lote 4 (#640, #716), 28 casos: perfil, inicio de semana, módulos y avisos, con la moneda base y los tipos de cambio, más la consulta de perfil, notificaciones y crear avisos propios, en `agent-evaluation-cases-lot-4.ts`. Jarvin aprobó el 9 dic 2026 que este lote entrara; la tanda 5 lo amplió en #716.
   - Lote 5 (#641), 36 casos: las acciones masivas o destructivas y el borrado del conocimiento de IA, en `agent-evaluation-cases-lot-5.ts`.
 - Vistas previas del lote 5: **30 casos** declaran la tarjeta esperada en `agent-evaluation-lot-5-previews.ts`, y el ejecutor la compara con la que calcula el código del back para la misma llamada (`createFinanceEvaluationFacade` responde las lecturas con los datos del escenario; nada se escribe). Una segunda prueba de arquitectura, `apps/api/src/architecture/ai-evaluation-previews.architecture.spec.ts`, comprueba en el CI que la tarjeta del back sigue coincidiendo con la declarada.
 - Cobertura: una prueba exige que ninguna capacidad registrada de los cinco proveedores (Finanzas, ajustes de Finanzas, cuenta, notificaciones y conocimiento) quede sin casos, y el informe publica en `uncoveredTools` las que aparezcan.
@@ -160,7 +161,7 @@ alcanzan para comparar, y `--against` acepta cualquier ruta.
 
 ## Costo de cada ejecución
 
-- Una ejecución completa hace **una llamada al modelo por caso** (210 hoy) más
+- Una ejecución completa hace **una llamada al modelo por caso** (256 hoy) más
   una por cada lectura previa a una escritura y por cada ronda extra: entre 215 y
   320 llamadas.
 - El informe suma los tokens de entrada y salida que informó el proveedor y
