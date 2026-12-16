@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.140.0] - 2026-12-16
+
+### Agregado
+
+- El agente de Inteligencia completa la tanda 7 de cobertura (#718) con 17 herramientas del módulo `ai` declaradas con la definición única de acciones (#622): lecturas de la cola de revisión, grupos de revisión, corridas, conocimiento, exportación de datos propios, memorias y señales; y escrituras para verificar grupos, correos y lotes, evaluar y comparar corridas, y editar, confirmar, descartar o borrar memorias. Las lecturas nunca crean acciones pendientes, usan los mismos servicios y validaciones que su ruta REST y devuelven solo los campos mínimos: la cola y las señales omiten huellas y extractos internos, las señales y los grupos quedan acotados y la exportación devuelve solo los datos del usuario autenticado.
+- Las verificaciones de correos y grupos son irreversibles, confirman siempre (`ALWAYS`) y su vista previa muestra los correos o grupos afectados con la etiqueta resultante; el lote acepta hasta 20 correos y, si se supera, responde `VERIFICATION_BATCH_TOO_LARGE` con un motivo en español sin verificar nada. Borrar o descartar una memoria también confirma siempre, es irreversible y muestra el dato con el aviso «Esta acción no se puede deshacer». Editar o confirmar una memoria y evaluar o comparar corridas siguen `ai.confirmBeforeActions`; las dos primeras se deshacen restaurando el contenido y la confirmación anteriores, y las corridas no ofrecen deshacer. Todas las escrituras publican vista previa y se recalcula al confirmar. Un id ajeno responde como no encontrado y `GET /users/me/data/branches`, el vaciado de datos y el reset del correo siguen fuera del agente.
+
 ## [0.139.0] - 2026-12-16
 
 ### Agregado
