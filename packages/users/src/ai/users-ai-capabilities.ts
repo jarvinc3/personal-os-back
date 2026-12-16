@@ -9,6 +9,16 @@ import { ACCOUNT_SCOPE_MODULE_SLUG } from '@personal-os/contracts';
 import { executeDeclaredCapability } from '@personal-os/contracts';
 import { UsersService } from '../application/users.service';
 import {
+  executeUserProfileGet,
+  userProfileGetDefinition,
+} from './user-profile-get';
+import {
+  executeUserReleaseNotesSeenMark,
+  userReleaseNotesSeenMarkDefinition,
+  userReleaseNotesSeenMarkUndo,
+  userReleaseNotesSeenMarkUndoCheck,
+} from './user-release-notes-seen-write';
+import {
   executeNotificationPreferencesUpdate,
   notificationPreferencesDefinition,
   notificationPreferencesUndo,
@@ -38,9 +48,10 @@ import {
 } from './user-week-start-write';
 
 /**
- * Capacidades de la cuenta: perfil, inicio de semana, módulos y preferencias de
- * notificaciones. No pertenecen a un módulo de features, así que declaran el
- * alcance de la cuenta y no dependen de un interruptor de módulo.
+ * Capacidades de la cuenta: perfil, inicio de semana, Novedades, módulos y
+ * preferencias de notificaciones. No pertenecen a un módulo de features, así
+ * que declaran el alcance de la cuenta y no dependen de un interruptor de
+ * módulo.
  */
 @Injectable()
 export class UsersAiCapabilities implements AiCapabilityProvider {
@@ -50,6 +61,13 @@ export class UsersAiCapabilities implements AiCapabilityProvider {
 
   describe(): readonly AiCapabilityDefinition[] {
     return [
+      userProfileGetDefinition({
+        handler: (ctx) =>
+          executeUserProfileGet({
+            users: this.users,
+            userId: ctx.userId,
+          }),
+      }),
       userProfileUpdateDefinition({
         handler: (ctx, args) =>
           executeUserProfileUpdate({
@@ -69,6 +87,16 @@ export class UsersAiCapabilities implements AiCapabilityProvider {
           }),
         undo: userWeekStartUndo({ users: this.users }),
         undoCheck: userWeekStartUndoCheck({ users: this.users }),
+      }),
+      userReleaseNotesSeenMarkDefinition({
+        handler: (ctx, args) =>
+          executeUserReleaseNotesSeenMark({
+            users: this.users,
+            userId: ctx.userId,
+            args,
+          }),
+        undo: userReleaseNotesSeenMarkUndo({ users: this.users }),
+        undoCheck: userReleaseNotesSeenMarkUndoCheck({ users: this.users }),
       }),
       userModuleToggleDefinition({
         handler: (ctx, args) =>

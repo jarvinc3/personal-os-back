@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { LogosModule } from '@personal-os/logos';
 import { DomainEventsModule } from '@personal-os/core';
 import { FinanceAnalyticsModule } from './analytics/analytics.module';
 import { FinanceBalanceSheetModule } from './balance-sheet/balance-sheet.module';
@@ -54,6 +55,7 @@ import { PrismaUnusualExpenseRepository } from './notifications/prisma-unusual-e
     FinanceRecycleBinModule,
     FinanceWipeModule,
     FinanceSignalsModule,
+    LogosModule,
   ],
   controllers: [ImportReviewController],
   providers: [

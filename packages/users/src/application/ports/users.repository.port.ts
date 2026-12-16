@@ -77,7 +77,7 @@ export interface UsersRepositoryPort {
     id: string,
     data: UpdateProfileData,
   ): Promise<UserWithModulesRecord>;
-  setLastSeenReleaseVersion(id: string, version: string): Promise<void>;
+  setLastSeenReleaseVersion(id: string, version: string | null): Promise<void>;
   upsertUserModule(input: UpsertUserModuleInput): Promise<unknown>;
   deleteAccountWithAuthOutbox(userId: string): Promise<void>;
   resetSettingsToDefaults(

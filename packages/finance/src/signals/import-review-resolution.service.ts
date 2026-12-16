@@ -76,6 +76,10 @@ export class ImportReviewResolutionService {
     return this.queue.listForUser(userId);
   }
 
+  getForUser(userId: string, importId: string) {
+    return this.queue.getForUser(userId, importId);
+  }
+
   async resolve({
     userId,
     importId,

@@ -2,7 +2,7 @@
 
 Informe del issue #619. Compara, módulo por módulo, lo que el usuario puede hacer en la web con lo que el agente puede hacer hoy, y agrupa las brechas en lotes para que el owner elija qué se implementa. **Este documento no implementa nada**: las capacidades faltantes se abren como issues aparte.
 
-- Capacidades registradas: `packages/intelligence/src/capabilities/ai-capability.registry.ts` y el proveedor `packages/finance/src/ai/finance-ai-capabilities.ts`.
+- Capacidades registradas: `packages/intelligence/src/capabilities/ai-capability.registry.ts` y los proveedores de `packages/finance/src/ai/`, `packages/users/src/ai/` y `packages/notifications/src/ai/`.
 - Acciones de la web: rutas de `personal-os-web/app/` y `src/shared/constants/api-endpoints.ts`.
 - Método: cada fila se contrastó con la ruta o el endpoint real y con el método de `FinanceFacade` que ya lo resuelve. Sin esa evidencia, la fila no entra.
 
@@ -16,7 +16,7 @@ El alcance lo calcula `resolveToolScope` (`packages/intelligence/src/capabilitie
 | Chat general                  | Lecturas de los módulos activos; las escrituras llegan al pedirlas con `request_write_tools` y siguen cargadas el resto de la conversación |
 | Módulo inactivo o inexistente | Nada suyo: sus escrituras no se cargan y el pedido responde un motivo en español                                                           |
 
-Hoy declaran capacidades Finanzas, la cuenta y el módulo `ai` (correo y propuestas de producto, #717), así que el alcance se nota en esos módulos. La concesión de escrituras de un módulo dura el resto de la conversación (decisión del owner, 9 dic 2026): el mensaje siguiente ya las recibe y no gasta una ronda en volver a pedirlas.
+Finanzas declara capacidades de su módulo; la cuenta y las notificaciones declaran el alcance `account`, siempre activo; y el módulo `ai` declara las de correo y propuestas de producto (#717). Así, el alcance se nota en esos módulos. La concesión de escrituras de un módulo dura el resto de la conversación (decisión del owner, 9 dic 2026): el mensaje siguiente ya las recibe y no gasta una ronda en volver a pedirlas.
 
 ## Finanzas — lo que el agente ya hace
 
@@ -27,9 +27,10 @@ Hoy declaran capacidades Finanzas, la cuenta y el módulo `ai` (correo y propues
 | Cambiar el tope de un presupuesto             | WRITE        | REVERSIBLE     | `finance_budget_update_limit` |
 | Movimientos del día a día                     | READ y WRITE | REVERSIBLE     | lote 1, ver abajo             |
 | Planificación: metas, préstamos y cobros      | READ y WRITE | Mixta          | lote 2, ver abajo             |
+| Crear y editar el catálogo y la planificación | WRITE        | Mixta          | tanda 2, ver abajo            |
 | Detalle y lecturas básicas de Finanzas        | READ         | —              | tanda 1 (#712), ver abajo     |
 
-Los cinco lotes están implementados: el 1 en #637, el 2 en #638, el 3 en #639, el 4 en #640 y el 5 en #641. Las tandas 1 (#712) y 3 (#714) de cobertura suman las lecturas de detalle y las acciones de borrar, confirmar y devolver a pendiente. El lote 6 de Inteligencia, correo y propuestas de producto, está implementado en #717. El contrato de cada herramienta, sus parámetros, su vista previa y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue es el detalle del lote 5 y de las tandas.
+Los cinco lotes están implementados: el 1 en #637, el 2 en #638, el 3 en #639, el 4 en #640 y el 5 en #641. Las tandas 1 (#712), 2 (#713), 3 (#714) y 4 (#715) de cobertura de Finanzas suman las lecturas de detalle, las altas y ediciones del catálogo y la planificación, las acciones de borrar, confirmar y devolver a pendiente, y las importaciones, conciliaciones, integridad y logos. El lote 6 de Inteligencia, correo y propuestas de producto, está implementado en #717. El contrato de cada herramienta, sus parámetros, su vista previa y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue es el detalle del lote 5 y de las tandas.
 
 ## Orden de las brechas
 
@@ -128,6 +129,20 @@ El tope de filas y los campos que se mandan al modelo de las tres lecturas pesad
 | Consentimiento del correo         | —     | —              | `PATCH /api/intelligence/preferences/consent`    | fuera de alcance                          | El agente no habilita el procesamiento de correo                                        |
 
 Las cuatro primeras y las de notificaciones declaran el alcance de la cuenta (`account`), no un módulo: no tienen fila en `modules` y ningún interruptor las apaga. La moneda base, los tipos de cambio y los avisos de Finanzas declaran `finance` y siguen su interruptor.
+
+## Tanda 5 — Cuenta y notificaciones
+
+**Implementado en #716.** Completa lo que el agente puede consultar y crear en la cuenta y la bandeja. Jarvin aprobó el 15 dic 2026 las lecturas del perfil y las notificaciones, el conteo sin leer y la creación de avisos propios; quedan fuera `GET /api/users/me/data/branches`, borrar la cuenta, vaciar sus datos y los tokens push. Las escrituras reversibles siguen `ai.confirmBeforeActions` y publican vista previa; no hay acciones destructivas en esta tanda.
+
+| Acción                         | Tipo  | Reversibilidad | Web                                      | Capacidad declarada            | Observaciones                                                                                              |
+| ------------------------------ | ----- | -------------- | ---------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Consultar mi perfil            | READ  | —              | `GET /api/users/me`                      | `user_profile_get`             | Solo nombre, zona, idioma, inicio de semana, módulos activos y versión de Novedades vista                  |
+| Listar mis notificaciones      | READ  | —              | `GET /api/notifications`                 | `notification_list`            | Paginada, solo de la cuenta autenticada y con los campos mínimos                                           |
+| Contar notificaciones sin leer | READ  | —              | `GET /api/notifications/unread-count`    | `notification_unread_count`    | Conteo real de la bandeja `IN_APP`, sin confirmación                                                       |
+| Marcar Novedades como vistas   | WRITE | REVERSIBLE     | `PATCH /api/users/me/release-notes-seen` | `user_release_notes_seen_mark` | Versión `X.Y.Z`; vista previa con la versión y deshacer con la versión anterior                            |
+| Crear un aviso propio          | WRITE | REVERSIBLE     | `POST /api/notifications`                | `notification_create`          | Para el usuario autenticado; vista previa con título y texto; deshacer borra el aviso si sigue sin cambios |
+
+Detalle de entradas, salidas, vista previa y exclusión en [cuenta y notificaciones](../../users/capabilities/agent.md).
 
 ## Lote 5 — Acciones masivas o destructivas
 
@@ -246,6 +261,65 @@ Tanda 6 de la cobertura del agente, aprobada por Jarvin el 15 dic 2026. Las 16 c
 - **Piloto:** `ai_email_sample_import_status`, `ai_email_sync_bhd`, `ai_email_sample_import_start` y las herramientas de propuestas de producto responden `CAPABILITY_UNAVAILABLE` en producción, igual que su ruta REST.
 - **Exclusiones de Jarvin:** quedan fuera `GET /api/users/me/data/branches`, el consentimiento de correo (`GET|PATCH /api/intelligence/preferences/consent`), los enlaces para compartir cobros y `POST /api/intelligence/email/reset`. Conectar el correo solo entrega el enlace y el usuario autoriza en Google.
 
+## Tanda 4 de cobertura — Importaciones, conciliaciones, integridad y logos (#715)
+
+**Implementado en #715.** Cubre los endpoints de importaciones de estados de cuenta y de correo, conciliaciones, integridad de saldos, búsqueda de marcas y logos de institución, comercio y suscripción. Las lecturas no piden confirmación. Las escrituras destructivas —descartar una importación, borrar una conciliación, recalcular la integridad y quitar un logo propio— declaran `confirmation: ALWAYS`, muestran su vista previa y avisan que la acción no se puede deshacer. Resolver una revisión, cambiar una línea o editar un estado de cuenta confirman siempre; los logos de marca y las subidas de PDF (cuando exista archivo) siguen `ai.confirmBeforeActions`.
+
+**Archivos:** el chat todavía no recibe adjuntos. Las subidas de PDF (`finance_card_statement_import` y `finance_account_statement_import`) validan el destino y responden `STATEMENT_IMPORT_REQUIRES_WEB_UPLOAD`: el agente pide al usuario subir el PDF desde la web y después trabaja con `finance_statement_import_get`. Los logos usan el dominio de la marca elegida en `brand_search`; si hace falta un archivo propio, el agente dirige al usuario a subirlo desde la web.
+
+| Acción                                   | Tipo  | Reversibilidad | Web                                                      | Capacidad declarada                    | Observaciones                                                                                          |
+| ---------------------------------------- | ----- | -------------- | -------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Ver una importación de estado de cuenta  | READ  | —              | `GET /api/finance/statement-imports/:id`                 | `finance_statement_import_get`         | Encabezado, diferencia y hasta 50 líneas; `lineCount` y `hasMoreLines` aparte                          |
+| Listar imports de correo por revisar     | READ  | —              | `GET /api/finance/imports/review`                        | `finance_import_review_list`           | Hasta la cola de 100 de la ruta; incluye el candidato del movimiento                                   |
+| Ver el estado de conciliaciones del mes  | READ  | —              | `GET /api/finance/reconciliations/status`                | `finance_reconciliation_status`        | Hasta 100 productos, con conciliados y pendientes                                                      |
+| Ver el historial de conciliaciones       | READ  | —              | `GET /api/finance/reconciliations`                       | `finance_reconciliation_list`          | Pide exactamente `accountId` o `cardId`; 20 por defecto y 50 como máximo, con cursor                   |
+| Ver una conciliación                     | READ  | —              | `GET /api/finance/reconciliations/:id`                   | `finance_reconciliation_get`           | Incluye los ajustes creados                                                                            |
+| Comprobar la integridad de los saldos    | READ  | —              | `GET /api/finance/integrity/check`                       | `finance_integrity_check`              | Sin filtros revisa todos los productos; acepta `accountId` o `cardId`, no los dos                      |
+| Buscar marcas para un logo               | READ  | —              | `GET /api/brands/search`                                 | `brand_search`                         | Hasta 10 coincidencias con nombre y dominio                                                            |
+| Subir el estado de cuenta de una tarjeta | WRITE | REVERSIBLE     | `POST /api/finance/cards/:id/statements/import`          | `finance_card_statement_import`        | Sin adjuntos en el chat: valida la tarjeta y pide subir el PDF desde la web                            |
+| Subir el estado de cuenta de una cuenta  | WRITE | REVERSIBLE     | `POST /api/finance/accounts/:id/statements/import`       | `finance_account_statement_import`     | Igual que la anterior; no crea ninguna importación por su cuenta                                       |
+| Cambiar la decisión de una línea         | WRITE | REVERSIBLE     | `PATCH /api/finance/statement-imports/:id/lines/:lineId` | `finance_statement_import_line_update` | `CREATE`, `MATCH` o `IGNORE`; comprueba que el movimiento de `MATCH` sea propio; se deshace            |
+| Descartar una importación                | WRITE | IRREVERSIBLE   | `DELETE /api/finance/statement-imports/:id`              | `finance_statement_import_discard`     | Vista previa de las líneas que se pierden y aviso irreversible                                         |
+| Editar un estado de cuenta               | WRITE | REVERSIBLE     | `PATCH /api/finance/cards/:id/statements/:statementId`   | `finance_card_statement_update`        | Pago mínimo, saldo de cierre o vencimiento; siempre confirma y su vista previa muestra antes y después |
+| Resolver un import de correo             | WRITE | IRREVERSIBLE   | `POST /api/finance/imports/review/:id/resolve`           | `finance_import_review_resolve`        | Fecha, destino, reverso o descarte; vista previa del movimiento y aviso irreversible                   |
+| Borrar una conciliación                  | WRITE | IRREVERSIBLE   | `DELETE /api/finance/reconciliations/:id`                | `finance_reconciliation_delete`        | Vista previa de los ajustes que se deshacen y de los saldos antes y después                            |
+| Recalcular un saldo desviado             | WRITE | IRREVERSIBLE   | `POST /api/finance/integrity/recalculate`                | `finance_integrity_recalculate`        | Mueve saldo; vista previa con guardado y recalculado de cada desviación                                |
+| Poner el logo de una institución         | WRITE | REVERSIBLE     | `POST /api/finance/institutions/:id/logo`                | `finance_institution_logo_set`         | Usa el dominio de `brand_search`; se deshace volviendo al dominio anterior                             |
+| Poner el logo de un comercio             | WRITE | REVERSIBLE     | `POST /api/finance/merchants/:id/logo`                   | `finance_merchant_logo_set`            | Igual; el dominio de marca reemplaza la subida propia                                                  |
+| Quitar el logo propio de un comercio     | WRITE | IRREVERSIBLE   | `DELETE /api/finance/merchants/:id/logo`                 | `finance_merchant_logo_delete`         | Vista previa y aviso irreversible                                                                      |
+| Poner el logo de una suscripción         | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions/:id/logo`               | `finance_subscription_logo_set`        | Usa el dominio de `brand_search`; se deshace volviendo al dominio anterior                             |
+
+## Tanda 2 — Crear y editar cuentas, tarjetas y planificación (#713)
+
+**Implementado en #713.** Las altas y ediciones que faltaban del catálogo y de la planificación. Ninguna borra nada: las reversibles siguen `ai.confirmBeforeActions` y declaran su inversa; las que mueven saldo siempre confirman, declaran `IRREVERSIBLE` y su vista previa avisa que no se puede deshacer y muestra el antes y el después. Todas publican vista previa. `GET /users/me/data/branches` sigue fuera: es parte del vaciado de datos y no es una capacidad del agente.
+
+| Acción                              | Tipo  | Reversibilidad | Web                                                             | Capacidad declarada                  | Observaciones                                                                                          |
+| ----------------------------------- | ----- | -------------- | --------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Crear una cuenta                    | WRITE | REVERSIBLE     | `POST /api/finance/accounts`                                    | `finance_account_create`             | Misma validación que el DTO; sin número completo de cuenta; se deshace en la papelera                  |
+| Editar una cuenta                   | WRITE | REVERSIBLE     | `PATCH /api/finance/accounts/:id`                               | `finance_account_update`             | Devuelve los valores anteriores si nadie los cambió                                                    |
+| Crear una tarjeta                   | WRITE | REVERSIBLE     | `POST /api/finance/cards`                                       | `finance_card_create`                | Misma validación que el DTO; se deshace en la papelera                                                 |
+| Editar una tarjeta                  | WRITE | REVERSIBLE     | `PATCH /api/finance/cards/:id`                                  | `finance_card_update`                | Devuelve los valores anteriores                                                                        |
+| Cambiar el saldo de una tarjeta     | WRITE | IRREVERSIBLE   | `POST /api/finance/cards/:id/balances`                          | `finance_card_balance_update`        | `ALWAYS`: reemplaza el saldo y el límite guardados; aviso irreversible y saldos antes y después        |
+| Cambiar el límite de una tarjeta    | WRITE | REVERSIBLE     | `POST /api/finance/cards/:id/balances/credit-limit`             | `finance_card_credit_limit_update`   | Devuelve el límite anterior                                                                            |
+| Editar una categoría                | WRITE | REVERSIBLE     | `PATCH /api/finance/categories/:id`                             | `finance_category_update`            | No edita las del sistema; devuelve los valores anteriores                                              |
+| Crear una institución               | WRITE | REVERSIBLE     | `POST /api/finance/institutions`                                | `finance_institution_create`         | Dominio de marca incluido; se deshace en la papelera                                                   |
+| Editar una institución              | WRITE | REVERSIBLE     | `PATCH /api/finance/institutions/:id`                           | `finance_institution_update`         | Efectivo no se edita; devuelve los valores anteriores                                                  |
+| Editar un comercio                  | WRITE | REVERSIBLE     | `PATCH /api/finance/merchants/:id`                              | `finance_merchant_update`            | Devuelve los valores anteriores                                                                        |
+| Recuperar un duplicado descartado   | WRITE | REVERSIBLE     | `DELETE /api/finance/merchants/:id/duplicates/:otherId/dismiss` | `finance_merchant_duplicate_restore` | Se deshace descartándolo otra vez                                                                      |
+| Editar un presupuesto               | WRITE | REVERSIBLE     | `PATCH /api/finance/budgets/:id`                                | `finance_budget_update`              | Todos los campos del `PATCH`, no solo el tope; devuelve los valores anteriores                         |
+| Crear un préstamo                   | WRITE | IRREVERSIBLE   | `POST /api/finance/loans`                                       | `finance_loan_create`                | `ALWAYS`: con `disbursementAccountId` acredita el capital; aviso irreversible y saldos antes y después |
+| Editar un préstamo                  | WRITE | REVERSIBLE     | `PATCH /api/finance/loans/:id`                                  | `finance_loan_update`                | Devuelve los valores anteriores                                                                        |
+| Crear un cobro                      | WRITE | REVERSIBLE     | `POST /api/finance/receivables`                                 | `finance_receivable_create`          | Se deshace en la papelera                                                                              |
+| Editar un cobro                     | WRITE | REVERSIBLE     | `PATCH /api/finance/receivables/:id`                            | `finance_receivable_update`          | Devuelve los valores anteriores                                                                        |
+| Crear un recurrente                 | WRITE | REVERSIBLE     | `POST /api/finance/recurring`                                   | `finance_recurring_create`           | Se deshace descartándolo                                                                               |
+| Editar o confirmar un recurrente    | WRITE | REVERSIBLE     | `PATCH /api/finance/recurring/:id`                              | `finance_recurring_update`           | Confirma, descarta o edita; devuelve los valores anteriores                                            |
+| Crear una suscripción               | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions`                               | `finance_subscription_create`        | Se deshace cancelándola                                                                                |
+| Editar una suscripción              | WRITE | REVERSIBLE     | `PATCH /api/finance/subscriptions/:id`                          | `finance_subscription_update`        | Devuelve los valores anteriores                                                                        |
+| Editar una transferencia pendiente  | WRITE | IRREVERSIBLE   | `PATCH /api/finance/transfers/:id`                              | `finance_transfer_update`            | `ALWAYS`: reemplaza los dos movimientos y mueve saldos; aviso irreversible y saldos antes y después    |
+| Editar un pago de tarjeta pendiente | WRITE | IRREVERSIBLE   | `PATCH /api/finance/card-payments/:id`                          | `finance_card_payment_update`        | `ALWAYS`: mueve saldos; aviso irreversible y saldos antes y después                                    |
+
+El contrato de cada herramienta está en [herramientas de Finanzas](../../finance/contracts/finance-tools.md#tanda-2--crear-y-editar-el-catálogo-y-la-planificación-713).
+
 ## Otros módulos
 
 | Módulo         | Acciones en la web                                 | Capacidades del agente                                                                                | Brecha                                                                                                                                   |
@@ -254,7 +328,7 @@ Tanda 6 de la cobertura del agente, aprobada por Jarvin el 15 dic 2026. Las 16 c
 | Proyectos      | Rutas `/projects` y hoja en Ajustes                | Ninguna                                                                                               | Igual que agenda                                                                                                                         |
 | Salud          | Rutas `/health` y hoja en Ajustes                  | Ninguna                                                                                               | Igual que agenda                                                                                                                         |
 | Keep Awake     | Ruta `/keep-awake`                                 | Ninguna                                                                                               | Es client-only (`keepAwake` no es módulo con datos); no hay acción de servidor que ofrecer                                               |
-| Notificaciones | Lista, marcar leídas, tokens push                  | Ninguna                                                                                               | Las preferencias y marcar leídas van en el lote 4. Los tokens push son del dispositivo: no son acción del agente                         |
+| Notificaciones | Lista, conteo, crear, marcar leídas, tokens push   | Lectura, conteo, creación, preferencias y marcar leídas                                               | La bandeja y los avisos propios van en la tanda 5 y el lote 4. Los tokens push son del dispositivo: no son acción del agente             |
 | Inteligencia   | Chat, memorias, conocimiento, propuestas de correo | Chat, `remember_user_data`, `ai_knowledge_delete` y las 16 herramientas de correo y propuestas (#717) | Vaciar datos, resetear el correo, el consentimiento y los enlaces de cobro quedan fuera del agente                                       |
 
 ## Lo que no es una brecha
@@ -278,6 +352,8 @@ Se deja fuera a propósito, y no se propone como lote:
 
 - `packages/intelligence/src/capabilities/ai-tool-scope.ts` y `.spec.ts`
 - `packages/intelligence/src/capabilities/ai-write-tool-grants.ts` y `.spec.ts`
+- `packages/users/src/ai/user-profile-get.ts` y `user-release-notes-seen-write.ts`
+- `packages/notifications/src/ai/notification-read.ts` y `notification-create.ts`
 - `packages/intelligence/src/actions/application/ai-action-preview.ts`
 - `packages/intelligence/src/knowledge/ai-knowledge-ai-capabilities.ts`
 - `packages/finance/src/ai/finance-entity-deletions.ts`, `finance-recycle-bin.ts`, `finance-transaction-destructive.ts` y `finance-reconciliation.ts`

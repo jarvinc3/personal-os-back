@@ -5,8 +5,28 @@ import { WeeklySummaryService } from './analytics/application/weekly-summary.ser
 import { BalanceSheetService } from './balance-sheet/application/balance-sheet.service';
 import { CatalogService } from './catalog/application/catalog.service';
 import type { CreateCategoryDto } from './catalog/presentation/dto/create-category.dto';
+import type { CreateAccountDto } from './catalog/presentation/dto/create-account.dto';
+import type { UpdateAccountDto } from './catalog/presentation/dto/update-account.dto';
+import type { CreateCardDto } from './catalog/presentation/dto/create-card.dto';
+import type { UpdateCardDto } from './catalog/presentation/dto/update-card.dto';
+import type { UpdateCardBalanceDto } from './catalog/presentation/dto/update-card-balance.dto';
+import type { UpdateCategoryDto } from './catalog/presentation/dto/update-category.dto';
+import type { CreateInstitutionDto } from './catalog/presentation/dto/create-institution.dto';
+import type { UpdateInstitutionDto } from './catalog/presentation/dto/update-institution.dto';
+import { BalanceIntegrityService } from './integrity/application/balance-integrity.service';
+import type { IntegrityTarget } from './integrity/infrastructure/integrity.repository';
+import type { CreateLoanDto } from './planning/presentation/dto/create-loan.dto';
+import type { CreateReceivableDto } from './planning/presentation/dto/create-receivable.dto';
+import type { UpdateReceivableDto } from './planning/presentation/dto/update-receivable.dto';
+import type { CreateRecurringDto } from './recurring/presentation/dto/create-recurring.dto';
+import type { UpdateRecurringDto } from './recurring/presentation/dto/update-recurring.dto';
+import type { UpdateTransferDto } from './ledger/presentation/dto/create-transfer.dto';
+import type { UpdateCardPaymentDto } from './ledger/presentation/dto/create-card-payment.dto';
+import { UpdateTransferUseCase } from './ledger/application/update-transfer.use-case';
+import { UpdateCardPaymentUseCase } from './ledger/application/update-card-payment.use-case';
 import type { CreateMerchantDto } from './merchants/presentation/dto/create-merchant.dto';
 import type { ListMerchantsQueryDto } from './merchants/presentation/dto/list-merchants-query.dto';
+import type { UpdateMerchantDto } from './merchants/presentation/dto/update-merchant.dto';
 import { ChangeBaseCurrencyUseCase } from './fx/application/change-base-currency.use-case';
 import { GetExchangeRatesUseCase } from './fx/application/get-exchange-rates.use-case';
 import { ResolveUserBaseCurrencyUseCase } from './fx/application/resolve-user-base-currency';
@@ -76,15 +96,20 @@ import type {
   UpcomingRecurringQueryDto,
 } from './recurring/presentation/dto/list-recurring-query.dto';
 import { WipeFinanceUserDataUseCase } from './shared/application/wipe-finance-user-data.use-case';
+import { ImportReviewResolutionService } from './signals/import-review-resolution.service';
+import type { ResolveImportReviewInput } from './signals/import-review-resolution.service';
 import { CardStatementsService } from './statements/application/card-statements.service';
 import { StatementImportsService } from './statements/application/statement-imports.service';
 import { InstrumentHistoryService } from './catalog/application/instrument-history.service';
 import { QuickEntryService } from './quick-entry/application/quick-entry.service';
 import { EXCHANGE_RATE_PORT } from './shared/application/tokens';
 import type { ExchangeRatePort } from './fx/application/ports/exchange-rate.port';
+import type { UpdateCardStatementDto } from './statements/presentation/dto/update-card-statement.dto';
 import { SubscriptionsService } from './subscriptions/application/subscriptions.service';
 import type { SubscriptionBreakdown } from './subscriptions/presentation/dto/subscription-breakdown-query.dto';
+import type { UpdateSubscriptionDto } from './subscriptions/presentation/dto/update-subscription.dto';
 import type { UpcomingSubscriptionsQueryDto } from './subscriptions/presentation/dto/upcoming-subscriptions-query.dto';
+import { LogoService } from '@personal-os/logos';
 /**
  * Stable public API for AI tools and external modules.
  * Root composition only — no god service underneath.
@@ -123,6 +148,9 @@ export class FinanceFacade {
     private readonly balanceSheetReport: BalanceSheetService,
     private readonly statements: CardStatementsService,
     private readonly statementImports: StatementImportsService,
+    private readonly importReviews: ImportReviewResolutionService,
+    private readonly integrity: BalanceIntegrityService,
+    private readonly logos: LogoService,
     private readonly linkTx: LinkTransactionUseCase,
     private readonly unlinkTx: UnlinkTransactionUseCase,
     private readonly wipeFinance: WipeFinanceUserDataUseCase,
@@ -138,6 +166,8 @@ export class FinanceFacade {
     private readonly deletionLifecycle: DeletionLifecycleService,
     private readonly mergeTransactionTx: MergeTransactionUseCase,
     private readonly writeOffReceivableTx: WriteOffReceivableUseCase,
+    private readonly updateTransferTx: UpdateTransferUseCase,
+    private readonly updateCardPaymentTx: UpdateCardPaymentUseCase,
   ) {}
   getBaseCurrency(userId: string) {
     return this.resolveBaseCurrency.execute(userId);
@@ -158,6 +188,12 @@ export class FinanceFacade {
   getAccount(userId: string, id: string) {
     return this.catalog.getAccount(userId, id);
   }
+  createAccount(userId: string, dto: CreateAccountDto) {
+    return this.catalog.createAccount(userId, dto);
+  }
+  updateAccount(userId: string, id: string, dto: UpdateAccountDto) {
+    return this.catalog.updateAccount(userId, id, dto);
+  }
   getAccountHistory(userId: string, accountId: string, query: CursorQueryDto) {
     return this.history.getAccountHistory(userId, accountId, query);
   }
@@ -166,6 +202,31 @@ export class FinanceFacade {
   }
   getCard(userId: string, id: string) {
     return this.catalog.getCard(userId, id);
+  }
+  createCard(userId: string, dto: CreateCardDto) {
+    return this.catalog.createCard(userId, dto);
+  }
+  updateCard(userId: string, id: string, dto: UpdateCardDto) {
+    return this.catalog.updateCard(userId, id, dto);
+  }
+  updateCardBalance(userId: string, id: string, dto: UpdateCardBalanceDto) {
+    return this.catalog.updateCardBalance(userId, id, dto);
+  }
+  updateCardCreditLimit(
+    userId: string,
+    id: string,
+    dto: { currency: string; creditLimit: number },
+  ) {
+    return this.catalog.updateCardCreditLimit(userId, id, dto);
+  }
+  getInstitution(userId: string, id: string) {
+    return this.catalog.getInstitution(userId, id);
+  }
+  createInstitution(userId: string, dto: CreateInstitutionDto) {
+    return this.catalog.createInstitution(userId, dto);
+  }
+  updateInstitution(userId: string, id: string, dto: UpdateInstitutionDto) {
+    return this.catalog.updateInstitution(userId, id, dto);
   }
   getCardHistory(userId: string, cardId: string, query: CursorQueryDto) {
     return this.history.getCardHistory(userId, cardId, query);
@@ -454,11 +515,20 @@ export class FinanceFacade {
   listLoans(userId: string) {
     return this.planning.listLoans(userId);
   }
+  createLoan(userId: string, dto: CreateLoanDto) {
+    return this.planning.createLoan(userId, dto, new Date());
+  }
   listReceivables(userId: string) {
     return this.planning.listReceivables(userId);
   }
   getReceivable(userId: string, id: string) {
     return this.planning.getReceivable(userId, id);
+  }
+  createReceivable(userId: string, dto: CreateReceivableDto) {
+    return this.planning.createReceivable(userId, dto);
+  }
+  updateReceivable(userId: string, id: string, dto: UpdateReceivableDto) {
+    return this.planning.updateReceivable(userId, id, dto);
   }
   listReceivablePayments(userId: string, id: string, query: CursorQueryDto) {
     return this.planning.listReceivablePayments(userId, id, query);
@@ -468,6 +538,9 @@ export class FinanceFacade {
   }
   listCategories(userId: string, type?: 'EXPENSE' | 'INCOME') {
     return this.catalog.listCategories(userId, type);
+  }
+  updateCategory(userId: string, id: string, dto: UpdateCategoryDto) {
+    return this.catalog.updateCategory(userId, id, dto);
   }
   createCategory(userId: string, dto: CreateCategoryDto) {
     return this.catalog.createCategory(userId, dto);
@@ -493,6 +566,9 @@ export class FinanceFacade {
   }
   createMerchant(userId: string, dto: CreateMerchantDto) {
     return this.merchants.create(userId, dto);
+  }
+  updateMerchant(userId: string, id: string, dto: UpdateMerchantDto) {
+    return this.merchants.update(userId, id, dto);
   }
   deleteMerchant(userId: string, id: string) {
     return this.merchants.delete(userId, id);
@@ -553,6 +629,15 @@ export class FinanceFacade {
   listRecurringPatterns(userId: string, query: ListRecurringQueryDto) {
     return this.recurring.list(userId, query);
   }
+  createRecurring(userId: string, dto: CreateRecurringDto) {
+    return this.recurring.create(userId, dto);
+  }
+  getRecurringPattern(userId: string, id: string) {
+    return this.recurring.get(userId, id);
+  }
+  updateRecurring(userId: string, id: string, dto: UpdateRecurringDto) {
+    return this.recurring.update({ userId, id, dto });
+  }
   getUpcomingRecurring(userId: string, query: UpcomingRecurringQueryDto) {
     return this.recurring.upcoming(userId, query);
   }
@@ -589,6 +674,18 @@ export class FinanceFacade {
     dto: Parameters<SubscriptionsService['create']>[1],
   ) {
     return this.subscriptions.create(userId, dto);
+  }
+  updateSubscription(userId: string, id: string, dto: UpdateSubscriptionDto) {
+    return this.subscriptions.update(userId, id, dto);
+  }
+  updateTransfer(userId: string, legId: string, dto: UpdateTransferDto) {
+    return this.updateTransferTx.execute(userId, legId, dto);
+  }
+  updateCardPayment(userId: string, legId: string, dto: UpdateCardPaymentDto) {
+    return this.updateCardPaymentTx.execute(userId, legId, dto);
+  }
+  getOperationLegs(userId: string, legId: string) {
+    return this.ledgerQueries.getOperationLegs(userId, legId);
   }
   confirmSubscriptionPayment(
     userId: string,
@@ -713,5 +810,88 @@ export class FinanceFacade {
       importId,
       adjust: options.adjust,
     });
+  }
+
+  updateStatementImportLine(
+    userId: string,
+    input: {
+      importId: string;
+      lineId: string;
+      decision: 'MATCH' | 'CREATE' | 'IGNORE';
+      transactionId?: string | null;
+    },
+  ) {
+    return this.statementImports.updateLine({
+      userId,
+      importId: input.importId,
+      lineId: input.lineId,
+      decision: input.decision,
+      transactionId: input.transactionId,
+    });
+  }
+
+  discardStatementImport(userId: string, importId: string) {
+    return this.statementImports.discard(userId, importId);
+  }
+
+  updateCardStatement(
+    userId: string,
+    input: {
+      cardId: string;
+      statementId: string;
+      dto: UpdateCardStatementDto;
+    },
+  ) {
+    return this.statements.updateStatement({
+      userId,
+      cardId: input.cardId,
+      statementId: input.statementId,
+      dto: input.dto,
+    });
+  }
+
+  listImportReview(userId: string) {
+    return this.importReviews.listForUser(userId);
+  }
+
+  getImportReview(userId: string, importId: string) {
+    return this.importReviews.getForUser(userId, importId);
+  }
+
+  resolveImportReview(
+    userId: string,
+    importId: string,
+    input: ResolveImportReviewInput,
+  ) {
+    return this.importReviews.resolve({ userId, importId, input });
+  }
+
+  getReconciliation(userId: string, id: string) {
+    return this.reconciliations.get(userId, id);
+  }
+
+  deleteReconciliation(userId: string, id: string) {
+    return this.reconciliations.remove(userId, id);
+  }
+
+  checkIntegrity(userId: string, target?: IntegrityTarget) {
+    return this.integrity.check(userId, target);
+  }
+
+  recalculateIntegrity(userId: string, target: IntegrityTarget) {
+    return this.integrity.recalculate(userId, target);
+  }
+
+  searchBrands(query: string) {
+    return this.logos.search(query);
+  }
+
+  async lookupInstitution(userId: string, id: string) {
+    const institutions = await this.catalog.lookupInstitutions(userId, [id]);
+    return institutions.get(id) ?? null;
+  }
+
+  deleteMerchantLogo(userId: string, id: string) {
+    return this.merchants.deleteLogo(userId, id);
   }
 }

@@ -249,6 +249,41 @@ Todas las acciones de este lote declaran `confirmation: ALWAYS`: quedan pendient
 - **Castigar un cobro** perdona por defecto la deuda pendiente. La capacidad rechaza con `RECEIVABLE_WRITE_OFF_INVALID` un cobro sin deuda o un importe mayor que lo que falta por cobrar, aunque la ruta REST no lo compruebe: el agente no perdona dinero que nadie prestó.
 - **Conciliar** aplica la misma lectura que la web (`previewReconciliation`) y crea el cierre con sus ajustes; un movimiento con signo se envía como texto (`-200.00`). La vista previa arma el resumen con el producto y la diferencia.
 
+## Tanda 2 — Crear y editar el catálogo y la planificación (#713)
+
+Veintidós escrituras nuevas con la misma validación y los mismos servicios que la ruta REST. Ninguna borra nada. Las reversibles siguen `ai.confirmBeforeActions`; las que mueven saldo siempre confirman, declaran `IRREVERSIBLE` y su vista previa avisa que no se puede deshacer y muestra el antes y el después. Todas publican `preview`, porque con la confirmación encendida pueden quedar pendientes.
+
+| Capacidad                            | Nivel           | Entrada principal                                                                                     | Deshacer                           |
+| ------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `finance_account_create`             | USER_PREFERENCE | `name`, `type`, `institutionId`, `accountNumberLast4`, `currency`, `color`, `isDefaultForInstitution` | Manda la cuenta a la papelera      |
+| `finance_account_update`             | USER_PREFERENCE | `accountId` y los campos editables de la cuenta, más `isActive`                                       | Devuelve los valores anteriores    |
+| `finance_card_create`                | USER_PREFERENCE | `institutionId`, `name`, `type`, `lastFour`, `accountId`, `network`, días de corte y pago, `color`    | Manda la tarjeta a la papelera     |
+| `finance_card_update`                | USER_PREFERENCE | `cardId` y los campos editables de la tarjeta, más `isActive`                                         | Devuelve los valores anteriores    |
+| `finance_card_balance_update`        | ALWAYS          | `cardId`, `currency`, `balance`, `creditLimit`                                                        | No se deshace                      |
+| `finance_card_credit_limit_update`   | USER_PREFERENCE | `cardId`, `currency`, `creditLimit`                                                                   | Devuelve el límite anterior        |
+| `finance_category_update`            | USER_PREFERENCE | `categoryId`, `name`, `icon`, `color`, `parentId`, `type`                                             | Devuelve los valores anteriores    |
+| `finance_institution_create`         | USER_PREFERENCE | `name`, `color`, `country`, `type`, `shortName`, `sortOrder`, `domain`                                | Manda la institución a la papelera |
+| `finance_institution_update`         | USER_PREFERENCE | `institutionId` y los campos editables de la institución, más `isActive`                              | Devuelve los valores anteriores    |
+| `finance_merchant_update`            | USER_PREFERENCE | `merchantId`, `name`, `categoryId`, `aliases`, `domain`                                               | Devuelve los valores anteriores    |
+| `finance_merchant_duplicate_restore` | USER_PREFERENCE | `merchantId`, `otherMerchantId`                                                                       | Descarta el par otra vez           |
+| `finance_budget_update`              | USER_PREFERENCE | `budgetId` y los campos de `PATCH /finance/budgets/:id`, tope incluido                                | Devuelve los valores anteriores    |
+| `finance_loan_create`                | ALWAYS          | los campos de `POST /finance/loans`, con `disbursementAccountId` opcional                             | No se deshace                      |
+| `finance_loan_update`                | USER_PREFERENCE | `loanId` y los campos de `PATCH /finance/loans/:id`, más `isActive`                                   | Devuelve los valores anteriores    |
+| `finance_receivable_create`          | USER_PREFERENCE | los campos de `POST /finance/receivables`                                                             | Manda el cobro a la papelera       |
+| `finance_receivable_update`          | USER_PREFERENCE | `receivableId` y los campos de `PATCH /finance/receivables/:id`                                       | Devuelve los valores anteriores    |
+| `finance_recurring_create`           | USER_PREFERENCE | los campos de `POST /finance/recurring`                                                               | Descarta el patrón                 |
+| `finance_recurring_update`           | USER_PREFERENCE | `patternId` y los campos de `PATCH /finance/recurring/:id`                                            | Devuelve los valores anteriores    |
+| `finance_subscription_create`        | USER_PREFERENCE | los campos de `POST /finance/subscriptions`                                                           | Cancela la suscripción             |
+| `finance_subscription_update`        | USER_PREFERENCE | `subscriptionId` y los campos de `PATCH /finance/subscriptions/:id`                                   | Devuelve los valores anteriores    |
+| `finance_transfer_update`            | ALWAYS          | `transferId` y los campos de `PATCH /finance/transfers/:id` de una transferencia `PENDING`            | No se deshace                      |
+| `finance_card_payment_update`        | ALWAYS          | `paymentId` y los campos de `PATCH /finance/card-payments/:id` de un pago `PENDING`                   | No se deshace                      |
+
+- **Las que mueven saldo siempre confirman.** `finance_card_balance_update`, `finance_loan_create`, `finance_transfer_update` y `finance_card_payment_update` declaran `confirmation: ALWAYS` e `IRREVERSIBLE`; su vista previa empieza el aviso con «Esta acción no se puede deshacer» y muestra los saldos o los montos antes y después. `finance_card_balance_update` reemplaza el saldo guardado de una tarjeta; editar una transferencia o un pago de tarjeta reemplaza sus dos movimientos pendientes; crear un préstamo con `disbursementAccountId` acredita el capital en la cuenta.
+- **Las reversibles se deshacen con la operación del dominio.** Editar devuelve cada campo tocado al valor anterior solo si nadie lo cambió después (`UNDO_TARGET_CHANGED`) y el registro sigue existiendo (`UNDO_TARGET_MISSING`). Crear una cuenta, tarjeta, institución o cobro se deshace mandándolo a la papelera; crear un recurrente lo descarta; crear una suscripción la cancela. Deshacer un descarte de duplicado lo vuelve a descartar.
+- **El número completo de cuenta no viaja al modelo.** `POST` y `PATCH` de cuentas aceptan `accountNumberLast4`; el número completo sigue siendo un dato de la web, según la minimización de #627.
+- **Mismo esquema y mismos servicios.** Cada herramienta valida con el mismo esquema zod que publica al modelo y llama a `FinanceFacade`; un id ajeno responde como no encontrado con el código de la entidad (`ACCOUNT_OR_CARD_NOT_FOUND`, `INSTITUTION_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `MERCHANT_NOT_FOUND`, `BUDGET_NOT_FOUND`, `LOAN_NOT_FOUND`, `RECEIVABLE_NOT_FOUND`, `SUBSCRIPTION_NOT_FOUND`, `RECURRING_NOT_FOUND`, `TRANSFER_NOT_FOUND`, `MERCHANT_DUPLICATE_NOT_FOUND`).
+- **Editar un presupuesto es completo:** `finance_budget_update` cambia todos los campos que acepta el `PATCH` (nombre, categorías, periodo, tope, umbral, subcategorías, arrastre y repetición); `finance_budget_update_limit` sigue siendo el atajo para el tope con su vista previa y su deshacer.
+
 ## Tanda 3 — Cobertura del agente (#714)
 
 La tanda completa los endpoints que faltaban para borrar, confirmar y devolver a
@@ -337,9 +372,62 @@ Las dieciocho lecturas de esta tanda cubren los diecinueve endpoints de la tabla
 - **Divisas y sugerencia:** `finance_currency_list` devuelve las monedas que ya resolvía la ruta y `finance_merchant_suggest` puede devolver `suggestion: null` cuando ningún comercio del usuario coincide.
 - **Fuera de la tanda:** `GET /users/me/data/branches` no se expone porque es parte del vaciado de datos; las lecturas de integridad, conciliaciones, importaciones y marcas van en la tanda 4.
 
+## Tanda 4 — Importaciones, conciliaciones, integridad y logos (#715)
+
+Cobertura completa de los endpoints de importaciones, conciliaciones, integridad, marcas y logos. Las lecturas no piden confirmación. Las escrituras destructivas declaran `confirmation: ALWAYS` y su vista previa incluye el aviso «Esta acción no se puede deshacer»; las reversibles siguen `ai.confirmBeforeActions`; las que la regla de la tanda marca siempre confirman.
+
+**Archivos.** El chat no recibe adjuntos. `finance_card_statement_import` y `finance_account_statement_import` validan el destino con las mismas comprobaciones de propiedad que la ruta REST y responden `STATEMENT_IMPORT_REQUIRES_WEB_UPLOAD`: el agente pide al usuario subir el PDF desde la web y luego usa `finance_statement_import_get`. Los logos de institución, comercio y suscripción reciben el dominio de la marca devuelto por `brand_search`; para un archivo propio, el agente dirige al usuario a subirlo desde la web.
+
+### Lecturas
+
+| Capacidad                       | Entrada                                                     | Salida                                                                                          |
+| ------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `finance_statement_import_get`  | `importId`                                                  | estado, destino, encabezado, diferencia, conteos, hasta 50 líneas, `lineCount` y `hasMoreLines` |
+| `finance_import_review_list`    | —                                                           | `items[]` con id, señal, mensaje de origen, motivo de revisión y candidato del movimiento       |
+| `finance_reconciliation_status` | `month` (`AAAA-MM`)                                         | `month`, hasta 100 `items[]` con saldo y si está conciliado, `reconciledCount` y `pendingCount` |
+| `finance_reconciliation_list`   | `accountId` o `cardId` (exactamente uno), `cursor`, `limit` | `items[]`, `nextCursor` y `hasMore`; 20 por defecto y 50 como máximo                            |
+| `finance_reconciliation_get`    | `reconciliationId`                                          | saldos de la app y real, diferencia, nota, fecha y `adjustments[]` con su movimiento            |
+| `finance_integrity_check`       | `accountId` o `cardId` opcional (no ambos)                  | `drifts[]` con saldo guardado, esperado, diferencia y fechas                                    |
+| `brand_search`                  | `query` (2 a 80 caracteres)                                 | hasta 10 `brands[]` con `name` y `domain`                                                       |
+
+Un id ajeno responde como no encontrado: `STATEMENT_IMPORT_NOT_FOUND`, `IMPORT_REVIEW_NOT_FOUND`, `RECONCILIATION_NOT_FOUND` o `ACCOUNT_OR_CARD_NOT_FOUND` para integridad.
+
+### Escrituras reversibles
+
+| Capacidad                              | Entrada                                                                                   | Confirmación | Deshacer                                               |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------ |
+| `finance_card_statement_import`        | `cardId`                                                                                  | preferencia  | — (no puede subir archivos desde el chat)              |
+| `finance_account_statement_import`     | `accountId`                                                                               | preferencia  | — (no puede subir archivos desde el chat)              |
+| `finance_statement_import_line_update` | `importId`, `lineId`, `decision` (`MATCH`, `CREATE` o `IGNORE`), `transactionId` opcional | `ALWAYS`     | Devuelve la decisión y el movimiento anteriores        |
+| `finance_card_statement_update`        | `cardId`, `statementId` y al menos uno de `minimumPayment`, `closingBalance`, `dueDate`   | `ALWAYS`     | No ofrece deshacer; el DTO no permite borrar `dueDate` |
+| `finance_institution_logo_set`         | `institutionId`, `domain`                                                                 | preferencia  | Vuelve al dominio anterior                             |
+| `finance_merchant_logo_set`            | `merchantId`, `domain`                                                                    | preferencia  | Vuelve al dominio anterior                             |
+| `finance_subscription_logo_set`        | `subscriptionId`, `domain`                                                                | preferencia  | Vuelve al dominio anterior                             |
+
+- **Cambiar una línea** exige que un `MATCH` con `transactionId` apunte a un movimiento propio (`TRANSACTION_NOT_FOUND` si no); con una importación que no está `READY` responde `STATEMENT_IMPORT_NOT_APPLICABLE` y una línea inexistente `STATEMENT_IMPORT_LINE_NOT_FOUND`.
+- **Editar un estado de cuenta** convierte los importes a número para el DTO de la ruta; sin campos, o con una tarjeta o un estado de cuenta ajenos, se rechaza con `CAPABILITY_INVALID_ARGUMENTS`, `ACCOUNT_OR_CARD_NOT_FOUND` o `CARD_STATEMENT_NOT_FOUND`. La vista previa muestra antes y después de cada campo.
+- **Logos:** el dominio se normaliza y se valida; un dominio inválido es `CAPABILITY_INVALID_ARGUMENTS`. La institución, el comercio o la suscripción ajenos responden `INSTITUTION_NOT_FOUND`, `MERCHANT_NOT_FOUND` o `SUBSCRIPTION_NOT_FOUND`. El historial no deshace un logo si el dominio cambió después (`UNDO_TARGET_CHANGED`).
+
+### Escrituras destructivas o siempre confirmadas
+
+| Capacidad                          | Entrada                                                                                       | Vista previa                                                                                            |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `finance_statement_import_discard` | `importId`                                                                                    | Lista las líneas que se pierden, con importe y fecha; avisa que no se puede deshacer                    |
+| `finance_import_review_resolve`    | `importId`, `action` (`SET_DATE`, `SET_DESTINATION`, `LINK_REVERSAL` o `DISCARD`) y sus datos | Movimiento que se crea, enlaza o descarta; para `LINK_REVERSAL` muestra el original; aviso irreversible |
+| `finance_reconciliation_delete`    | `reconciliationId`                                                                            | Ajustes que se deshacen y saldos antes y después; avisa que no se puede deshacer                        |
+| `finance_integrity_recalculate`    | `accountId` o `cardId` (con `currency` obligatoria en tarjeta)                                | Cada saldo desviado con guardado y recalculado; avisa que no se puede deshacer                          |
+| `finance_merchant_logo_delete`     | `merchantId`                                                                                  | Logo propio que se quita; avisa que no se puede deshacer                                                |
+
+- **Resolver una revisión** valida el destino (`accountId`/`cardId`) o el movimiento original con las mismas comprobaciones de propiedad; un import que ya salió de revisión o sigue sin resolverse responde `IMPORT_REVIEW_NOT_RESOLVABLE`.
+- **Recalcular integridad** mueve el saldo; con una tarjeta exige moneda y un destino ajeno responde `ACCOUNT_OR_CARD_NOT_FOUND`.
+- **Borrar una conciliación** solo aplica a la última del producto; si no lo es responde `RECONCILIATION_NOT_LATEST`. Un id ajeno es `RECONCILIATION_NOT_FOUND`.
+- **Quitar el logo propio** borra el archivo del almacenamiento y no se puede deshacer; un comercio ajeno responde `MERCHANT_NOT_FOUND`.
+
+Códigos de dominio nuevos: `STATEMENT_IMPORT_LINE_NOT_FOUND`, `STATEMENT_IMPORT_REQUIRES_WEB_UPLOAD`, `IMPORT_REVIEW_NOT_FOUND`, `IMPORT_REVIEW_NOT_RESOLVABLE`, `RECONCILIATION_NOT_FOUND` y `RECONCILIATION_NOT_LATEST`.
+
 ## Lo que el agente todavía no puede hacer
 
-El lote 5 y las tandas 1 (#712) y 3 (#714) de cobertura dejan el detalle, las lecturas básicas y las acciones de borrar, confirmar y devolver a pendiente al alcance del agente. Siguen fuera a propósito: vaciar los datos de la cuenta y resetear el correo no son capacidades del agente, `GET /users/me/data/branches` no se expone y compartir un cobro por enlace queda fuera de `tool-parity.md`. La tabla completa, con el tipo, la reversibilidad y cada capacidad declarada, está en [paridad de herramientas](../../intelligence/capabilities/tool-parity.md).
+El lote 5 y las tandas 1 (#712), 2 (#713) y 3 (#714) de cobertura dejan el detalle, las lecturas básicas, las altas y ediciones del catálogo y la planificación, y las acciones de borrar, confirmar y devolver a pendiente al alcance del agente. Siguen fuera a propósito: vaciar los datos de la cuenta y resetear el correo no son capacidades del agente, `GET /users/me/data/branches` no se expone y compartir un cobro por enlace queda fuera de `tool-parity.md`. La tabla completa, con el tipo, la reversibilidad y cada capacidad declarada, está en [paridad de herramientas](../../intelligence/capabilities/tool-parity.md).
 
 ## Related
 

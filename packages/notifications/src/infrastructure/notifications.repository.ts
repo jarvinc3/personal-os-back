@@ -230,6 +230,10 @@ export class NotificationsRepository {
     return this.prisma.pushToken.count({ where: { userId } });
   }
 
+  deleteByIdForUser(id: string, userId: string) {
+    return this.prisma.notification.deleteMany({ where: { id, userId } });
+  }
+
   deleteAllForUser(userId: string) {
     return this.prisma.notification.deleteMany({ where: { userId } });
   }

@@ -232,6 +232,15 @@ export class NotificationsService {
     return this.notificationsRepo.readStateByIds(userId, ids);
   }
 
+  /** La inversa de crear un aviso: borra solo la fila creada por su dueño. */
+  async deleteNotification(userId: string, notificationId: string) {
+    const deleted = await this.notificationsRepo.deleteByIdForUser(
+      notificationId,
+      userId,
+    );
+    return { deleted: deleted.count > 0 };
+  }
+
   /** Deletes the requested branches only; each one counts its own rows. */
   async wipeAllForUser(
     userId: string,

@@ -257,11 +257,11 @@ export async function executeCardStatementGet({
   };
 }
 
-type StatementRow = Awaited<
+export type StatementRow = Awaited<
   ReturnType<FinanceFacade['listCardStatementPage']>
 >['items'][number];
 
-function statementView(statement: StatementRow): JsonObject {
+export function statementView(statement: StatementRow): JsonObject {
   return {
     statementId: statement.id,
     currency: statement.currency,
@@ -276,7 +276,7 @@ function statementView(statement: StatementRow): JsonObject {
   };
 }
 
-function isoDay(value: Date | string): string {
+export function isoDay(value: Date | string): string {
   return typeof value === 'string'
     ? value.slice(0, 10)
     : value.toISOString().slice(0, 10);

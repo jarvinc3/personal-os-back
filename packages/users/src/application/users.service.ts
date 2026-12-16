@@ -124,7 +124,10 @@ export class UsersService {
     return this.mapUser(updated);
   }
 
-  async markReleaseNotesSeen(userId: string, version: string): Promise<void> {
+  async markReleaseNotesSeen(
+    userId: string,
+    version: string | null,
+  ): Promise<void> {
     const user = await this.usersRepository.findById(userId);
     if (!user) {
       throw new NotFoundException('Usuario no encontrado');

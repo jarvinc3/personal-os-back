@@ -210,6 +210,22 @@ describe('resolveToolScope', () => {
     expect(ids(scope)).toEqual([financeRead.id, financeWrite.id]);
   });
 
+  it('las lecturas de la cuenta están siempre disponibles aunque no haya módulos activos', () => {
+    const accountRead = capability(
+      'notification_unread_count',
+      ACCOUNT_SCOPE_MODULE_SLUG,
+      'READ',
+    );
+    const scope = resolveToolScope({
+      capabilities: [financeRead, accountRead, accountWrite],
+      viewModuleSlug: null,
+      enabledModuleSlugs: [],
+    });
+
+    expect(ids(scope)).toEqual([accountRead.id]);
+    expect(scope.canRequestWriteTools).toBe(true);
+  });
+
   it('las escrituras de la cuenta se piden como cualquier módulo activo', () => {
     const grant = resolveWriteToolsRequest({
       capabilities,

@@ -1,5 +1,9 @@
 import { DESTRUCTIVE_EVALUATION_CASES } from './agent-evaluation-cases-lot-5';
-import { COVERAGE_EVALUATION_CASES } from './agent-evaluation-cases-lot-6';
+import {
+  AGENT_COVERAGE_4_EVALUATION_CASES,
+  COVERAGE_EVALUATION_CASES,
+  CREATE_EDIT_EVALUATION_CASES,
+} from './agent-evaluation-cases-lot-6';
 import { EMAIL_EVALUATION_CASES } from './agent-evaluation-cases-lot-7';
 import { FINANCE_EVALUATION_CASES } from './agent-evaluation-cases-finance';
 import { PLANNING_EVALUATION_CASES } from './agent-evaluation-cases-lot-2';
@@ -35,7 +39,14 @@ export const AI_EVALUATION_CASE_GROUPS: readonly AiEvaluationCaseGroup[] = [
   { lot: AI_EVALUATION_LOT.THREE, cases: SUBSCRIPTION_EVALUATION_CASES },
   { lot: AI_EVALUATION_LOT.FOUR, cases: SETTINGS_EVALUATION_CASES },
   { lot: AI_EVALUATION_LOT.FIVE, cases: DESTRUCTIVE_EVALUATION_CASES },
-  { lot: AI_EVALUATION_LOT.SIX, cases: COVERAGE_EVALUATION_CASES },
+  {
+    lot: AI_EVALUATION_LOT.SIX,
+    cases: [
+      ...CREATE_EDIT_EVALUATION_CASES,
+      ...COVERAGE_EVALUATION_CASES,
+      ...AGENT_COVERAGE_4_EVALUATION_CASES,
+    ],
+  },
   { lot: AI_EVALUATION_LOT.SEVEN, cases: EMAIL_EVALUATION_CASES },
 ];
 
