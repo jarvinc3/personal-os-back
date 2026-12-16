@@ -43,6 +43,9 @@ const BUDGET_ID = '0f5a1b0c-3c9c-4c58-b0e6-9c4b1e2a7d10';
 const INSTITUTION_UUID = '12121212-1212-4212-8212-121212121212';
 const OTHER_TRANSACTION_ID = '56565656-5656-4656-8656-565656565656';
 const STATEMENT_IMPORT_ID = '34343434-3434-4434-8434-343434343434';
+const STATEMENT_LINE_ID = '45454545-4545-4454-8454-454545454545';
+const RECONCILIATION_ID = '67676767-6767-4767-8767-676767676767';
+const IMPORT_REVIEW_ID = '78787878-7878-4787-8787-787878787878';
 const PATTERN_UUID = '7b7b7b7b-7b7b-4b7b-8b7b-7b7b7b7b7b7b';
 const OTHER_RECEIVABLE_ID = 'abababab-abab-4bab-8bab-abababababab';
 const ALLOCATION_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -703,6 +706,156 @@ const PARITY: readonly ParityCase[] = [
     invalid: { accountId: ACCOUNT_ID, cardId: CARD_ID, realBalance: '1200.00' },
   },
   {
+    capabilityId: 'finance_statement_import_get',
+    method: 'get',
+    path: '/api/finance/statement-imports/{id}',
+    valid: { importId: STATEMENT_IMPORT_ID },
+    invalid: { importId: 'el-estado' },
+  },
+  {
+    capabilityId: 'finance_import_review_list',
+    method: 'get',
+    path: '/api/finance/imports/review',
+    valid: {},
+    invalid: { limit: 10 },
+  },
+  {
+    capabilityId: 'finance_reconciliation_status',
+    method: 'get',
+    path: '/api/finance/reconciliations/status',
+    valid: { month: '2026-12' },
+    invalid: { month: '12-2026' },
+  },
+  {
+    capabilityId: 'finance_reconciliation_list',
+    method: 'get',
+    path: '/api/finance/reconciliations',
+    valid: { accountId: ACCOUNT_ID },
+    invalid: { accountId: ACCOUNT_ID, cardId: CARD_ID },
+  },
+  {
+    capabilityId: 'finance_reconciliation_get',
+    method: 'get',
+    path: '/api/finance/reconciliations/{id}',
+    valid: { reconciliationId: RECONCILIATION_ID },
+    invalid: { reconciliationId: 'la-conciliacion' },
+  },
+  {
+    capabilityId: 'finance_integrity_check',
+    method: 'get',
+    path: '/api/finance/integrity/check',
+    valid: { accountId: ACCOUNT_ID },
+    invalid: { accountId: ACCOUNT_ID, cardId: CARD_ID },
+  },
+  {
+    capabilityId: 'brand_search',
+    method: 'get',
+    path: '/api/brands/search',
+    valid: { query: 'netflix' },
+    invalid: { query: 'a' },
+  },
+  {
+    capabilityId: 'finance_card_statement_import',
+    method: 'post',
+    path: '/api/finance/cards/{id}/statements/import',
+    valid: { cardId: CARD_ID },
+    invalid: { cardId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_account_statement_import',
+    method: 'post',
+    path: '/api/finance/accounts/{id}/statements/import',
+    valid: { accountId: ACCOUNT_ID },
+    invalid: { accountId: 'no-es-un-uuid' },
+  },
+  {
+    capabilityId: 'finance_statement_import_line_update',
+    method: 'patch',
+    path: '/api/finance/statement-imports/{id}/lines/{lineId}',
+    valid: {
+      importId: STATEMENT_IMPORT_ID,
+      lineId: STATEMENT_LINE_ID,
+      decision: 'MATCH',
+      transactionId: TRANSACTION_ID,
+    },
+    invalid: {
+      importId: STATEMENT_IMPORT_ID,
+      lineId: STATEMENT_LINE_ID,
+      decision: 'OTRO',
+    },
+  },
+  {
+    capabilityId: 'finance_statement_import_discard',
+    method: 'delete',
+    path: '/api/finance/statement-imports/{id}',
+    valid: { importId: STATEMENT_IMPORT_ID },
+    invalid: { importId: 'el-estado' },
+  },
+  {
+    capabilityId: 'finance_card_statement_update',
+    method: 'patch',
+    path: '/api/finance/cards/{id}/statements/{statementId}',
+    valid: {
+      cardId: CARD_ID,
+      statementId: STATEMENT_ID,
+      minimumPayment: '200.00',
+    },
+    invalid: { cardId: CARD_ID, statementId: STATEMENT_ID },
+  },
+  {
+    capabilityId: 'finance_import_review_resolve',
+    method: 'post',
+    path: '/api/finance/imports/review/{id}/resolve',
+    valid: {
+      importId: IMPORT_REVIEW_ID,
+      action: 'SET_DATE',
+      transactionDate: '2026-11-01T12:00:00.000Z',
+    },
+    invalid: { importId: IMPORT_REVIEW_ID, action: 'SET_DATE' },
+  },
+  {
+    capabilityId: 'finance_reconciliation_delete',
+    method: 'delete',
+    path: '/api/finance/reconciliations/{id}',
+    valid: { reconciliationId: RECONCILIATION_ID },
+    invalid: { reconciliationId: 'la-conciliacion' },
+  },
+  {
+    capabilityId: 'finance_integrity_recalculate',
+    method: 'post',
+    path: '/api/finance/integrity/recalculate',
+    valid: { accountId: ACCOUNT_ID },
+    invalid: { cardId: CARD_ID },
+  },
+  {
+    capabilityId: 'finance_institution_logo_set',
+    method: 'post',
+    path: '/api/finance/institutions/{id}/logo',
+    valid: { institutionId: INSTITUTION_UUID, domain: 'bhd.com.do' },
+    invalid: { institutionId: INSTITUTION_UUID, domain: 'no es un dominio' },
+  },
+  {
+    capabilityId: 'finance_merchant_logo_set',
+    method: 'post',
+    path: '/api/finance/merchants/{id}/logo',
+    valid: { merchantId: MERCHANT_ID, domain: 'netflix.com' },
+    invalid: { merchantId: MERCHANT_ID, domain: '' },
+  },
+  {
+    capabilityId: 'finance_merchant_logo_delete',
+    method: 'delete',
+    path: '/api/finance/merchants/{id}/logo',
+    valid: { merchantId: MERCHANT_ID },
+    invalid: { merchantId: 'otro' },
+  },
+  {
+    capabilityId: 'finance_subscription_logo_set',
+    method: 'post',
+    path: '/api/finance/subscriptions/{id}/logo',
+    valid: { subscriptionId: SUBSCRIPTION_ID, domain: 'netflix.com' },
+    invalid: { subscriptionId: SUBSCRIPTION_ID },
+  },
+  {
     capabilityId: 'finance_account_create',
     method: 'post',
     path: '/api/finance/accounts',
@@ -1054,6 +1207,11 @@ const REVERSIBLE_CONFIRMATIONS = [
   'finance_subscription_alert_dismiss',
   'finance_merchant_create',
   'finance_merchant_duplicate_dismiss',
+  'finance_card_statement_import',
+  'finance_account_statement_import',
+  'finance_institution_logo_set',
+  'finance_merchant_logo_set',
+  'finance_subscription_logo_set',
   'finance_account_create',
   'finance_account_update',
   'finance_card_create',
@@ -1082,6 +1240,9 @@ const REVERSIBLE_CONFIRMATIONS = [
 const REVERSIBLE_WITHOUT_UNDO = [
   'finance_subscription_alert_dismiss',
   'finance_transaction_unlink',
+  'finance_card_statement_import',
+  'finance_account_statement_import',
+  'finance_card_statement_update',
 ];
 
 const IRREVERSIBLE_CAPABILITIES = [
@@ -1097,6 +1258,11 @@ const IRREVERSIBLE_CAPABILITIES = [
   'finance_subscription_cancel',
   'finance_receivable_write_off',
   'finance_reconciliation_apply',
+  'finance_statement_import_discard',
+  'finance_import_review_resolve',
+  'finance_reconciliation_delete',
+  'finance_integrity_recalculate',
+  'finance_merchant_logo_delete',
   'finance_card_balance_update',
   'finance_transfer_update',
   'finance_card_payment_update',
@@ -1119,6 +1285,8 @@ const ALWAYS_CONFIRMING_REVERSIBLE = [
   'finance_transaction_delete',
   'finance_recycle_bin_restore',
   'finance_transaction_unlink',
+  'finance_statement_import_line_update',
+  'finance_card_statement_update',
   'finance_card_payment_confirm',
   'finance_card_payment_unconfirm',
   'finance_card_payment_delete',

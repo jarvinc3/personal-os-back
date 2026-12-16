@@ -1146,6 +1146,138 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     summary: 'Pagos de suscripción',
     applied: () => 'Pagos de suscripción',
   },
+  finance_statement_import_get: {
+    effect: 'READ',
+    subject: () => 'la importación del estado de cuenta',
+    summary: 'Estado de cuenta importado',
+    applied: () => 'Estado de cuenta importado',
+  },
+  finance_import_review_list: {
+    effect: 'READ',
+    subject: () => 'los imports por revisar',
+    summary: 'Imports por revisar',
+    applied: () => 'Imports por revisar',
+  },
+  finance_reconciliation_status: {
+    effect: 'READ',
+    subject: () => 'el estado de las conciliaciones',
+    summary: 'Estado de conciliaciones',
+    applied: () => 'Estado de conciliaciones',
+  },
+  finance_reconciliation_list: {
+    effect: 'READ',
+    subject: () => 'el historial de conciliaciones',
+    summary: 'Historial de conciliaciones',
+    applied: () => 'Historial de conciliaciones',
+  },
+  finance_reconciliation_get: {
+    effect: 'READ',
+    subject: () => 'la conciliación',
+    summary: 'Conciliación',
+    applied: () => 'Conciliación',
+  },
+  finance_integrity_check: {
+    effect: 'READ',
+    subject: () => 'la integridad de los saldos',
+    summary: 'Integridad de saldos',
+    applied: () => 'Integridad de saldos',
+  },
+  brand_search: {
+    effect: 'READ',
+    subject: () => 'las marcas',
+    summary: 'Búsqueda de marcas',
+    applied: () => 'Búsqueda de marcas',
+  },
+  finance_card_statement_import: {
+    effect: 'WRITE',
+    subject: () => 'el estado de cuenta de la tarjeta',
+    summary: 'Importar estado de cuenta',
+    applied: () => 'Estado de cuenta importado',
+  },
+  finance_account_statement_import: {
+    effect: 'WRITE',
+    subject: () => 'el estado de cuenta de la cuenta',
+    summary: 'Importar estado de cuenta',
+    applied: () => 'Estado de cuenta importado',
+  },
+  finance_statement_import_line_update: {
+    effect: 'WRITE',
+    subject: () => 'la línea de la importación',
+    summary: 'Decisión de la línea',
+    applied: () => 'Línea de la importación actualizada',
+  },
+  finance_statement_import_discard: {
+    effect: 'WRITE',
+    subject: () => 'la importación del estado de cuenta',
+    summary: 'Descartar importación',
+    applied: () => 'Importación descartada',
+  },
+  finance_card_statement_update: {
+    effect: 'WRITE',
+    subject: () => 'el estado de cuenta',
+    summary: 'Editar estado de cuenta',
+    applied: () => 'Estado de cuenta actualizado',
+  },
+  finance_import_review_resolve: {
+    effect: 'WRITE',
+    subject: () => 'el import en revisión',
+    summary: 'Resolver import',
+    applied: (_payload, appliedResult) => {
+      const outcome = categoryName(appliedResult?.outcome);
+      return outcome ? `Import resuelto: ${outcome}` : 'Import resuelto';
+    },
+  },
+  finance_reconciliation_delete: {
+    effect: 'WRITE',
+    subject: () => 'la conciliación',
+    summary: 'Borrar conciliación',
+    applied: () => 'Conciliación borrada',
+  },
+  finance_integrity_recalculate: {
+    effect: 'WRITE',
+    subject: () => 'el saldo desviado',
+    summary: 'Recalcular saldo',
+    applied: (_payload, appliedResult) => {
+      const balance = moneyLabel(appliedResult?.balance);
+      return balance ? `Saldo recalculado: ${balance}` : 'Saldo recalculado';
+    },
+  },
+  finance_institution_logo_set: {
+    effect: 'WRITE',
+    subject: () => 'el logo de la institución',
+    summary: 'Logo de institución',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `Logo de ${name} actualizado` : 'Logo actualizado';
+    },
+  },
+  finance_merchant_logo_set: {
+    effect: 'WRITE',
+    subject: () => 'el logo del comercio',
+    summary: 'Logo del comercio',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `Logo de ${name} actualizado` : 'Logo actualizado';
+    },
+  },
+  finance_merchant_logo_delete: {
+    effect: 'WRITE',
+    subject: () => 'el logo del comercio',
+    summary: 'Quitar logo',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `Logo propio de ${name} quitado` : 'Logo propio quitado';
+    },
+  },
+  finance_subscription_logo_set: {
+    effect: 'WRITE',
+    subject: () => 'el logo de la suscripción',
+    summary: 'Logo de suscripción',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `Logo de ${name} actualizado` : 'Logo actualizado';
+    },
+  },
   ai_knowledge_delete: {
     effect: 'WRITE',
     subject: () => 'tus datos de IA',

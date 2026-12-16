@@ -105,6 +105,11 @@ export function asObject(value: unknown): JsonObject | null {
     : null;
 }
 
+/** Un texto ya validado de un JSON; null si el valor no es una cadena. */
+export function textValue(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
 export function transactionView({
   row,
   categoryName,
