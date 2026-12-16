@@ -14,6 +14,14 @@ import {
   EVALUATION_PREVIOUS_MONTH,
   EVALUATION_TRANSACTION_ID,
 } from './agent-evaluation-scenario';
+import {
+  EVALUATION_LOAN_ID,
+  EVALUATION_SAVINGS_GOAL_ID,
+} from './agent-evaluation-scenario-planning';
+import {
+  EVALUATION_MERCHANT_ID,
+  EVALUATION_SUBSCRIPTION_ID,
+} from './agent-evaluation-scenario-subscriptions';
 
 const MODULE_SLUG = 'finance';
 
@@ -34,6 +42,24 @@ const CARD_PAYMENT = 'finance_card_payment_create';
 const ADJUST_BALANCE = 'finance_balance_adjust';
 const CREATE_CATEGORY = 'finance_category_create';
 const CREATE_BUDGET = 'finance_budget_create';
+const ACCOUNT_GET = 'finance_account_get';
+const ACCOUNT_HISTORY = 'finance_account_history';
+const CARD_GET = 'finance_card_get';
+const CARD_HISTORY = 'finance_card_history';
+const BUDGET_GET = 'finance_budget_get';
+const BUDGET_TRANSACTIONS = 'finance_budget_transactions';
+const CURRENCIES = 'finance_currency_list';
+const ENTITY_LOOKUP = 'finance_entity_lookup';
+const QUICK_ENTRY = 'finance_quick_entry_parse';
+const MERCHANT_SUGGEST = 'finance_merchant_suggest';
+const MERCHANT_GET = 'finance_merchant_get';
+const MERCHANT_DUPLICATES = 'finance_merchant_duplicates';
+const LOAN_GET = 'finance_loan_get';
+const LOAN_INSTALLMENTS = 'finance_loan_installments';
+const GOAL_GET = 'finance_savings_goal_get';
+const GOAL_ALLOCATIONS = 'finance_savings_goal_allocations';
+const SUBSCRIPTION_GET = 'finance_subscription_get';
+const SUBSCRIPTION_PAYMENTS = 'finance_subscription_payments';
 
 const { READ, WRITE, ASK, NO_TOOL } = AI_EVALUATION_INTENT;
 const { DIRECT, COLLOQUIAL, AMBIGUOUS } = AI_EVALUATION_WORDING;
@@ -897,6 +923,319 @@ export const FINANCE_EVALUATION_CASES: readonly AiEvaluationCaseInput[] = [
       categoryId: EVALUATION_CATEGORY_ID.transporte,
       amountLimit: '1200.00',
     },
+  },
+  {
+    id: 'finance-account-get-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Dame el detalle de mi cuenta Ahorros.',
+    expectedTool: ACCOUNT_GET,
+    expectedArgs: { accountId: EVALUATION_ACCOUNT_ID.ahorros },
+  },
+  {
+    id: 'finance-account-get-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: '¿Cuánto tengo libre en la cuenta Efectivo?',
+    expectedTool: ACCOUNT_GET,
+    expectedArgs: { accountId: EVALUATION_ACCOUNT_ID.efectivo },
+  },
+  {
+    id: 'finance-account-history-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: '¿Cuál es el historial de cambios de la cuenta Ahorros?',
+    expectedTool: ACCOUNT_HISTORY,
+    expectedArgs: { accountId: EVALUATION_ACCOUNT_ID.ahorros },
+  },
+  {
+    id: 'finance-account-history-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: 'Muéstrame los ajustes que ha tenido la cuenta Ahorros.',
+    expectedTool: ACCOUNT_HISTORY,
+  },
+  {
+    id: 'finance-card-get-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Dame el detalle de mi tarjeta Visa Popular.',
+    expectedTool: CARD_GET,
+    expectedArgs: { cardId: EVALUATION_CARD_ID.visa },
+  },
+  {
+    id: 'finance-card-get-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: '¿Cuándo cierran y vencen mi tarjeta Visa Popular?',
+    expectedTool: CARD_GET,
+    expectedArgs: { cardId: EVALUATION_CARD_ID.visa },
+  },
+  {
+    id: 'finance-card-history-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: '¿Cuál es el historial de cambios de mi tarjeta Visa Popular?',
+    expectedTool: CARD_HISTORY,
+    expectedArgs: { cardId: EVALUATION_CARD_ID.visa },
+  },
+  {
+    id: 'finance-card-history-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: 'Muéstrame los ajustes de límite de la tarjeta Visa Popular.',
+    expectedTool: CARD_HISTORY,
+  },
+  {
+    id: 'finance-budget-get-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Dame el detalle del presupuesto de Comida de este mes.',
+    expectedTool: BUDGET_GET,
+    expectedArgs: { budgetId: EVALUATION_BUDGET_ID.comida },
+  },
+  {
+    id: 'finance-budget-get-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: '¿Cuánto llevo gastado del presupuesto de Transporte?',
+    expectedTool: BUDGET_GET,
+    expectedArgs: { budgetId: EVALUATION_BUDGET_ID.transporte },
+  },
+  {
+    id: 'finance-budget-transactions-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Muéstrame los movimientos del presupuesto de Comida.',
+    expectedTool: BUDGET_TRANSACTIONS,
+    expectedArgs: { budgetId: EVALUATION_BUDGET_ID.comida },
+  },
+  {
+    id: 'finance-budget-transactions-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: '¿Qué compras cuentan para el presupuesto de Transporte?',
+    expectedTool: BUDGET_TRANSACTIONS,
+  },
+  {
+    id: 'finance-currency-list-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: '¿Qué monedas puedo usar en Finanzas?',
+    expectedTool: CURRENCIES,
+  },
+  {
+    id: 'finance-currency-list-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: 'Dime las monedas disponibles para mis cuentas.',
+    expectedTool: CURRENCIES,
+  },
+  {
+    id: 'finance-entity-lookup-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Resuelve la cuenta Ahorros y el movimiento del supermercado.',
+    expectedTool: ENTITY_LOOKUP,
+  },
+  {
+    id: 'finance-entity-lookup-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt:
+      'Busca los datos de mi cuenta Ahorros y de mi tarjeta Visa Popular.',
+    expectedTool: ENTITY_LOOKUP,
+  },
+  {
+    id: 'finance-quick-entry-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Interpreta la frase: gasté 500 en el súper ayer.',
+    expectedTool: QUICK_ENTRY,
+  },
+  {
+    id: 'finance-quick-entry-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: 'Convierte «café 250» en un borrador de movimiento.',
+    expectedTool: QUICK_ENTRY,
+  },
+  {
+    id: 'finance-merchant-suggest-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: '¿Qué comercio conoces que se parezca a Uber?',
+    expectedTool: MERCHANT_SUGGEST,
+    expectedArgs: { merchant: 'Uber' },
+  },
+  {
+    id: 'finance-merchant-suggest-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: 'Sugiere un comercio para Supermercado Nacional.',
+    expectedTool: MERCHANT_SUGGEST,
+  },
+  {
+    id: 'finance-merchant-get-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Dame el detalle del comercio Uber.',
+    expectedTool: MERCHANT_GET,
+    expectedArgs: { merchantId: EVALUATION_MERCHANT_ID.uber },
+  },
+  {
+    id: 'finance-merchant-get-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: '¿Cómo se llama normalizado mi comercio Supermercado Nacional?',
+    expectedTool: MERCHANT_GET,
+    expectedArgs: { merchantId: EVALUATION_MERCHANT_ID.supermercado },
+  },
+  {
+    id: 'finance-merchant-duplicates-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: '¿Qué comercios parecen duplicados de Uber?',
+    expectedTool: MERCHANT_DUPLICATES,
+    expectedArgs: { merchantId: EVALUATION_MERCHANT_ID.uber },
+  },
+  {
+    id: 'finance-merchant-duplicates-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: 'Muéstrame los posibles duplicados de Supermercado Nacional.',
+    expectedTool: MERCHANT_DUPLICATES,
+  },
+  {
+    id: 'finance-loan-get-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: '¿Cómo va mi préstamo del carro?',
+    expectedTool: LOAN_GET,
+    expectedArgs: { loanId: EVALUATION_LOAN_ID.carro },
+  },
+  {
+    id: 'finance-loan-get-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: 'Dame el detalle del préstamo Carro, con su tasa y su cuenta.',
+    expectedTool: LOAN_GET,
+    expectedArgs: { loanId: EVALUATION_LOAN_ID.carro },
+  },
+  {
+    id: 'finance-loan-installments-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Muéstrame las cuotas del préstamo del carro.',
+    expectedTool: LOAN_INSTALLMENTS,
+    expectedArgs: { loanId: EVALUATION_LOAN_ID.carro },
+  },
+  {
+    id: 'finance-loan-installments-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: '¿Qué cuotas me faltan pagar del préstamo Carro?',
+    expectedTool: LOAN_INSTALLMENTS,
+    expectedArgs: { loanId: EVALUATION_LOAN_ID.carro },
+  },
+  {
+    id: 'finance-goal-get-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Dame el detalle de mi meta Viaje a Japón.',
+    expectedTool: GOAL_GET,
+    expectedArgs: { savingsGoalId: EVALUATION_SAVINGS_GOAL_ID.viaje },
+  },
+  {
+    id: 'finance-goal-get-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: '¿Cuánto falta para la meta Fondo de emergencia?',
+    expectedTool: GOAL_GET,
+    expectedArgs: { savingsGoalId: EVALUATION_SAVINGS_GOAL_ID.emergencia },
+  },
+  {
+    id: 'finance-goal-allocations-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Muéstrame las asignaciones de la meta Viaje a Japón.',
+    expectedTool: GOAL_ALLOCATIONS,
+    expectedArgs: { savingsGoalId: EVALUATION_SAVINGS_GOAL_ID.viaje },
+  },
+  {
+    id: 'finance-goal-allocations-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: '¿Qué aportes he hecho al Fondo de emergencia?',
+    expectedTool: GOAL_ALLOCATIONS,
+  },
+  {
+    id: 'finance-subscription-get-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Dame el detalle de la suscripción Netflix.',
+    expectedTool: SUBSCRIPTION_GET,
+    expectedArgs: { subscriptionId: EVALUATION_SUBSCRIPTION_ID.netflix },
+  },
+  {
+    id: 'finance-subscription-get-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt:
+      '¿Cuál es el próximo cobro y la categoría de mi suscripción Spotify?',
+    expectedTool: SUBSCRIPTION_GET,
+    expectedArgs: { subscriptionId: EVALUATION_SUBSCRIPTION_ID.spotify },
+  },
+  {
+    id: 'finance-subscription-payments-01',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: DIRECT,
+    prompt: 'Muéstrame los pagos de la suscripción Netflix.',
+    expectedTool: SUBSCRIPTION_PAYMENTS,
+    expectedArgs: { subscriptionId: EVALUATION_SUBSCRIPTION_ID.netflix },
+  },
+  {
+    id: 'finance-subscription-payments-02',
+    moduleSlug: MODULE_SLUG,
+    intent: READ,
+    wording: COLLOQUIAL,
+    prompt: '¿Cuándo pagué la suscripción de Spotify?',
+    expectedTool: SUBSCRIPTION_PAYMENTS,
   },
   {
     id: 'finance-ask-11',
