@@ -105,8 +105,20 @@ function hasValidValidators(
   return (
     typeof candidate.validateInput === 'function' &&
     typeof candidate.validateOutput === 'function' &&
-    hasValidPreview(candidate)
+    hasValidPreview(candidate) &&
+    hasValidOptionalCallbacks(candidate)
   );
+}
+
+function hasValidOptionalCallbacks(
+  candidate: Partial<AiCapabilityDefinition>,
+): boolean {
+  const planValid =
+    candidate.plan === undefined || typeof candidate.plan === 'function';
+  const emailOriginValid =
+    candidate.emailOrigin === undefined ||
+    typeof candidate.emailOrigin === 'function';
+  return planValid && emailOriginValid;
 }
 
 /**

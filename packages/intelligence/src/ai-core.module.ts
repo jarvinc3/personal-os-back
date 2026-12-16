@@ -5,6 +5,7 @@ import type { Env } from '@personal-os/config';
 import {
   AI_CONVERSATION_INFERENCE,
   AI_CAPABILITY_REGISTRY,
+  EMAIL_PRODUCT_PROPOSAL_DRAFT_SOURCE,
   INFERENCE_COMPLETION,
 } from '@personal-os/contracts';
 import { AiInferenceGateway } from './inference/application/ai-inference.gateway';
@@ -38,6 +39,8 @@ import { AiEvidenceController } from './evidence/ai-evidence.controller';
 import { AiEvidenceService } from './evidence/ai-evidence.service';
 import { AiKnowledgeService } from './knowledge/ai-knowledge.service';
 import { AiDataDeletionService } from './knowledge/ai-data-deletion.service';
+import { AiEmailAiCapabilities } from './email/ai-email-ai-capabilities';
+import { EmailProductProposalDraftSource } from './email/email-product-proposal-draft-source';
 import { AiKnowledgeAiCapabilities } from './knowledge/ai-knowledge-ai-capabilities';
 import { AiEvidenceAiCapabilities } from './evidence/ai-evidence-ai-capabilities';
 import { AiMemoriesAiCapabilities } from './memories/ai-memories-ai-capabilities';
@@ -174,6 +177,12 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiKnowledgeService,
     AiDataDeletionService,
     AiKnowledgeAiCapabilities,
+    AiEmailAiCapabilities,
+    EmailProductProposalDraftSource,
+    {
+      provide: EMAIL_PRODUCT_PROPOSAL_DRAFT_SOURCE,
+      useExisting: EmailProductProposalDraftSource,
+    },
     AiEvidenceAiCapabilities,
     AiMemoriesAiCapabilities,
     AiSignalsAiCapabilities,
@@ -207,6 +216,9 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
   ],
   exports: [
     AiKnowledgeAiCapabilities,
+    AiEmailAiCapabilities,
+    EmailProductProposalDraftSource,
+    EMAIL_PRODUCT_PROPOSAL_DRAFT_SOURCE,
     AiEvidenceAiCapabilities,
     AiMemoriesAiCapabilities,
     AiSignalsAiCapabilities,

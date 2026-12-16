@@ -79,6 +79,14 @@ function categoryName(value: unknown): string | null {
     : null;
 }
 
+const RELEASE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+
+function releaseVersionName(value: unknown): string | null {
+  return typeof value === 'string' && RELEASE_VERSION_PATTERN.test(value)
+    ? value
+    : null;
+}
+
 /** La moneda como texto legible: ISO en mayúsculas o nada. */
 function currencyName(value: unknown): string | null {
   return typeof value === 'string' && /^[A-Z]{3}$/.test(value) ? value : null;
@@ -572,6 +580,12 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     summary: 'Avisos de Finanzas',
     applied: () => 'Avisos de Finanzas',
   },
+  user_profile_get: {
+    effect: 'READ',
+    subject: () => 'tu perfil',
+    summary: 'Perfil',
+    applied: () => 'Perfil',
+  },
   user_profile_update: {
     effect: 'WRITE',
     subject: () => 'tu perfil',
@@ -589,6 +603,24 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
       appliedResult?.weekStartsOn === undefined
         ? 'Inicio de semana'
         : `Semana desde ${weekdayName(appliedResult.weekStartsOn)}`,
+  },
+  user_release_notes_seen_mark: {
+    effect: 'WRITE',
+    subject: (args) => {
+      const version = releaseVersionName(args.version);
+      return version
+        ? `la versión ${version} de Novedades`
+        : 'la versión de Novedades';
+    },
+    summary: 'Novedades vistas',
+    applied: (payload, appliedResult) => {
+      const version = releaseVersionName(
+        appliedResult?.version ?? payload.version,
+      );
+      return version
+        ? `Versión de Novedades vista: ${version}`
+        : 'Novedades vistas';
+    },
   },
   user_module_toggle: {
     effect: 'WRITE',
@@ -621,6 +653,30 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     subject: () => 'tus preferencias de notificaciones',
     summary: 'Notificaciones',
     applied: () => 'Preferencias de notificaciones',
+  },
+  notification_list: {
+    effect: 'READ',
+    subject: () => 'tus notificaciones',
+    summary: 'Notificaciones',
+    applied: () => 'Notificaciones',
+  },
+  notification_unread_count: {
+    effect: 'READ',
+    subject: () => 'tus notificaciones sin leer',
+    summary: 'Notificaciones sin leer',
+    applied: () => 'Notificaciones sin leer',
+  },
+  notification_create: {
+    effect: 'WRITE',
+    subject: (args) => {
+      const title = categoryName(args.title);
+      return title ? `el aviso ${title}` : 'el aviso';
+    },
+    summary: 'Nuevo aviso',
+    applied: (payload, appliedResult) => {
+      const title = categoryName(appliedResult?.title ?? payload.title);
+      return title ? `Aviso ${title}` : 'Aviso creado';
+    },
   },
   notification_mark_read: {
     effect: 'WRITE',
@@ -1146,11 +1202,253 @@ const TOOL_LABELS: Record<string, ToolLabelBuilder> = {
     summary: 'Pagos de suscripción',
     applied: () => 'Pagos de suscripción',
   },
+  finance_statement_import_get: {
+    effect: 'READ',
+    subject: () => 'la importación del estado de cuenta',
+    summary: 'Estado de cuenta importado',
+    applied: () => 'Estado de cuenta importado',
+  },
+  finance_import_review_list: {
+    effect: 'READ',
+    subject: () => 'los imports por revisar',
+    summary: 'Imports por revisar',
+    applied: () => 'Imports por revisar',
+  },
+  finance_reconciliation_status: {
+    effect: 'READ',
+    subject: () => 'el estado de las conciliaciones',
+    summary: 'Estado de conciliaciones',
+    applied: () => 'Estado de conciliaciones',
+  },
+  finance_reconciliation_list: {
+    effect: 'READ',
+    subject: () => 'el historial de conciliaciones',
+    summary: 'Historial de conciliaciones',
+    applied: () => 'Historial de conciliaciones',
+  },
+  finance_reconciliation_get: {
+    effect: 'READ',
+    subject: () => 'la conciliación',
+    summary: 'Conciliación',
+    applied: () => 'Conciliación',
+  },
+  finance_integrity_check: {
+    effect: 'READ',
+    subject: () => 'la integridad de los saldos',
+    summary: 'Integridad de saldos',
+    applied: () => 'Integridad de saldos',
+  },
+  brand_search: {
+    effect: 'READ',
+    subject: () => 'las marcas',
+    summary: 'Búsqueda de marcas',
+    applied: () => 'Búsqueda de marcas',
+  },
+  finance_card_statement_import: {
+    effect: 'WRITE',
+    subject: () => 'el estado de cuenta de la tarjeta',
+    summary: 'Importar estado de cuenta',
+    applied: () => 'Estado de cuenta importado',
+  },
+  finance_account_statement_import: {
+    effect: 'WRITE',
+    subject: () => 'el estado de cuenta de la cuenta',
+    summary: 'Importar estado de cuenta',
+    applied: () => 'Estado de cuenta importado',
+  },
+  finance_statement_import_line_update: {
+    effect: 'WRITE',
+    subject: () => 'la línea de la importación',
+    summary: 'Decisión de la línea',
+    applied: () => 'Línea de la importación actualizada',
+  },
+  finance_statement_import_discard: {
+    effect: 'WRITE',
+    subject: () => 'la importación del estado de cuenta',
+    summary: 'Descartar importación',
+    applied: () => 'Importación descartada',
+  },
+  finance_card_statement_update: {
+    effect: 'WRITE',
+    subject: () => 'el estado de cuenta',
+    summary: 'Editar estado de cuenta',
+    applied: () => 'Estado de cuenta actualizado',
+  },
+  finance_import_review_resolve: {
+    effect: 'WRITE',
+    subject: () => 'el import en revisión',
+    summary: 'Resolver import',
+    applied: (_payload, appliedResult) => {
+      const outcome = categoryName(appliedResult?.outcome);
+      return outcome ? `Import resuelto: ${outcome}` : 'Import resuelto';
+    },
+  },
+  finance_reconciliation_delete: {
+    effect: 'WRITE',
+    subject: () => 'la conciliación',
+    summary: 'Borrar conciliación',
+    applied: () => 'Conciliación borrada',
+  },
+  finance_integrity_recalculate: {
+    effect: 'WRITE',
+    subject: () => 'el saldo desviado',
+    summary: 'Recalcular saldo',
+    applied: (_payload, appliedResult) => {
+      const balance = moneyLabel(appliedResult?.balance);
+      return balance ? `Saldo recalculado: ${balance}` : 'Saldo recalculado';
+    },
+  },
+  finance_institution_logo_set: {
+    effect: 'WRITE',
+    subject: () => 'el logo de la institución',
+    summary: 'Logo de institución',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `Logo de ${name} actualizado` : 'Logo actualizado';
+    },
+  },
+  finance_merchant_logo_set: {
+    effect: 'WRITE',
+    subject: () => 'el logo del comercio',
+    summary: 'Logo del comercio',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `Logo de ${name} actualizado` : 'Logo actualizado';
+    },
+  },
+  finance_merchant_logo_delete: {
+    effect: 'WRITE',
+    subject: () => 'el logo del comercio',
+    summary: 'Quitar logo',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `Logo propio de ${name} quitado` : 'Logo propio quitado';
+    },
+  },
+  finance_subscription_logo_set: {
+    effect: 'WRITE',
+    subject: () => 'el logo de la suscripción',
+    summary: 'Logo de suscripción',
+    applied: (_payload, appliedResult) => {
+      const name = categoryName(appliedResult?.name);
+      return name ? `Logo de ${name} actualizado` : 'Logo actualizado';
+    },
+  },
   ai_knowledge_delete: {
     effect: 'WRITE',
     subject: () => 'tus datos de IA',
     summary: 'Datos de IA',
     applied: () => 'Datos de IA borrados',
+  },
+  ai_email_dashboard_get: {
+    effect: 'READ',
+    subject: () => 'el estado de tu correo',
+    summary: 'Correo',
+    applied: () => 'Estado del correo',
+  },
+  ai_email_message_list: {
+    effect: 'READ',
+    subject: () => 'tus correos procesados',
+    summary: 'Correos',
+    applied: () => 'Correos',
+  },
+  ai_email_message_get: {
+    effect: 'READ',
+    subject: () => 'el correo',
+    summary: 'Correo',
+    applied: () => 'Correo',
+  },
+  ai_email_usage_get: {
+    effect: 'READ',
+    subject: () => 'el uso de clasificación de correo',
+    summary: 'Uso del correo',
+    applied: () => 'Uso del correo',
+  },
+  ai_email_dataset_get: {
+    effect: 'READ',
+    subject: () => 'el conjunto de correos',
+    summary: 'Conjunto de correos',
+    applied: () => 'Conjunto de correos',
+  },
+  ai_email_connection_diagnostics: {
+    effect: 'READ',
+    subject: () => 'el diagnóstico de la conexión de correo',
+    summary: 'Diagnóstico de correo',
+    applied: () => 'Diagnóstico de correo',
+  },
+  ai_email_connect_link: {
+    effect: 'READ',
+    subject: () => 'el enlace para conectar tu correo',
+    summary: 'Conectar correo',
+    applied: () => 'Enlace de conexión',
+  },
+  ai_product_proposal_list: {
+    effect: 'READ',
+    subject: () => 'las propuestas de producto',
+    summary: 'Propuestas',
+    applied: () => 'Propuestas',
+  },
+  ai_email_sample_import_status: {
+    effect: 'READ',
+    subject: () => 'el avance de la muestra de correos',
+    summary: 'Muestra de correos',
+    applied: () => 'Muestra de correos',
+  },
+  ai_email_sync: {
+    effect: 'WRITE',
+    subject: () => 'la sincronización del correo',
+    summary: 'Sincronizar correo',
+    applied: () => 'Correo sincronizado',
+  },
+  ai_email_sync_bhd: {
+    effect: 'WRITE',
+    subject: () => 'la sincronización acotada de BHD',
+    summary: 'Sincronizar BHD',
+    applied: () => 'Sincronización BHD',
+  },
+  ai_email_sample_import_start: {
+    effect: 'WRITE',
+    subject: () => 'la importación de muestra de correos',
+    summary: 'Muestra de correos',
+    applied: () => 'Muestra de correos iniciada',
+  },
+  ai_product_proposal_discover: {
+    effect: 'WRITE',
+    subject: () => 'la búsqueda de propuestas de producto',
+    summary: 'Buscar propuestas',
+    applied: () => 'Propuestas buscadas',
+  },
+  ai_product_proposal_update: {
+    effect: 'WRITE',
+    subject: () => 'la propuesta de producto',
+    summary: 'Editar propuesta',
+    applied: () => 'Propuesta actualizada',
+  },
+  ai_product_proposal_approve: {
+    effect: 'WRITE',
+    subject: () => 'la aprobación de la propuesta',
+    summary: 'Aprobar propuesta',
+    applied: (_payload, appliedResult) => {
+      const proposal = appliedResult?.proposal as
+        { draft?: { name?: unknown } } | undefined;
+      const name = categoryName(proposal?.draft?.name);
+      return name ? `Propuesta aprobada: ${name}` : 'Propuesta aprobada';
+    },
+  },
+  ai_product_proposal_discard: {
+    effect: 'WRITE',
+    subject: () => 'el descarte de la propuesta',
+    summary: 'Descartar propuesta',
+    applied: () => 'Propuesta descartada',
+  },
+  finance_email_product_create: {
+    effect: 'WRITE',
+    subject: () => 'el producto de la propuesta de correo',
+    summary: 'Crear producto',
+    applied: (_payload, appliedResult) =>
+      appliedResult?.duplicate === true
+        ? 'Producto existente reutilizado'
+        : 'Producto creado',
   },
   ai_review_queue_list: {
     effect: 'READ',

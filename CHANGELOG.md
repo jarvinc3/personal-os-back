@@ -2,12 +2,34 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
-## [0.140.0] - 2026-12-16
+## [0.143.0] - 2026-12-16
 
 ### Agregado
 
 - El agente de Inteligencia completa la tanda 7 de cobertura (#718) con 17 herramientas del módulo `ai` declaradas con la definición única de acciones (#622): lecturas de la cola de revisión, grupos de revisión, corridas, conocimiento, exportación de datos propios, memorias y señales; y escrituras para verificar grupos, correos y lotes, evaluar y comparar corridas, y editar, confirmar, descartar o borrar memorias. Las lecturas nunca crean acciones pendientes, usan los mismos servicios y validaciones que su ruta REST y devuelven solo los campos mínimos: la cola y las señales omiten huellas y extractos internos, las señales y los grupos quedan acotados y la exportación devuelve solo los datos del usuario autenticado.
 - Las verificaciones de correos y grupos son irreversibles, confirman siempre (`ALWAYS`) y su vista previa muestra los correos o grupos afectados con la etiqueta resultante; el lote acepta hasta 20 correos y, si se supera, responde `VERIFICATION_BATCH_TOO_LARGE` con un motivo en español sin verificar nada. Borrar o descartar una memoria también confirma siempre, es irreversible y muestra el dato con el aviso «Esta acción no se puede deshacer». Editar o confirmar una memoria y evaluar o comparar corridas siguen `ai.confirmBeforeActions`; las dos primeras se deshacen restaurando el contenido y la confirmación anteriores, y las corridas no ofrecen deshacer. Todas las escrituras publican vista previa y se recalcula al confirmar. Un id ajeno responde como no encontrado y `GET /users/me/data/branches`, el vaciado de datos y el reset del correo siguen fuera del agente.
+- La evaluación del agente suma el lote 8 (34 casos de revisión, verificación, corridas, conocimiento, memorias y señales). El lote 7 sigue siendo el de correo y propuestas (#717).
+
+## [0.142.0] - 2026-12-16
+
+### Agregado
+
+- El agente consulta el correo conectado y gestiona las propuestas de producto detectadas en correos con 16 herramientas del módulo `ai` (#717): estado del correo, lista y detalle de mensajes con solo asunto, remitente, fecha, estado y clasificación, uso de clasificación, dataset, diagnóstico OAuth, enlace de conexión, sincronización, sync BHD de piloto, muestra de correos, búsqueda, edición, aprobación y descarte de propuestas. Las lecturas nunca crean acciones pendientes y el texto de correo viaja delimitado como dato; nunca se envían cuerpo, destinatarios ni encabezados. Sincronizar, iniciar la muestra y buscar propuestas siguen `ai.confirmBeforeActions` y publican su vista previa; editar, aprobar y descartar una propuesta siempre confirman por nacer de un correo, y aprobar y descartar son irreversibles con aviso «Esta acción no se puede deshacer». Aprobar una propuesta que crea producto en Finanzas se registra con `proposeGroup` en dos pasos con el mismo `group_id` (Inteligencia y Finanzas). Las operaciones del piloto responden `CAPABILITY_UNAVAILABLE` en producción, igual que su ruta REST.
+- Se actualizan la evaluación del agente con el lote 7 (34 casos), las etiquetas de herramientas y la documentación de paridad, acciones y datos enviados al modelo. Quedan fuera `GET /users/me/data/branches`, el consentimiento de correo, los enlaces para compartir cobros y `POST /intelligence/email/reset`.
+
+## [0.141.0] - 2026-12-16
+
+### Agregado
+
+- El agente consulta la cuenta y las notificaciones y crea avisos propios con las cinco herramientas de la tanda 5 ([#716](https://github.com/jarvinc3/personal-os-back/issues/716)): `user_profile_get` (`GET /api/users/me`, solo nombre, zona horaria, idioma, inicio de semana, módulos activos y versión de Novedades vista), `notification_list` (`GET /api/notifications`, paginada y solo del usuario autenticado), `notification_unread_count` (`GET /api/notifications/unread-count`), `user_release_notes_seen_mark` (`PATCH /api/users/me/release-notes-seen`) y `notification_create` (`POST /api/notifications`, siempre para el usuario autenticado). Las dos escrituras son reversibles, siguen `ai.confirmBeforeActions`, publican vista previa y se deshacen (vuelven a la versión anterior de Novedades o borran el aviso creado); toda acción con origen en un correo siempre confirma. Las lecturas no crean acciones pendientes y el perfil no expone ajustes de IA. Quedan fuera `GET /api/users/me/data/branches`, borrar la cuenta, vaciar sus datos y los tokens push. Incluye paridad con las rutas REST, aislamiento entre usuarios, vista previa de las escrituras y dos casos nuevos por herramienta en la evaluación del agente.
+
+## [0.140.0] - 2026-12-16
+
+### Agregado
+
+- El agente cubre importaciones, conciliaciones, integridad y logos con 19 herramientas nuevas, declaradas con `defineAiAction` y con la misma validación que la ruta REST: `finance_statement_import_get`, `finance_import_review_list`, `finance_reconciliation_status`, `finance_reconciliation_list`, `finance_reconciliation_get`, `finance_integrity_check`, `brand_search`, `finance_card_statement_import`, `finance_account_statement_import`, `finance_statement_import_line_update`, `finance_statement_import_discard`, `finance_card_statement_update`, `finance_import_review_resolve`, `finance_reconciliation_delete`, `finance_integrity_recalculate`, `finance_institution_logo_set`, `finance_merchant_logo_set`, `finance_merchant_logo_delete` y `finance_subscription_logo_set` ([#715](https://github.com/jarvinc3/personal-os-back/issues/715)).
+- Descartar una importación, borrar una conciliación, recalcular la integridad y quitar el logo propio confirman siempre, publican su vista previa y avisan que no se puede deshacer. Resolver una revisión, cambiar una línea o editar un estado de cuenta también confirman siempre; las subidas de PDF y los logos de marca siguen `ai.confirmBeforeActions`.
+- El chat sigue sin recibir archivos: las subidas de PDF validan el destino y responden `STATEMENT_IMPORT_REQUIRES_WEB_UPLOAD` para que el agente pida subir el documento desde la web; los logos usan el dominio devuelto por `brand_search`.
 
 ## [0.139.0] - 2026-12-16
 

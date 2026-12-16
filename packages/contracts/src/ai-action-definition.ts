@@ -2,10 +2,12 @@ import { AiCapabilityError } from './ai-capabilities';
 import {
   AI_ACTION_PREVIEW_EXAMPLE_LIMIT,
   type AiActionConfirmation,
+  type AiActionEmailOriginResolver,
   type AiActionHandler,
   type AiActionPreview,
   type AiActionPreviewExample,
   type AiActionPreviewHandler,
+  type AiActionPlanner,
   type AiActionReversibility,
   type AiActionUndoCheck,
   type AiActionUndoCheckBatch,
@@ -56,6 +58,10 @@ export type AiActionSpec = {
   undoCheckBatch?: AiActionUndoCheckBatch;
   /** Lo que la acción va a afectar; obligatorio en las acciones masivas. */
   preview?: AiActionPreviewHandler;
+  /** Pasos de una propuesta que toca más de un módulo. */
+  plan?: AiActionPlanner;
+  /** Correo del que nace la acción cuando se propone desde el chat. */
+  emailOrigin?: AiActionEmailOriginResolver;
 };
 
 /**

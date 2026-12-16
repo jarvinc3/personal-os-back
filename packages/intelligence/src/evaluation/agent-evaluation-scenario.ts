@@ -1,6 +1,7 @@
 import type { JsonObject } from '@personal-os/contracts';
 import { INTELLIGENCE_READ_RESULTS } from './agent-evaluation-scenario-intelligence';
 import { PLANNING_READ_RESULTS } from './agent-evaluation-scenario-planning';
+import { EMAIL_READ_RESULTS } from './agent-evaluation-scenario-email';
 import { RECYCLE_BIN_READ_RESULTS } from './agent-evaluation-scenario-recycle-bin';
 import { SETTINGS_READ_RESULTS } from './agent-evaluation-scenario-settings';
 import { SUBSCRIPTION_READ_RESULTS } from './agent-evaluation-scenario-subscriptions';
@@ -317,6 +318,7 @@ export const EVALUATION_READ_RESULTS: Readonly<
   Record<string, (args: JsonObject) => JsonObject>
 > = {
   ...PLANNING_READ_RESULTS,
+  ...EMAIL_READ_RESULTS,
   ...SUBSCRIPTION_READ_RESULTS,
   ...SETTINGS_READ_RESULTS,
   ...RECYCLE_BIN_READ_RESULTS,

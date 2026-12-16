@@ -16,12 +16,14 @@ import { join } from 'node:path';
 import {
   createFinanceEvaluationFacade,
   FinanceAiCapabilities,
+  FinanceEmailProductAiCapabilities,
   FinanceSettingsAiCapabilities,
   type FinanceEvaluationPreviewData,
 } from '@personal-os/finance';
 import { UsersAiCapabilities } from '@personal-os/users';
 import { NotificationsAiCapabilities } from '@personal-os/notifications';
 import {
+  AiEmailAiCapabilities,
   AiEvidenceAiCapabilities,
   AiKnowledgeAiCapabilities,
   AiMemoriesAiCapabilities,
@@ -209,11 +211,25 @@ function capabilityDefinitions() {
       {} as never,
       facade,
     ).describe(),
+    ...new FinanceEmailProductAiCapabilities(
+      {} as never,
+      {} as never,
+    ).describe(),
     ...new FinanceSettingsAiCapabilities({} as never, {} as never).describe(),
     ...new UsersAiCapabilities({} as never).describe(),
     ...new NotificationsAiCapabilities({} as never).describe(),
     ...new AiKnowledgeAiCapabilities(
       knowledgeCounts() as never,
+      {} as never,
+      {} as never,
+    ).describe(),
+    ...new AiEmailAiCapabilities(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
       {} as never,
       {} as never,
     ).describe(),

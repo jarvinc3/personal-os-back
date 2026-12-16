@@ -254,7 +254,7 @@ async function executeReconciliationCreate({
   };
 }
 
-const ADJUSTMENT_LABEL: Record<ReconciliationAdjustmentKind, string> = {
+export const ADJUSTMENT_LABEL: Record<ReconciliationAdjustmentKind, string> = {
   IMPUESTO_DGII: 'Impuesto DGII',
   COMISION: 'Comisión',
   CARGO_PLASTICO: 'Cargo del plástico',

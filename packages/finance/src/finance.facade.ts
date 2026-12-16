@@ -13,19 +13,20 @@ import type { UpdateCardBalanceDto } from './catalog/presentation/dto/update-car
 import type { UpdateCategoryDto } from './catalog/presentation/dto/update-category.dto';
 import type { CreateInstitutionDto } from './catalog/presentation/dto/create-institution.dto';
 import type { UpdateInstitutionDto } from './catalog/presentation/dto/update-institution.dto';
-import type { UpdateMerchantDto } from './merchants/presentation/dto/update-merchant.dto';
+import { BalanceIntegrityService } from './integrity/application/balance-integrity.service';
+import type { IntegrityTarget } from './integrity/infrastructure/integrity.repository';
 import type { CreateLoanDto } from './planning/presentation/dto/create-loan.dto';
 import type { CreateReceivableDto } from './planning/presentation/dto/create-receivable.dto';
 import type { UpdateReceivableDto } from './planning/presentation/dto/update-receivable.dto';
 import type { CreateRecurringDto } from './recurring/presentation/dto/create-recurring.dto';
 import type { UpdateRecurringDto } from './recurring/presentation/dto/update-recurring.dto';
-import type { UpdateSubscriptionDto } from './subscriptions/presentation/dto/update-subscription.dto';
 import type { UpdateTransferDto } from './ledger/presentation/dto/create-transfer.dto';
 import type { UpdateCardPaymentDto } from './ledger/presentation/dto/create-card-payment.dto';
 import { UpdateTransferUseCase } from './ledger/application/update-transfer.use-case';
 import { UpdateCardPaymentUseCase } from './ledger/application/update-card-payment.use-case';
 import type { CreateMerchantDto } from './merchants/presentation/dto/create-merchant.dto';
 import type { ListMerchantsQueryDto } from './merchants/presentation/dto/list-merchants-query.dto';
+import type { UpdateMerchantDto } from './merchants/presentation/dto/update-merchant.dto';
 import { ChangeBaseCurrencyUseCase } from './fx/application/change-base-currency.use-case';
 import { GetExchangeRatesUseCase } from './fx/application/get-exchange-rates.use-case';
 import { ResolveUserBaseCurrencyUseCase } from './fx/application/resolve-user-base-currency';
@@ -95,15 +96,20 @@ import type {
   UpcomingRecurringQueryDto,
 } from './recurring/presentation/dto/list-recurring-query.dto';
 import { WipeFinanceUserDataUseCase } from './shared/application/wipe-finance-user-data.use-case';
+import { ImportReviewResolutionService } from './signals/import-review-resolution.service';
+import type { ResolveImportReviewInput } from './signals/import-review-resolution.service';
 import { CardStatementsService } from './statements/application/card-statements.service';
 import { StatementImportsService } from './statements/application/statement-imports.service';
 import { InstrumentHistoryService } from './catalog/application/instrument-history.service';
 import { QuickEntryService } from './quick-entry/application/quick-entry.service';
 import { EXCHANGE_RATE_PORT } from './shared/application/tokens';
 import type { ExchangeRatePort } from './fx/application/ports/exchange-rate.port';
+import type { UpdateCardStatementDto } from './statements/presentation/dto/update-card-statement.dto';
 import { SubscriptionsService } from './subscriptions/application/subscriptions.service';
 import type { SubscriptionBreakdown } from './subscriptions/presentation/dto/subscription-breakdown-query.dto';
+import type { UpdateSubscriptionDto } from './subscriptions/presentation/dto/update-subscription.dto';
 import type { UpcomingSubscriptionsQueryDto } from './subscriptions/presentation/dto/upcoming-subscriptions-query.dto';
+import { LogoService } from '@personal-os/logos';
 /**
  * Stable public API for AI tools and external modules.
  * Root composition only — no god service underneath.
@@ -142,6 +148,9 @@ export class FinanceFacade {
     private readonly balanceSheetReport: BalanceSheetService,
     private readonly statements: CardStatementsService,
     private readonly statementImports: StatementImportsService,
+    private readonly importReviews: ImportReviewResolutionService,
+    private readonly integrity: BalanceIntegrityService,
+    private readonly logos: LogoService,
     private readonly linkTx: LinkTransactionUseCase,
     private readonly unlinkTx: UnlinkTransactionUseCase,
     private readonly wipeFinance: WipeFinanceUserDataUseCase,
@@ -801,5 +810,88 @@ export class FinanceFacade {
       importId,
       adjust: options.adjust,
     });
+  }
+
+  updateStatementImportLine(
+    userId: string,
+    input: {
+      importId: string;
+      lineId: string;
+      decision: 'MATCH' | 'CREATE' | 'IGNORE';
+      transactionId?: string | null;
+    },
+  ) {
+    return this.statementImports.updateLine({
+      userId,
+      importId: input.importId,
+      lineId: input.lineId,
+      decision: input.decision,
+      transactionId: input.transactionId,
+    });
+  }
+
+  discardStatementImport(userId: string, importId: string) {
+    return this.statementImports.discard(userId, importId);
+  }
+
+  updateCardStatement(
+    userId: string,
+    input: {
+      cardId: string;
+      statementId: string;
+      dto: UpdateCardStatementDto;
+    },
+  ) {
+    return this.statements.updateStatement({
+      userId,
+      cardId: input.cardId,
+      statementId: input.statementId,
+      dto: input.dto,
+    });
+  }
+
+  listImportReview(userId: string) {
+    return this.importReviews.listForUser(userId);
+  }
+
+  getImportReview(userId: string, importId: string) {
+    return this.importReviews.getForUser(userId, importId);
+  }
+
+  resolveImportReview(
+    userId: string,
+    importId: string,
+    input: ResolveImportReviewInput,
+  ) {
+    return this.importReviews.resolve({ userId, importId, input });
+  }
+
+  getReconciliation(userId: string, id: string) {
+    return this.reconciliations.get(userId, id);
+  }
+
+  deleteReconciliation(userId: string, id: string) {
+    return this.reconciliations.remove(userId, id);
+  }
+
+  checkIntegrity(userId: string, target?: IntegrityTarget) {
+    return this.integrity.check(userId, target);
+  }
+
+  recalculateIntegrity(userId: string, target: IntegrityTarget) {
+    return this.integrity.recalculate(userId, target);
+  }
+
+  searchBrands(query: string) {
+    return this.logos.search(query);
+  }
+
+  async lookupInstitution(userId: string, id: string) {
+    const institutions = await this.catalog.lookupInstitutions(userId, [id]);
+    return institutions.get(id) ?? null;
+  }
+
+  deleteMerchantLogo(userId: string, id: string) {
+    return this.merchants.deleteLogo(userId, id);
   }
 }

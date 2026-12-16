@@ -8,6 +8,8 @@ export type {
   SampleManifestItem,
 } from './email/email-sample-import.service';
 export { AiKnowledgeAiCapabilities } from './knowledge/ai-knowledge-ai-capabilities';
+export { AiEmailAiCapabilities } from './email/ai-email-ai-capabilities';
+export { EmailProductProposalDraftSource } from './email/email-product-proposal-draft-source';
 export { AiEvidenceAiCapabilities } from './evidence/ai-evidence-ai-capabilities';
 export { AiMemoriesAiCapabilities } from './memories/ai-memories-ai-capabilities';
 export { AiSignalsAiCapabilities } from './signals/ai-signals-ai-capabilities';

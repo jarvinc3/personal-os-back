@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import type { AiExecutionContext } from '@personal-os/contracts';
 import type { UsersService } from '../application/users.service';
 import { UsersAiCapabilities } from './users-ai-capabilities';
@@ -15,6 +16,7 @@ type StoredUser = {
   timezone: string;
   locale: string;
   preferences: Record<string, unknown>;
+  lastSeenReleaseVersion: string | null;
   userModules: Array<{
     slug: string;
     isEnabled: boolean;
@@ -64,6 +66,7 @@ function createFakeUsers() {
         quietHours: { enabled: false, start: '22:00', end: '08:00' },
       },
     },
+    lastSeenReleaseVersion: '0.136.0',
     userModules: [
       {
         slug: 'finance',
@@ -139,6 +142,9 @@ function createFakeUsers() {
       'projects',
       'health',
     ]),
+    markReleaseNotesSeen: jest.fn((_userId: string, version: string | null) => {
+      user.lastSeenReleaseVersion = version;
+    }),
   };
 
   return { users, user };
@@ -169,7 +175,7 @@ function undoOf(provider: UsersAiCapabilities, capabilityId: string) {
 }
 
 describe('capacidades de la cuenta para el agente', () => {
-  it('declara las cinco acciones en el alcance de la cuenta con su deshacer', () => {
+  it('declara las acciones de la cuenta con su deshacer', () => {
     const { provider } = createProvider();
 
     expect(
@@ -181,6 +187,12 @@ describe('capacidades de la cuenta para el agente', () => {
       })),
     ).toEqual([
       {
+        id: 'user_profile_get',
+        moduleSlug: 'account',
+        reversibility: undefined,
+        confirmation: undefined,
+      },
+      {
         id: 'user_profile_update',
         moduleSlug: 'account',
         reversibility: 'REVERSIBLE',
@@ -188,6 +200,12 @@ describe('capacidades de la cuenta para el agente', () => {
       },
       {
         id: 'user_week_start_update',
+        moduleSlug: 'account',
+        reversibility: 'REVERSIBLE',
+        confirmation: 'USER_PREFERENCE',
+      },
+      {
+        id: 'user_release_notes_seen_mark',
         moduleSlug: 'account',
         reversibility: 'REVERSIBLE',
         confirmation: 'USER_PREFERENCE',
@@ -213,8 +231,117 @@ describe('capacidades de la cuenta para el agente', () => {
     ]);
     for (const definition of provider.describe()) {
       expect(definition.title?.length).toBeGreaterThan(0);
-      expect(undoOf(provider, definition.id).undo).toBeInstanceOf(Function);
+      if (definition.effect === 'WRITE') {
+        expect(undoOf(provider, definition.id).undo).toBeInstanceOf(Function);
+      }
     }
+  });
+
+  it('consulta el perfil sin exponer ajustes de IA ni preferencias internas', async () => {
+    const { provider, user } = createProvider();
+    user.userModules.push({
+      slug: 'agenda',
+      isEnabled: false,
+      config: {},
+      enabledAt: '2026-12-01T00:00:00.000Z',
+    });
+
+    const output = await provider.execute(CONTEXT, 'user_profile_get', {});
+
+    expect(output).toEqual({
+      fullName: 'Jarvin Collado',
+      timezone: 'America/Santo_Domingo',
+      locale: 'es-DO',
+      weekStartsOn: 1,
+      activeModules: ['finance'],
+      lastSeenReleaseVersion: '0.136.0',
+    });
+    expect(output).not.toHaveProperty('preferences');
+    expect(output).not.toHaveProperty('confirmBeforeActions');
+  });
+
+  it('consulta el perfil y responde USER_NOT_FOUND si la cuenta no existe', async () => {
+    const { provider, users } = createProvider();
+    users.findById.mockRejectedValueOnce(
+      new NotFoundException('Usuario no encontrado'),
+    );
+
+    await expect(
+      provider.execute(CONTEXT, 'user_profile_get', {}),
+    ).rejects.toMatchObject({ code: 'USER_NOT_FOUND' });
+  });
+
+  it('marca la versión de Novedades vista y la devuelve al deshacer', async () => {
+    const { provider, users, user } = createProvider();
+
+    const output = (await provider.execute(
+      CONTEXT,
+      'user_release_notes_seen_mark',
+      { version: '0.137.0' },
+    )) as Record<string, unknown>;
+
+    expect(output).toEqual({
+      version: '0.137.0',
+      previousVersion: '0.136.0',
+    });
+    expect(users.markReleaseNotesSeen).toHaveBeenCalledWith(
+      'user-1',
+      '0.137.0',
+    );
+
+    const definition = definitionOf(provider, 'user_release_notes_seen_mark');
+    const preview = await definition.preview?.(CONTEXT, {
+      version: '0.137.0',
+    });
+    expect(preview).toMatchObject({
+      total: 1,
+      examples: [{ label: 'Versión de Novedades', detail: '0.137.0' }],
+      warnings: [],
+    });
+
+    const { undo, undoCheck } = undoOf(
+      provider,
+      'user_release_notes_seen_mark',
+    );
+    await expect(
+      undoCheck(CONTEXT, {
+        payload: { version: '0.137.0' },
+        appliedResult: output,
+      }),
+    ).resolves.toBeNull();
+    await undo(CONTEXT, {
+      payload: { version: '0.137.0' },
+      appliedResult: output,
+    });
+    expect(users.markReleaseNotesSeen).toHaveBeenLastCalledWith(
+      'user-1',
+      '0.136.0',
+    );
+    expect(user.lastSeenReleaseVersion).toBe('0.136.0');
+  });
+
+  it('no deshace Novedades si la versión cambió después', async () => {
+    const { provider, user } = createProvider();
+    const { undoCheck } = undoOf(provider, 'user_release_notes_seen_mark');
+    user.lastSeenReleaseVersion = '0.138.0';
+
+    await expect(
+      undoCheck(CONTEXT, {
+        payload: { version: '0.137.0' },
+        appliedResult: { version: '0.137.0', previousVersion: '0.136.0' },
+      }),
+    ).resolves.toBe('UNDO_TARGET_CHANGED');
+  });
+
+  it('rechaza una versión de Novedades con formato inválido', async () => {
+    const { provider, users } = createProvider();
+
+    await expect(
+      provider.execute(CONTEXT, 'user_release_notes_seen_mark', {
+        version: 'v0.137',
+      }),
+    ).rejects.toThrow();
+    expect(users.markReleaseNotesSeen).not.toHaveBeenCalled();
   });
 
   it('cambia el idioma y lo devuelve al deshacer', async () => {
