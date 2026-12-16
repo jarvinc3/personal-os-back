@@ -3,6 +3,10 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { clampPageLimit, toCursorPage } from '@personal-os/core';
 import { LogoService } from '@personal-os/logos';
 import { LEDGER_QUERY_REPOSITORY } from '../../shared/application/tokens';
+import {
+  decimalToNullableString,
+  decimalToString,
+} from '../../shared/domain/mappers';
 import type {
   FinTxStatus,
   ListTransactionsQuery,
@@ -128,6 +132,44 @@ export class LedgerQueryService {
         ),
       ]),
     );
+  }
+
+  /**
+   * Las dos patas de una transferencia o pago de tarjeta, por el id de una de
+   * ellas, con lo que la vista previa y el deshacer del agente necesitan.
+   */
+  async getOperationLegs(userId: string, legId: string) {
+    const leg = await this.repo.findTransactionById(legId, userId);
+    if (!leg) {
+      throw new NotFoundException('Transacción no encontrada');
+    }
+    if (!leg.transferGroupId) {
+      return null;
+    }
+    const legs = await this.repo.findTransactionsByTransferGroupId(
+      leg.transferGroupId,
+      userId,
+    );
+    return {
+      transferGroupId: leg.transferGroupId,
+      legs: legs.map((row) => ({
+        id: row.id,
+        type: row.type,
+        legRole: row.legRole ?? null,
+        accountId: row.accountId,
+        cardId: row.cardId,
+        accountName: row.account?.name ?? null,
+        cardName: row.card?.name ?? null,
+        amount: decimalToString(row.amount),
+        currency: row.currency,
+        exchangeRate: decimalToNullableString(row.exchangeRate),
+        categoryId: row.categoryId,
+        status: row.status,
+        transactionDate: row.transactionDate.toISOString(),
+        description: row.description,
+        notes: row.notes,
+      })),
+    };
   }
 
   findTransactionByImportReference(importReference: string, userId: string) {

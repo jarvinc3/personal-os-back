@@ -126,6 +126,126 @@ import {
   merchantSuggestDefinition,
 } from './finance-merchant-read';
 import {
+  accountCreateDefinition,
+  accountCreateUndo,
+  accountCreateUndoCheck,
+  accountUpdateDefinition,
+  accountUpdateUndo,
+  accountUpdateUndoCheck,
+  executeAccountCreate,
+  executeAccountUpdate,
+  previewAccountCreate,
+  previewAccountUpdate,
+} from './finance-catalog-account-writes';
+import {
+  cardBalanceUpdateDefinition,
+  cardCreateDefinition,
+  cardCreateUndo,
+  cardCreateUndoCheck,
+  cardCreditLimitUndo,
+  cardCreditLimitUndoCheck,
+  cardCreditLimitUpdateDefinition,
+  cardUpdateDefinition,
+  cardUpdateUndo,
+  cardUpdateUndoCheck,
+  executeCardBalanceUpdate,
+  executeCardCreate,
+  executeCardCreditLimitUpdate,
+  executeCardUpdate,
+  previewCardBalanceUpdate,
+  previewCardCreate,
+  previewCardCreditLimitUpdate,
+  previewCardUpdate,
+} from './finance-catalog-card-writes';
+import {
+  categoryUpdateDefinition,
+  categoryUpdateUndo,
+  categoryUpdateUndoCheck,
+  executeCategoryUpdate,
+  executeInstitutionCreate,
+  executeInstitutionUpdate,
+  institutionCreateDefinition,
+  institutionCreateUndo,
+  institutionCreateUndoCheck,
+  institutionUpdateDefinition,
+  institutionUpdateUndo,
+  institutionUpdateUndoCheck,
+  previewCategoryUpdate,
+  previewInstitutionCreate,
+  previewInstitutionUpdate,
+} from './finance-catalog-extra-writes';
+import {
+  executeMerchantDuplicateRestore,
+  executeMerchantUpdate,
+  merchantDuplicateRestoreDefinition,
+  merchantDuplicateRestoreUndo,
+  merchantDuplicateRestoreUndoCheck,
+  merchantUpdateDefinition,
+  merchantUpdateUndo,
+  merchantUpdateUndoCheck,
+  previewMerchantDuplicateRestore,
+  previewMerchantUpdate,
+} from './finance-merchant-update-writes';
+import {
+  budgetUpdateDefinition,
+  budgetUpdateUndo,
+  budgetUpdateUndoCheck,
+  executeBudgetUpdate,
+  previewBudgetUpdate,
+} from './finance-budget-update';
+import {
+  executeLoanCreate,
+  executeLoanUpdate,
+  executeReceivableCreate,
+  executeReceivableUpdate,
+  loanCreateDefinition,
+  loanUpdateDefinition,
+  loanUpdateUndo,
+  loanUpdateUndoCheck,
+  previewLoanCreate,
+  previewLoanUpdate,
+  previewReceivableCreate,
+  previewReceivableUpdate,
+  receivableCreateDefinition,
+  receivableCreateUndo,
+  receivableCreateUndoCheck,
+  receivableUpdateDefinition,
+  receivableUpdateUndo,
+  receivableUpdateUndoCheck,
+} from './finance-planning-mutations';
+import {
+  executeRecurringCreate,
+  executeRecurringUpdate,
+  previewRecurringCreate,
+  previewRecurringUpdate,
+  recurringCreateDefinition,
+  recurringCreateUndo,
+  recurringCreateUndoCheck,
+  recurringUpdateDefinition,
+  recurringUpdateUndo,
+  recurringUpdateUndoCheck,
+} from './finance-recurring-writes';
+import {
+  executeSubscriptionCreate,
+  executeSubscriptionUpdate,
+  previewSubscriptionCreate,
+  previewSubscriptionUpdate,
+  subscriptionCreateDefinition,
+  subscriptionCreateUndo,
+  subscriptionCreateUndoCheck,
+  subscriptionUpdateDefinition,
+  subscriptionUpdateUndo,
+  subscriptionUpdateUndoCheck,
+} from './finance-subscription-mutations';
+import {
+  cardPaymentUpdateDefinition,
+  executeCardPaymentUpdate,
+  executeTransferUpdate,
+  previewCardPaymentUpdate,
+  previewTransferUpdate,
+  transferUpdateDefinition,
+} from './finance-movement-update-writes';
+import {
   executeMerchantCreate,
   executeMerchantDuplicateDismiss,
   merchantCreateDefinition,
@@ -251,6 +371,11 @@ import {
   transactionLinkUndoCheck,
 } from './finance-transaction-link';
 import { entityDeleteDefinitions } from './finance-entity-deletions';
+import { cardBalanceDeleteDefinition } from './finance-card-balance-delete';
+import { receivableCreditApplyDefinition } from './finance-receivable-credit';
+import { savingsGoalAllocationDeleteDefinition } from './finance-savings-goal-allocation-delete';
+import { transactionStatusDefinitions } from './finance-transaction-status';
+import { transferWriteDefinitions } from './finance-transfer-writes';
 import {
   recycleBinListDefinition,
   recycleBinRestoreDefinition,
@@ -926,6 +1051,276 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
       merchantLogoSetDefinition({ facade: this.facade }),
       merchantLogoDeleteDefinition({ facade: this.facade }),
       subscriptionLogoSetDefinition({ facade: this.facade }),
+      ...this.catalogWriteDefinitions(),
+      ...this.planningWriteDefinitions(),
+      ...this.recurringSubscriptionWriteDefinitions(),
+      ...transferWriteDefinitions({ facade: this.facade }),
+      ...transactionStatusDefinitions({ facade: this.facade }),
+      cardBalanceDeleteDefinition({ facade: this.facade }),
+      receivableCreditApplyDefinition({ facade: this.facade }),
+      savingsGoalAllocationDeleteDefinition({ facade: this.facade }),
+    ];
+  }
+
+  /** Tanda 2: altas y ediciones del catálogo para el agente. */
+  private catalogWriteDefinitions(): readonly AiCapabilityDefinition[] {
+    return [
+      accountCreateDefinition({
+        handler: (ctx, args) =>
+          executeAccountCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewAccountCreate({ facade: this.facade, ctx, args }),
+        undo: accountCreateUndo({ facade: this.facade }),
+        undoCheck: accountCreateUndoCheck({ facade: this.facade }),
+      }),
+      accountUpdateDefinition({
+        handler: (ctx, args) =>
+          executeAccountUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewAccountUpdate({ facade: this.facade, ctx, args }),
+        undo: accountUpdateUndo({ facade: this.facade }),
+        undoCheck: accountUpdateUndoCheck({ facade: this.facade }),
+      }),
+      cardCreateDefinition({
+        handler: (ctx, args) =>
+          executeCardCreate({ facade: this.facade, userId: ctx.userId, args }),
+        preview: (ctx, args) =>
+          previewCardCreate({ facade: this.facade, ctx, args }),
+        undo: cardCreateUndo({ facade: this.facade }),
+        undoCheck: cardCreateUndoCheck({ facade: this.facade }),
+      }),
+      cardUpdateDefinition({
+        handler: (ctx, args) =>
+          executeCardUpdate({ facade: this.facade, userId: ctx.userId, args }),
+        preview: (ctx, args) =>
+          previewCardUpdate({ facade: this.facade, ctx, args }),
+        undo: cardUpdateUndo({ facade: this.facade }),
+        undoCheck: cardUpdateUndoCheck({ facade: this.facade }),
+      }),
+      cardBalanceUpdateDefinition({
+        handler: (ctx, args) =>
+          executeCardBalanceUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewCardBalanceUpdate({ facade: this.facade, ctx, args }),
+      }),
+      cardCreditLimitUpdateDefinition({
+        handler: (ctx, args) =>
+          executeCardCreditLimitUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewCardCreditLimitUpdate({ facade: this.facade, ctx, args }),
+        undo: cardCreditLimitUndo({ facade: this.facade }),
+        undoCheck: cardCreditLimitUndoCheck({ facade: this.facade }),
+      }),
+      categoryUpdateDefinition({
+        handler: (ctx, args) =>
+          executeCategoryUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewCategoryUpdate({ facade: this.facade, ctx, args }),
+        undo: categoryUpdateUndo({ facade: this.facade }),
+        undoCheck: categoryUpdateUndoCheck({ facade: this.facade }),
+      }),
+      institutionCreateDefinition({
+        handler: (ctx, args) =>
+          executeInstitutionCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewInstitutionCreate({ facade: this.facade, ctx, args }),
+        undo: institutionCreateUndo({ facade: this.facade }),
+        undoCheck: institutionCreateUndoCheck({ facade: this.facade }),
+      }),
+      institutionUpdateDefinition({
+        handler: (ctx, args) =>
+          executeInstitutionUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewInstitutionUpdate({ facade: this.facade, ctx, args }),
+        undo: institutionUpdateUndo({ facade: this.facade }),
+        undoCheck: institutionUpdateUndoCheck({ facade: this.facade }),
+      }),
+      merchantUpdateDefinition({
+        handler: (ctx, args) =>
+          executeMerchantUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewMerchantUpdate({ facade: this.facade, ctx, args }),
+        undo: merchantUpdateUndo({ facade: this.facade }),
+        undoCheck: merchantUpdateUndoCheck({ facade: this.facade }),
+      }),
+      merchantDuplicateRestoreDefinition({
+        handler: (ctx, args) =>
+          executeMerchantDuplicateRestore({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewMerchantDuplicateRestore({ facade: this.facade, ctx, args }),
+        undo: merchantDuplicateRestoreUndo({ facade: this.facade }),
+        undoCheck: merchantDuplicateRestoreUndoCheck({ facade: this.facade }),
+      }),
+      budgetUpdateDefinition({
+        handler: (ctx, args) =>
+          executeBudgetUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewBudgetUpdate({ facade: this.facade, ctx, args }),
+        undo: budgetUpdateUndo({ facade: this.facade }),
+        undoCheck: budgetUpdateUndoCheck({ facade: this.facade }),
+      }),
+    ];
+  }
+
+  /** Tanda 2: préstamos, cobros y los movimientos que se editan. */
+  private planningWriteDefinitions(): readonly AiCapabilityDefinition[] {
+    return [
+      loanCreateDefinition({
+        handler: (ctx, args) =>
+          executeLoanCreate({ facade: this.facade, userId: ctx.userId, args }),
+        preview: (ctx, args) =>
+          previewLoanCreate({ facade: this.facade, ctx, args }),
+      }),
+      loanUpdateDefinition({
+        handler: (ctx, args) =>
+          executeLoanUpdate({ facade: this.facade, userId: ctx.userId, args }),
+        preview: (ctx, args) =>
+          previewLoanUpdate({ facade: this.facade, ctx, args }),
+        undo: loanUpdateUndo({ facade: this.facade }),
+        undoCheck: loanUpdateUndoCheck({ facade: this.facade }),
+      }),
+      receivableCreateDefinition({
+        handler: (ctx, args) =>
+          executeReceivableCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewReceivableCreate({ facade: this.facade, ctx, args }),
+        undo: receivableCreateUndo({ facade: this.facade }),
+        undoCheck: receivableCreateUndoCheck({ facade: this.facade }),
+      }),
+      receivableUpdateDefinition({
+        handler: (ctx, args) =>
+          executeReceivableUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewReceivableUpdate({ facade: this.facade, ctx, args }),
+        undo: receivableUpdateUndo({ facade: this.facade }),
+        undoCheck: receivableUpdateUndoCheck({ facade: this.facade }),
+      }),
+      transferUpdateDefinition({
+        handler: async (ctx, args) =>
+          executeTransferUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            timeZone: await this.userTimeZone(ctx.userId),
+            now: new Date(),
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewTransferUpdate({ facade: this.facade, ctx, args }),
+      }),
+      cardPaymentUpdateDefinition({
+        handler: async (ctx, args) =>
+          executeCardPaymentUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            timeZone: await this.userTimeZone(ctx.userId),
+            now: new Date(),
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewCardPaymentUpdate({ facade: this.facade, ctx, args }),
+      }),
+    ];
+  }
+
+  /** Tanda 2: recurrentes y suscripciones del agente. */
+  private recurringSubscriptionWriteDefinitions(): readonly AiCapabilityDefinition[] {
+    return [
+      recurringCreateDefinition({
+        handler: (ctx, args) =>
+          executeRecurringCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewRecurringCreate({ facade: this.facade, ctx, args }),
+        undo: recurringCreateUndo({ facade: this.facade }),
+        undoCheck: recurringCreateUndoCheck({ facade: this.facade }),
+      }),
+      recurringUpdateDefinition({
+        handler: (ctx, args) =>
+          executeRecurringUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewRecurringUpdate({ facade: this.facade, ctx, args }),
+        undo: recurringUpdateUndo({ facade: this.facade }),
+        undoCheck: recurringUpdateUndoCheck({ facade: this.facade }),
+      }),
+      subscriptionCreateDefinition({
+        handler: (ctx, args) =>
+          executeSubscriptionCreate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewSubscriptionCreate({ facade: this.facade, ctx, args }),
+        undo: subscriptionCreateUndo({ facade: this.facade }),
+        undoCheck: subscriptionCreateUndoCheck({ facade: this.facade }),
+      }),
+      subscriptionUpdateDefinition({
+        handler: (ctx, args) =>
+          executeSubscriptionUpdate({
+            facade: this.facade,
+            userId: ctx.userId,
+            args,
+          }),
+        preview: (ctx, args) =>
+          previewSubscriptionUpdate({ facade: this.facade, ctx, args }),
+        undo: subscriptionUpdateUndo({ facade: this.facade }),
+        undoCheck: subscriptionUpdateUndoCheck({ facade: this.facade }),
+      }),
     ];
   }
 

@@ -249,6 +249,97 @@ Todas las acciones de este lote declaran `confirmation: ALWAYS`: quedan pendient
 - **Castigar un cobro** perdona por defecto la deuda pendiente. La capacidad rechaza con `RECEIVABLE_WRITE_OFF_INVALID` un cobro sin deuda o un importe mayor que lo que falta por cobrar, aunque la ruta REST no lo compruebe: el agente no perdona dinero que nadie prestó.
 - **Conciliar** aplica la misma lectura que la web (`previewReconciliation`) y crea el cierre con sus ajustes; un movimiento con signo se envía como texto (`-200.00`). La vista previa arma el resumen con el producto y la diferencia.
 
+## Tanda 2 — Crear y editar el catálogo y la planificación (#713)
+
+Veintidós escrituras nuevas con la misma validación y los mismos servicios que la ruta REST. Ninguna borra nada. Las reversibles siguen `ai.confirmBeforeActions`; las que mueven saldo siempre confirman, declaran `IRREVERSIBLE` y su vista previa avisa que no se puede deshacer y muestra el antes y el después. Todas publican `preview`, porque con la confirmación encendida pueden quedar pendientes.
+
+| Capacidad                            | Nivel           | Entrada principal                                                                                     | Deshacer                           |
+| ------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `finance_account_create`             | USER_PREFERENCE | `name`, `type`, `institutionId`, `accountNumberLast4`, `currency`, `color`, `isDefaultForInstitution` | Manda la cuenta a la papelera      |
+| `finance_account_update`             | USER_PREFERENCE | `accountId` y los campos editables de la cuenta, más `isActive`                                       | Devuelve los valores anteriores    |
+| `finance_card_create`                | USER_PREFERENCE | `institutionId`, `name`, `type`, `lastFour`, `accountId`, `network`, días de corte y pago, `color`    | Manda la tarjeta a la papelera     |
+| `finance_card_update`                | USER_PREFERENCE | `cardId` y los campos editables de la tarjeta, más `isActive`                                         | Devuelve los valores anteriores    |
+| `finance_card_balance_update`        | ALWAYS          | `cardId`, `currency`, `balance`, `creditLimit`                                                        | No se deshace                      |
+| `finance_card_credit_limit_update`   | USER_PREFERENCE | `cardId`, `currency`, `creditLimit`                                                                   | Devuelve el límite anterior        |
+| `finance_category_update`            | USER_PREFERENCE | `categoryId`, `name`, `icon`, `color`, `parentId`, `type`                                             | Devuelve los valores anteriores    |
+| `finance_institution_create`         | USER_PREFERENCE | `name`, `color`, `country`, `type`, `shortName`, `sortOrder`, `domain`                                | Manda la institución a la papelera |
+| `finance_institution_update`         | USER_PREFERENCE | `institutionId` y los campos editables de la institución, más `isActive`                              | Devuelve los valores anteriores    |
+| `finance_merchant_update`            | USER_PREFERENCE | `merchantId`, `name`, `categoryId`, `aliases`, `domain`                                               | Devuelve los valores anteriores    |
+| `finance_merchant_duplicate_restore` | USER_PREFERENCE | `merchantId`, `otherMerchantId`                                                                       | Descarta el par otra vez           |
+| `finance_budget_update`              | USER_PREFERENCE | `budgetId` y los campos de `PATCH /finance/budgets/:id`, tope incluido                                | Devuelve los valores anteriores    |
+| `finance_loan_create`                | ALWAYS          | los campos de `POST /finance/loans`, con `disbursementAccountId` opcional                             | No se deshace                      |
+| `finance_loan_update`                | USER_PREFERENCE | `loanId` y los campos de `PATCH /finance/loans/:id`, más `isActive`                                   | Devuelve los valores anteriores    |
+| `finance_receivable_create`          | USER_PREFERENCE | los campos de `POST /finance/receivables`                                                             | Manda el cobro a la papelera       |
+| `finance_receivable_update`          | USER_PREFERENCE | `receivableId` y los campos de `PATCH /finance/receivables/:id`                                       | Devuelve los valores anteriores    |
+| `finance_recurring_create`           | USER_PREFERENCE | los campos de `POST /finance/recurring`                                                               | Descarta el patrón                 |
+| `finance_recurring_update`           | USER_PREFERENCE | `patternId` y los campos de `PATCH /finance/recurring/:id`                                            | Devuelve los valores anteriores    |
+| `finance_subscription_create`        | USER_PREFERENCE | los campos de `POST /finance/subscriptions`                                                           | Cancela la suscripción             |
+| `finance_subscription_update`        | USER_PREFERENCE | `subscriptionId` y los campos de `PATCH /finance/subscriptions/:id`                                   | Devuelve los valores anteriores    |
+| `finance_transfer_update`            | ALWAYS          | `transferId` y los campos de `PATCH /finance/transfers/:id` de una transferencia `PENDING`            | No se deshace                      |
+| `finance_card_payment_update`        | ALWAYS          | `paymentId` y los campos de `PATCH /finance/card-payments/:id` de un pago `PENDING`                   | No se deshace                      |
+
+- **Las que mueven saldo siempre confirman.** `finance_card_balance_update`, `finance_loan_create`, `finance_transfer_update` y `finance_card_payment_update` declaran `confirmation: ALWAYS` e `IRREVERSIBLE`; su vista previa empieza el aviso con «Esta acción no se puede deshacer» y muestra los saldos o los montos antes y después. `finance_card_balance_update` reemplaza el saldo guardado de una tarjeta; editar una transferencia o un pago de tarjeta reemplaza sus dos movimientos pendientes; crear un préstamo con `disbursementAccountId` acredita el capital en la cuenta.
+- **Las reversibles se deshacen con la operación del dominio.** Editar devuelve cada campo tocado al valor anterior solo si nadie lo cambió después (`UNDO_TARGET_CHANGED`) y el registro sigue existiendo (`UNDO_TARGET_MISSING`). Crear una cuenta, tarjeta, institución o cobro se deshace mandándolo a la papelera; crear un recurrente lo descarta; crear una suscripción la cancela. Deshacer un descarte de duplicado lo vuelve a descartar.
+- **El número completo de cuenta no viaja al modelo.** `POST` y `PATCH` de cuentas aceptan `accountNumberLast4`; el número completo sigue siendo un dato de la web, según la minimización de #627.
+- **Mismo esquema y mismos servicios.** Cada herramienta valida con el mismo esquema zod que publica al modelo y llama a `FinanceFacade`; un id ajeno responde como no encontrado con el código de la entidad (`ACCOUNT_OR_CARD_NOT_FOUND`, `INSTITUTION_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `MERCHANT_NOT_FOUND`, `BUDGET_NOT_FOUND`, `LOAN_NOT_FOUND`, `RECEIVABLE_NOT_FOUND`, `SUBSCRIPTION_NOT_FOUND`, `RECURRING_NOT_FOUND`, `TRANSFER_NOT_FOUND`, `MERCHANT_DUPLICATE_NOT_FOUND`).
+- **Editar un presupuesto es completo:** `finance_budget_update` cambia todos los campos que acepta el `PATCH` (nombre, categorías, periodo, tope, umbral, subcategorías, arrastre y repetición); `finance_budget_update_limit` sigue siendo el atajo para el tope con su vista previa y su deshacer.
+
+## Tanda 3 — Cobertura del agente (#714)
+
+La tanda completa los endpoints que faltaban para borrar, confirmar y devolver a
+pendiente pagos de tarjeta, transferencias y movimientos, y para gestionar
+borrados y aportes de metas, cobros, presupuestos, categorías y comercios. Las
+dieciséis capacidades nuevas declaran `confirmation: ALWAYS`: las reversibles
+tienen inversa o restauran desde la papelera, y las irreversibles o que mueven
+saldos avisan antes de confirmar. Todas publican `preview`; la vista previa se
+recalcula al confirmar y responde `PREVIEW_CHANGED` si cambió lo afectado.
+
+| Capacidad                                | Método y ruta REST                                                                                    | Entrada                                                    | Efecto y deshacer                                                                                                                                        |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finance_card_payment_confirm`           | `POST /api/finance/card-payments/:id/confirm`                                                         | `transactionId` de una pata                                | Confirma las patas pendientes; deshacer con `finance_card_payment_unconfirm`.                                                                            |
+| `finance_card_payment_unconfirm`         | `POST /api/finance/card-payments/:id/unconfirm`                                                       | `transactionId` de una pata                                | Devuelve las patas a pendiente; deshacer con `finance_card_payment_confirm`.                                                                             |
+| `finance_card_payment_delete`            | `DELETE /api/finance/card-payments/:id`                                                               | `transactionId` de una pata                                | Borra las dos patas por el `DELETE` de la ruta REST; deshacer restaurando la operación de la papelera.                                                   |
+| `finance_transaction_unconfirm`          | `POST /api/finance/transactions/:id/unconfirm`                                                        | `transactionId`                                            | Devuelve un movimiento confirmado a pendiente; deshacer con `confirmTransaction`.                                                                        |
+| `finance_transaction_not_duplicate`      | `POST /api/finance/transactions/:id/not-duplicate`                                                    | `transactionId`                                            | Quita la marca de posible duplicado; irreversible, sin deshacer.                                                                                         |
+| `finance_transfer_confirm`               | `POST /api/finance/transfers/:id/confirm`                                                             | `transactionId` de una pata                                | Confirma las patas pendientes; deshacer con `finance_transfer_unconfirm`.                                                                                |
+| `finance_transfer_unconfirm`             | `POST /api/finance/transfers/:id/unconfirm`                                                           | `transactionId` de una pata                                | Devuelve las patas a pendiente; deshacer con `finance_transfer_confirm`.                                                                                 |
+| `finance_transfer_delete`                | `DELETE /api/finance/transfers/:id`                                                                   | `transactionId` de una pata                                | Borra las dos patas por el `DELETE` de la ruta REST; deshacer restaurando la operación de la papelera. Reversar sigue siendo `finance_transfer_reverse`. |
+| `finance_card_balance_delete`            | `DELETE /api/finance/cards/:id/balances/:currency`                                                    | `cardId`, `currency`                                       | Borra una moneda guardada de la tarjeta; irreversible, sin deshacer.                                                                                     |
+| `finance_category_delete`                | `DELETE /api/finance/categories/:id`                                                                  | `categoryId`                                               | Manda la categoría y sus hijas a la papelera; deshacer con `restore`.                                                                                    |
+| `finance_budget_delete`                  | `DELETE /api/finance/budgets/:id`                                                                     | `budgetId`                                                 | Manda el presupuesto a la papelera; deshacer con `restore`.                                                                                              |
+| `finance_merchant_delete`                | `DELETE /api/finance/merchants/:id`                                                                   | `merchantId`                                               | Manda el comercio a la papelera; deshacer con `restore`.                                                                                                 |
+| `finance_receivable_delete`              | `DELETE /api/finance/receivables/:id`                                                                 | `receivableId`                                             | Manda el cobro y sus pagos a la papelera; deshacer con `restore`.                                                                                        |
+| `finance_receivable_credit_apply`        | `POST /api/finance/receivables/:id/credit`                                                            | `receivableId`, `targetReceivableId`, `amount`?, `paidAt`? | Aplica el saldo a favor de un cobro a otro abierto; irreversible, sin deshacer.                                                                          |
+| `finance_savings_goal_delete`            | `DELETE /api/finance/savings-goals/:id`                                                               | `savingsGoalId`                                            | Manda la meta y sus aportes a la papelera; deshacer con `restore`.                                                                                       |
+| `finance_savings_goal_allocation_delete` | `DELETE /api/finance/savings-goals/:id/allocations/:allocationId` y `.../contributions/:allocationId` | `savingsGoalId`, `allocationId`                            | Quita la asignación y recalcula el saldo de la meta; irreversible, sin deshacer.                                                                         |
+| `finance_savings_goal_allocate`          | `POST /api/finance/savings-goals/:id/allocations` y `.../contributions`                               | los de la asignación existente                             | Cubre también el alias deprecado de aportes; sigue `ai.confirmBeforeActions`.                                                                            |
+
+- **Vista previa de movimientos y saldos:** confirmar, devolver a pendiente o
+  borrar una transferencia o un pago muestra las dos patas con su importe y
+  fecha, y el saldo de la cuenta o tarjeta de origen y destino antes y después.
+  Devolver a pendiente un movimiento muestra también el avance del presupuesto
+  que cambia. La vista previa de `finance_savings_goal_allocation_delete` muestra
+  el saldo de la meta antes y después y, si la asignación creó un movimiento, el
+  movimiento y los saldos afectados.
+- **Borrados con dependientes:** los borrados de categoría, presupuesto,
+  comercio, cobro y meta muestran cuántos registros dependen de la entidad
+  (categorías hijas, presupuestos, alertas, movimientos, pagos, aportes, alias o
+  patrones) y usan la misma papelera y restauración que la ruta REST; no agregan
+  reglas de cascada.
+- **Avisos irreversibles:** las cuatro acciones irreversibles —
+  `finance_transaction_not_duplicate`, `finance_card_balance_delete`,
+  `finance_receivable_credit_apply` y
+  `finance_savings_goal_allocation_delete` — incluyen en `warnings` el aviso que
+  empieza por «Esta acción no se puede deshacer». Las reversibles que mueven
+  saldos avisan que el cambio se puede revertir con la acción inversa.
+- **Propiedad y validación:** todas llaman a los mismos casos de uso o la misma
+  `FinanceFacade` que la ruta REST, reciben el usuario del contexto y responden
+  no encontrado para un id ajeno o inexistente.
+- **Fuera del agente:** `GET /api/users/me/data/branches` sigue fuera de
+  alcance porque forma parte del vaciado de datos de la cuenta, igual que
+  `POST /api/users/me/data/wipe` y el reset del correo; compartir un cobro por
+  enlace sigue siendo una exclusión documentada.
+
 ## Tanda 1 de cobertura — detalle y lecturas básicas (#712)
 
 Las dieciocho lecturas de esta tanda cubren los diecinueve endpoints de la tabla: las contribuciones comparten herramienta con las asignaciones. Todas son `READ`: no declaran política de acción, no piden confirmación y nunca crean una acción pendiente. Usan los mismos servicios y validaciones que su ruta REST, reciben el usuario del `AiExecutionContext` —nunca de los argumentos del modelo— y un id ajeno o inexistente responde como no encontrado con el código de su dominio. Las páginas llevan 20 filas por defecto y 50 como máximo, con cursor opaco.
@@ -336,7 +427,7 @@ Códigos de dominio nuevos: `STATEMENT_IMPORT_LINE_NOT_FOUND`, `STATEMENT_IMPORT
 
 ## Lo que el agente todavía no puede hacer
 
-El lote 5 y la tanda 1 de cobertura (#712) dejan el detalle y las lecturas básicas de Finanzas al alcance del agente. Siguen fuera a propósito: vaciar los datos de la cuenta y resetear el correo no son capacidades del agente, `GET /users/me/data/branches` no se expone y compartir un cobro por enlace queda fuera de `tool-parity.md`. Borrar comercios va en #649. La tabla completa, con el tipo, la reversibilidad y cada capacidad declarada, está en [paridad de herramientas](../../intelligence/capabilities/tool-parity.md).
+El lote 5 y las tandas 1 (#712), 2 (#713) y 3 (#714) de cobertura dejan el detalle, las lecturas básicas, las altas y ediciones del catálogo y la planificación, y las acciones de borrar, confirmar y devolver a pendiente al alcance del agente. Siguen fuera a propósito: vaciar los datos de la cuenta y resetear el correo no son capacidades del agente, `GET /users/me/data/branches` no se expone y compartir un cobro por enlace queda fuera de `tool-parity.md`. La tabla completa, con el tipo, la reversibilidad y cada capacidad declarada, está en [paridad de herramientas](../../intelligence/capabilities/tool-parity.md).
 
 ## Related
 

@@ -78,6 +78,41 @@ const ENTITY_DELETIONS: readonly EntityDeletionSpec[] = [
     title: 'Borrar un movimiento',
     noun: 'el movimiento',
   },
+  {
+    kind: DELETION_IMPACT_KIND.category,
+    capabilityId: 'finance_category_delete',
+    field: 'categoryId',
+    title: 'Borrar una categoría',
+    noun: 'la categoría',
+  },
+  {
+    kind: DELETION_IMPACT_KIND.budget,
+    capabilityId: 'finance_budget_delete',
+    field: 'budgetId',
+    title: 'Borrar un presupuesto',
+    noun: 'el presupuesto',
+  },
+  {
+    kind: DELETION_IMPACT_KIND.merchant,
+    capabilityId: 'finance_merchant_delete',
+    field: 'merchantId',
+    title: 'Borrar un comercio',
+    noun: 'el comercio',
+  },
+  {
+    kind: DELETION_IMPACT_KIND.receivable,
+    capabilityId: 'finance_receivable_delete',
+    field: 'receivableId',
+    title: 'Borrar un cobro',
+    noun: 'el cobro',
+  },
+  {
+    kind: DELETION_IMPACT_KIND.savingsGoal,
+    capabilityId: 'finance_savings_goal_delete',
+    field: 'savingsGoalId',
+    title: 'Borrar una meta de ahorro',
+    noun: 'la meta de ahorro',
+  },
 ];
 
 const DELETE_RESULT_PROPERTIES: Record<string, JsonObject> = {
@@ -88,7 +123,7 @@ const DELETE_RESULT_PROPERTIES: Record<string, JsonObject> = {
 };
 
 /**
- * Las cinco entidades de Finanzas que el agente borra a la papelera. Cada una
+ * Las diez entidades de Finanzas que el agente borra a la papelera. Cada una
  * llama al mismo `DELETE` de la ruta REST, así que la cascada y las
  * validaciones son las del dominio, y su deshacer es el `restore` de siempre.
  */
@@ -302,7 +337,21 @@ function deletionSummary(impact: DeletionImpact): string {
 
 /** Los dependientes que el borrado se lleva, en español. */
 function dependentParts(impact: DeletionImpact): readonly string[] {
-  const { accounts, cards, loans, transactions, installments } = impact.counts;
+  const {
+    accounts,
+    cards,
+    loans,
+    transactions,
+    installments,
+    categories = 0,
+    budgets = 0,
+    budgetAlerts = 0,
+    payments = 0,
+    contributions = 0,
+    aliases = 0,
+    patterns = 0,
+    dismissals = 0,
+  } = impact.counts;
   return [
     ...(accounts > 0 ? [previewCount(accounts, 'cuenta', 'cuentas')] : []),
     ...(cards > 0 ? [previewCount(cards, 'tarjeta', 'tarjetas')] : []),
@@ -312,6 +361,24 @@ function dependentParts(impact: DeletionImpact): readonly string[] {
       : []),
     ...(installments > 0
       ? [previewCount(installments, 'cuota', 'cuotas')]
+      : []),
+    ...(categories > 0
+      ? [previewCount(categories, 'categoría', 'categorías')]
+      : []),
+    ...(budgets > 0
+      ? [previewCount(budgets, 'presupuesto', 'presupuestos')]
+      : []),
+    ...(budgetAlerts > 0
+      ? [previewCount(budgetAlerts, 'alerta', 'alertas')]
+      : []),
+    ...(payments > 0 ? [previewCount(payments, 'pago', 'pagos')] : []),
+    ...(contributions > 0
+      ? [previewCount(contributions, 'aporte', 'aportes')]
+      : []),
+    ...(aliases > 0 ? [previewCount(aliases, 'alias', 'alias')] : []),
+    ...(patterns > 0 ? [previewCount(patterns, 'patrón', 'patrones')] : []),
+    ...(dismissals > 0
+      ? [previewCount(dismissals, 'par descartado', 'pares descartados')]
       : []),
   ];
 }
@@ -340,9 +407,14 @@ export function readEntityId({
 /** El código con el que el dominio publica que la entidad no existe. */
 const NOT_FOUND_CODE: Record<DeletionImpactKind, AiDomainErrorCode> = {
   [DELETION_IMPACT_KIND.account]: 'ACCOUNT_OR_CARD_NOT_FOUND',
+  [DELETION_IMPACT_KIND.budget]: 'BUDGET_NOT_FOUND',
   [DELETION_IMPACT_KIND.card]: 'ACCOUNT_OR_CARD_NOT_FOUND',
+  [DELETION_IMPACT_KIND.category]: 'CATEGORY_NOT_FOUND',
   [DELETION_IMPACT_KIND.institution]: 'INSTITUTION_NOT_FOUND',
   [DELETION_IMPACT_KIND.loan]: 'LOAN_NOT_FOUND',
+  [DELETION_IMPACT_KIND.merchant]: 'MERCHANT_NOT_FOUND',
+  [DELETION_IMPACT_KIND.receivable]: 'RECEIVABLE_NOT_FOUND',
+  [DELETION_IMPACT_KIND.savingsGoal]: 'SAVINGS_GOAL_NOT_FOUND',
   [DELETION_IMPACT_KIND.transaction]: 'TRANSACTION_NOT_FOUND',
 };
 

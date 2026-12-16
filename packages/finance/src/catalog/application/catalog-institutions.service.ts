@@ -21,6 +21,10 @@ export class CatalogInstitutionsService {
     return this.reads.listInstitutionsPage(userId, query);
   }
 
+  getInstitution(userId: string, id: string) {
+    return this.reads.getInstitution(userId, id);
+  }
+
   lookupInstitutions(userId: string, ids: readonly string[]) {
     return this.reads.lookupInstitutions(userId, ids);
   }

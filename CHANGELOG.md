@@ -2,13 +2,33 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
-## [0.138.0] - 2026-12-16
+## [0.140.0] - 2026-12-16
 
 ### Agregado
 
 - El agente cubre importaciones, conciliaciones, integridad y logos con 19 herramientas nuevas, declaradas con `defineAiAction` y con la misma validación que la ruta REST: `finance_statement_import_get`, `finance_import_review_list`, `finance_reconciliation_status`, `finance_reconciliation_list`, `finance_reconciliation_get`, `finance_integrity_check`, `brand_search`, `finance_card_statement_import`, `finance_account_statement_import`, `finance_statement_import_line_update`, `finance_statement_import_discard`, `finance_card_statement_update`, `finance_import_review_resolve`, `finance_reconciliation_delete`, `finance_integrity_recalculate`, `finance_institution_logo_set`, `finance_merchant_logo_set`, `finance_merchant_logo_delete` y `finance_subscription_logo_set` ([#715](https://github.com/jarvinc3/personal-os-back/issues/715)).
 - Descartar una importación, borrar una conciliación, recalcular la integridad y quitar el logo propio confirman siempre, publican su vista previa y avisan que no se puede deshacer. Resolver una revisión, cambiar una línea o editar un estado de cuenta también confirman siempre; las subidas de PDF y los logos de marca siguen `ai.confirmBeforeActions`.
 - El chat sigue sin recibir archivos: las subidas de PDF validan el destino y responden `STATEMENT_IMPORT_REQUIRES_WEB_UPLOAD` para que el agente pida subir el documento desde la web; los logos usan el dominio devuelto por `brand_search`.
+
+## [0.139.0] - 2026-12-16
+
+### Agregado
+
+- El agente crea y edita cuentas, tarjetas y sus saldos o límites, categorías, instituciones, comercios, presupuestos, préstamos, cobros, recurrentes, suscripciones, transferencias y pagos de tarjeta: tanda 2 de la cobertura del agente (#713). Finanzas suma veintidós capacidades declaradas con `defineAiAction`, cada una con título en español, versión, vista previa y la misma validación y los mismos servicios que la ruta REST:
+  - **Catálogo:** `finance_account_create`, `finance_account_update`, `finance_card_create`, `finance_card_update`, `finance_card_credit_limit_update`, `finance_category_update`, `finance_institution_create` y `finance_institution_update`. El número completo de cuenta no viaja al modelo; solo los últimos cuatro dígitos.
+  - **Comercios y presupuestos:** `finance_merchant_update`, `finance_merchant_duplicate_restore` y `finance_budget_update`, que cambia todos los campos del `PATCH` (no solo el tope) y se deshace devolviendo los valores anteriores.
+  - **Planificación:** `finance_loan_create`, `finance_loan_update`, `finance_receivable_create`, `finance_receivable_update`, `finance_recurring_create`, `finance_recurring_update`, `finance_subscription_create` y `finance_subscription_update`.
+  - **Movimientos pendientes:** `finance_card_balance_update`, `finance_transfer_update` y `finance_card_payment_update`.
+- Las escrituras que mueven saldo (`finance_card_balance_update`, `finance_loan_create`, `finance_transfer_update` y `finance_card_payment_update`) declaran `confirmation: ALWAYS` e `IRREVERSIBLE`: confirman aunque `ai.confirmBeforeActions` sea `false`, publican vista previa con los saldos o montos antes y después y el aviso que empieza por «Esta acción no se puede deshacer». Las reversibles siguen la preferencia del usuario y declaran su inversa; toda acción con origen en un correo queda pendiente (#625). Todas publican `preview` y un id ajeno responde como no encontrado con el código de la entidad.
+- Un presupuesto se edita por el agente en todos sus campos aceptados por el `PATCH`: nombre, categorías, periodo, tope, umbral de aviso, subcategorías, arrastre y repetición, con su deshacer.
+- Pruebas: `finance-create-edit-writes.spec.ts` cubre los niveles, el flujo proponer y confirmar, la preferencia apagada, el origen correo, el aislamiento entre usuarios, el aviso irreversible con el antes y el después, el recálculo de la vista previa y la paridad con el DTO de la ruta REST ante la misma entrada inválida. La tabla de paridad de arquitectura suma las veintidós capacidades y el conjunto de evaluación agrega el lote 6 con cuarenta y cuatro casos; `ai-tool-labels` tiene la etiqueta en español de cada herramienta.
+- Documentación actualizada en `docs/modules/finance/contracts/finance-tools.md`, `docs/modules/finance/capabilities/intelligence.md`, `docs/modules/intelligence/capabilities/tool-parity.md` y `docs/modules/intelligence/capabilities/actions.md`.
+
+## [0.138.0] - 2026-12-16
+
+### Agregado
+
+- El agente de Finanzas cubre la tanda 3 de acciones: confirmar, devolver a pendiente y borrar pagos de tarjeta, transferencias y movimientos; quitar la marca de posible duplicado; borrar una moneda guardada de la tarjeta; borrar categorías, presupuestos, comercios, cobros y metas de ahorro; aplicar el saldo a favor de un cobro a otro; y quitar asignaciones de metas, incluido el alias deprecado de aportes. Las dieciséis capacidades nuevas confirman siempre, publican vista previa con movimientos, saldos, dependientes y avance de presupuestos, metas o cobros, y las irreversibles avisan que no se pueden deshacer; usan los mismos servicios y validaciones que la ruta REST y responden no encontrado para un id ajeno ([#714](https://github.com/jarvinc3/personal-os-back/issues/714)).
 
 ## [0.137.0] - 2026-12-16
 
