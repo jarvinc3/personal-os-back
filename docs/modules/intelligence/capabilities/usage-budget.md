@@ -50,7 +50,10 @@ El presupuesto no corta el chat. Al llegar a `exhausted`:
   sugerencias de vista sigue aparte y conserva su propio 429
   (`AI_DAILY_COST_LIMIT_REACHED`).
 - La clasificación lectura/escritura sale del `effect` declarado por cada
-  capacidad.
+  capacidad. Las verificaciones, las memorias y la evaluación o comparación de
+  corridas de la tanda 7 son `WRITE`: con el presupuesto agotado no se ofrecen
+  ni se ejecutan; evaluar y comparar además siguen `ai.confirmBeforeActions`
+  cuando el presupuesto alcanza.
 
 El freno se consulta al abrir el turno y otra vez antes de cada escritura, por si
 el turno cruza el 100 % a mitad de una ronda de herramientas. Un reintento con el

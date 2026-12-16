@@ -234,6 +234,23 @@ describe('aiToolLabels', () => {
       { capabilityId: 'finance_subscription_get', effect: 'READ' },
       { capabilityId: 'finance_subscription_payments', effect: 'READ' },
       { capabilityId: 'ai_knowledge_delete', effect: 'WRITE' },
+      { capabilityId: 'ai_review_queue_list', effect: 'READ' },
+      { capabilityId: 'ai_review_group_list', effect: 'READ' },
+      { capabilityId: 'ai_run_list', effect: 'READ' },
+      { capabilityId: 'ai_knowledge_list', effect: 'READ' },
+      { capabilityId: 'ai_knowledge_export', effect: 'READ' },
+      { capabilityId: 'ai_memory_list', effect: 'READ' },
+      { capabilityId: 'ai_signal_list', effect: 'READ' },
+      { capabilityId: 'ai_signal_get', effect: 'READ' },
+      { capabilityId: 'ai_review_group_verify', effect: 'WRITE' },
+      { capabilityId: 'ai_message_verify_batch', effect: 'WRITE' },
+      { capabilityId: 'ai_message_verify', effect: 'WRITE' },
+      { capabilityId: 'ai_run_evaluate', effect: 'WRITE' },
+      { capabilityId: 'ai_run_compare', effect: 'WRITE' },
+      { capabilityId: 'ai_memory_update', effect: 'WRITE' },
+      { capabilityId: 'ai_memory_confirm', effect: 'WRITE' },
+      { capabilityId: 'ai_memory_discard', effect: 'WRITE' },
+      { capabilityId: 'ai_memory_delete', effect: 'WRITE' },
     ]);
   });
 });

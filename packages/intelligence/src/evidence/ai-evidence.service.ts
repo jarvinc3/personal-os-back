@@ -60,8 +60,22 @@ export class AiEvidenceService {
     return this.reviewQueueReader.listReviewGroups(userId, query);
   }
 
+  previewReviewGroupVerification(
+    userId: string,
+    dto: CreateReviewGroupVerificationDto,
+  ) {
+    return this.verifications.previewReviewGroupVerification(userId, dto);
+  }
+
   verifyReviewGroup(userId: string, dto: CreateReviewGroupVerificationDto) {
     return this.verifications.verifyReviewGroup(userId, dto);
+  }
+
+  previewReviewSelectionVerification(
+    userId: string,
+    dto: CreateReviewSelectionVerificationDto,
+  ) {
+    return this.verifications.previewReviewSelectionVerification(userId, dto);
   }
 
   verifyReviewSelection(
@@ -69,6 +83,18 @@ export class AiEvidenceService {
     dto: CreateReviewSelectionVerificationDto,
   ) {
     return this.verifications.verifyReviewSelection(userId, dto);
+  }
+
+  previewMessageVerification(
+    userId: string,
+    messageId: string,
+    dto: CreateHumanVerificationDto,
+  ) {
+    return this.verifications.previewMessageVerification(
+      userId,
+      messageId,
+      dto,
+    );
   }
 
   verifyMessage(

@@ -2721,7 +2721,7 @@ describe('paridad de las capacidades de Finanzas entre el agente y la API', () =
     const harness = createHarness();
     const declared = [
       ...harness.registry.discover(),
-      ...new AiKnowledgeAiCapabilities({} as never, {} as never)
+      ...new AiKnowledgeAiCapabilities({} as never, {} as never, {} as never)
         .describe()
         .map((definition) => definition.id),
     ];

@@ -142,6 +142,37 @@ export class AiMemoriesService {
     await this.prisma.aiMemory.delete({ where: { id: memory.id } });
   }
 
+  /** Una memoria propia o `null` si no existe o es de otra cuenta. */
+  async findView(
+    userId: string,
+    memoryId: string,
+  ): Promise<AiMemoryView | null> {
+    const memory = await this.prisma.aiMemory.findFirst({
+      where: { id: memoryId, userId },
+    });
+    return memory ? toMemoryView(memory, new Date()) : null;
+  }
+
+  /** Deshacer devuelve el dato y su confirmación al estado anterior. */
+  async restore({
+    userId,
+    memoryId,
+    content,
+    confirmed,
+  }: {
+    userId: string;
+    memoryId: string;
+    content: string;
+    confirmed: boolean;
+  }): Promise<AiMemoryView> {
+    const memory = await this.findOwned(userId, memoryId);
+    const restored = await this.prisma.aiMemory.update({
+      where: { id: memory.id },
+      data: { content, confirmed },
+    });
+    return toMemoryView(restored, new Date());
+  }
+
   /** Propuestas pendientes de una conversación, para pintarlas en el chat. */
   async listPendingForConversation(
     userId: string,

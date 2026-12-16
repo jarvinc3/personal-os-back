@@ -35,6 +35,8 @@ export const AI_EVALUATION_LOT = {
   FOUR: 4,
   FIVE: 5,
   SIX: 6,
+  /** La tanda 7 de Inteligencia usa el 7: la tanda 2 de Finanzas ya tomó el 6. */
+  SEVEN: 7,
 } as const;
 export type AiEvaluationLot =
   (typeof AI_EVALUATION_LOT)[keyof typeof AI_EVALUATION_LOT];

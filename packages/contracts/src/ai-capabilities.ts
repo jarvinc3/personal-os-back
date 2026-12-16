@@ -280,7 +280,14 @@ export type AiDomainErrorCode =
   | 'STATEMENT_IMPORT_NOT_FOUND'
   | 'STATEMENT_IMPORT_NOT_APPLICABLE'
   | 'RECEIVABLE_WRITE_OFF_INVALID'
-  | 'KNOWLEDGE_DELETE_FAILED';
+  | 'KNOWLEDGE_DELETE_FAILED'
+  | 'MEMORY_NOT_FOUND'
+  | 'MEMORY_LIMIT_REACHED'
+  | 'SIGNAL_NOT_FOUND'
+  | 'EMAIL_MESSAGE_NOT_FOUND'
+  | 'REVIEW_GROUP_NOT_FOUND'
+  | 'ANALYSIS_RUN_NOT_FOUND'
+  | 'VERIFICATION_BATCH_TOO_LARGE';
 
 /** Lo que devuelve una propuesta y su confirmación, cancelación o deshacer. */
 export type AiActionOutcome =

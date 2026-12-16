@@ -13,3 +13,7 @@ La señal se crea con estado `ROUTED`, y la señal, su evidencia `EMAIL_CLASSIFI
 Los estados reservados para el flujo son `DETECTED`, `VALIDATED`, `ROUTED`, `CONSUMED`, `DISMISSED`, `SUPERSEDED` y `FAILED`. La lectura lista hasta 50 señales recientes y filtra tanto señales como evidencia por el usuario autenticado. `GET /api/intelligence/signals/:signalId` oculta señales ajenas devolviendo `404`.
 
 La evidencia apunta al mensaje de correo y conserva la ruta, tipo semántico, confianza y procedencia del clasificador. No copia el cuerpo del mensaje. La eliminación de la fuente elimina en cascada la señal y su evidencia.
+
+## Desde el agente (#718)
+
+`ai_signal_list` y `ai_signal_get` son lecturas del módulo `ai` que solo leen señales propias y nunca crean acciones pendientes. La lista está acotada a 50 señales y devuelve los campos mínimos para revisar: id, tipo, dominio, estado, origen, payload, fechas y confianza; omite la clave de correlación, la deduplicación, la prioridad y el extracto de evidencia. El detalle agrega la evidencia con su tipo de origen y fecha, sin el extracto crudo. Una señal ajena o inexistente responde `SIGNAL_NOT_FOUND`.

@@ -27,21 +27,24 @@ escritura, dato faltante, pedido sin herramienta) y por forma de escribir
 
 `VERIFICADO` (código y pruebas):
 
-- Conjunto: **210 casos** en cinco grupos, uno por lote de paridad, con **al menos dos casos por capacidad registrada**:
-  - Lote 1 (#637), 92 casos: `agent-evaluation-cases-finance.ts`.
+- Conjunto: **356 casos** en siete grupos, uno por lote de paridad, con **al menos dos casos por capacidad registrada**:
+  - Lote 1 (#637, #712), 128 casos: `agent-evaluation-cases-finance.ts`.
   - Lote 2 (#638), 26 casos: metas de ahorro, préstamos, cobros y el vínculo de un movimiento, en `agent-evaluation-cases-lot-2.ts`.
   - Lote 3 (#639), 38 casos: suscripciones, comercios y las consultas del módulo, en `agent-evaluation-cases-lot-3.ts`.
   - Lote 4 (#640), 18 casos: perfil, inicio de semana, módulos y avisos, con la moneda base y los tipos de cambio, en `agent-evaluation-cases-lot-4.ts`. Jarvin aprobó el 9 dic 2026 que este lote entrara.
   - Lote 5 (#641), 36 casos: las acciones masivas o destructivas y el borrado del conocimiento de IA, en `agent-evaluation-cases-lot-5.ts`.
+  - Lote 6 (#713, #714), 76 casos: crear y editar el catálogo y la planificación, y borrar, confirmar o devolver a pendiente en Finanzas, en `agent-evaluation-cases-lot-6.ts`.
+  - Lote 7 (#718), 34 casos: revisión, verificación, corridas, conocimiento, memorias y señales de Inteligencia, en `agent-evaluation-cases-lot-7.ts`.
 - Vistas previas del lote 5: **30 casos** declaran la tarjeta esperada en `agent-evaluation-lot-5-previews.ts`, y el ejecutor la compara con la que calcula el código del back para la misma llamada (`createFinanceEvaluationFacade` responde las lecturas con los datos del escenario; nada se escribe). Una segunda prueba de arquitectura, `apps/api/src/architecture/ai-evaluation-previews.architecture.spec.ts`, comprueba en el CI que la tarjeta del back sigue coincidiendo con la declarada.
-- Cobertura: una prueba exige que ninguna capacidad registrada de los cinco proveedores (Finanzas, ajustes de Finanzas, cuenta, notificaciones y conocimiento) quede sin casos, y el informe publica en `uncoveredTools` las que aparezcan.
+- Cobertura: una prueba exige que ninguna capacidad registrada de los cinco proveedores (Finanzas, ajustes de Finanzas, cuenta, notificaciones e Inteligencia) quede sin casos, y el informe publica en `uncoveredTools` las que aparezcan.
 - Reglas de comparación: `agent-evaluation-matcher.ts`.
 - Ejecutor, alcance de herramientas y turno: `agent-evaluation-runner.ts`, `agent-evaluation-turn.ts` con `resolveToolScope`.
 - Informe y comparación: `agent-evaluation-report.ts` y `agent-evaluation-markdown.ts`.
 - Comando: `pnpm ai:eval` (`scripts/ai/evaluate-agent.ts`).
 
-**Decisión de diseño.** El issue pedía unos 50 pedidos por módulo; hay 92 para
-que cada capacidad del registro de ese momento tuviera al menos dos casos. Un
+**Decisión de diseño.** El issue pedía unos 50 pedidos por módulo; hay 128 en el
+lote 1 para que cada capacidad del registro de ese momento tuviera al menos dos
+casos. Un
 conjunto de 50 con 17 herramientas dejaría capacidades sin medir, y la precisión
 de selección no significaría nada con una sola opción por pedido. Una ejecución
 completa sigue costando centavos.
@@ -160,9 +163,9 @@ alcanzan para comparar, y `--against` acepta cualquier ruta.
 
 ## Costo de cada ejecución
 
-- Una ejecución completa hace **una llamada al modelo por caso** (210 hoy) más
-  una por cada lectura previa a una escritura y por cada ronda extra: entre 215 y
-  320 llamadas.
+- Una ejecución completa hace **una llamada al modelo por caso** (356 hoy) más
+  una por cada lectura previa a una escritura y por cada ronda extra: entre 365 y
+  470 llamadas.
 - El informe suma los tokens de entrada y salida que informó el proveedor y
   calcula el costo con la tabla de `inference-pricing.ts`. Un modelo sin tarifa
   publicada deja el costo marcado como **incompleto** en vez de inventarlo.

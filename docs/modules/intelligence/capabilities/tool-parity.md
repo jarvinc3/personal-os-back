@@ -16,7 +16,7 @@ El alcance lo calcula `resolveToolScope` (`packages/intelligence/src/capabilitie
 | Chat general                  | Lecturas de los módulos activos; las escrituras llegan al pedirlas con `request_write_tools` y siguen cargadas el resto de la conversación |
 | Módulo inactivo o inexistente | Nada suyo: sus escrituras no se cargan y el pedido responde un motivo en español                                                           |
 
-Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente ahí. La concesión de escrituras de un módulo dura el resto de la conversación (decisión del owner, 9 dic 2026): el mensaje siguiente ya las recibe y no gasta una ronda en volver a pedirlas.
+Finanzas y el módulo `ai` de Inteligencia declaran capacidades, así que el alcance se nota en esos dos módulos. La concesión de escrituras de un módulo dura el resto de la conversación (decisión del owner, 9 dic 2026): el mensaje siguiente ya las recibe y no gasta una ronda en volver a pedirlas.
 
 ## Finanzas — lo que el agente ya hace
 
@@ -28,6 +28,7 @@ Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente a
 | Movimientos del día a día                     | READ y WRITE | REVERSIBLE     | lote 1, ver abajo             |
 | Planificación: metas, préstamos y cobros      | READ y WRITE | Mixta          | lote 2, ver abajo             |
 | Crear y editar el catálogo y la planificación | WRITE        | Mixta          | tanda 2, ver abajo            |
+| Revisión, señales, memorias y corridas        | READ y WRITE | Mixta          | tanda 7, ver abajo            |
 | Detalle y lecturas básicas de Finanzas        | READ         | —              | tanda 1 (#712), ver abajo     |
 
 Los cinco lotes están implementados: el 1 en #637, el 2 en #638, el 3 en #639, el 4 en #640 y el 5 en #641. Las tandas 1 (#712), 2 (#713) y 3 (#714) de cobertura suman las lecturas de detalle, las altas y ediciones del catálogo y la planificación, y las acciones de borrar, confirmar y devolver a pendiente. El contrato de cada herramienta, sus parámetros, su vista previa y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue es el detalle del lote 5 y de las tandas.
@@ -248,16 +249,45 @@ avisan que no se pueden deshacer.
 
 El contrato de cada herramienta está en [herramientas de Finanzas](../../finance/contracts/finance-tools.md#tanda-2--crear-y-editar-el-catálogo-y-la-planificación-713).
 
+## Tanda 7 — Revisión, verificación y gestión de memorias, señales y corridas (#718)
+
+**Implementado en #718.** La cobertura completa del agente en Inteligencia: revisión de correos y grupos, verificación individual y en lote, corridas de evaluación, conocimiento, memorias y señales. Cada capacidad declara el módulo `ai` con la definición única de acciones (#622), usa los mismos servicios y validaciones que su ruta REST y responde como no encontrado ante un id ajeno.
+
+| Acción                            | Tipo  | Reversibilidad          | Web                                                        | Capacidad declarada       |
+| --------------------------------- | ----- | ----------------------- | ---------------------------------------------------------- | ------------------------- |
+| Listar la cola de revisión        | READ  | —                       | `GET /api/intelligence/review-queue`                       | `ai_review_queue_list`    |
+| Listar los grupos de revisión     | READ  | —                       | `GET /api/intelligence/review-groups`                      | `ai_review_group_list`    |
+| Listar las corridas de evaluación | READ  | —                       | `GET /api/intelligence/runs`                               | `ai_run_list`             |
+| Consultar el conocimiento de IA   | READ  | —                       | `GET /api/intelligence/knowledge`                          | `ai_knowledge_list`       |
+| Exportar los datos de IA          | READ  | —                       | `GET /api/intelligence/knowledge/me/export`                | `ai_knowledge_export`     |
+| Listar las memorias               | READ  | —                       | `GET /api/intelligence/memories`                           | `ai_memory_list`          |
+| Listar las señales                | READ  | —                       | `GET /api/intelligence/signals`                            | `ai_signal_list`          |
+| Ver una señal                     | READ  | —                       | `GET /api/intelligence/signals/:signalId`                  | `ai_signal_get`           |
+| Verificar un grupo de revisión    | WRITE | IRREVERSIBLE            | `POST /api/intelligence/review-groups/verifications`       | `ai_review_group_verify`  |
+| Verificar varios correos          | WRITE | IRREVERSIBLE            | `POST /api/intelligence/messages/verifications/batch`      | `ai_message_verify_batch` |
+| Verificar un correo               | WRITE | IRREVERSIBLE            | `POST /api/intelligence/messages/:messageId/verifications` | `ai_message_verify`       |
+| Evaluar las corridas              | WRITE | REVERSIBLE sin deshacer | `POST /api/intelligence/runs/evaluate`                     | `ai_run_evaluate`         |
+| Comparar dos corridas             | WRITE | REVERSIBLE sin deshacer | `POST /api/intelligence/runs/compare`                      | `ai_run_compare`          |
+| Editar una memoria                | WRITE | REVERSIBLE              | `PATCH /api/intelligence/memories/:memoryId`               | `ai_memory_update`        |
+| Confirmar una memoria             | WRITE | REVERSIBLE              | `POST /api/intelligence/memories/:memoryId/confirm`        | `ai_memory_confirm`       |
+| Descartar una memoria             | WRITE | IRREVERSIBLE            | `POST /api/intelligence/memories/:memoryId/discard`        | `ai_memory_discard`       |
+| Borrar una memoria                | WRITE | IRREVERSIBLE            | `DELETE /api/intelligence/memories/:memoryId`              | `ai_memory_delete`        |
+
+- **Lecturas mínimas:** las lecturas son `READ` y nunca crean acciones pendientes. La cola de revisión, los grupos y las señales devuelven solo los campos mínimos para revisar (#627): la cola omite huellas y dominio interno; las señales omiten extracto y clave de correlación, y su detalle conserva la evidencia sin el extracto. Las lecturas se acotan: 50 filas por página en la cola, 100 en los grupos, 50 corridas, 50 datos de conocimiento por alcance y 200 memorias. La exportación devuelve el mismo JSON propio que la ruta REST y solo se pide cuando el usuario la pide.
+- **Confirmación de las escrituras:** verificar un correo o un grupo enseña al conocimiento y reclasifica la plantilla; las tres verificaciones declaran `confirmation: ALWAYS`, no se deshacen y su vista previa muestra los correos o grupos afectados con la etiqueta resultante. Borrar o descartar una memoria también es `ALWAYS` e irreversible, con la vista previa del dato y el aviso que empieza por «Esta acción no se puede deshacer». Editar o confirmar una memoria y evaluar o comparar corridas siguen `ai.confirmBeforeActions`; las dos primeras se deshacen volviendo al contenido y la confirmación anteriores, y las corridas no ofrecen deshacer. Todas las escrituras publican vista previa, que se recalcula al confirmar.
+- **Tope del lote:** la verificación en lote acepta de 1 a 20 correos sin repetir. Si se supera, el back rechaza la acción con `VERIFICATION_BATCH_TOO_LARGE` y un motivo en español para que el agente pregunte cómo dividir la selección, sin verificar nada.
+- **Fuera del agente:** `GET /api/users/me/data/branches` sigue fuera porque solo sirve para vaciar los datos de la cuenta; el vaciado y el reset del correo tampoco se declaran. No hay cambios en la web ni en el contrato HTTP.
+
 ## Otros módulos
 
-| Módulo         | Acciones en la web                                 | Capacidades del agente                             | Brecha                                                                                                                                   |
-| -------------- | -------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Agenda         | Rutas `/agenda` y hoja en Ajustes                  | Ninguna                                            | El back no tiene módulo Nest de agenda: `agenda` es solo un slug de `user_modules`. No hay nada que reflejar hasta que existan endpoints |
-| Proyectos      | Rutas `/projects` y hoja en Ajustes                | Ninguna                                            | Igual que agenda                                                                                                                         |
-| Salud          | Rutas `/health` y hoja en Ajustes                  | Ninguna                                            | Igual que agenda                                                                                                                         |
-| Keep Awake     | Ruta `/keep-awake`                                 | Ninguna                                            | Es client-only (`keepAwake` no es módulo con datos); no hay acción de servidor que ofrecer                                               |
-| Notificaciones | Lista, marcar leídas, tokens push                  | Ninguna                                            | Las preferencias y marcar leídas van en el lote 4. Los tokens push son del dispositivo: no son acción del agente                         |
-| Inteligencia   | Chat, memorias, conocimiento, propuestas de correo | Chat, `remember_user_data` y `ai_knowledge_delete` | Aprobar o descartar propuestas de producto de correo son brechas; vaciar datos y resetear el correo quedan fuera del agente              |
+| Módulo         | Acciones en la web                                                               | Capacidades del agente                                                                                                | Brecha                                                                                                                                   |
+| -------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Agenda         | Rutas `/agenda` y hoja en Ajustes                                                | Ninguna                                                                                                               | El back no tiene módulo Nest de agenda: `agenda` es solo un slug de `user_modules`. No hay nada que reflejar hasta que existan endpoints |
+| Proyectos      | Rutas `/projects` y hoja en Ajustes                                              | Ninguna                                                                                                               | Igual que agenda                                                                                                                         |
+| Salud          | Rutas `/health` y hoja en Ajustes                                                | Ninguna                                                                                                               | Igual que agenda                                                                                                                         |
+| Keep Awake     | Ruta `/keep-awake`                                                               | Ninguna                                                                                                               | Es client-only (`keepAwake` no es módulo con datos); no hay acción de servidor que ofrecer                                               |
+| Notificaciones | Lista, marcar leídas, tokens push                                                | Ninguna                                                                                                               | Las preferencias y marcar leídas van en el lote 4. Los tokens push son del dispositivo: no son acción del agente                         |
+| Inteligencia   | Chat, memorias, conocimiento, revisión, señales, corridas y propuestas de correo | Chat, `remember_user_data`, revisión, verificación, conocimiento, memorias, señales, corridas y `ai_knowledge_delete` | Aprobar o descartar propuestas de producto de correo son brechas; vaciar datos, ramas y resetear el correo quedan fuera del agente       |
 
 ## Lo que no es una brecha
 

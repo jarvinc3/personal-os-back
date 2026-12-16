@@ -21,7 +21,12 @@ import {
 } from '@personal-os/finance';
 import { UsersAiCapabilities } from '@personal-os/users';
 import { NotificationsAiCapabilities } from '@personal-os/notifications';
-import { AiKnowledgeAiCapabilities } from '@personal-os/intelligence';
+import {
+  AiEvidenceAiCapabilities,
+  AiKnowledgeAiCapabilities,
+  AiMemoriesAiCapabilities,
+  AiSignalsAiCapabilities,
+} from '@personal-os/intelligence';
 import {
   AI_EVALUATION_DATASET_VERSION,
   AI_TASK,
@@ -210,7 +215,11 @@ function capabilityDefinitions() {
     ...new AiKnowledgeAiCapabilities(
       knowledgeCounts() as never,
       {} as never,
+      {} as never,
     ).describe(),
+    ...new AiEvidenceAiCapabilities({} as never, {} as never).describe(),
+    ...new AiMemoriesAiCapabilities({} as never, {} as never).describe(),
+    ...new AiSignalsAiCapabilities({} as never, {} as never).describe(),
   ];
 }
 

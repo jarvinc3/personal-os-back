@@ -9,7 +9,10 @@ import {
   AI_EVALUATION_LOTS,
   AI_EVALUATION_QUESTION_TOOL_ID,
   AI_EVALUATION_SUITE,
+  AiEvidenceAiCapabilities,
   AiKnowledgeAiCapabilities,
+  AiMemoriesAiCapabilities,
+  AiSignalsAiCapabilities,
   EVALUATION_KNOWLEDGE_COUNTS,
   EVALUATION_PREVIEW_INPUTS,
 } from '@personal-os/intelligence';
@@ -50,7 +53,14 @@ function registeredCapabilityIds(): ReadonlySet<string> {
     new FinanceSettingsAiCapabilities({} as never, {} as never),
     new UsersAiCapabilities({} as never),
     new NotificationsAiCapabilities({} as never),
-    new AiKnowledgeAiCapabilities(knowledgeCounts() as never, {} as never),
+    new AiKnowledgeAiCapabilities(
+      knowledgeCounts() as never,
+      {} as never,
+      {} as never,
+    ),
+    new AiEvidenceAiCapabilities({} as never, {} as never),
+    new AiMemoriesAiCapabilities({} as never, {} as never),
+    new AiSignalsAiCapabilities({} as never, {} as never),
   ];
   return new Set(
     providers.flatMap((provider) =>
