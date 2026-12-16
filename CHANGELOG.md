@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.136.0] - 2026-12-16
+
+### Agregado
+
+- El chip «Tope de …» de las sugerencias de Planificación trae su propuesta de cambio de tope: `GET /api/intelligence/view-suggestions` publica `action` con `finance_budget_update_limit` en `PENDING` y el tope propuesto que deja el gasto del periodo en el umbral de alerta, redondeado hacia arriba a la unidad. Si la cifra no supera el tope guardado o el umbral es 0, propone el siguiente múltiplo de 100 por encima del tope guardado. La propuesta se confirma o se cancela con las rutas de acciones de AI-10; descartar la sugerencia, vencer su fila o dejar de corresponder a un presupuesto en alerta la cancela. El chip de uso sigue con `action: null` ([#719](https://github.com/jarvinc3/personal-os-back/issues/719)).
+- Confirmar la propuesta con un presupuesto que cambió después falla con los códigos tipados que ya existían (`BUDGET_LIMIT_CHANGED`, `BUDGET_CURRENCY_MISMATCH`, `BUDGET_NOT_FOUND`) y no toca el dominio.
+
 ## [0.135.22] - 2026-12-13
 
 ### Eliminado

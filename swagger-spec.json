@@ -14868,6 +14868,7 @@
           },
           "action": {
             "nullable": true,
+            "description": "Propuesta confirmable que ejecuta el chip al elegirla; en Planificación la trae el chip del tope y las demás van null",
             "type": "object",
             "allOf": [
               {

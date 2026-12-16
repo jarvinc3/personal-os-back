@@ -29,7 +29,11 @@ En `/finance/planning` la sugerencia no la escribe el modelo: sale de los presup
 4. La clave de descarte es `budget_usage:<budgetId>` o `budget_limit:<budgetId>`, estable por categoría y tipo: el descarte sobrevive a que cambien el porcentaje, el tope o la etiqueta.
 5. Las filas nuevas se guardan para que cada sugerencia tenga su id y se pueda descartar. La etiqueta y el badge se derivan del presupuesto vigente en cada lectura, así que no envejecen; la fila dura 24 h y las que ya no corresponden a un presupuesto en alerta se borran.
 6. Sin presupuestos en alerta o sin Finance disponible, la respuesta es `{ "suggestions": [] }` sin error y con un aviso en el log. No se llama al modelo.
-7. `action` va `null`: el cambio de tope se propone desde el chat, no desde el chip. Tocar el chip solo precarga el prompt.
+7. El chip `budget_limit` trae `action` con la propuesta `finance_budget_update_limit` en estado `PENDING` y origen `AGENT_SUGGESTION`; el chip `budget_usage` sigue con `action: null`.
+8. `proposedLimit` deja el gasto actual del periodo en el umbral de alerta del presupuesto, redondeado hacia arriba a la unidad de moneda (9507.00 para un gasto de 7605.00 con umbral 80 %). Si la cifra no supera el tope guardado, o el umbral es 0, propone el siguiente múltiplo de 100 por encima del tope guardado.
+9. `currentLimit` es el tope guardado del presupuesto (`limitAmount`), no el efectivo con arrastre; `reason` es una frase en español que dice en qué porcentaje quedaría el gasto con el tope nuevo.
+10. La propuesta se crea una vez al guardar la fila y no se recalcula en cada lectura. Si el gasto o el tope cambian después, confirmar falla con `BUDGET_LIMIT_CHANGED`, `BUDGET_CURRENCY_MISMATCH` o `BUDGET_NOT_FOUND` y el dominio no se toca. Descartar la sugerencia, vencer su fila de 24 h o dejar de corresponder a un presupuesto en alerta cancela la propuesta pendiente.
+11. Una fila activa que se guardó sin propuesta recibe la suya en la siguiente lectura; no se crea una segunda mientras la fila ya tenga acción.
 
 La forma exacta del `badge` para la web está en [budget-chat.md](budget-chat.md#sugerencias-por-vista-con-dato-real).
 
@@ -37,7 +41,7 @@ La forma exacta del `badge` para la web está en [budget-chat.md](budget-chat.md
 
 Cada sugerencia puede traer `action` con el `actionType` y los argumentos de una capacidad `WRITE` con política `CONFIRM_REQUIRED`. Al guardar la sugerencia se crea la propuesta `AiAction` con `originType: AGENT_SUGGESTION`; la web la confirma con el endpoint de acciones existente y nunca se aplica sola. Descartar la sugerencia o vencer su caché cancela la propuesta pendiente.
 
-El gateway solo ofrece al modelo las capacidades `WRITE` con confirmación. Una acción con argumentos inválidos, con una capacidad de lectura o con política distinta se descarta y la sugerencia queda sin acción. Con `finance_budget_update_limit` ya existe una capacidad confirmable; en Planificación igual se omite porque su chip no propone cambios.
+El gateway solo ofrece al modelo las capacidades `WRITE` con confirmación. Una acción con argumentos inválidos, con una capacidad de lectura o con política distinta se descarta y la sugerencia queda sin acción. En Planificación, el chip del tope propone `finance_budget_update_limit` con los datos reales del presupuesto; los chips restantes del modelo o de uso no llevan acción.
 
 ## Límites y costo
 

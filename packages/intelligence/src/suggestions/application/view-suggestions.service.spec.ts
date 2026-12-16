@@ -456,6 +456,29 @@ describe('ViewSuggestionsService', () => {
   });
 
   describe('Planificación', () => {
+    const budgetWriteCapability = {
+      id: 'finance_budget_update_limit',
+      moduleSlug: 'finance',
+      version: 1,
+      description: 'Cambia el tope de un presupuesto',
+      inputSchema: { type: 'object' },
+      outputSchema: { type: 'object' },
+      effect: 'WRITE' as const,
+      actionPolicy: 'CONFIRM_REQUIRED' as const,
+    };
+
+    const limitActionArguments = {
+      budgetId: 'budget-1',
+      categoryName: 'Alimentación',
+      currency: 'DOP',
+      spentAmount: '7605.00',
+      currentLimit: '6500.00',
+      proposedLimit: '9507.00',
+      periodStart: '2026-12-01',
+      periodEnd: '2026-12-31',
+      reason: 'Con 9507.00 quedarías en un 80% y saldrías de la alerta.',
+    };
+
     const planned = [
       {
         suggestionKey: 'budget_usage:budget-1',
@@ -480,16 +503,41 @@ describe('ViewSuggestionsService', () => {
           limit: '6500.00',
           currency: 'DOP',
         },
+        action: {
+          actionType: 'finance_budget_update_limit',
+          arguments: limitActionArguments,
+        },
       },
     ];
 
-    function stored(row: { id: string; suggestionKey: string }) {
+    const limitActionRow = {
+      id: 'action-limit',
+      actionType: 'finance_budget_update_limit',
+      targetModule: 'finance',
+      policy: 'CONFIRM_REQUIRED' as const,
+      status: 'PENDING' as const,
+      payload: limitActionArguments,
+    };
+
+    const limitActionView = {
+      id: 'action-limit',
+      actionType: 'finance_budget_update_limit',
+      targetModule: 'finance',
+      policy: 'CONFIRM_REQUIRED' as const,
+      status: 'PENDING' as const,
+      payload: limitActionArguments,
+    };
+
+    function stored(
+      row: { id: string; suggestionKey: string },
+      actionId: string | null = null,
+    ) {
       return {
         id: row.id,
         suggestionKey: row.suggestionKey,
         label: 'etiqueta guardada',
         prompt: 'prompt guardado',
-        actionId: null,
+        actionId,
       };
     }
 
@@ -540,6 +588,109 @@ describe('ViewSuggestionsService', () => {
       );
     });
 
+    it('propone la acción del chip del tope al crear la fila', async () => {
+      const { service, store, actions, capabilities, budgetPlanner } =
+        fixture();
+      budgetPlanner.plan.mockResolvedValue(planned);
+      capabilities.discover.mockReturnValue([budgetWriteCapability]);
+      actions.proposeFromSuggestion.mockResolvedValue({
+        outcome: 'PENDING_CONFIRMATION',
+        action: limitActionRow,
+      });
+      store.findActive.mockResolvedValue([
+        stored({ id: 'suggestion-1', suggestionKey: 'budget_usage:budget-1' }),
+        stored(
+          { id: 'suggestion-2', suggestionKey: 'budget_limit:budget-1' },
+          'action-limit',
+        ),
+      ]);
+      store.findActions.mockResolvedValue([limitActionRow]);
+
+      const suggestions = await service.resolveForView({
+        userId: 'user-A',
+        route: '/finance/planning',
+      });
+
+      expect(capabilities.validateInput).toHaveBeenCalledWith(
+        'finance_budget_update_limit',
+        limitActionArguments,
+      );
+      expect(actions.proposeFromSuggestion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          suggestionId: 'suggestion-2',
+          rawArguments: limitActionArguments,
+        }),
+      );
+      expect(store.setActionId).toHaveBeenCalledWith({
+        userId: 'user-A',
+        suggestionId: 'suggestion-2',
+        actionId: 'action-limit',
+      });
+      expect(suggestions[0].action).toBeNull();
+      expect(suggestions[1].action).toEqual(limitActionView);
+    });
+
+    it('una fila guardada sin propuesta recibe la suya en la siguiente lectura', async () => {
+      const { service, store, actions, capabilities, budgetPlanner } =
+        fixture();
+      budgetPlanner.plan.mockResolvedValue(planned);
+      capabilities.discover.mockReturnValue([budgetWriteCapability]);
+      actions.proposeFromSuggestion.mockResolvedValue({
+        outcome: 'PENDING_CONFIRMATION',
+        action: limitActionRow,
+      });
+      store.createMany.mockResolvedValue([]);
+      store.findActive.mockResolvedValue([
+        stored({ id: 'suggestion-1', suggestionKey: 'budget_usage:budget-1' }),
+        stored({ id: 'suggestion-2', suggestionKey: 'budget_limit:budget-1' }),
+      ]);
+      store.findActions.mockResolvedValue([limitActionRow]);
+
+      const suggestions = await service.resolveForView({
+        userId: 'user-A',
+        route: '/finance/planning',
+      });
+
+      expect(actions.proposeFromSuggestion).toHaveBeenCalledTimes(1);
+      expect(actions.proposeFromSuggestion).toHaveBeenCalledWith(
+        expect.objectContaining({
+          suggestionId: 'suggestion-2',
+          rawArguments: limitActionArguments,
+        }),
+      );
+      expect(store.setActionId).toHaveBeenCalledWith({
+        userId: 'user-A',
+        suggestionId: 'suggestion-2',
+        actionId: 'action-limit',
+      });
+      expect(suggestions[1].action).toEqual(limitActionView);
+    });
+
+    it('no repite la propuesta cuando la fila ya tiene acción', async () => {
+      const { service, store, actions, capabilities, budgetPlanner } =
+        fixture();
+      budgetPlanner.plan.mockResolvedValue(planned);
+      capabilities.discover.mockReturnValue([budgetWriteCapability]);
+      store.createMany.mockResolvedValue([]);
+      store.findActive.mockResolvedValue([
+        stored({ id: 'suggestion-1', suggestionKey: 'budget_usage:budget-1' }),
+        stored(
+          { id: 'suggestion-2', suggestionKey: 'budget_limit:budget-1' },
+          'action-limit',
+        ),
+      ]);
+      store.findActions.mockResolvedValue([limitActionRow]);
+
+      const suggestions = await service.resolveForView({
+        userId: 'user-A',
+        route: '/finance/planning',
+      });
+
+      expect(actions.proposeFromSuggestion).not.toHaveBeenCalled();
+      expect(store.setActionId).not.toHaveBeenCalled();
+      expect(suggestions[1].action).toEqual(limitActionView);
+    });
+
     it('responde una lista vacía cuando no hay presupuestos en alerta', async () => {
       const { service, store, budgetPlanner, generator } = fixture();
       budgetPlanner.plan.mockResolvedValue([]);
@@ -567,11 +718,14 @@ describe('ViewSuggestionsService', () => {
       ).resolves.toEqual([]);
     });
 
-    it('borra las filas activas que ya no corresponden a un presupuesto', async () => {
-      const { service, store, budgetPlanner } = fixture();
+    it('cancela la propuesta y borra la fila activa que ya no corresponde a un presupuesto', async () => {
+      const { service, store, actions, budgetPlanner } = fixture();
       budgetPlanner.plan.mockResolvedValue([planned[0]]);
       store.findActive.mockResolvedValue([
-        stored({ id: 'vieja', suggestionKey: 'budget_usage:budget-9' }),
+        stored(
+          { id: 'vieja', suggestionKey: 'budget_usage:budget-9' },
+          'action-vieja',
+        ),
       ]);
 
       await service.resolveForView({
@@ -579,6 +733,7 @@ describe('ViewSuggestionsService', () => {
         route: '/finance/planning',
       });
 
+      expect(actions.cancel).toHaveBeenCalledWith('user-A', 'action-vieja');
       expect(store.deleteByIds).toHaveBeenCalledWith({
         userId: 'user-A',
         suggestionIds: ['vieja'],
