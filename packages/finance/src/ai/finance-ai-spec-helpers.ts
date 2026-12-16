@@ -17,7 +17,6 @@ export const MERCHANT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 export const OTHER_MERCHANT_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 export const PATTERN_ID = 'pattern-1';
 export const INSTITUTION_ID = 'institution-1';
-export const INSTITUTION_UUID = '67676767-6767-4767-8767-676767676767';
 export const RECONCILIATION_ID = '78787878-7878-4787-8787-787878787878';
 export const IMPORT_REVIEW_ID = '89898989-8989-4899-8989-898989898989';
 export const STATEMENT_IMPORT_ID = '3f3f3f3f-3f3f-4f3f-8f3f-3f3f3f3f3f3f';
