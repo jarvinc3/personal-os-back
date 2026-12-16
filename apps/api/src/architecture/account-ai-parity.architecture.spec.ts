@@ -179,6 +179,7 @@ const MODULE_ROW = {
 
 /** Doble de `UsersService` que aplica los cambios como el servicio real. */
 function createFakeUsers() {
+  const initialLastSeenReleaseVersion: string | null = '0.136.0';
   const user = {
     id: USER_ID,
     fullName: 'Jarvin Collado',
@@ -193,7 +194,7 @@ function createFakeUsers() {
         quietHours: { enabled: false, start: '22:00', end: '08:00' },
       },
     },
-    lastSeenReleaseVersion: '0.136.0' as string | null,
+    lastSeenReleaseVersion: initialLastSeenReleaseVersion,
     userModules: [structuredClone(MODULE_ROW)],
   };
   return {

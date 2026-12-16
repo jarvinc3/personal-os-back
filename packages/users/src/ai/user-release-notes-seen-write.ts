@@ -14,18 +14,14 @@ import {
 } from '@personal-os/contracts';
 import { z } from 'zod';
 import type { UsersService } from '../application/users.service';
-import {
-  RELEASE_VERSION_MAX_LENGTH,
-  RELEASE_VERSION_PATTERN,
-} from '../domain/release-version';
+import { isReleaseVersionValue } from '../domain/release-version';
 import { usersActionInput } from './users-ai-input';
 
 const MARK_INPUT = z
   .object({
     version: z
       .string()
-      .max(RELEASE_VERSION_MAX_LENGTH)
-      .regex(RELEASE_VERSION_PATTERN)
+      .refine(isReleaseVersionValue, 'version debe tener el formato X.Y.Z')
       .describe('Versión de Novedades vista, con formato X.Y.Z.'),
   })
   .strict();

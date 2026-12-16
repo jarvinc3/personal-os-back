@@ -9,9 +9,15 @@ import {
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@personal-os/core';
 import { z } from 'zod';
 import type { NotificationsService } from '../application/notifications.service';
-import { notificationsActionInput } from './notifications-ai-input';
-
-const CHANNELS = ['IN_APP', 'PUSH', 'EMAIL'] as const;
+import {
+  NOTIFICATION_CHANNELS,
+  notificationsActionInput,
+} from './notifications-ai-input';
+import {
+  NOTIFICATION_VIEW_PROPERTIES,
+  notificationView,
+  validateNotificationView,
+} from './notifications-ai-views';
 
 const LIST_INPUT = z
   .object({
@@ -27,7 +33,7 @@ const LIST_INPUT = z
       .describe(`Notificaciones por página; ${DEFAULT_PAGE_LIMIT} por defecto.`)
       .optional(),
     channel: z
-      .enum(CHANNELS)
+      .enum(NOTIFICATION_CHANNELS)
       .describe('Canal; por defecto IN_APP, la bandeja.')
       .optional(),
     unreadOnly: z
@@ -40,16 +46,6 @@ const LIST_INPUT = z
 const COUNT_INPUT = z.object({}).strict();
 
 const NULLABLE_STRING: JsonObject = { type: ['string', 'null'] };
-
-const NOTIFICATION_VIEW_PROPERTIES: Record<string, JsonObject> = {
-  notificationId: { type: 'string' },
-  type: { type: 'string' },
-  channel: { type: 'string' },
-  title: { type: 'string' },
-  body: { type: 'string' },
-  isRead: { type: 'boolean' },
-  createdAt: { type: 'string' },
-};
 
 const LIST_PROPERTIES: Record<string, JsonObject> = {
   items: {
@@ -68,10 +64,6 @@ const LIST_PROPERTIES: Record<string, JsonObject> = {
 const COUNT_PROPERTIES: Record<string, JsonObject> = {
   count: { type: 'number' },
 };
-
-type NotificationRow = Awaited<
-  ReturnType<NotificationsService['list']>
->['items'][number];
 
 export function notificationListDefinition({
   handler,
@@ -96,7 +88,14 @@ export function notificationListDefinition({
     handler,
     validateOutput(value) {
       const output = asJsonObject(value);
-      if (!output || !Array.isArray(output.items)) {
+      if (
+        !output ||
+        !Array.isArray(output.items) ||
+        !(
+          typeof output.nextCursor === 'string' || output.nextCursor === null
+        ) ||
+        typeof output.hasMore !== 'boolean'
+      ) {
         throw new Error('Notification list output is invalid');
       }
       output.items.forEach(validateNotificationView);
@@ -168,33 +167,4 @@ export async function executeNotificationUnreadCount({
 }): Promise<JsonObject> {
   const { count } = await notifications.unreadCount(userId);
   return { count };
-}
-
-function notificationView(row: NotificationRow): JsonObject {
-  return {
-    notificationId: row.id,
-    type: row.type,
-    channel: row.channel,
-    title: row.title,
-    body: row.body,
-    isRead: row.isRead,
-    createdAt: row.createdAt.toISOString(),
-  };
-}
-
-function validateNotificationView(value: unknown): JsonObject {
-  const view = asJsonObject(value);
-  if (
-    !view ||
-    typeof view.notificationId !== 'string' ||
-    typeof view.type !== 'string' ||
-    typeof view.channel !== 'string' ||
-    typeof view.title !== 'string' ||
-    typeof view.body !== 'string' ||
-    typeof view.isRead !== 'boolean' ||
-    typeof view.createdAt !== 'string'
-  ) {
-    throw new Error('Notification view is invalid');
-  }
-  return view;
 }

@@ -69,7 +69,7 @@ function createFakeNotifications(
           body: string;
           data?: Record<string, unknown>;
         },
-      ) => {
+      ): StoredNotification | null => {
         sequence += 1;
         const created = {
           id: `created-${sequence}`,
@@ -381,7 +381,7 @@ describe('capacidades de notificaciones para el agente', () => {
 
   it('no crea el aviso si la policy de notificaciones lo impide', async () => {
     const { provider, fake } = createProvider();
-    fake.create.mockReturnValueOnce(null as never);
+    fake.create.mockReturnValueOnce(null);
 
     await expect(
       provider.execute(CONTEXT, 'notification_create', {

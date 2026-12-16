@@ -13,9 +13,15 @@ import {
 } from '@personal-os/contracts';
 import { z } from 'zod';
 import type { NotificationsService } from '../application/notifications.service';
-import { notificationsActionInput } from './notifications-ai-input';
-
-const CHANNELS = ['IN_APP', 'PUSH', 'EMAIL'] as const;
+import {
+  NOTIFICATION_CHANNELS,
+  notificationsActionInput,
+} from './notifications-ai-input';
+import {
+  NOTIFICATION_VIEW_PROPERTIES,
+  notificationView,
+  validateNotificationView,
+} from './notifications-ai-views';
 
 const CREATE_INPUT = z
   .object({
@@ -24,7 +30,7 @@ const CREATE_INPUT = z
       .max(120)
       .describe('Tipo del aviso, por ejemplo recordatorio.'),
     channel: z
-      .enum(CHANNELS)
+      .enum(NOTIFICATION_CHANNELS)
       .describe('Canal del aviso; IN_APP lo deja en tu bandeja.'),
     title: z.string().max(200).describe('Título del aviso.'),
     body: z.string().describe('Texto del aviso que se guardará.'),
@@ -34,16 +40,6 @@ const CREATE_INPUT = z
       .optional(),
   })
   .strict();
-
-const RESULT_PROPERTIES: Record<string, JsonObject> = {
-  notificationId: { type: 'string' },
-  type: { type: 'string' },
-  channel: { type: 'string' },
-  title: { type: 'string' },
-  body: { type: 'string' },
-  isRead: { type: 'boolean' },
-  createdAt: { type: 'string' },
-};
 
 export function notificationCreateDefinition({
   handler,
@@ -64,8 +60,8 @@ export function notificationCreateDefinition({
     input: notificationsActionInput(CREATE_INPUT),
     outputSchema: {
       type: 'object',
-      properties: { ...RESULT_PROPERTIES },
-      required: Object.keys(RESULT_PROPERTIES),
+      properties: { ...NOTIFICATION_VIEW_PROPERTIES },
+      required: Object.keys(NOTIFICATION_VIEW_PROPERTIES),
       additionalProperties: false,
     },
     effect: 'WRITE',
@@ -76,20 +72,7 @@ export function notificationCreateDefinition({
     undo,
     undoCheck,
     preview: (_ctx, args) => Promise.resolve(notificationCreatePreview(args)),
-    validateOutput(value) {
-      const output = asJsonObject(value);
-      if (
-        !output ||
-        typeof output.notificationId !== 'string' ||
-        typeof output.title !== 'string' ||
-        typeof output.body !== 'string' ||
-        typeof output.isRead !== 'boolean' ||
-        typeof output.createdAt !== 'string'
-      ) {
-        throw new Error('Notification create output is invalid');
-      }
-      return output;
-    },
+    validateOutput: validateNotificationView,
   });
 }
 
@@ -124,15 +107,7 @@ export async function executeNotificationCreate({
       { channel: input.channel },
     );
   }
-  return {
-    notificationId: created.id,
-    type: created.type,
-    channel: created.channel,
-    title: created.title,
-    body: created.body,
-    isRead: created.isRead,
-    createdAt: created.createdAt.toISOString(),
-  };
+  return notificationView(created);
 }
 
 type StoredNotificationCreate = {
