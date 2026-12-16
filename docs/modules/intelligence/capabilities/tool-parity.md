@@ -27,6 +27,7 @@ Hoy solo Finanzas declara capacidades, así que el alcance se nota únicamente a
 | Cambiar el tope de un presupuesto             | WRITE        | REVERSIBLE     | `finance_budget_update_limit` |
 | Movimientos del día a día                     | READ y WRITE | REVERSIBLE     | lote 1, ver abajo             |
 | Planificación: metas, préstamos y cobros      | READ y WRITE | Mixta          | lote 2, ver abajo             |
+| Crear y editar el catálogo y la planificación | WRITE        | Mixta          | tanda 2, ver abajo            |
 
 Los cinco lotes están implementados: el 1 en #637, el 2 en #638, el 3 en #639, el 4 en #640 y el 5 en #641. El contrato de cada herramienta, sus parámetros, su vista previa y su forma de deshacer viven en [herramientas de Finanzas](../../finance/contracts/finance-tools.md); lo que sigue es el detalle del lote 5.
 
@@ -154,6 +155,37 @@ Las cuatro primeras y las de notificaciones declaran el alcance de la cuenta (`a
 | Borrar el conocimiento de IA                        | WRITE | IRREVERSIBLE   | `DELETE /api/intelligence/knowledge/me`            | `ai_knowledge_delete`                                     | Declara el módulo `ai`; la vista previa ofrece exportar antes y el usuario puede saltar la exportación                                |
 
 Lo que el lote deja fuera a propósito: borrar comercios (va en #649), compartir un cobro por enlace, los roles de IA y los tokens push. La tarjeta web que pinta la vista previa va en una issue aparte de `personal-os-web`.
+
+## Tanda 2 — Crear y editar cuentas, tarjetas y planificación (#713)
+
+**Implementado en #713.** Las altas y ediciones que faltaban del catálogo y de la planificación. Ninguna borra nada: las reversibles siguen `ai.confirmBeforeActions` y declaran su inversa; las que mueven saldo siempre confirman, declaran `IRREVERSIBLE` y su vista previa avisa que no se puede deshacer y muestra el antes y el después. Todas publican vista previa. `GET /users/me/data/branches` sigue fuera: es parte del vaciado de datos y no es una capacidad del agente.
+
+| Acción                              | Tipo  | Reversibilidad | Web                                                             | Capacidad declarada                  | Observaciones                                                                                          |
+| ----------------------------------- | ----- | -------------- | --------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Crear una cuenta                    | WRITE | REVERSIBLE     | `POST /api/finance/accounts`                                    | `finance_account_create`             | Misma validación que el DTO; sin número completo de cuenta; se deshace en la papelera                  |
+| Editar una cuenta                   | WRITE | REVERSIBLE     | `PATCH /api/finance/accounts/:id`                               | `finance_account_update`             | Devuelve los valores anteriores si nadie los cambió                                                    |
+| Crear una tarjeta                   | WRITE | REVERSIBLE     | `POST /api/finance/cards`                                       | `finance_card_create`                | Misma validación que el DTO; se deshace en la papelera                                                 |
+| Editar una tarjeta                  | WRITE | REVERSIBLE     | `PATCH /api/finance/cards/:id`                                  | `finance_card_update`                | Devuelve los valores anteriores                                                                        |
+| Cambiar el saldo de una tarjeta     | WRITE | IRREVERSIBLE   | `POST /api/finance/cards/:id/balances`                          | `finance_card_balance_update`        | `ALWAYS`: reemplaza el saldo y el límite guardados; aviso irreversible y saldos antes y después        |
+| Cambiar el límite de una tarjeta    | WRITE | REVERSIBLE     | `POST /api/finance/cards/:id/balances/credit-limit`             | `finance_card_credit_limit_update`   | Devuelve el límite anterior                                                                            |
+| Editar una categoría                | WRITE | REVERSIBLE     | `PATCH /api/finance/categories/:id`                             | `finance_category_update`            | No edita las del sistema; devuelve los valores anteriores                                              |
+| Crear una institución               | WRITE | REVERSIBLE     | `POST /api/finance/institutions`                                | `finance_institution_create`         | Dominio de marca incluido; se deshace en la papelera                                                   |
+| Editar una institución              | WRITE | REVERSIBLE     | `PATCH /api/finance/institutions/:id`                           | `finance_institution_update`         | Efectivo no se edita; devuelve los valores anteriores                                                  |
+| Editar un comercio                  | WRITE | REVERSIBLE     | `PATCH /api/finance/merchants/:id`                              | `finance_merchant_update`            | Devuelve los valores anteriores                                                                        |
+| Recuperar un duplicado descartado   | WRITE | REVERSIBLE     | `DELETE /api/finance/merchants/:id/duplicates/:otherId/dismiss` | `finance_merchant_duplicate_restore` | Se deshace descartándolo otra vez                                                                      |
+| Editar un presupuesto               | WRITE | REVERSIBLE     | `PATCH /api/finance/budgets/:id`                                | `finance_budget_update`              | Todos los campos del `PATCH`, no solo el tope; devuelve los valores anteriores                         |
+| Crear un préstamo                   | WRITE | IRREVERSIBLE   | `POST /api/finance/loans`                                       | `finance_loan_create`                | `ALWAYS`: con `disbursementAccountId` acredita el capital; aviso irreversible y saldos antes y después |
+| Editar un préstamo                  | WRITE | REVERSIBLE     | `PATCH /api/finance/loans/:id`                                  | `finance_loan_update`                | Devuelve los valores anteriores                                                                        |
+| Crear un cobro                      | WRITE | REVERSIBLE     | `POST /api/finance/receivables`                                 | `finance_receivable_create`          | Se deshace en la papelera                                                                              |
+| Editar un cobro                     | WRITE | REVERSIBLE     | `PATCH /api/finance/receivables/:id`                            | `finance_receivable_update`          | Devuelve los valores anteriores                                                                        |
+| Crear un recurrente                 | WRITE | REVERSIBLE     | `POST /api/finance/recurring`                                   | `finance_recurring_create`           | Se deshace descartándolo                                                                               |
+| Editar o confirmar un recurrente    | WRITE | REVERSIBLE     | `PATCH /api/finance/recurring/:id`                              | `finance_recurring_update`           | Confirma, descarta o edita; devuelve los valores anteriores                                            |
+| Crear una suscripción               | WRITE | REVERSIBLE     | `POST /api/finance/subscriptions`                               | `finance_subscription_create`        | Se deshace cancelándola                                                                                |
+| Editar una suscripción              | WRITE | REVERSIBLE     | `PATCH /api/finance/subscriptions/:id`                          | `finance_subscription_update`        | Devuelve los valores anteriores                                                                        |
+| Editar una transferencia pendiente  | WRITE | IRREVERSIBLE   | `PATCH /api/finance/transfers/:id`                              | `finance_transfer_update`            | `ALWAYS`: reemplaza los dos movimientos y mueve saldos; aviso irreversible y saldos antes y después    |
+| Editar un pago de tarjeta pendiente | WRITE | IRREVERSIBLE   | `PATCH /api/finance/card-payments/:id`                          | `finance_card_payment_update`        | `ALWAYS`: mueve saldos; aviso irreversible y saldos antes y después                                    |
+
+El contrato de cada herramienta está en [herramientas de Finanzas](../../finance/contracts/finance-tools.md#tanda-2--crear-y-editar-el-catálogo-y-la-planificación-713).
 
 ## Otros módulos
 

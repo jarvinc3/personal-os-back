@@ -40,6 +40,11 @@ export class RecurringWriteService {
     private readonly baseCurrency: ResolveUserBaseCurrencyUseCase,
   ) {}
 
+  async find(userId: string, id: string, now = new Date()) {
+    const pattern = await this.repo.findPatternById(userId, id);
+    return pattern ? mapPattern(pattern, now) : null;
+  }
+
   async create(userId: string, dto: CreateRecurringDto, now = new Date()) {
     if (dto.categoryId) {
       await this.ownership.assertCategoryVisible(userId, dto.categoryId);
