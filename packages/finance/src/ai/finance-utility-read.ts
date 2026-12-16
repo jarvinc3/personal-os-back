@@ -167,6 +167,8 @@ export async function executeEntityLookup({
   };
 }
 
+type QuickEntryParseRow = Awaited<ReturnType<FinanceFacade['parseQuickEntry']>>;
+
 export async function executeQuickEntryParse({
   facade,
   userId,
@@ -178,6 +180,10 @@ export async function executeQuickEntryParse({
 }): Promise<JsonObject> {
   const { text } = QUICK_ENTRY_INPUT.parse(args);
   const parsed = await facade.parseQuickEntry(userId, text);
+  return quickEntryParseView(parsed);
+}
+
+function quickEntryParseView(parsed: QuickEntryParseRow): JsonObject {
   return {
     draft: {
       type: parsed.draft.type,
@@ -199,6 +205,6 @@ export async function executeQuickEntryParse({
  * Las entidades ya vienen con la forma pública de su ruta; el viaje por JSON
  * convierte fechas y decimales igual que la respuesta HTTP y las copia.
  */
-function toPublicJson(value: unknown): JsonValue {
-  return JSON.parse(JSON.stringify(value)) as JsonValue;
+function toPublicJson(entity: unknown): JsonValue {
+  return JSON.parse(JSON.stringify(entity)) as JsonValue;
 }

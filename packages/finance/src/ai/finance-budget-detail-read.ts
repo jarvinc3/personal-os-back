@@ -44,31 +44,35 @@ const BUDGET_TRANSACTIONS_INPUT = z
   .strict();
 
 type BudgetCategoryLike = {
-  id?: string;
-  categoryId?: string;
+  id: string;
   name: string;
 };
 
 type BudgetDetailLike = {
   id: string;
-  name?: string | null;
-  categoryId?: string | null;
-  category?: { name: string } | null;
+  name: string | null;
+  categoryId: string | null;
+  category: { name: string } | null;
   categories?: readonly BudgetCategoryLike[];
-  includeChildren?: boolean;
-  rollover?: string;
-  recurring?: boolean;
-  periodType?: string;
-  periodStart: Date | string;
-  periodEnd: Date | string;
+  includeChildren: boolean;
+  rollover: string;
+  recurring: boolean;
+  periodType: string;
+  periodStart: Date;
+  periodEnd: Date;
   amountLimit: MoneyLike;
-  carriedOver?: MoneyLike;
+  carriedOver: MoneyLike;
+  /** `mapBudget` lo calcula cuando la fila trae el arrastre. */
   effectiveLimit?: MoneyLike;
   amountSpent: MoneyLike;
-  alertThresholdPct?: number;
-  createdAt?: Date | string;
-  updatedAt?: Date | string;
+  alertThresholdPct: number;
+  createdAt: Date | string;
+  updatedAt: Date | string;
 };
+
+type BudgetTransactionsPage = Awaited<
+  ReturnType<FinanceFacade['getBudgetTransactions']>
+>;
 
 const BUDGET_DETAIL_PROPERTIES: Record<string, JsonObject> = {
   budgetId: { type: 'string' },
@@ -258,8 +262,24 @@ export async function executeBudgetTransactions({
       ),
   });
   const categories = categoryNameMap(await facade.listCategories(userId));
-  return {
+  return budgetTransactionsView({
     budgetId: input.budgetId,
+    page,
+    categories,
+  });
+}
+
+function budgetTransactionsView({
+  budgetId,
+  page,
+  categories,
+}: {
+  budgetId: string;
+  page: BudgetTransactionsPage;
+  categories: ReadonlyMap<string, string>;
+}): JsonObject {
+  return {
+    budgetId,
     items: page.items.map((row) =>
       transactionView({
         row,
@@ -274,30 +294,31 @@ export async function executeBudgetTransactions({
 }
 
 function budgetDetailView(budget: BudgetDetailLike): JsonObject {
+  if (!budget.categories) {
+    throw new Error('Finance budget detail has no categories');
+  }
   const spent = toMoney(budget.amountSpent);
-  const carriedOver = budget.carriedOver ?? 0;
   const limit = toMoney(budget.effectiveLimit ?? budget.amountLimit);
-  const categories = (budget.categories ?? []).map((entry) => ({
-    categoryId: entry.id ?? entry.categoryId ?? '',
-    name: entry.name,
-  }));
   return {
     budgetId: budget.id,
-    name: budget.category?.name ?? budget.name ?? null,
-    categoryId: budget.categoryId ?? null,
-    categoryName: budget.category?.name ?? budget.name ?? null,
-    categories,
-    includeChildren: budget.includeChildren ?? false,
-    rollover: budget.rollover ?? 'NONE',
-    recurring: budget.recurring ?? false,
-    periodType: budget.periodType ?? 'MONTHLY',
-    periodStart: dayText(budget.periodStart) ?? '',
-    periodEnd: dayText(budget.periodEnd) ?? '',
+    name: budget.category?.name ?? budget.name,
+    categoryId: budget.categoryId,
+    categoryName: budget.category?.name ?? budget.name,
+    categories: budget.categories.map((entry) => ({
+      categoryId: entry.id,
+      name: entry.name,
+    })),
+    includeChildren: budget.includeChildren,
+    rollover: budget.rollover,
+    recurring: budget.recurring,
+    periodType: budget.periodType,
+    periodStart: dayText(budget.periodStart),
+    periodEnd: dayText(budget.periodEnd),
     amountLimit: moneyText(budget.amountLimit),
-    carriedOver: moneyText(carriedOver),
+    carriedOver: moneyText(budget.carriedOver),
     effectiveLimit: limit.toFixed(2),
     amountSpent: spent.toFixed(2),
-    alertThresholdPct: budget.alertThresholdPct ?? 80,
+    alertThresholdPct: budget.alertThresholdPct,
     percentUsed: limit.isZero()
       ? 0
       : Number(spent.div(limit).times(100).toFixed(2)),

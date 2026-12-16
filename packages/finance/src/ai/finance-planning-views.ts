@@ -43,24 +43,24 @@ export type LoanLike = {
 };
 
 export type LoanDetailLike = LoanLike & {
-  institutionId?: string | null;
-  rateType?: string;
-  insuranceAmount?: MoneyLike;
-  lateFeePolicy?: unknown;
-  prepaymentPenaltyPct?: MoneyLike;
-  disbursementDate?: Date | string | null;
-  disbursementAccountId?: string | null;
-  disbursementAccount?: { name: string } | null;
-  notes?: string | null;
-  isActive?: boolean;
-  createdAt?: Date | string;
-  updatedAt?: Date | string;
+  institutionId: string | null;
+  rateType: string;
+  insuranceAmount: MoneyLike;
+  lateFeePolicy: unknown;
+  prepaymentPenaltyPct: MoneyLike;
+  disbursementDate: Date | string | null;
+  disbursementAccountId: string | null;
+  disbursementAccount: { name: string } | null;
+  notes: string | null;
+  isActive: boolean;
+  createdAt: Date | string;
+  updatedAt: Date | string;
 };
 
 export type SavingsGoalDetailLike = SavingsGoalLike & {
-  completedAt?: Date | string | null;
-  createdAt?: Date | string;
-  updatedAt?: Date | string;
+  completedAt: Date | string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
 };
 
 export type SavingsGoalAllocationLike = {
@@ -74,7 +74,7 @@ export type SavingsGoalAllocationLike = {
   kind: string;
   transferGroupId: string | null;
   notes: string | null;
-  createdAt?: Date | string;
+  createdAt: Date | string;
 };
 
 export type LoanInstallmentLike = {
@@ -342,7 +342,7 @@ export function savingsGoalAllocationView(
     savingsGoalId: allocation.goalId,
     kind: allocation.kind,
     amount: moneyText(allocation.amount),
-    contributedAt: dateTimeText(allocation.contributedAt) ?? '',
+    contributedAt: dateTimeText(allocation.contributedAt),
     accountId: allocation.accountId,
     destinationAccountId: allocation.destinationAccountId,
     transactionId: allocation.transactionId,
@@ -395,20 +395,19 @@ export function validateLoanView(value: unknown): JsonObject {
 export function loanDetailView(loan: LoanDetailLike): JsonObject {
   return {
     ...loanView(loan),
-    institutionId: loan.institutionId ?? null,
-    rateType: loan.rateType ?? 'FIXED',
+    institutionId: loan.institutionId,
+    rateType: loan.rateType,
     insuranceAmount: nullableMoneyText(loan.insuranceAmount),
     lateFeePolicy: asObject(loan.lateFeePolicy),
     prepaymentPenaltyPct:
-      loan.prepaymentPenaltyPct === null ||
-      loan.prepaymentPenaltyPct === undefined
+      loan.prepaymentPenaltyPct === null
         ? null
         : loan.prepaymentPenaltyPct.toString(),
     disbursementDate: dateTimeText(loan.disbursementDate),
-    disbursementAccountId: loan.disbursementAccountId ?? null,
+    disbursementAccountId: loan.disbursementAccountId,
     disbursementAccountName: loan.disbursementAccount?.name ?? null,
-    notes: loan.notes ?? null,
-    isActive: loan.isActive ?? true,
+    notes: loan.notes,
+    isActive: loan.isActive,
     createdAt: dateTimeText(loan.createdAt),
     updatedAt: dateTimeText(loan.updatedAt),
   };

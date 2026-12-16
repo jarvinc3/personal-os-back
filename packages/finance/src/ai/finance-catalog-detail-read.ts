@@ -315,6 +315,13 @@ export function currencyListDefinition({
   });
 }
 
+type AccountDetailRow = Awaited<ReturnType<FinanceFacade['getAccount']>>;
+type CardDetailRow = Awaited<ReturnType<FinanceFacade['getCard']>>;
+type InstrumentHistoryPage = Awaited<
+  ReturnType<FinanceFacade['getAccountHistory']>
+>;
+type InstrumentHistoryItem = InstrumentHistoryPage['items'][number];
+
 export async function executeAccountGet({
   facade,
   userId,
@@ -329,6 +336,80 @@ export async function executeAccountGet({
     code: 'ACCOUNT_OR_CARD_NOT_FOUND',
     run: () => facade.getAccount(userId, accountId),
   });
+  return accountDetailView(account);
+}
+
+export async function executeAccountHistory({
+  facade,
+  userId,
+  args,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  args: unknown;
+}): Promise<JsonObject> {
+  const input = ACCOUNT_HISTORY_INPUT.parse(args);
+  const page = await withDomainNotFound({
+    code: 'ACCOUNT_OR_CARD_NOT_FOUND',
+    run: () =>
+      facade.getAccountHistory(userId, input.accountId, readPageQuery(input)),
+  });
+  return historyPageView({
+    entityKey: 'accountId',
+    entityId: input.accountId,
+    page,
+  });
+}
+
+export async function executeCardGet({
+  facade,
+  userId,
+  args,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  args: unknown;
+}): Promise<JsonObject> {
+  const { cardId } = CARD_TARGET_INPUT.parse(args);
+  const card = await withDomainNotFound({
+    code: 'ACCOUNT_OR_CARD_NOT_FOUND',
+    run: () => facade.getCard(userId, cardId),
+  });
+  return cardDetailView(card);
+}
+
+export async function executeCardHistory({
+  facade,
+  userId,
+  args,
+}: {
+  facade: FinanceFacade;
+  userId: string;
+  args: unknown;
+}): Promise<JsonObject> {
+  const input = CARD_HISTORY_INPUT.parse(args);
+  const page = await withDomainNotFound({
+    code: 'ACCOUNT_OR_CARD_NOT_FOUND',
+    run: () =>
+      facade.getCardHistory(userId, input.cardId, readPageQuery(input)),
+  });
+  return historyPageView({
+    entityKey: 'cardId',
+    entityId: input.cardId,
+    page,
+  });
+}
+
+export async function executeCurrencyList({
+  facade,
+}: {
+  facade: FinanceFacade;
+}): Promise<JsonObject> {
+  const currencies = await facade.listCurrencies();
+  return { currencies };
+}
+
+function accountDetailView(account: AccountDetailRow): JsonObject {
   return {
     accountId: account.id,
     name: account.name,
@@ -347,43 +428,7 @@ export async function executeAccountGet({
   };
 }
 
-export async function executeAccountHistory({
-  facade,
-  userId,
-  args,
-}: {
-  facade: FinanceFacade;
-  userId: string;
-  args: unknown;
-}): Promise<JsonObject> {
-  const input = ACCOUNT_HISTORY_INPUT.parse(args);
-  const page = await withDomainNotFound({
-    code: 'ACCOUNT_OR_CARD_NOT_FOUND',
-    run: () =>
-      facade.getAccountHistory(userId, input.accountId, readPageQuery(input)),
-  });
-  return {
-    accountId: input.accountId,
-    items: page.items.map(historyItemView),
-    nextCursor: page.nextCursor,
-    hasMore: page.hasMore,
-  };
-}
-
-export async function executeCardGet({
-  facade,
-  userId,
-  args,
-}: {
-  facade: FinanceFacade;
-  userId: string;
-  args: unknown;
-}): Promise<JsonObject> {
-  const { cardId } = CARD_TARGET_INPUT.parse(args);
-  const card = await withDomainNotFound({
-    code: 'ACCOUNT_OR_CARD_NOT_FOUND',
-    run: () => facade.getCard(userId, cardId),
-  });
+function cardDetailView(card: CardDetailRow): JsonObject {
   return {
     cardId: card.id,
     name: card.name,
@@ -408,46 +453,24 @@ export async function executeCardGet({
   };
 }
 
-export async function executeCardHistory({
-  facade,
-  userId,
-  args,
+function historyPageView({
+  entityKey,
+  entityId,
+  page,
 }: {
-  facade: FinanceFacade;
-  userId: string;
-  args: unknown;
-}): Promise<JsonObject> {
-  const input = CARD_HISTORY_INPUT.parse(args);
-  const page = await withDomainNotFound({
-    code: 'ACCOUNT_OR_CARD_NOT_FOUND',
-    run: () =>
-      facade.getCardHistory(userId, input.cardId, readPageQuery(input)),
-  });
+  entityKey: 'accountId' | 'cardId';
+  entityId: string;
+  page: InstrumentHistoryPage;
+}): JsonObject {
   return {
-    cardId: input.cardId,
+    [entityKey]: entityId,
     items: page.items.map(historyItemView),
     nextCursor: page.nextCursor,
     hasMore: page.hasMore,
   };
 }
 
-export async function executeCurrencyList({
-  facade,
-}: {
-  facade: FinanceFacade;
-}): Promise<JsonObject> {
-  const currencies = await facade.listCurrencies();
-  return { currencies };
-}
-
-function historyItemView(item: {
-  id: string;
-  kind: string;
-  at: string;
-  amount: string | null;
-  currency: string | null;
-  payload: Record<string, unknown>;
-}): JsonObject {
+function historyItemView(item: InstrumentHistoryItem): JsonObject {
   return {
     historyId: item.id,
     kind: item.kind,
@@ -459,6 +482,6 @@ function historyItemView(item: {
 }
 
 /** El payload de un evento es JSON guardado; se copia para no exponer referencias. */
-function toJsonObject(value: Record<string, unknown>): JsonObject {
-  return JSON.parse(JSON.stringify(value)) as JsonObject;
+function toJsonObject(payload: Record<string, unknown>): JsonObject {
+  return JSON.parse(JSON.stringify(payload)) as JsonObject;
 }

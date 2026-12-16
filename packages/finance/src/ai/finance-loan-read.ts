@@ -350,6 +350,11 @@ export async function executeLoanGet({
   return loanDetailView(loan);
 }
 
+type LoanInstallmentsRow = Awaited<ReturnType<FinanceFacade['getLoan']>>;
+type LoanInstallmentsPage = Awaited<
+  ReturnType<FinanceFacade['listLoanInstallmentsPage']>
+>;
+
 export async function executeLoanInstallments({
   facade,
   userId,
@@ -370,12 +375,24 @@ export async function executeLoanInstallments({
     input.loanId,
     readPageQuery(input),
   );
+  return loanInstallmentsPageView({ loanId: input.loanId, loan, page });
+}
+
+function loanInstallmentsPageView({
+  loanId,
+  loan,
+  page,
+}: {
+  loanId: string;
+  loan: LoanInstallmentsRow;
+  page: LoanInstallmentsPage;
+}): JsonObject {
   return {
-    loanId: input.loanId,
+    loanId,
     currency: loan.currency,
     totalInstallments: loan.totalInstallments,
     paidInstallments: loan.paidInstallments,
-    installments: page.items.map((installment) => installmentView(installment)),
+    installments: page.items.map(installmentView),
     nextCursor: page.nextCursor,
     hasMore: page.hasMore,
   };

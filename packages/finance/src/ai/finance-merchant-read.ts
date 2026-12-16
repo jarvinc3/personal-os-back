@@ -278,6 +278,14 @@ export async function executeMerchantList({
   };
 }
 
+type MerchantDetailRow = Awaited<ReturnType<FinanceFacade['getMerchant']>>;
+type MerchantSuggestionRow = Awaited<
+  ReturnType<FinanceFacade['suggestMerchant']>
+>;
+type MerchantDuplicateRow = Awaited<
+  ReturnType<FinanceFacade['listMerchantDuplicates']>
+>[number];
+
 export async function executeMerchantGet({
   facade,
   userId,
@@ -293,18 +301,7 @@ export async function executeMerchantGet({
     userId,
     merchantId,
   });
-  return {
-    merchantId: merchant.id,
-    name: merchant.name,
-    normalizedKey: merchant.normalizedKey,
-    aliases: [...merchant.aliases],
-    categoryId: merchant.categoryId,
-    categorySource: merchant.categorySource ?? null,
-    domain: merchant.domain,
-    createdAt: dateTimeText(merchant.createdAt),
-    monthSpend: moneyText(merchant.monthSpend),
-    monthMovements: merchant.monthMovements,
-  };
+  return merchantDetailView(merchant);
 }
 
 export async function executeMerchantSuggest({
@@ -318,16 +315,7 @@ export async function executeMerchantSuggest({
 }): Promise<JsonObject> {
   const { merchant } = MERCHANT_SUGGEST_INPUT.parse(args);
   const suggestion = await facade.suggestMerchant(userId, merchant);
-  return {
-    suggestion: suggestion
-      ? {
-          merchantId: suggestion.merchantId,
-          name: suggestion.name,
-          categoryId: suggestion.categoryId,
-          categorySource: suggestion.categorySource,
-        }
-      : null,
-  };
+  return { suggestion: merchantSuggestionView(suggestion) };
 }
 
 export async function executeMerchantDuplicates({
@@ -346,12 +334,45 @@ export async function executeMerchantDuplicates({
   });
   return {
     merchantId,
-    duplicates: duplicates.map((duplicate) => ({
-      merchantId: duplicate.id,
-      name: duplicate.name,
-      monthSpend: moneyText(duplicate.monthSpend),
-      monthMovements: duplicate.monthMovements,
-      reason: duplicate.reason,
-    })),
+    duplicates: duplicates.map(merchantDuplicateView),
+  };
+}
+
+function merchantDetailView(merchant: MerchantDetailRow): JsonObject {
+  return {
+    merchantId: merchant.id,
+    name: merchant.name,
+    normalizedKey: merchant.normalizedKey,
+    aliases: [...merchant.aliases],
+    categoryId: merchant.categoryId,
+    categorySource: merchant.categorySource,
+    domain: merchant.domain,
+    createdAt: dateTimeText(merchant.createdAt),
+    monthSpend: moneyText(merchant.monthSpend),
+    monthMovements: merchant.monthMovements,
+  };
+}
+
+function merchantSuggestionView(
+  suggestion: MerchantSuggestionRow,
+): JsonObject | null {
+  if (!suggestion) {
+    return null;
+  }
+  return {
+    merchantId: suggestion.merchantId,
+    name: suggestion.name,
+    categoryId: suggestion.categoryId,
+    categorySource: suggestion.categorySource,
+  };
+}
+
+function merchantDuplicateView(duplicate: MerchantDuplicateRow): JsonObject {
+  return {
+    merchantId: duplicate.id,
+    name: duplicate.name,
+    monthSpend: moneyText(duplicate.monthSpend),
+    monthMovements: duplicate.monthMovements,
+    reason: duplicate.reason,
   };
 }

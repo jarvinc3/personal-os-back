@@ -67,11 +67,16 @@ export function moneyText(value: MoneyLike): string {
 }
 
 /** Un importe opcional; `null` se queda como ausencia, no como cero. */
-export function nullableMoneyText(value: MoneyLike | undefined): string | null {
-  return value === null || value === undefined ? null : moneyText(value);
+export function nullableMoneyText(value: MoneyLike): string | null {
+  return value === null ? null : moneyText(value);
 }
 
-/** Una fecha-hora del dominio como el ISO que publica el REST. */
+/** Una fecha-hora obligatoria del dominio como el ISO que publica el REST. */
+export function dateTimeText(value: Date | string): string;
+/** Una fecha-hora opcional del dominio, o `null` si no existe. */
+export function dateTimeText(
+  value: Date | string | null | undefined,
+): string | null;
 export function dateTimeText(
   value: Date | string | null | undefined,
 ): string | null {
@@ -81,7 +86,10 @@ export function dateTimeText(
   return value instanceof Date ? value.toISOString() : value;
 }
 
-/** Un día del dominio como `AAAA-MM-DD`, o el texto que ya venía. */
+/** Un día obligatorio del dominio como `AAAA-MM-DD`, o el texto que ya venía. */
+export function dayText(value: Date | string): string;
+/** Un día opcional del dominio, o `null` si no existe. */
+export function dayText(value: Date | string | null | undefined): string | null;
 export function dayText(
   value: Date | string | null | undefined,
 ): string | null {

@@ -473,6 +473,13 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
       }),
       recycleBinListDefinition({ facade: this.facade }),
       reconciliationPreviewDefinition({ facade: this.facade }),
+      ...this.detailReadDefinitions(),
+    ];
+  }
+
+  /** Tanda 1 de cobertura: detalle y lecturas básicas de Finanzas (#712). */
+  private detailReadDefinitions(): readonly AiCapabilityDefinition[] {
+    return [
       accountGetDefinition({
         handler: (ctx, args) =>
           executeAccountGet({ facade: this.facade, userId: ctx.userId, args }),

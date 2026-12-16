@@ -173,13 +173,13 @@ const SUBSCRIPTION_DETAIL_PROPERTIES: Record<string, JsonObject> = {
   currency: { type: 'string' },
   billingCycle: { type: 'string' },
   billingInterval: { type: 'number' },
-  anchorDate: { type: ['string', 'null'] },
+  anchorDate: { type: 'string' },
   nextBillingDate: { type: 'string' },
   trialEndsAt: { type: ['string', 'null'] },
   status: { type: 'string' },
   pausedAt: { type: ['string', 'null'] },
   cancelledAt: { type: ['string', 'null'] },
-  reminderDaysBefore: { type: ['number', 'null'] },
+  reminderDaysBefore: { type: 'number' },
   lastChargeMismatch: { type: 'boolean' },
   lastPaymentAmount: { type: ['string', 'null'] },
   lastRemindedFor: { type: ['string', 'null'] },
@@ -202,8 +202,8 @@ const SUBSCRIPTION_DETAIL_PROPERTIES: Record<string, JsonObject> = {
   monthlyEquivalent: { type: 'string' },
   annualEquivalent: { type: 'string' },
   daysUntil: { type: 'number' },
-  createdAt: { type: ['string', 'null'] },
-  updatedAt: { type: ['string', 'null'] },
+  createdAt: { type: 'string' },
+  updatedAt: { type: 'string' },
 };
 
 const SUBSCRIPTION_PAYMENT_PROPERTIES: Record<string, JsonObject> = {
@@ -855,13 +855,13 @@ function subscriptionDetailView(
     currency: subscription.currency,
     billingCycle: subscription.billingCycle,
     billingInterval: subscription.billingInterval,
-    anchorDate: subscription.anchorDate ?? null,
+    anchorDate: subscription.anchorDate,
     nextBillingDate: subscription.nextBillingDate,
     trialEndsAt: subscription.trialEndsAt,
     status: subscription.status,
     pausedAt: dateTimeText(subscription.pausedAt),
     cancelledAt: dateTimeText(subscription.cancelledAt),
-    reminderDaysBefore: subscription.reminderDaysBefore ?? null,
+    reminderDaysBefore: subscription.reminderDaysBefore,
     lastChargeMismatch: subscription.lastChargeMismatch,
     lastPaymentAmount: nullableMoneyText(subscription.lastPaymentAmount),
     lastRemindedFor: subscription.lastRemindedFor,
@@ -884,13 +884,9 @@ function subscriptionDetailView(
     manageUrl: subscription.manageUrl,
     notes: subscription.notes,
     sourcePatternId: subscription.sourcePatternId,
-    monthlyEquivalent: moneyText(
-      subscription.monthlyEquivalent ?? subscription.amount,
-    ),
-    annualEquivalent: moneyText(
-      subscription.annualEquivalent ?? subscription.amount,
-    ),
-    daysUntil: subscription.daysUntil ?? 0,
+    monthlyEquivalent: moneyText(subscription.monthlyEquivalent),
+    annualEquivalent: moneyText(subscription.annualEquivalent),
+    daysUntil: subscription.daysUntil,
     createdAt: dateTimeText(subscription.createdAt),
     updatedAt: dateTimeText(subscription.updatedAt),
   };
@@ -901,7 +897,7 @@ function subscriptionPaymentView(payment: SubscriptionPaymentRow): JsonObject {
     paymentId: payment.id,
     amount: moneyText(payment.amount),
     currency: payment.currency,
-    paidAt: dateTimeText(payment.paidAt) ?? '',
+    paidAt: dateTimeText(payment.paidAt),
     source: payment.source,
     transactionId: payment.transactionId,
     transaction: payment.transaction
@@ -910,8 +906,7 @@ function subscriptionPaymentView(payment: SubscriptionPaymentRow): JsonObject {
           merchant: payment.transaction.merchant,
           amount: moneyText(payment.transaction.amount),
           currency: payment.transaction.currency,
-          transactionDate:
-            dateTimeText(payment.transaction.transactionDate) ?? '',
+          transactionDate: dateTimeText(payment.transaction.transactionDate),
           accountName: payment.transaction.accountName,
           cardName: payment.transaction.cardName,
         }
