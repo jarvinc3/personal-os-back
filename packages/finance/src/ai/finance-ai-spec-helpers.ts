@@ -599,6 +599,7 @@ export function createFakeFacade() {
       .fn()
       .mockResolvedValue(fakeMerchant({ id: OTHER_MERCHANT_ID, name: 'Uber' })),
     deleteMerchant: jest.fn().mockResolvedValue({ success: true }),
+    deleteCardBalance: jest.fn().mockResolvedValue({ success: true }),
     dismissMerchantDuplicate: jest.fn().mockResolvedValue({ dismissed: true }),
     undoDismissMerchantDuplicate: jest
       .fn()
@@ -868,6 +869,12 @@ export function createFakeFacade() {
     unconfirmTransaction: jest
       .fn()
       .mockResolvedValue(fakeTransaction({ status: 'PENDING' })),
+    markTransactionNotDuplicate: jest.fn().mockResolvedValue({ success: true }),
+    confirmTransfer: jest.fn().mockResolvedValue(undefined),
+    unconfirmTransfer: jest.fn().mockResolvedValue(undefined),
+    deleteTransaction: jest
+      .fn()
+      .mockResolvedValue({ success: true, undoId: 'group-1' }),
     reverseTransaction: jest
       .fn()
       .mockResolvedValue(fakeTransaction({ status: 'REVERSED' })),
@@ -922,6 +929,7 @@ export function createFakeFacade() {
       periodEnd: new Date('2026-12-31T00:00:00.000Z'),
       category: { name: 'Súper' },
     }),
+    listBudgets: jest.fn().mockResolvedValue([]),
     listSavingsGoals: jest.fn().mockResolvedValue([fakeSavingsGoal()]),
     getSavingsGoal: jest.fn().mockResolvedValue(fakeSavingsGoal()),
     createSavingsGoal: jest.fn().mockResolvedValue(fakeSavingsGoal()),
@@ -991,6 +999,7 @@ export function createFakeFacade() {
     recordReceivablePayment: jest
       .fn()
       .mockResolvedValue(fakeReceivablePayment()),
+    applyReceivableCredit: jest.fn().mockResolvedValue({ success: true }),
     linkTransaction: jest.fn().mockResolvedValue({
       kind: 'LOAN_INSTALLMENT',
       targetId: INSTALLMENT_ID,

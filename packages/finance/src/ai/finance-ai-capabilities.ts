@@ -251,6 +251,11 @@ import {
   transactionLinkUndoCheck,
 } from './finance-transaction-link';
 import { entityDeleteDefinitions } from './finance-entity-deletions';
+import { cardBalanceDeleteDefinition } from './finance-card-balance-delete';
+import { receivableCreditApplyDefinition } from './finance-receivable-credit';
+import { savingsGoalAllocationDeleteDefinition } from './finance-savings-goal-allocation-delete';
+import { transactionStatusDefinitions } from './finance-transaction-status';
+import { transferWriteDefinitions } from './finance-transfer-writes';
 import {
   recycleBinListDefinition,
   recycleBinRestoreDefinition,
@@ -880,6 +885,11 @@ export class FinanceAiCapabilities implements FinanceAiCapabilitiesPort {
       subscriptionCancelDefinition({ facade: this.facade }),
       receivableWriteOffDefinition({ facade: this.facade }),
       reconciliationCreateDefinition({ facade: this.facade }),
+      ...transferWriteDefinitions({ facade: this.facade }),
+      ...transactionStatusDefinitions({ facade: this.facade }),
+      cardBalanceDeleteDefinition({ facade: this.facade }),
+      receivableCreditApplyDefinition({ facade: this.facade }),
+      savingsGoalAllocationDeleteDefinition({ facade: this.facade }),
     ];
   }
 

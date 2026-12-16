@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.138.0] - 2026-12-16
+
+### Agregado
+
+- El agente de Finanzas cubre la tanda 3 de acciones: confirmar, devolver a pendiente y borrar pagos de tarjeta, transferencias y movimientos; quitar la marca de posible duplicado; borrar una moneda guardada de la tarjeta; borrar categorías, presupuestos, comercios, cobros y metas de ahorro; aplicar el saldo a favor de un cobro a otro; y quitar asignaciones de metas, incluido el alias deprecado de aportes. Las dieciséis capacidades nuevas confirman siempre, publican vista previa con movimientos, saldos, dependientes y avance de presupuestos, metas o cobros, y las irreversibles avisan que no se pueden deshacer; usan los mismos servicios y validaciones que la ruta REST y responden no encontrado para un id ajeno ([#714](https://github.com/jarvinc3/personal-os-back/issues/714)).
+
 ## [0.137.0] - 2026-12-16
 
 ### Agregado

@@ -62,6 +62,7 @@ import { FinancePlanningThresholdModule } from './planning-threshold.module';
     LinkTransactionUseCase,
     UnlinkTransactionUseCase,
     RecordReceivablePaymentUseCase,
+    ApplyReceivableCreditUseCase,
     RemoveSavingsGoalContributionUseCase,
     WriteOffReceivableUseCase,
     FinancePlanningThresholdModule,
