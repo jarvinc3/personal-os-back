@@ -45,7 +45,6 @@ const OTHER_TRANSACTION_ID = '56565656-5656-4656-8656-565656565656';
 const STATEMENT_IMPORT_ID = '34343434-3434-4434-8434-343434343434';
 const OTHER_RECEIVABLE_ID = 'abababab-abab-4bab-8bab-abababababab';
 const ALLOCATION_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-const BUDGET_ID = '0f5a1b0c-3c9c-4c58-b0e6-9c4b1e2a7d10';
 
 type ParityCase = {
   capabilityId: string;
