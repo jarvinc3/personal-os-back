@@ -11,7 +11,7 @@ describe('bank email evaluation dataset', () => {
     ).not.toThrow();
     expect(
       [...new Set(BANK_EMAIL_EVALUATION_CASES.map((item) => item.bank))].sort(),
-    ).toEqual(['BHD', 'POPULAR', 'QIK']);
+    ).toEqual(['APAP', 'BHD', 'POPULAR', 'QIK', 'SANTA_CRUZ']);
   });
 
   it('references fixtures that exist and have the selected email', () => {
@@ -36,6 +36,60 @@ describe('bank email evaluation dataset', () => {
     expect(texts).not.toMatch(/Jarvin|JARVIN|PEREZ GOMEZ/i);
     expect(texts).not.toMatch(/\b\d{16}\b/);
     expect(texts).not.toMatch(/@(?:gmail|hotmail|outlook)\./i);
+  });
+
+  it('uses the flat email shape and stripped forwarding headers', () => {
+    for (const evaluationCase of BANK_EMAIL_EVALUATION_CASES) {
+      if (
+        !evaluationCase.fixture.startsWith(
+          'packages/intelligence/test/fixtures/bank-email-evaluation/',
+        )
+      ) {
+        continue;
+      }
+      const raw = JSON.parse(
+        readFileSync(resolve(process.cwd(), evaluationCase.fixture), 'utf8'),
+      ) as Record<string, unknown>;
+      expect(Object.keys(raw).sort()).toEqual([
+        'date',
+        'from',
+        'subject',
+        'text',
+      ]);
+      const email = readBankEmailEvaluationFixture({ evaluationCase });
+      expect(email.text).not.toMatch(/Mensaje reenviado|Forwarded message/i);
+    }
+  });
+
+  it('keeps every expected merchant trimmed, collapsed and uppercase', () => {
+    for (const evaluationCase of BANK_EMAIL_EVALUATION_CASES) {
+      const merchant = evaluationCase.expected.transaction?.merchant;
+      if (merchant === undefined) {
+        continue;
+      }
+      expect(merchant).toBe(merchant.trim().replace(/\s+/g, ' ').toUpperCase());
+      expect(merchant).not.toBe('MARIA PEREZ');
+      expect(merchant).not.toBe('TITULAR DE PRUEBA');
+    }
+  });
+
+  it('excludes the holder from the expected merchant on BHD transfers', () => {
+    const transferIds = [
+      'bhd-transfer-between-own-products',
+      'bhd-transfer-other-banks',
+      'bhd-transfer-other-banks-beneficiary-copy',
+    ];
+    for (const id of transferIds) {
+      const evaluationCase = BANK_EMAIL_EVALUATION_CASES.find(
+        (item) => item.id === id,
+      );
+      if (!evaluationCase) {
+        throw new Error(`Missing evaluation case: ${id}`);
+      }
+      const email = readBankEmailEvaluationFixture({ evaluationCase });
+      expect(email.text).toContain('MARIA PEREZ');
+      expect(evaluationCase.expected.transaction?.merchant).toBeUndefined();
+    }
   });
 
   it('keeps every expected transaction inside a transaction type', () => {

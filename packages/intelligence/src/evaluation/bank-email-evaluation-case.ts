@@ -12,7 +12,13 @@ import type {
 
 export const BANK_EMAIL_EVALUATION_DATASET_VERSION = 'bank-emails-v1';
 
-export const BANK_EMAIL_EVALUATION_BANKS = ['BHD', 'POPULAR', 'QIK'] as const;
+export const BANK_EMAIL_EVALUATION_BANKS = [
+  'BHD',
+  'POPULAR',
+  'QIK',
+  'SANTA_CRUZ',
+  'APAP',
+] as const;
 
 export type BankEmailEvaluationBank =
   (typeof BANK_EMAIL_EVALUATION_BANKS)[number];

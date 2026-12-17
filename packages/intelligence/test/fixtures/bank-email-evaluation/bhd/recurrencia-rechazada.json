@@ -1,0 +1,6 @@
+{
+  "from": "notificaciones@bhd.com.do",
+  "subject": "Notificación de Recurrencia Rechazada",
+  "date": "2026-12-15T14:45:00Z",
+  "text": "Estimado(a) Maria Perez:\n\nDB PENDIENTE DE ENVIAR A ACH\n\nLa información de la transacción es:\n\nProducto origen:\n\nDO00XXXX000000000XXXXXXX2001\n\nProducto destino:\n\nDO00BCBH000000000XXXXXXX3001\n\nTipo:\n\nCobro Único de Inscripción\n\nDescripción:\n\nMonto:\n\n1,000.00\n\nFecha y hora:\n\n15/12/2026 - 10:43:58 AM\n\n Nota:  Por favor, no responda a este mensaje automático generado por el\nsistema.\n\nBanco BHD"
+}

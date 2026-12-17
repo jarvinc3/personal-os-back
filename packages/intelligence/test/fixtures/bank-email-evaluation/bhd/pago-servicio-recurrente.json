@@ -1,0 +1,6 @@
+{
+  "from": "notificaciones@bhd.com.do",
+  "subject": "Pago de servicio recurrente satisfactorio",
+  "date": "2026-12-11T11:55:00Z",
+  "text": "Estimado(a) Maria Perez:\n\nEl pago de servicio recurrente fue realizado.\n\nLa información de la transacción es:\n\nProducto origen:\n\nDO00BCBH000000000XXXXXXX1001\n\nMonto:\n\n500.00\n\nNo. de Miembro:\n\nREF-000001\n\nProveedor del servicio:\n\nFUNDACION DE PRUEBA\n\nServicio:\n\nSERVICIO DE PRUEBA\n\nTipo:\n\nCobro Único de Inscripción\n\nDescripción:\n\nNúmero de confirmación:\n\nFecha y hora:\n\n11/12/2026 - 07:54:01 AM\n\n Nota:  Por favor, no responda a este mensaje automático generado por el\nsistema.\n\nBanco BHD"
+}

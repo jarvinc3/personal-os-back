@@ -5,11 +5,11 @@ const EVALUATION_FIXTURES =
   'packages/intelligence/test/fixtures/bank-email-evaluation';
 
 /**
- * Conjunto versionado de correos anonimizados. Los casos de BHD salen del
- * piloto v6, que ya usa titular, tarjeta y comercio ficticios. Los de Popular
- * y Qik son copias anonimizadas de los fixtures de Finanzas: nombres, montos y
- * referencias se reemplazaron por valores de prueba. No se usan correos de
- * usuarios reales.
+ * Conjunto versionado de correos anonimizados. Los casos de BHD del piloto
+ * salen de v6, que ya usa titular, tarjeta y comercio ficticios. El resto son
+ * copias anonimizadas de correos reales de BHD, Popular, Qik, Banco Santa Cruz
+ * y APAP: nombres, cuentas, tarjetas, teléfonos, referencias y montos se
+ * reemplazaron por valores ficticios. No se usan correos de usuarios reales.
  */
 export const BANK_EMAIL_EVALUATION_CASES: readonly BankEmailEvaluationCase[] = [
   {
@@ -232,6 +232,218 @@ export const BANK_EMAIL_EVALUATION_CASES: readonly BankEmailEvaluationCase[] = [
         transactionDate: '2026-09-28T00:00:00.000Z',
         merchant: 'REMITENTE DE PRUEBA',
         accountNumberLast4: '2581',
+      },
+    },
+  },
+  {
+    id: 'bhd-transfer-between-own-products',
+    bank: 'BHD',
+    fixture: `${EVALUATION_FIXTURES}/bhd/transferencia-mis-productos.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        movementClass: 'TRANSFER_OUT',
+        direction: 'TRANSFER',
+        amount: 5000,
+        currency: 'DOP',
+        transactionDate: '2026-12-17T11:26:00.000Z',
+        accountNumberLast4: '1001',
+      },
+    },
+  },
+  {
+    id: 'bhd-transfer-other-banks',
+    bank: 'BHD',
+    fixture: `${EVALUATION_FIXTURES}/bhd/transferencia-otros-bancos.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        movementClass: 'TRANSFER_OUT',
+        direction: 'TRANSFER',
+        amount: 5000,
+        currency: 'DOP',
+        transactionDate: '2026-12-09T15:24:00.000Z',
+        accountNumberLast4: '1001',
+      },
+    },
+  },
+  {
+    id: 'bhd-transfer-other-banks-beneficiary-copy',
+    bank: 'BHD',
+    fixture: `${EVALUATION_FIXTURES}/bhd/transferencia-otros-bancos-confirmacion.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        movementClass: 'TRANSFER_OUT',
+        direction: 'TRANSFER',
+        amount: 4500,
+        currency: 'DOP',
+        transactionDate: '2026-12-09T15:21:00.000Z',
+        accountNumberLast4: '5678',
+      },
+    },
+  },
+  {
+    id: 'bhd-recurring-payment-rejected',
+    bank: 'BHD',
+    fixture: `${EVALUATION_FIXTURES}/bhd/recurrencia-rechazada.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_ACCOUNT_NOTICE',
+      routes: ['FINANCE'],
+    },
+  },
+  {
+    id: 'bhd-recurring-payment-processed',
+    bank: 'BHD',
+    fixture: `${EVALUATION_FIXTURES}/bhd/recurrencia-procesada.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        movementClass: 'TRANSFER_IN',
+        direction: 'TRANSFER',
+        amount: 1500,
+        transactionDate: '2026-12-10T14:39:38.000Z',
+        accountNumberLast4: '3001',
+      },
+    },
+  },
+  {
+    id: 'bhd-recurring-service-payment',
+    bank: 'BHD',
+    fixture: `${EVALUATION_FIXTURES}/bhd/pago-servicio-recurrente.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        movementClass: 'OTHER',
+        direction: 'DEBIT',
+        amount: 500,
+        transactionDate: '2026-12-11T11:54:01.000Z',
+        merchant: 'FUNDACION DE PRUEBA',
+        accountNumberLast4: '1001',
+      },
+    },
+  },
+  {
+    id: 'bhd-card-check-verification',
+    bank: 'BHD',
+    fixture: `${EVALUATION_FIXTURES}/bhd/consumo-tarjeta-verificacion-cheque.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        movementClass: 'PURCHASE',
+        direction: 'DEBIT',
+        amount: 23500,
+        currency: 'DOP',
+        transactionDate: '2026-12-10T16:41:00.000Z',
+        merchant: 'VIAMAR PRINCIPAL',
+        last4: '2468',
+      },
+    },
+  },
+  {
+    id: 'santa-cruz-card-purchase',
+    bank: 'SANTA_CRUZ',
+    fixture: `${EVALUATION_FIXTURES}/santa-cruz/consumo-tarjeta.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        movementClass: 'PURCHASE',
+        direction: 'DEBIT',
+        amount: 800,
+        currency: 'DOP',
+        transactionDate: '2026-12-16T20:42:58.000Z',
+        merchant: 'CARREFOUR CDH SANTO DOMINGODO',
+        last4: '4821',
+      },
+    },
+  },
+  {
+    id: 'apap-card-purchase',
+    bank: 'APAP',
+    fixture: `${EVALUATION_FIXTURES}/apap/consumo-tarjeta.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        movementClass: 'PURCHASE',
+        direction: 'DEBIT',
+        amount: 750,
+        currency: 'USD',
+        transactionDate: '2026-12-15T16:30:00.000Z',
+        merchant: 'ARAJET, S.A.',
+        last4: '4021',
+      },
+    },
+  },
+  {
+    id: 'apap-card-payment',
+    bank: 'APAP',
+    fixture: `${EVALUATION_FIXTURES}/apap/pago-tarjeta.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        movementClass: 'CARD_PAYMENT',
+        direction: 'DEBIT',
+        amount: 3500,
+        currency: 'DOP',
+        transactionDate: '2026-12-10T10:55:00.000Z',
+        last4: '4021',
+      },
+    },
+  },
+  {
+    id: 'popular-card-purchase',
+    bank: 'POPULAR',
+    fixture: `${EVALUATION_FIXTURES}/popular/consumo-tarjeta.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        movementClass: 'PURCHASE',
+        direction: 'DEBIT',
+        amount: 70,
+        currency: 'DOP',
+        transactionDate: '2026-12-09T00:00:00.000Z',
+        merchant: 'PAYPAL *UBER BV',
+        last4: '5615',
+      },
+    },
+  },
+  {
+    id: 'qik-card-purchase',
+    bank: 'QIK',
+    fixture: `${EVALUATION_FIXTURES}/qik/consumo-tarjeta.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        movementClass: 'PURCHASE',
+        direction: 'DEBIT',
+        amount: 150,
+        currency: 'DOP',
+        transactionDate: '2026-12-10T16:45:00.000Z',
+        merchant: 'KASA',
+        last4: '9876',
       },
     },
   },
