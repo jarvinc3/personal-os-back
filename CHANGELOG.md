@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.143.3] - 2026-12-17
+
+### Agregado
+
+- La categorización de movimientos importados desde correos usa tres capas: primero la categoría del comercio o alias existente (con la edición manual como verdad definitiva), luego la pista `categoryNameHint` del clasificador de correo restringida a las categorías visibles del usuario y, para un comercio nuevo, una sola llamada de enriquecimiento con IA que puede proponer nombre limpio, categoría visible y alias de un comercio existente (#730).
+- El resultado del enriquecimiento se guarda en el comercio y las transacciones siguientes lo reutilizan sin volver a llamar a la IA. Un fallo, timeout, baja confianza o categoría fuera de la lista deja el movimiento guardado con `categoryId = null`; las transferencias y retiros de cajero siguen sin categoría y no disparan enriquecimiento (#730).
+- Editar la categoría de un movimiento confirma esa categoría como manual en su comercio, para que las importaciones posteriores no la cambien (#730).
+
+### Corregido
+
+- El comercio se resuelve o crea antes de fijar la categoría del movimiento, así el primer movimiento de un comercio nuevo recibe la categoría que el comercio acaba de obtener (#730).
+
 ## [0.143.2] - 2026-12-17
 
 ### Agregado
