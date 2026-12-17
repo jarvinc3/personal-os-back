@@ -40,6 +40,7 @@ function fixture(
   options: {
     body?: string;
     messageId?: string;
+    holderName?: string;
     fromAddress?: string;
     fromDomain?: string;
     subject?: string;
@@ -106,6 +107,11 @@ function fixture(
     },
     aiKnowledge: {
       findMany: jest.fn().mockResolvedValue(options.knowledge ?? []),
+    },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({
+        fullName: options.holderName ?? 'Titular de Prueba',
+      }),
     },
     userRole: {
       findUnique: jest.fn().mockResolvedValue({ role: options.role ?? 'USER' }),
@@ -914,6 +920,84 @@ describe('AiEmailClassificationService direct message operations', () => {
           }),
         ],
       }),
+    );
+  });
+
+  it('removes the holder name when the model proposes it as a transfer merchant', async () => {
+    const { service } = fixture({
+      holderName: 'Jarvin R Collado Terrero',
+      fromAddress: 'alertas@bhd.com.do',
+      fromDomain: 'bhd.com.do',
+      subject: 'Aviso de transferencia recibida',
+      body: 'Se acredito RD$ 500.00 en la cuenta ****1111 desde Sr Jarvin R Collado Terrero.',
+      inferenceValue: {
+        relevance: true,
+        semanticType: 'FIN_TRANSACTION',
+        routes: ['FINANCE'],
+        transaction: {
+          kind: 'TRANSACTION',
+          amount: 500,
+          currency: 'DOP',
+          direction: 'TRANSFER',
+          movementClass: 'TRANSFER_IN',
+          accountNumberLast4: '1111',
+          merchant: 'Sr Jarvin R Collado Terrero',
+        },
+        confidence: 0.9,
+      },
+    });
+
+    const preview = await service.previewClassification({
+      userId: 'user-1',
+      messageId: 'message-1',
+    });
+
+    expect(preview).toMatchObject({ kind: 'classified', method: 'MODEL' });
+    if (preview.kind !== 'classified') {
+      throw new Error('Expected a classified preview');
+    }
+    expect(preview.classification.transaction).toMatchObject({
+      movementClass: 'TRANSFER_IN',
+      accountNumberLast4: '1111',
+    });
+    expect(preview.classification.transaction).not.toHaveProperty('merchant');
+  });
+
+  it('keeps another person as merchant when the model classifies an incoming transfer', async () => {
+    const { service } = fixture({
+      holderName: 'Jarvin R Collado Terrero',
+      fromAddress: 'alertas@bhd.com.do',
+      fromDomain: 'bhd.com.do',
+      subject: 'Aviso de transferencia recibida',
+      body: 'Se acredito RD$ 500.00 en la cuenta ****1111 desde Luis Miguel Santos.',
+      inferenceValue: {
+        relevance: true,
+        semanticType: 'FIN_TRANSACTION',
+        routes: ['FINANCE'],
+        transaction: {
+          kind: 'TRANSACTION',
+          amount: 500,
+          currency: 'DOP',
+          direction: 'TRANSFER',
+          movementClass: 'TRANSFER_IN',
+          accountNumberLast4: '1111',
+          merchant: 'Luis Miguel Santos',
+        },
+        confidence: 0.9,
+      },
+    });
+
+    const preview = await service.previewClassification({
+      userId: 'user-1',
+      messageId: 'message-1',
+    });
+
+    expect(preview).toMatchObject({ kind: 'classified', method: 'MODEL' });
+    if (preview.kind !== 'classified') {
+      throw new Error('Expected a classified preview');
+    }
+    expect(preview.classification.transaction?.merchant).toBe(
+      'Luis Miguel Santos',
     );
   });
 

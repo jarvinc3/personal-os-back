@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.143.1] - 2026-12-17
+
+### Corregido
+
+- Los comercios de correo se normalizan mejor: `normalizeMerchant` quita sufijos de pasarela unidos con guion (`-w`, `-wb` y equivalentes) y descriptores de uso, periodo o eslogan después de la marca, de modo que `Uber Rides-w` y `Uber` comparten clave, `Policia Nacional-wb` queda como `Policia Nacional` y `CURSOR USAGE MID SEP` como `CURSOR`. La sugerencia de duplicados propone `Ubr` junto a `Uber` sin abrir falsos positivos entre siglas cortas ([#729](https://github.com/jarvinc3/personal-os-back/issues/729)).
+- Las transferencias entrantes cuyo ordenante es el propio titular ya no usan su nombre como comercio ni crean un comercio con él: el parser BHD y la clasificación por modelo quitan ese `merchant` y el movimiento queda con «Comercio desconocido» y `merchantId = null`. Una contraparte con otro nombre se sigue usando ([#729](https://github.com/jarvinc3/personal-os-back/issues/729)).
+
 ## [0.143.0] - 2026-12-16
 
 ### Agregado

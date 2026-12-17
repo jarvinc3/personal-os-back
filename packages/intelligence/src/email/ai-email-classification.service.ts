@@ -48,6 +48,7 @@ import { partitionEmailDatasetItem } from '../evidence/dataset-partition.util';
 import { groundBhdClassification, isBhdEmail } from './bhd-email-grounding';
 import { groundClassificationCurrency } from './email-currency-grounding';
 import { parseBhdFixedFormat } from './bhd-email-format';
+import { withoutAccountHolderMerchant } from './account-holder';
 import { groundAccountLast4FromText } from './email-account-last4-grounding';
 import { emailModelExcerpt } from './email-model-input';
 import {
@@ -402,7 +403,14 @@ export class AiEmailClassificationService {
     if (!(await this.budget.reserveClassificationSlot(userId))) {
       return { kind: 'rate_limited' };
     }
-    const resolvedKnowledge = await this.knowledge.resolve(userId, message);
+    const [resolvedKnowledge, holder] = await Promise.all([
+      this.knowledge.resolve(userId, message),
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { fullName: true },
+      }),
+    ]);
+    const holderNames = holder ? [holder.fullName] : [];
     const matches = resolvedKnowledge.matches;
     const known = matches[0];
     const knownLabel = readKnowledgeLabel(known?.payload);
@@ -436,7 +444,11 @@ export class AiEmailClassificationService {
       ? 'KNOWLEDGE'
       : 'DETERMINISTIC';
     if (!classification) {
-      const bhdFormat = await this.parseBhdFormat({ userId, message });
+      const bhdFormat = await this.parseBhdFormat({
+        userId,
+        message,
+        holderNames,
+      });
       if (bhdFormat) {
         classification = bhdFormat;
         method = 'DETERMINISTIC';
@@ -513,11 +525,15 @@ export class AiEmailClassificationService {
             body,
           })
         : grounded;
+    const classificationWithDate = withSuggestedTransactionDate({
+      classification: accountGrounded,
+      receivedAt: message.receivedAt,
+    });
     return {
       kind: 'computed',
-      classification: withSuggestedTransactionDate({
-        classification: accountGrounded,
-        receivedAt: message.receivedAt,
+      classification: withoutAccountHolderMerchant({
+        classification: classificationWithDate,
+        holderNames,
       }),
       method,
       provider,
@@ -536,9 +552,11 @@ export class AiEmailClassificationService {
   private async parseBhdFormat({
     userId,
     message,
+    holderNames,
   }: {
     userId: string;
     message: ClassifiableMessage;
+    holderNames: readonly string[];
   }): Promise<EmailClassification | null> {
     if (!isBhdEmail(message.fromDomain)) {
       return null;
@@ -549,6 +567,7 @@ export class AiEmailClassificationService {
       body: message.content?.sanitizedBody ?? '',
       receivedAt: message.receivedAt,
       productHints: await this.readProductHints(userId),
+      holderNames,
     });
   }
 

@@ -42,6 +42,24 @@ describe('normalizeMerchant', () => {
     expect(normalizeMerchant('NETFLIX.COM 8001234567')).toBe('NETFLIX.COM');
   });
 
+  it('drops hyphenated gateway suffixes so the brand and descriptor stay together', () => {
+    expect(normalizeMerchant('Uber')).toBe('UBER');
+    expect(normalizeMerchant('Uber Rides-w')).toBe('UBER');
+    expect(normalizeMerchant('UBER RIDES-W')).toBe('UBER');
+    expect(normalizeMerchant('Ubr')).toBe('UBR');
+    expect(normalizeMerchant('Policia Nacional-wb')).toBe('POLICIA NACIONAL');
+    expect(normalizeMerchant('POLICIA NACIONAL-WB')).toBe('POLICIA NACIONAL');
+  });
+
+  it('drops the usage and billing-period tail from subscription descriptors', () => {
+    expect(normalizeMerchant('CURSOR USAGE MID SEP')).toBe('CURSOR');
+    expect(normalizeMerchant('CURSOR USAGE MID OCT')).toBe('CURSOR');
+    expect(normalizeMerchant('Cursor Ai Powered Ide')).toBe('CURSOR');
+    expect(normalizeMerchant('CURSOR USAGE MID SEP')).toBe(
+      normalizeMerchant('Cursor'),
+    );
+  });
+
   it('returns null when nothing usable remains', () => {
     expect(normalizeMerchant('   *1234 ')).toBeNull();
     expect(normalizeMerchant(null)).toBeNull();

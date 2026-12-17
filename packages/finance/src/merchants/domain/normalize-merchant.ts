@@ -24,6 +24,40 @@ const GATEWAY_PREFIXES = [
 /** Descriptors a brand appends after its name, e.g. "UBER TRIP". */
 const DESCRIPTOR_WORDS = new Set(['TRIP', 'EATS', 'RIDE', 'RIDES', 'DRIVE']);
 
+/** Gateway suffix glued with a hyphen, e.g. "UBER RIDES-W" or "NACIONAL-WB". */
+const GATEWAY_SUFFIX_RE = /-(?:W[A-Z]{0,2})$/;
+
+/** Usage and tagline words after the brand, e.g. "CURSOR USAGE MID SEP". */
+const TAIL_DESCRIPTOR_WORDS = new Set(['USAGE', 'MID', 'AI', 'POWERED', 'IDE']);
+
+/** Month tokens used in billing periods; only dropped next to a usage word. */
+const PERIOD_WORDS = new Set([
+  'JAN',
+  'FEB',
+  'MAR',
+  'MARCH',
+  'APR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AUG',
+  'SEP',
+  'SEPT',
+  'OCT',
+  'NOV',
+  'DEC',
+  'JANUARY',
+  'FEBRUARY',
+  'APRIL',
+  'JUNE',
+  'JULY',
+  'AUGUST',
+  'SEPTEMBER',
+  'OCTOBER',
+  'NOVEMBER',
+  'DECEMBER',
+]);
+
 /** City and country tails banks append to the merchant string. */
 const CITY_SUFFIXES = [
   ['SANTO', 'DOMINGO'],
@@ -67,6 +101,27 @@ function singularizeHead(token: string): string {
     return token;
   }
   return token.length > 4 ? token.slice(0, -1) : token;
+}
+
+function stripGatewaySuffix(token: string): string {
+  return token.replace(GATEWAY_SUFFIX_RE, '');
+}
+
+function stripTailDescriptors(tokens: string[]): string[] {
+  if (tokens.length <= 1) {
+    return tokens;
+  }
+  const head = tokens[0];
+  const tail = tokens.slice(1);
+  const hasUsageDescriptor = tail.some(
+    (token) => token === 'USAGE' || token === 'MID',
+  );
+  const kept = tail.filter(
+    (token) =>
+      !TAIL_DESCRIPTOR_WORDS.has(token) &&
+      !(hasUsageDescriptor && PERIOD_WORDS.has(token)),
+  );
+  return [head, ...kept];
 }
 
 function stripCitySuffix(tokens: string[]): string[] {
@@ -116,8 +171,11 @@ export function normalizeMerchant(
     // Accents are already folded, so only punctuation is left at the edges.
     .map((token) => token.replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g, ''))
     .filter(Boolean)
+    .map(stripGatewaySuffix)
+    .filter(Boolean)
     .filter((token) => !isReferenceToken(token))
     .filter((token) => !DESCRIPTOR_WORDS.has(token));
+  tokens = stripTailDescriptors(tokens);
   if (tokens.length > 0) {
     tokens = [singularizeHead(tokens[0]), ...tokens.slice(1)];
   }

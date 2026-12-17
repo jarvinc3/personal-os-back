@@ -21,6 +21,7 @@ export type DuplicateComparable = {
 };
 
 const MIN_NAME_LENGTH = 5;
+const SHORT_NAME_LENGTH = 3;
 
 /** Keys the merchant answers to: its name and every alias, normalized now. */
 function currentKeys(merchant: DuplicateComparable): Set<string> {
@@ -103,9 +104,32 @@ function isOneEditApart(left: string, right: string): boolean {
 }
 
 /**
+ * "UBR" is "UBER" with one letter missing inside: a short abbreviation, not a
+ * different word. Only three-letter keys are compared this way, and an added
+ * final letter ("Uber" vs "Ubera") stays a different name.
+ */
+function isShortAbbreviation(left: string, right: string): boolean {
+  const [shorter, longer] =
+    left.length <= right.length ? [left, right] : [right, left];
+  if (
+    shorter.length !== SHORT_NAME_LENGTH ||
+    longer.length !== SHORT_NAME_LENGTH + 1 ||
+    shorter[0] !== longer[0]
+  ) {
+    return false;
+  }
+  for (let index = 1; index < shorter.length; index += 1) {
+    if (shorter[index] !== longer[index]) {
+      return shorter.slice(index) === longer.slice(index + 1);
+    }
+  }
+  return false;
+}
+
+/**
  * Reason the two merchants look like the same one, or null. Conservative on
- * purpose: a short name only matches an identical one, and a trailing number
- * needs a real base name, so nothing absurd gets proposed.
+ * purpose: a short name only matches an identical one or a safe abbreviation,
+ * and a trailing number needs a real base name, so nothing absurd gets proposed.
  */
 export function duplicateReason(
   left: DuplicateComparable,
@@ -143,6 +167,10 @@ export function duplicateReason(
     ) {
       return MERCHANT_DUPLICATE_REASON.SIMILAR_NAME;
     }
+  }
+
+  if (isShortAbbreviation(leftKey, rightKey)) {
+    return MERCHANT_DUPLICATE_REASON.SIMILAR_NAME;
   }
 
   return null;

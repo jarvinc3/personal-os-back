@@ -7,6 +7,7 @@ import {
   readBhdCardAlertRow,
 } from './bhd-email-grounding';
 import { extractCurrencyFromText } from './email-currency-grounding';
+import { isAccountHolderName } from './account-holder';
 import {
   validateEmailClassification,
   type EmailClassification,
@@ -66,6 +67,8 @@ type BhdFormatInput = {
   receivedAt: Date;
   /** Productos propios; `null` cuando el dominio dueño no está disponible. */
   productHints: EmailProductHints | null;
+  /** Nombres del titular disponibles en el perfil del usuario. */
+  holderNames?: readonly string[];
 };
 
 type BhdTransaction = NonNullable<EmailClassification['transaction']>;
@@ -80,15 +83,16 @@ export function parseBhdFixedFormat({
   body,
   receivedAt,
   productHints,
+  holderNames = [],
 }: BhdFormatInput): EmailClassification | null {
   if (!isBhdEmail(fromDomain)) {
     return null;
   }
   const text = decodeHtmlEntities(`${subject}\n${body}`);
   return (
-    readCardAlert({ text, receivedAt }) ??
+    readCardAlert({ text, receivedAt, holderNames }) ??
     readOwnProductsTransfer({ text, receivedAt, productHints }) ??
-    readIncomingTransfer({ text, receivedAt }) ??
+    readIncomingTransfer({ text, receivedAt, holderNames }) ??
     readStatementNotice({ text })
   );
 }
@@ -96,9 +100,11 @@ export function parseBhdFixedFormat({
 function readCardAlert({
   text,
   receivedAt,
+  holderNames,
 }: {
   text: string;
   receivedAt: Date;
+  holderNames: readonly string[];
 }): EmailClassification | null {
   if (
     !CARD_ALERT_HEADER_PATTERN.test(text) ||
@@ -115,6 +121,10 @@ function readCardAlert({
   if (!reversal && !purchase) {
     return null;
   }
+  const merchant =
+    row.merchant && !isAccountHolderName(row.merchant, holderNames)
+      ? row.merchant
+      : null;
   return financeClassification({
     transaction: {
       kind: row.status === 'PENDING' ? 'PENDING' : 'TRANSACTION',
@@ -124,7 +134,7 @@ function readCardAlert({
       movementClass: reversal ? 'REFUND' : 'PURCHASE',
       bankStatusNormalized: row.status,
       statusEvidence: `Estado: ${row.statusText}`,
-      ...(row.merchant ? { merchant: row.merchant } : {}),
+      ...(merchant ? { merchant } : {}),
       ...readCardLast4(text),
     },
   });
@@ -194,9 +204,11 @@ function decideOwnProductsMovement({
 function readIncomingTransfer({
   text,
   receivedAt,
+  holderNames,
 }: {
   text: string;
   receivedAt: Date;
+  holderNames: readonly string[];
 }): EmailClassification | null {
   if (!INCOMING_TRANSFER_PATTERN.test(text)) {
     return null;
@@ -207,6 +219,8 @@ function readIncomingTransfer({
     return null;
   }
   const sender = readGroup(INCOMING_SENDER_PATTERN, text);
+  const merchant =
+    sender && !isAccountHolderName(sender, holderNames) ? sender : null;
   return financeClassification({
     transaction: {
       kind: 'TRANSACTION',
@@ -215,7 +229,7 @@ function readIncomingTransfer({
       movementClass: 'TRANSFER_IN',
       direction: 'TRANSFER',
       accountNumberLast4,
-      ...(sender ? { merchant: sender } : {}),
+      ...(merchant ? { merchant } : {}),
     },
   });
 }
