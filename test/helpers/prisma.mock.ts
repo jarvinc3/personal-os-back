@@ -383,7 +383,9 @@ export type PrismaMock = {
     createMany: MockFn;
     findFirst: MockFn;
     findUnique: MockFn;
+    findMany: MockFn;
     updateMany: MockFn;
+    updateManyAndReturn: MockFn;
     update: MockFn;
   };
   authDeletionOutbox: {
@@ -732,7 +734,9 @@ function createTransactionClient(prismaMock: PrismaMock) {
       createMany: prismaMock.domainEventOutbox.createMany,
       findFirst: jest.fn(),
       findUnique: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      updateManyAndReturn: jest.fn().mockResolvedValue([]),
       update: jest.fn(),
     },
     authDeletionOutbox: {
@@ -1247,7 +1251,9 @@ export function createPrismaMock(): PrismaMock {
       createMany: jest.fn().mockResolvedValue({ count: 0 }),
       findFirst: jest.fn().mockResolvedValue(null),
       findUnique: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      updateManyAndReturn: jest.fn().mockResolvedValue([]),
       update: jest.fn(),
     },
     authDeletionOutbox: {

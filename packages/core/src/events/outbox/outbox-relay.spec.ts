@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { OutboxRelay } from './outbox-relay';
 
 type OutboxWrite = {
@@ -33,12 +34,15 @@ describe('OutboxRelay', () => {
       .mockResolvedValueOnce({ ...row, attempts })
       .mockResolvedValue(null);
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateManyAndReturn = jest.fn().mockResolvedValue([]);
     const emitAsync = jest.fn().mockResolvedValue([]);
     const relay = new OutboxRelay(
-      { domainEventOutbox: { findFirst, updateMany } } as never,
+      {
+        domainEventOutbox: { findFirst, updateMany, updateManyAndReturn },
+      } as never,
       { emitAsync } as never,
     );
-    return { relay, findFirst, updateMany, emitAsync };
+    return { relay, findFirst, updateMany, updateManyAndReturn, emitAsync };
   }
 
   it('claims with a lease and acknowledges only its own attempt', async () => {
@@ -81,17 +85,33 @@ describe('OutboxRelay', () => {
     expect(rejection.data.nextAttemptAt).toBeInstanceOf(Date);
   });
 
-  it('marks the final failed attempt DEAD', async () => {
+  it('marks the final failed attempt DEAD and logs severity with event, signal and error', async () => {
     const { relay, updateMany, emitAsync } = setup(7);
     emitAsync.mockRejectedValue(new Error('boom'));
+    const loggerError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
     await relay.processBatch();
+
     expect(lastWrite(updateMany).data).toMatchObject({ status: 'DEAD' });
+    expect(loggerError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventName: row.eventName,
+        eventId: row.eventId,
+        aggregateId: row.aggregateId,
+        attempts: 8,
+        error: 'boom',
+      }),
+      'outbox dead',
+    );
+    loggerError.mockRestore();
   });
 
   it('recovers abandoned leases and pre-lease deployment rows', async () => {
-    const { relay, updateMany } = setup();
+    const { relay, updateMany, updateManyAndReturn } = setup();
     await relay.processBatch();
-    const [finalAttempt, retry] = writes(updateMany);
+    const [finalAttempt] = updateManyAndReturn.mock.calls[0] as [OutboxWrite];
     expect(finalAttempt.where).toMatchObject({
       status: 'PROCESSING',
       attempts: { gte: 8 },
@@ -105,14 +125,42 @@ describe('OutboxRelay', () => {
       Date,
     );
     expect(leaseWindow[1]).toEqual({ claimedAt: null });
+    const [retry] = writes(updateMany);
     expect(retry.where).toMatchObject({ attempts: { lt: 8 } });
     expect(retry.data).toMatchObject({ status: 'PENDING' });
   });
 
-  it('treats a lease older than five minutes as abandoned', async () => {
-    const { relay, updateMany } = setup();
+  it('logs an error when an expired lease sends an ai.signal.routed event to DEAD', async () => {
+    const { relay, updateManyAndReturn } = setup();
+    const deadRow = {
+      eventId: 'ai.signal.routed:email-1',
+      eventName: 'ai.signal.routed',
+      aggregateId: 'email-1',
+      userId: 'user-1',
+      attempts: 8,
+    };
+    updateManyAndReturn.mockResolvedValueOnce([deadRow]);
+    const loggerError = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
     await relay.processBatch();
-    const leaseWindow = writes(updateMany)[0].where.OR as {
+
+    expect(loggerError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ...deadRow,
+        error: 'Delivery lease expired after final attempt',
+      }),
+      'outbox dead',
+    );
+    loggerError.mockRestore();
+  });
+
+  it('treats a lease older than five minutes as abandoned', async () => {
+    const { relay, updateManyAndReturn } = setup();
+    await relay.processBatch();
+    const [finalAttempt] = updateManyAndReturn.mock.calls[0] as [OutboxWrite];
+    const leaseWindow = finalAttempt.where.OR as {
       claimedAt: { lte: Date } | null;
     }[];
     const claimedAtCutoff = leaseWindow[0].claimedAt as { lte: Date };
@@ -138,7 +186,13 @@ describe('OutboxRelay', () => {
   it('resuelve el wake cuando la base falla y deja el reintento al cron', async () => {
     const updateMany = jest.fn().mockRejectedValue(new Error('db down'));
     const relay = new OutboxRelay(
-      { domainEventOutbox: { findFirst: jest.fn(), updateMany } } as never,
+      {
+        domainEventOutbox: {
+          findFirst: jest.fn(),
+          updateMany,
+          updateManyAndReturn: jest.fn().mockResolvedValue([]),
+        },
+      } as never,
       { emitAsync: jest.fn() } as never,
     );
 
@@ -149,7 +203,13 @@ describe('OutboxRelay', () => {
   it('resuelve el cron cuando la base falla y libera la guarda', async () => {
     const updateMany = jest.fn().mockRejectedValue(new Error('db down'));
     const relay = new OutboxRelay(
-      { domainEventOutbox: { findFirst: jest.fn(), updateMany } } as never,
+      {
+        domainEventOutbox: {
+          findFirst: jest.fn(),
+          updateMany,
+          updateManyAndReturn: jest.fn().mockResolvedValue([]),
+        },
+      } as never,
       { emitAsync: jest.fn() } as never,
     );
 

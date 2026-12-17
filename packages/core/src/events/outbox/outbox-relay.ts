@@ -77,14 +77,28 @@ export class OutboxRelay implements DomainEventRelay {
         { claimedAt: null },
       ],
     };
-    await this.prisma.domainEventOutbox.updateMany({
-      where: { ...expired, attempts: { gte: MAX_ATTEMPTS } },
-      data: {
-        status: 'DEAD',
-        claimedAt: null,
-        lastError: 'Delivery lease expired after final attempt',
-      },
-    });
+    const deadLeaseRows =
+      await this.prisma.domainEventOutbox.updateManyAndReturn({
+        where: { ...expired, attempts: { gte: MAX_ATTEMPTS } },
+        data: {
+          status: 'DEAD',
+          claimedAt: null,
+          lastError: 'Delivery lease expired after final attempt',
+        },
+        select: {
+          eventId: true,
+          eventName: true,
+          aggregateId: true,
+          userId: true,
+          attempts: true,
+        },
+      });
+    for (const deadLeaseRow of deadLeaseRows) {
+      this.alertDead(
+        deadLeaseRow,
+        'Delivery lease expired after final attempt',
+      );
+    }
     await this.prisma.domainEventOutbox.updateMany({
       where: { ...expired, attempts: { lt: MAX_ATTEMPTS } },
       data: {
@@ -181,10 +195,43 @@ export class OutboxRelay implements DomainEventRelay {
         },
       });
       if (failed.count > 0) {
-        this.logger.warn(
-          `outbox ${terminal ? 'dead' : 'retry'} event=${row.eventName} id=${row.eventId}: ${message}`,
-        );
+        const alert = {
+          eventName: row.eventName,
+          eventId: row.eventId,
+          aggregateId: row.aggregateId,
+          userId: row.userId,
+          attempts,
+          error: message,
+        };
+        if (terminal) {
+          this.logger.error(alert, 'outbox dead');
+        } else {
+          this.logger.warn(alert, 'outbox retry');
+        }
       }
     }
+  }
+
+  private alertDead(
+    deadRow: {
+      eventName: string;
+      eventId: string;
+      aggregateId: string;
+      userId: string | null;
+      attempts: number;
+    },
+    error: string,
+  ): void {
+    this.logger.error(
+      {
+        eventName: deadRow.eventName,
+        eventId: deadRow.eventId,
+        aggregateId: deadRow.aggregateId,
+        userId: deadRow.userId,
+        attempts: deadRow.attempts,
+        error,
+      },
+      'outbox dead',
+    );
   }
 }

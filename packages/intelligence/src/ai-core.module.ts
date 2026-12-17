@@ -60,6 +60,11 @@ import { QueueNames } from '@personal-os/core';
 import { AiSignalsController } from './signals/ai-signals.controller';
 import { AiSignalsService } from './signals/ai-signals.service';
 import { AiSignalOutboxBridge } from './signals/ai-signal-outbox.bridge';
+import { AiSignalReplayController } from './signals/ai-signal-replay.controller';
+import { AiSignalReplaySelector } from './signals/ai-signal-replay.selector';
+import { AiSignalReplayService } from './signals/ai-signal-replay.service';
+import { AiSignalRouter } from './signals/ai-signal-router';
+import { AiSignalStuckAlertScheduler } from './signals/ai-signal-stuck-alert.scheduler';
 import { AiCapabilityRegistry } from './capabilities/ai-capability.registry';
 import { AiConversationController } from './conversations/presentation/ai-conversation.controller';
 import { AiConversationStore } from './conversations/application/ai-conversation.store';
@@ -120,6 +125,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiEvidenceController,
     AiKnowledgeController,
     AiSignalsController,
+    AiSignalReplayController,
     AiConversationController,
     AiActionsController,
     AiMemoriesController,
@@ -145,6 +151,10 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiSignalsService,
     AiSignalOutboxBridge,
     AiSignalConsumerRegistry,
+    AiSignalRouter,
+    AiSignalReplaySelector,
+    AiSignalReplayService,
+    AiSignalStuckAlertScheduler,
     ...(bullMqEnabled ? [AiSignalRoutingProcessor] : []),
     AiCapabilityRegistry,
     AiActionsRepository,
@@ -231,6 +241,7 @@ const bullMqEnabled = isBullMqEnabledFromProcessEnv();
     AiConversationDataService,
     AiConversationStore,
     AiSignalsService,
+    AiSignalReplayService,
     ViewSuggestionsService,
     ViewSuggestionDataService,
     ViewSuggestionStore,

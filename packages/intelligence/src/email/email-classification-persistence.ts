@@ -1,5 +1,6 @@
 import { Prisma } from '@personal-os/database';
 import type { EmailClassification } from './email-classification.util';
+import { AI_SIGNAL_ROUTED_EVENT } from '../signals/ai-signal.constants';
 
 export const EMAIL_REVIEW_CONFIDENCE_THRESHOLD = 0.7;
 
@@ -169,8 +170,8 @@ export function buildFinanceSignal({
       },
     },
     outbox: {
-      eventId: `ai.signal.routed:${signalId}`,
-      eventName: 'ai.signal.routed',
+      eventId: `${AI_SIGNAL_ROUTED_EVENT}:${signalId}`,
+      eventName: AI_SIGNAL_ROUTED_EVENT,
       aggregateType: 'AiSignal',
       aggregateId: signalId,
       userId,
