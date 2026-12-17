@@ -8,6 +8,10 @@ const FINANCE_FIXTURES_DIRECTORY = resolve(
   __dirname,
   '../../../finance/test/fixtures/bank-emails/bhd',
 );
+const EVALUATION_FIXTURES_DIRECTORY = resolve(
+  __dirname,
+  '../../test/fixtures/bank-email-evaluation/bhd',
+);
 
 const noProducts: EmailProductHints = {
   creditCardLast4: [],
@@ -30,6 +34,12 @@ function readFixture(name: string): BhdEmailFixture {
 function readFinanceFixture(name: string): BhdEmailFixture {
   return JSON.parse(
     readFileSync(join(FINANCE_FIXTURES_DIRECTORY, `${name}.json`), 'utf8'),
+  ) as BhdEmailFixture;
+}
+
+function readEvaluationFixture(name: string): BhdEmailFixture {
+  return JSON.parse(
+    readFileSync(join(EVALUATION_FIXTURES_DIRECTORY, name), 'utf8'),
   ) as BhdEmailFixture;
 }
 
@@ -836,5 +846,69 @@ describe('BHD card alert status', () => {
       movementClass: 'PURCHASE',
       statusEvidence: 'Estado: Rechazada',
     });
+  });
+});
+
+describe('new BHD evaluation fixtures', () => {
+  it('reads the own products transfer with the holder name in the body', () => {
+    const parsed = parse({
+      fixture: readEvaluationFixture('transferencia-mis-productos.json'),
+      productHints: { creditCardLast4: [], ownProductLast4: ['1001'] },
+    });
+
+    expect(parsed?.transaction).toMatchObject({
+      amount: 5000,
+      currency: 'DOP',
+      transactionDate: '2026-12-17T11:26:00.000Z',
+      movementClass: 'TRANSFER_OUT',
+      direction: 'TRANSFER',
+      accountNumberLast4: '1001',
+      bankReference: 'M02-1111-2222-3333-4',
+    });
+    expect(parsed?.transaction?.merchant).toBeUndefined();
+  });
+
+  it('reads the other-banks sender copy as an outgoing transfer', () => {
+    const parsed = parse({
+      fixture: readEvaluationFixture('transferencia-otros-bancos.json'),
+    });
+
+    expect(parsed?.transaction).toMatchObject({
+      amount: 5000,
+      currency: 'DOP',
+      transactionDate: '2026-12-09T15:24:00.000Z',
+      movementClass: 'TRANSFER_OUT',
+      direction: 'TRANSFER',
+      accountNumberLast4: '1001',
+      bankReference: 'M10-1111-2222-3333-4',
+    });
+    expect(parsed?.transaction?.merchant).toBeUndefined();
+  });
+
+  it('leaves the beneficiary copy and the non-purchase card alert to the model', () => {
+    expect(
+      parse({
+        fixture: readEvaluationFixture(
+          'transferencia-otros-bancos-confirmacion.json',
+        ),
+      }),
+    ).toBeNull();
+    expect(
+      parse({
+        fixture: readEvaluationFixture(
+          'consumo-tarjeta-verificacion-cheque.json',
+        ),
+      }),
+    ).toBeNull();
+  });
+
+  it('leaves the recurring payment notices to the model', () => {
+    for (const name of [
+      'pago-servicio-recurrente.json',
+      'recurrencia-rechazada.json',
+      'recurrencia-procesada.json',
+    ]) {
+      expect(parse({ fixture: readEvaluationFixture(name) })).toBeNull();
+    }
   });
 });
