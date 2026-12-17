@@ -27,6 +27,7 @@ import type {
 import { mapLedgerTransaction } from './ledger-mappers';
 import type { LedgerWriteRepositoryPort } from './ports/ledger-write.repository.port';
 import type { LedgerQueryRepositoryPort } from './ports/ledger-query.repository.port';
+import type { LedgerTransactionRow } from './ports/ledger.repository.port';
 import { resolveLedgerCurrencyForTarget } from './resolve-ledger-currency';
 
 @Injectable()
@@ -171,18 +172,35 @@ export class UpdateTransactionUseCase {
     if (!updated) {
       throw new NotFoundException('Transacción no encontrada');
     }
-    if (
-      command.categoryId !== undefined &&
-      command.categoryId !== null &&
-      existing.merchantId
-    ) {
-      await this.merchants.confirmManualCategory({
-        userId,
-        merchantId: existing.merchantId,
-        categoryId: command.categoryId,
-      });
-    }
+    await this.confirmManualCategory({
+      userId,
+      existing,
+      categoryId: command.categoryId,
+    });
     void this.relay.wake();
     return mapLedgerTransaction(updated.transaction);
+  }
+
+  private async confirmManualCategory({
+    userId,
+    existing,
+    categoryId,
+  }: {
+    userId: string;
+    existing: LedgerTransactionRow;
+    categoryId: string | null | undefined;
+  }): Promise<void> {
+    if (
+      categoryId === undefined ||
+      categoryId === null ||
+      !existing.merchantId
+    ) {
+      return;
+    }
+    await this.merchants.confirmManualCategory({
+      userId,
+      merchantId: existing.merchantId,
+      categoryId,
+    });
   }
 }

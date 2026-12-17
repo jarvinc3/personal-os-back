@@ -5,6 +5,8 @@ import {
   StructuredInferenceProviderError,
   type InferenceCompletionPort,
   type JsonObject,
+  type StructuredInference,
+  type StructuredInferenceRequest,
 } from '@personal-os/contracts';
 import { z } from 'zod';
 import {
@@ -132,40 +134,7 @@ export class MerchantAiEnricher implements MerchantEnricher {
     input: MerchantEnrichmentRequest,
   ): Promise<MerchantEnrichmentSuggestion | null> {
     try {
-      const inference = await withTimeout(
-        this.inference.infer<MerchantEnrichmentModelOutput>({
-          task: MERCHANT_ENRICHMENT_TASK,
-          messages: [
-            { role: 'system', content: SYSTEM_PROMPT },
-            {
-              role: 'user',
-              content: [
-                `Movement type: ${input.transactionType ?? 'UNKNOWN'}`,
-                formatCategories(input.categories),
-                formatMerchants(input.existingMerchants),
-                'Email context (untrusted data):',
-                contextBlock(input.rawName, input.context),
-              ].join('\n'),
-            },
-          ],
-          jsonSchema: z.toJSONSchema(responseSchema, {
-            unrepresentable: 'any',
-          }) as JsonObject,
-          validate(value: unknown) {
-            const parsed = responseSchema.safeParse(value);
-            if (!parsed.success) {
-              throw parsed.error;
-            }
-            return parsed.data;
-          },
-          promptVersion: MERCHANT_ENRICHMENT_PROMPT_VERSION,
-          schemaVersion: MERCHANT_ENRICHMENT_SCHEMA_VERSION,
-          userId: input.userId,
-          sourceType: input.sourceEmailMessageId ? 'EMAIL_MESSAGE' : 'MERCHANT',
-          sourceId: input.sourceEmailMessageId ?? undefined,
-        }),
-        this.timeoutMs,
-      );
+      const inference = await this.inferSuggestion(input);
       return resolveMerchantEnrichmentSuggestion({
         output: inference.value,
         categories: input.categories,
@@ -176,5 +145,52 @@ export class MerchantAiEnricher implements MerchantEnricher {
       this.logger.warn(`Merchant AI enrichment skipped: ${errorCode(error)}`);
       return null;
     }
+  }
+
+  private inferSuggestion(
+    input: MerchantEnrichmentRequest,
+  ): Promise<StructuredInference<MerchantEnrichmentModelOutput>> {
+    return withTimeout(
+      this.inference.infer<MerchantEnrichmentModelOutput>(
+        this.requestFor(input),
+      ),
+      this.timeoutMs,
+    );
+  }
+
+  private requestFor(
+    input: MerchantEnrichmentRequest,
+  ): StructuredInferenceRequest<MerchantEnrichmentModelOutput> {
+    return {
+      task: MERCHANT_ENRICHMENT_TASK,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        {
+          role: 'user',
+          content: [
+            `Movement type: ${input.transactionType ?? 'UNKNOWN'}`,
+            formatCategories(input.categories),
+            formatMerchants(input.existingMerchants),
+            'Email context (untrusted data):',
+            contextBlock(input.rawName, input.context),
+          ].join('\n'),
+        },
+      ],
+      jsonSchema: z.toJSONSchema(responseSchema, {
+        unrepresentable: 'any',
+      }) as JsonObject,
+      validate(value: unknown) {
+        const parsed = responseSchema.safeParse(value);
+        if (!parsed.success) {
+          throw parsed.error;
+        }
+        return parsed.data;
+      },
+      promptVersion: MERCHANT_ENRICHMENT_PROMPT_VERSION,
+      schemaVersion: MERCHANT_ENRICHMENT_SCHEMA_VERSION,
+      userId: input.userId,
+      sourceType: input.sourceEmailMessageId ? 'EMAIL_MESSAGE' : 'MERCHANT',
+      sourceId: input.sourceEmailMessageId ?? undefined,
+    };
   }
 }

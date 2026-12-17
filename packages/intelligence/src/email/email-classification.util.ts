@@ -164,19 +164,7 @@ export function restrictCategoryNameHint(
   if (!transaction || !hint) {
     return classification;
   }
-  const categoryFree =
-    transaction.direction === 'TRANSFER' ||
-    (transaction.movementClass !== undefined &&
-      CATEGORY_FREE_MOVEMENT_CLASSES.has(transaction.movementClass));
-  const expected = expectedCategoryType(transaction.direction);
-  const normalizedHint = normalizeCategoryName(hint);
-  const match = categoryFree
-    ? undefined
-    : categories.find(
-        (category) =>
-          normalizeCategoryName(category.name) === normalizedHint &&
-          (expected === null || category.type === expected),
-      );
+  const match = matchingCategoryHint({ categories, hint, transaction });
   const remaining = { ...transaction };
   delete remaining.categoryNameHint;
   return {
@@ -185,6 +173,33 @@ export function restrictCategoryNameHint(
       ? { ...remaining, categoryNameHint: match.name }
       : remaining,
   };
+}
+
+function matchingCategoryHint({
+  categories,
+  hint,
+  transaction,
+}: {
+  categories: readonly EmailCategoryHintOption[];
+  hint: string;
+  transaction: NonNullable<EmailClassification['transaction']>;
+}): EmailCategoryHintOption | null {
+  if (
+    transaction.direction === 'TRANSFER' ||
+    (transaction.movementClass !== undefined &&
+      CATEGORY_FREE_MOVEMENT_CLASSES.has(transaction.movementClass))
+  ) {
+    return null;
+  }
+  const expected = expectedCategoryType(transaction.direction);
+  const normalizedHint = normalizeCategoryName(hint);
+  return (
+    categories.find(
+      (category) =>
+        normalizeCategoryName(category.name) === normalizedHint &&
+        (expected === null || category.type === expected),
+    ) ?? null
+  );
 }
 
 const REQUIRED_ROUTES: Partial<

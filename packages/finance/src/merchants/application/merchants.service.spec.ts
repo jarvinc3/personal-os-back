@@ -1299,6 +1299,7 @@ describe('MerchantsService AI enrichment', () => {
       userId: 'user-1',
       rawName: 'SM NACIONAL LOPE DE VE',
       transactionType: 'DEBIT',
+      enrich: true,
       context: {
         emailSubject: 'BHD Notificación de Transacciones',
         amount: 650,
@@ -1405,6 +1406,7 @@ describe('MerchantsService AI enrichment', () => {
       userId: 'user-1',
       rawName: 'Ubr',
       transactionType: 'DEBIT',
+      enrich: true,
     });
 
     expect(repo.createMerchant).not.toHaveBeenCalled();
@@ -1464,6 +1466,7 @@ describe('MerchantsService AI enrichment', () => {
       userId: 'user-1',
       rawName: 'Ubr',
       transactionType: 'DEBIT',
+      enrich: true,
     });
 
     expect(repo.addAlias).not.toHaveBeenCalled();
@@ -1499,10 +1502,69 @@ describe('MerchantsService AI enrichment', () => {
       userId: 'user-1',
       rawName: 'Ubr',
       transactionType: 'DEBIT',
+      enrich: true,
     });
 
     expect(repo.createMerchant).toHaveBeenCalledTimes(1);
     expect(resolved?.categoryId).toBeNull();
+  });
+
+  it('un llamado normal sin enrich explícito no llama a la IA', async () => {
+    const inference = inferenceResult({
+      name: 'Uber',
+      confidence: 0.99,
+    });
+    const repo = {
+      findMerchantByKey: jest.fn().mockResolvedValue(null),
+      findMerchantByAliasKey: jest.fn().mockResolvedValue(null),
+      createMerchant: jest
+        .fn()
+        .mockImplementation((_userId, merchantData) =>
+          Promise.resolve(createdMerchantRow(merchantData)),
+        ),
+    };
+    const { service } = build(repo, inference);
+
+    await service.resolve({
+      userId: 'user-1',
+      rawName: 'Ubr',
+      transactionType: 'DEBIT',
+    });
+
+    expect(inference.infer).not.toHaveBeenCalled();
+  });
+
+  it('un nombre escrito por el usuario no se sobrescribe ni llama a la IA', async () => {
+    const inference = inferenceResult({
+      name: 'Nombre inventado por la IA',
+      categoryName: 'Alimentación',
+      confidence: 0.99,
+    });
+    const repo = {
+      findMerchantByKey: jest.fn().mockResolvedValue(null),
+      findMerchantByAliasKey: jest.fn().mockResolvedValue(null),
+      listVisibleCategories: jest.fn().mockResolvedValue([]),
+      listMerchantComparables: jest.fn().mockResolvedValue([]),
+      createMerchant: jest
+        .fn()
+        .mockImplementation((_userId, merchantData) =>
+          Promise.resolve(createdMerchantRow(merchantData)),
+        ),
+    };
+    const { service } = build(repo, inference);
+
+    const resolved = await service.resolveTyped({
+      userId: 'user-1',
+      rawName: 'Café de Juan',
+      transactionType: 'DEBIT',
+    });
+
+    expect(inference.infer).not.toHaveBeenCalled();
+    expect(repo.createMerchant).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ name: 'Café de Juan' }),
+    );
+    expect(resolved?.name).toBe('Café de Juan');
   });
 
   it('respeta enrich=false sin llamar a la IA', async () => {

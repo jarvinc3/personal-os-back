@@ -86,7 +86,11 @@ export class MerchantResolver {
 
   /** Resolves text the user typed, keeping its capitalisation as the name. */
   resolveTyped(input: ResolveMerchantInput): Promise<ResolvedMerchant | null> {
-    return this.resolveMerchant({ ...input, displayName: input.rawName });
+    return this.resolveMerchant({
+      ...input,
+      displayName: input.rawName,
+      enrich: false,
+    });
   }
 
   /** Best existing merchant for a typed name, to suggest its category. */
@@ -252,15 +256,15 @@ export class MerchantResolver {
       return this.toResolved({ ...existing, ...learned });
     }
     const enrichment =
-      enrich === false
-        ? null
-        : await this.enrichNewMerchant({
+      enrich === true
+        ? await this.enrichNewMerchant({
             userId,
             rawName: rawName ?? '',
             transactionType,
             context,
             sourceEmailMessageId,
-          });
+          })
+        : null;
     const aliasTarget = await this.resolveEnrichmentAlias({
       userId,
       enrichment,
@@ -270,6 +274,34 @@ export class MerchantResolver {
     if (aliasTarget) {
       return aliasTarget;
     }
+    return this.createResolvedMerchant({
+      userId,
+      rawName,
+      normalizedKey,
+      categoryId,
+      transactionType,
+      displayName,
+      enrichment,
+    });
+  }
+
+  private async createResolvedMerchant({
+    userId,
+    rawName,
+    normalizedKey,
+    categoryId,
+    transactionType,
+    displayName,
+    enrichment,
+  }: {
+    userId: string;
+    rawName: string | null | undefined;
+    normalizedKey: string;
+    categoryId?: string | null;
+    transactionType?: FinTransactionTypeValue;
+    displayName?: string | null;
+    enrichment: MerchantEnrichmentSuggestion | null;
+  }): Promise<ResolvedMerchant> {
     const name = visibleMerchantName({
       displayName,
       rawName,

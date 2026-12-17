@@ -109,27 +109,13 @@ export class ImportFinancialTransactionUseCase {
     });
 
     const merchantAlreadyResolved = data.merchantId !== undefined;
-    let resolvedMerchant: ResolvedMerchant | null = null;
-    if (
-      !merchantAlreadyResolved &&
-      data.merchant &&
-      !data.merchantIsPlaceholder
-    ) {
-      resolvedMerchant = await this.merchants.resolve({
-        userId,
-        rawName: data.merchant,
-        categoryId: data.categoryId,
-        transactionType: data.type,
-        enrich: !data.skipMerchantAi,
-      });
-    }
+    const resolvedMerchant = merchantAlreadyResolved
+      ? null
+      : await this.resolveMerchantForImport(userId, data);
     const merchantId = merchantAlreadyResolved
       ? (data.merchantId ?? null)
       : (resolvedMerchant?.id ?? null);
-    const finalCategoryId =
-      merchantAlreadyResolved || data.categoryFixed || data.linkedTransactionId
-        ? (data.categoryId ?? null)
-        : (resolvedMerchant?.categoryId ?? data.categoryId ?? null);
+    const finalCategoryId = this.finalCategoryId({ data, resolvedMerchant });
 
     const movement = withoutTransportFlags(data);
     const created = await this.repo.createImportedTransaction(userId, {
@@ -141,6 +127,39 @@ export class ImportFinancialTransactionUseCase {
     });
     void this.relay.wake();
     return created;
+  }
+
+  private async resolveMerchantForImport(
+    userId: string,
+    data: ImportFinancialMovementInput,
+  ): Promise<ResolvedMerchant | null> {
+    if (!data.merchant || data.merchantIsPlaceholder) {
+      return null;
+    }
+    return this.merchants.resolve({
+      userId,
+      rawName: data.merchant,
+      categoryId: data.categoryId,
+      transactionType: data.type,
+      enrich: !data.skipMerchantAi,
+    });
+  }
+
+  private finalCategoryId({
+    data,
+    resolvedMerchant,
+  }: {
+    data: ImportFinancialMovementInput;
+    resolvedMerchant: ResolvedMerchant | null;
+  }): string | null {
+    if (
+      data.merchantId !== undefined ||
+      data.categoryFixed ||
+      data.linkedTransactionId
+    ) {
+      return data.categoryId ?? null;
+    }
+    return resolvedMerchant?.categoryId ?? data.categoryId ?? null;
   }
 
   executeUnpairedTransfer(userId: string, data: ImportFinancialMovementInput) {

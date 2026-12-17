@@ -97,18 +97,7 @@ export class SignalImportMovementWriter {
     }
     const resolved = await this.resolveMerchant(signal, draft);
     const categoryId = this.finalCategoryId({ draft, resolved });
-    const needsNotes = categoryId !== (input.categoryId ?? null);
-    const notes = needsNotes
-      ? buildFinancialImportNotes({
-          llmNotes: null,
-          categoryId,
-          categorySource: resolved?.categoryId ? 'merchant' : null,
-          categoryNameHint: draft.categoryHint ?? null,
-          status: input.status,
-          skipUncategorizedWarning:
-            draft.transfer || Boolean(draft.cashAccountId),
-        })
-      : input.notes;
+    const notes = this.notesForDraft({ draft, resolved, categoryId });
     return {
       ...draft,
       input: {
@@ -136,11 +125,35 @@ export class SignalImportMovementWriter {
         sourceEmailMessageId: signal.sourceId,
       });
     } catch (error) {
+      const reason = error instanceof Error ? error.name : 'UNKNOWN_ERROR';
       this.logger.warn(
-        `Import ${signal.signalId} kept moving without merchant: ${error instanceof Error ? error.message : 'MERCHANT_RESOLUTION_FAILED'}`,
+        `Import ${signal.signalId} kept moving without merchant (${reason})`,
       );
       return null;
     }
+  }
+
+  private notesForDraft({
+    draft,
+    resolved,
+    categoryId,
+  }: {
+    draft: ImportDraft;
+    resolved: ResolvedMerchant | null;
+    categoryId: string | null;
+  }): string | null {
+    const plannedCategoryId = draft.input.categoryId ?? null;
+    if (categoryId === plannedCategoryId) {
+      return draft.input.notes ?? null;
+    }
+    return buildFinancialImportNotes({
+      llmNotes: null,
+      categoryId,
+      categorySource: resolved?.categoryId ? 'merchant' : null,
+      categoryNameHint: draft.categoryHint ?? null,
+      status: draft.input.status,
+      skipUncategorizedWarning: draft.transfer || Boolean(draft.cashAccountId),
+    });
   }
 
   private finalCategoryId({
