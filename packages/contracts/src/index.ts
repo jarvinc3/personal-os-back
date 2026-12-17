@@ -7,6 +7,7 @@ export * from './domain-events';
 export * from './email-category-hints';
 export * from './email-product-hints';
 export * from './email-product-proposals';
+export * from './email-pii-masking';
 export * from './inference';
 export * from './module-settings';
 export * from './notifications';

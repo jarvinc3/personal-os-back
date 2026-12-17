@@ -1,3 +1,4 @@
+import { HOLDER_PLACEHOLDER } from '@personal-os/contracts';
 import {
   validateEmailClassification,
   type EmailClassification,
@@ -66,6 +67,9 @@ export function isAccountHolderName(
   rawName: string | null | undefined,
   holderNames: readonly string[],
 ): boolean {
+  if (rawName?.toUpperCase().includes(HOLDER_PLACEHOLDER)) {
+    return true;
+  }
   const candidate = nameTokens(rawName);
   if (!candidate.length) {
     return false;

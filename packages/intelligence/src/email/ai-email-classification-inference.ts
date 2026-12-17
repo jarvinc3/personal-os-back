@@ -1,6 +1,7 @@
 import type { Logger } from '@nestjs/common';
 import {
   StructuredInferenceOutputError,
+  maskEmailPii,
   type EmailCategoryHintOption,
   type InferenceCompletionPort,
   type InferenceMessage,
@@ -40,6 +41,8 @@ type ClassifyEmailWithModelInput = {
   userId: string;
   message: ClassifiableMessage;
   content: string;
+  holderNames?: readonly string[];
+  holderEmails?: readonly string[];
   categories?: readonly EmailCategoryHintOption[];
   recordTelemetry?: boolean;
   onModelCall?: () => void;
@@ -50,6 +53,62 @@ type ClassifyEmailWithModelInput = {
  * respuesta no cumple el contrato. Si el reintento también falla, el error
  * sube y el correo queda sin clasificar.
  */
+type ClassificationEmailDataInput = {
+  readonly message: ClassifiableMessage;
+  readonly content: string;
+  readonly holderNames: readonly string[];
+  readonly holderEmails: readonly string[];
+  readonly categories: readonly EmailCategoryHintOption[];
+  readonly limits: Pick<
+    EmailClassificationLimits,
+    'maxSenderChars' | 'maxSubjectChars'
+  >;
+};
+
+function buildClassificationEmailData({
+  message,
+  content,
+  holderNames,
+  holderEmails,
+  categories,
+  limits,
+}: ClassificationEmailDataInput) {
+  const preserveEmailDomains = [message.fromDomain];
+  const headers = emailModelHeaders({
+    fromAddress: maskEmailPii({
+      text: message.fromAddress,
+      holderNames,
+      holderEmails,
+      preserveEmailDomains,
+    }),
+    subject: maskEmailPii({
+      text: message.subject,
+      holderNames,
+      holderEmails,
+      preserveEmailDomains,
+    }),
+    maxSenderChars: limits.maxSenderChars,
+    maxSubjectChars: limits.maxSubjectChars,
+  });
+  const emailContent = maskEmailPii({
+    text: content,
+    holderNames,
+    holderEmails,
+    preserveEmailDomains,
+  });
+  if (!categories.length) {
+    return { ...headers, emailContent };
+  }
+  return {
+    ...headers,
+    emailContent,
+    availableCategories: categories.map(({ name, type }) => ({
+      name,
+      type,
+    })),
+  };
+}
+
 export async function classifyEmailWithModel({
   inference,
   limits,
@@ -57,27 +116,20 @@ export async function classifyEmailWithModel({
   userId,
   message,
   content,
+  holderNames = [],
+  holderEmails = [],
   categories = [],
   recordTelemetry,
   onModelCall,
 }: ClassifyEmailWithModelInput): Promise<EmailClassificationInference> {
-  const headers = emailModelHeaders({
-    fromAddress: message.fromAddress,
-    subject: message.subject,
-    maxSenderChars: limits.maxSenderChars,
-    maxSubjectChars: limits.maxSubjectChars,
+  const emailData = buildClassificationEmailData({
+    message,
+    content,
+    holderNames,
+    holderEmails,
+    categories,
+    limits,
   });
-  const emailData =
-    categories.length > 0
-      ? {
-          ...headers,
-          emailContent: content,
-          availableCategories: categories.map(({ name, type }) => ({
-            name,
-            type,
-          })),
-        }
-      : { ...headers, emailContent: content };
   const messages: InferenceMessage[] = [
     { role: 'system', content: CLASSIFICATION_SYSTEM_PROMPT },
     {

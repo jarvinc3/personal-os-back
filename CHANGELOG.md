@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.143.5] - 2026-12-17
+
+### Seguridad
+
+- El texto de correo bancario se enmascara antes de construir los payloads que viajan a proveedores externos de IA (#734): el nombre del titular y sus variantes se sustituyen por `[TITULAR]`, los correos personales por `[EMAIL]` conservando el dominio bancario del remitente, las cédulas y documentos por `[DOCUMENTO]`, los teléfonos por `[TELEFONO]` y las cuentas o tarjetas largas por `****` más sus últimos 4 dígitos. Montos, monedas, fechas, comercios, estados bancarios, referencias y últimos 4 se conservan, y el texto crudo guardado no cambia.
+- El enmascaramiento cubre el clasificador de correo y su muestra de auditoría, las vistas de correo, revisión, señales y propuestas del agente, y el asunto del contexto de enriquecimiento de comercios. La exclusión del titular (#729) reconoce `[TITULAR]` para no crear un comercio con el nombre del titular ni con el placeholder.
+
 ## [0.143.4] - 2026-12-17
 
 ### Agregado

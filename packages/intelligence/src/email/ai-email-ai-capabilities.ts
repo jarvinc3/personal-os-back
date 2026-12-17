@@ -48,6 +48,7 @@ export class AiEmailAiCapabilities implements AiCapabilityProvider {
       evidence,
       proposals,
       sampleImport,
+      prisma: this.prisma,
       config,
     });
   }

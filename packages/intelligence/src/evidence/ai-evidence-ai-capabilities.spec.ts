@@ -151,10 +151,22 @@ function setup({ moduleEnabled = true }: { moduleEnabled?: boolean } = {}) {
         .fn()
         .mockResolvedValue(moduleEnabled ? { id: 'um-ai' } : null),
     },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({
+        fullName: 'Titular de Prueba',
+        email: 'titular@example.com',
+      }),
+    },
+  };
+  const config = {
+    get: jest.fn((key: string) =>
+      key === 'AI_EMAIL_BANK_SENDER_DOMAINS' ? ['banco.com'] : undefined,
+    ),
   };
   const provider = new AiEvidenceAiCapabilities(
     evidence as unknown as AiEvidenceService,
     prisma as unknown as PrismaService,
+    config as never,
   );
   return { provider, evidence, prisma };
 }
@@ -255,6 +267,35 @@ describe('capacidades de revisión y corridas del agente', () => {
       hasMore: false,
       nextCursor: null,
     });
+  });
+
+  it('enmascara la PII del titular en la cola de revisión', async () => {
+    const { provider, evidence, prisma } = setup();
+    prisma.user.findUnique.mockResolvedValue({
+      fullName: 'Maria Perez',
+      email: 'maria@example.com',
+    });
+    evidence.reviewQueue.mockResolvedValue({
+      items: [
+        {
+          ...queueItem(),
+          fromAddress: 'avisos@banco.com',
+          subject: 'Hola Maria Perez, escribe a maria@example.com',
+        },
+      ],
+      counts: { all: 1, TRAIN: 1, VALIDATION: 0, HOLDOUT: 0 },
+      hasMore: false,
+      nextCursor: null,
+    });
+
+    const output = await provider.execute(CONTEXT, 'ai_review_queue_list', {});
+
+    const serialized = JSON.stringify(output);
+    expect(serialized).not.toContain('Maria Perez');
+    expect(serialized).not.toContain('maria@example.com');
+    expect(serialized).toContain('[TITULAR]');
+    expect(serialized).toContain('[EMAIL]');
+    expect(serialized).toContain('avisos@banco.com');
   });
 
   it('rechaza filtros de cola inválidos con la misma regla del DTO', () => {

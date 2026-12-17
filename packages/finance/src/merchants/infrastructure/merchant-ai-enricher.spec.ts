@@ -24,10 +24,15 @@ const INPUT: MerchantEnrichmentRequest = {
   existingMerchants: [{ id: 'merchant-uber', name: 'Uber' }],
 };
 
-function build(infer: jest.Mock, timeoutMs?: number): MerchantAiEnricher {
+function build(
+  infer: jest.Mock,
+  timeoutMs?: number,
+  readHolderIdentity?: ConstructorParameters<typeof MerchantAiEnricher>[2],
+): MerchantAiEnricher {
   return new MerchantAiEnricher(
     { infer } as unknown as InferenceCompletionPort,
     timeoutMs,
+    readHolderIdentity,
   );
 }
 
@@ -74,6 +79,43 @@ describe('MerchantAiEnricher', () => {
     expect(prompt).toContain('Alimentación (EXPENSE)');
     expect(prompt).toContain('merchant-uber | Uber');
     expect(prompt).toContain('<<<UNTRUSTED_EMAIL_DATA>>>');
+  });
+
+  it('enmascara la PII del titular en el asunto del correo', async () => {
+    const infer = jest.fn().mockResolvedValue(
+      modelOutput({
+        name: 'Supermercados Nacional',
+        categoryName: 'Alimentación',
+        confidence: 0.93,
+      }),
+    );
+
+    await build(infer, undefined, () =>
+      Promise.resolve({
+        holderNames: ['Maria Perez'],
+        holderEmails: ['maria@example.com'],
+      }),
+    ).enrich({
+      ...INPUT,
+      context: {
+        ...INPUT.context,
+        emailSubject:
+          'Hola MARIA PEREZ, escribe a maria@example.com o llama al 809-555-1234. Cuenta 1234567890123456.',
+      },
+    });
+
+    const request = infer.mock
+      .calls[0][0] as StructuredInferenceRequest<unknown>;
+    const prompt = request.messages[1]?.content ?? '';
+    expect(prompt).not.toContain('MARIA PEREZ');
+    expect(prompt).not.toContain('maria@example.com');
+    expect(prompt).not.toContain('809-555-1234');
+    expect(prompt).not.toContain('1234567890123456');
+    expect(prompt).toContain('[TITULAR]');
+    expect(prompt).toContain('[EMAIL]');
+    expect(prompt).toContain('[TELEFONO]');
+    expect(prompt).toContain('****3456');
+    expect(prompt).toContain('SM NACIONAL LOPE DE VE');
   });
 
   it('limpia los delimitadores del correo dentro del contexto no confiable', async () => {

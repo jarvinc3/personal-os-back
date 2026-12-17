@@ -1,5 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { LogoService, type LogoUploadFile } from '@personal-os/logos';
+import { UsersService } from '@personal-os/users';
 import {
   INFERENCE_COMPLETION,
   type InferenceCompletionPort,
@@ -7,7 +8,10 @@ import {
 import { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
 import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import { MERCHANT_CATEGORY_SOURCE } from '../domain/merchant-category-source';
-import { MerchantAiEnricher } from '../infrastructure/merchant-ai-enricher';
+import {
+  MerchantAiEnricher,
+  type MerchantEmailHolderIdentity,
+} from '../infrastructure/merchant-ai-enricher';
 import { MerchantsRepository } from '../infrastructure/merchants.repository';
 import type { CreateMerchantDto } from '../presentation/dto/create-merchant.dto';
 import type { ListMerchantsQueryDto } from '../presentation/dto/list-merchants-query.dto';
@@ -39,6 +43,17 @@ export type MerchantMergeImpact = {
   movements: number;
 };
 
+async function readMerchantHolderIdentity(
+  users: UsersService,
+  userId: string,
+): Promise<MerchantEmailHolderIdentity> {
+  const user = await users.findById(userId);
+  return {
+    holderNames: user.fullName ? [user.fullName] : [],
+    holderEmails: user.email ? [user.email] : [],
+  };
+}
+
 @Injectable()
 export class MerchantsService {
   private readonly duplicateFinder: MerchantDuplicates;
@@ -54,6 +69,8 @@ export class MerchantsService {
     @Optional()
     @Inject(INFERENCE_COMPLETION)
     inference?: InferenceCompletionPort,
+    @Optional()
+    users?: UsersService,
   ) {
     this.duplicateFinder = new MerchantDuplicates(this.repo);
     this.directory = new MerchantDirectory({
@@ -63,7 +80,15 @@ export class MerchantsService {
     });
     this.resolver = new MerchantResolver(
       this.repo,
-      inference ? new MerchantAiEnricher(inference) : undefined,
+      inference
+        ? new MerchantAiEnricher(
+            inference,
+            undefined,
+            users
+              ? (userId) => readMerchantHolderIdentity(users, userId)
+              : undefined,
+          )
+        : undefined,
     );
     this.logoAssets = new MerchantLogos({
       repo: this.repo,

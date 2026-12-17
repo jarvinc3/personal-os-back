@@ -409,6 +409,12 @@ function createHarness({
     userModule: {
       findFirst: jest.fn().mockResolvedValue({ id: 'um-ai' }),
     },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({
+        fullName: 'Titular de Prueba',
+        email: 'titular@example.com',
+      }),
+    },
   };
   const catalog = {
     createOrReuse: jest
@@ -426,9 +432,12 @@ function createHarness({
       sampleImport as never,
       prisma as never,
       {
-        get: jest.fn((key: string) =>
-          key === 'NODE_ENV' ? 'development' : undefined,
-        ),
+        get: jest.fn((key: string) => {
+          if (key === 'AI_EMAIL_BANK_SENDER_DOMAINS') {
+            return ['bhd.com.do'];
+          }
+          return key === 'NODE_ENV' ? 'development' : undefined;
+        }),
       } as never,
     ),
     new FinanceEmailProductAiCapabilities(catalog as never, draftSource),

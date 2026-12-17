@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { ConfigService } from '@nestjs/config';
 import {
   UNTRUSTED_EMAIL_CLOSE,
@@ -41,6 +43,7 @@ function fixture(
     body?: string;
     messageId?: string;
     holderName?: string;
+    holderEmail?: string;
     fromAddress?: string;
     fromDomain?: string;
     subject?: string;
@@ -115,6 +118,7 @@ function fixture(
     user: {
       findUnique: jest.fn().mockResolvedValue({
         fullName: options.holderName ?? 'Titular de Prueba',
+        email: options.holderEmail ?? 'titular@example.com',
       }),
     },
     userRole: {
@@ -1047,6 +1051,95 @@ describe('AiEmailClassificationService direct message operations', () => {
     expect(preview.classification.transaction?.merchant).toBe(
       'Luis Miguel Santos',
     );
+  });
+
+  it('enmascara el nombre y el correo del titular en el payload que envía al modelo', async () => {
+    const emailFixture = JSON.parse(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../../test/fixtures/bank-email-evaluation/popular/consumo-tarjeta.json',
+        ),
+        'utf8',
+      ),
+    ) as { from: string; subject: string; date: string; text: string };
+    const { service, inference } = fixture({
+      holderName: 'Maria Perez',
+      holderEmail: 'maria.personal@gmail.com',
+      fromAddress: emailFixture.from,
+      fromDomain: 'popularenlinea.com',
+      subject: emailFixture.subject,
+      body: `${emailFixture.text}\nContacto: maria.personal@gmail.com`,
+      inferenceValue: {
+        relevance: true,
+        semanticType: 'FIN_TRANSACTION',
+        routes: ['FINANCE'],
+        transaction: {
+          kind: 'TRANSACTION',
+          amount: 70,
+          currency: 'DOP',
+          direction: 'DEBIT',
+          movementClass: 'PURCHASE',
+          merchant: 'PAYPAL *UBER BV',
+          last4: '5615',
+        },
+        confidence: 0.9,
+      },
+    });
+
+    await service.previewClassification({
+      userId: 'user-1',
+      messageId: 'message-1',
+    });
+
+    const [request] = inference.infer.mock.calls[0] as [
+      { messages: Array<{ role: string; content: string }> },
+    ];
+    const payload = request.messages[1]?.content ?? '';
+    expect(payload.toUpperCase()).not.toContain('MARIA PEREZ');
+    expect(payload).not.toContain('maria.personal@gmail.com');
+    expect(payload).toContain('[TITULAR]');
+    expect(payload).toContain('[EMAIL]');
+    expect(payload).toContain('PAYPAL *UBER BV');
+    expect(payload).toContain('RD$70.00');
+    expect(payload).toContain('09/12/2026');
+    expect(payload).toContain('5615');
+  });
+
+  it('removes the holder placeholder when the model proposes it as a transfer merchant', async () => {
+    const { service } = fixture({
+      holderName: 'Maria Perez',
+      fromAddress: 'alertas@bhd.com.do',
+      fromDomain: 'bhd.com.do',
+      subject: 'Aviso de transferencia recibida',
+      body: 'Se acredito RD$ 500.00 en la cuenta ****1111 desde [TITULAR].',
+      inferenceValue: {
+        relevance: true,
+        semanticType: 'FIN_TRANSACTION',
+        routes: ['FINANCE'],
+        transaction: {
+          kind: 'TRANSACTION',
+          amount: 500,
+          currency: 'DOP',
+          direction: 'TRANSFER',
+          movementClass: 'TRANSFER_IN',
+          accountNumberLast4: '1111',
+          merchant: '[TITULAR]',
+        },
+        confidence: 0.9,
+      },
+    });
+
+    const preview = await service.previewClassification({
+      userId: 'user-1',
+      messageId: 'message-1',
+    });
+
+    expect(preview).toMatchObject({ kind: 'classified', method: 'MODEL' });
+    if (preview.kind !== 'classified') {
+      throw new Error('Expected a classified preview');
+    }
+    expect(preview.classification.transaction).not.toHaveProperty('merchant');
   });
 
   it('still asks the model for a BHD email outside the fixed formats', async () => {

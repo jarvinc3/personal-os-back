@@ -9,6 +9,7 @@ import {
   MODULE_SETTINGS_READER,
   NOTIFICATION_INTENT_SINK,
   StructuredInferenceOutputError,
+  maskEmailPii,
   type EmailCategoryHintOption,
   type EmailCategoryHintsPort,
   type EmailProductHints,
@@ -413,10 +414,11 @@ export class AiEmailClassificationService {
       this.knowledge.resolve(userId, message),
       this.prisma.user.findUnique({
         where: { id: userId },
-        select: { fullName: true },
+        select: { fullName: true, email: true },
       }),
     ]);
-    const holderNames = holder ? [holder.fullName] : [];
+    const holderNames = holder?.fullName ? [holder.fullName] : [];
+    const holderEmails = holder?.email ? [holder.email] : [];
     const matches = resolvedKnowledge.matches;
     const known = matches[0];
     const knownLabel = readKnowledgeLabel(known?.payload);
@@ -474,6 +476,8 @@ export class AiEmailClassificationService {
         userId,
         message,
         modelBudget,
+        holderNames,
+        holderEmails,
         recordTelemetry,
         onModelCall,
       });
@@ -485,7 +489,11 @@ export class AiEmailClassificationService {
         await this.discardMessage(userId, message.id);
         return { kind: 'no_classification' };
       }
-      const content = this.modelContent(message);
+      const content = this.modelContent({
+        message,
+        holderNames,
+        holderEmails,
+      });
       const budget = await this.budget.acquireModelBudget({
         userId,
         modelBudget,
@@ -499,6 +507,8 @@ export class AiEmailClassificationService {
         message,
         content,
         budget,
+        holderNames,
+        holderEmails,
         categories: await this.readVisibleCategories(userId),
         recordTelemetry,
         onModelCall,
@@ -596,16 +606,24 @@ export class AiEmailClassificationService {
     userId,
     message,
     modelBudget,
+    holderNames,
+    holderEmails,
     recordTelemetry,
     onModelCall,
   }: {
     userId: string;
     message: ClassifiableMessage;
     modelBudget: ModelBudget;
+    holderNames: readonly string[];
+    holderEmails: readonly string[];
     recordTelemetry?: boolean;
     onModelCall?: () => void;
   }): Promise<void> {
-    const content = this.modelContent(message);
+    const content = this.modelContent({
+      message,
+      holderNames,
+      holderEmails,
+    });
     const budget = await this.budget.acquireModelBudget({
       userId,
       modelBudget,
@@ -623,6 +641,8 @@ export class AiEmailClassificationService {
         message,
         content,
         budget,
+        holderNames,
+        holderEmails,
         categories: await this.readVisibleCategories(userId),
         recordTelemetry,
         onModelCall,
@@ -643,6 +663,8 @@ export class AiEmailClassificationService {
     message,
     content,
     budget,
+    holderNames,
+    holderEmails,
     categories,
     recordTelemetry,
     onModelCall,
@@ -651,6 +673,8 @@ export class AiEmailClassificationService {
     message: ClassifiableMessage;
     content: string;
     budget: ModelBudgetGrant;
+    holderNames: readonly string[];
+    holderEmails: readonly string[];
     categories: readonly EmailCategoryHintOption[];
     recordTelemetry?: boolean;
     onModelCall?: () => void;
@@ -663,6 +687,8 @@ export class AiEmailClassificationService {
         userId,
         message,
         content,
+        holderNames,
+        holderEmails,
         categories,
         recordTelemetry,
         onModelCall,
@@ -984,10 +1010,26 @@ export class AiEmailClassificationService {
     });
   }
 
-  /** El contenido que ve el modelo, recortado al máximo configurado. */
-  private modelContent(message: ClassifiableMessage): string {
+  /**
+   * El contenido que ve el modelo: se enmascara el cuerpo antes de recortarlo
+   * para que una PII en el borde del extracto no quede a medias.
+   */
+  private modelContent({
+    message,
+    holderNames,
+    holderEmails,
+  }: {
+    message: ClassifiableMessage;
+    holderNames: readonly string[];
+    holderEmails: readonly string[];
+  }): string {
     return emailModelExcerpt({
-      body: message.content?.sanitizedBody ?? '',
+      body: maskEmailPii({
+        text: message.content?.sanitizedBody ?? '',
+        holderNames,
+        holderEmails,
+        preserveEmailDomains: [message.fromDomain],
+      }),
       maxChars: this.limits.maxContentChars,
     });
   }
