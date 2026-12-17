@@ -53,19 +53,26 @@ type ClassifyEmailWithModelInput = {
  * respuesta no cumple el contrato. Si el reintento también falla, el error
  * sube y el correo queda sin clasificar.
  */
-export async function classifyEmailWithModel({
-  inference,
-  limits,
-  logger,
-  userId,
+type ClassificationEmailDataInput = {
+  readonly message: ClassifiableMessage;
+  readonly content: string;
+  readonly holderNames: readonly string[];
+  readonly holderEmails: readonly string[];
+  readonly categories: readonly EmailCategoryHintOption[];
+  readonly limits: Pick<
+    EmailClassificationLimits,
+    'maxSenderChars' | 'maxSubjectChars'
+  >;
+};
+
+function buildClassificationEmailData({
   message,
   content,
-  holderNames = [],
-  holderEmails = [],
-  categories = [],
-  recordTelemetry,
-  onModelCall,
-}: ClassifyEmailWithModelInput): Promise<EmailClassificationInference> {
+  holderNames,
+  holderEmails,
+  categories,
+  limits,
+}: ClassificationEmailDataInput) {
   const preserveEmailDomains = [message.fromDomain];
   const headers = emailModelHeaders({
     fromAddress: maskEmailPii({
@@ -89,17 +96,40 @@ export async function classifyEmailWithModel({
     holderEmails,
     preserveEmailDomains,
   });
-  const emailData =
-    categories.length > 0
-      ? {
-          ...headers,
-          emailContent,
-          availableCategories: categories.map(({ name, type }) => ({
-            name,
-            type,
-          })),
-        }
-      : { ...headers, emailContent };
+  if (!categories.length) {
+    return { ...headers, emailContent };
+  }
+  return {
+    ...headers,
+    emailContent,
+    availableCategories: categories.map(({ name, type }) => ({
+      name,
+      type,
+    })),
+  };
+}
+
+export async function classifyEmailWithModel({
+  inference,
+  limits,
+  logger,
+  userId,
+  message,
+  content,
+  holderNames = [],
+  holderEmails = [],
+  categories = [],
+  recordTelemetry,
+  onModelCall,
+}: ClassifyEmailWithModelInput): Promise<EmailClassificationInference> {
+  const emailData = buildClassificationEmailData({
+    message,
+    content,
+    holderNames,
+    holderEmails,
+    categories,
+    limits,
+  });
   const messages: InferenceMessage[] = [
     { role: 'system', content: CLASSIFICATION_SYSTEM_PROMPT },
     {

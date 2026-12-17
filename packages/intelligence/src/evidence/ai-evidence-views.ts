@@ -1,20 +1,14 @@
-import { maskEmailPii, type JsonObject } from '@personal-os/contracts';
+import type { JsonObject } from '@personal-os/contracts';
 import type { AiEvidenceService } from './ai-evidence.service';
 import { toJsonObject } from '../capabilities/ai-capability-json';
-import type { EmailTextViewMasking } from '../email/ai-email-ai-views';
+import {
+  maskEmailTextView,
+  type EmailTextViewMasking,
+} from '../email/email-text-masking';
 
 type ReviewQueueItem = Awaited<
   ReturnType<AiEvidenceService['reviewQueue']>
 >['items'][number];
-
-function maskedEmailText(text: string, masking: EmailTextViewMasking): string {
-  return maskEmailPii({
-    text,
-    holderNames: masking.holderNames,
-    holderEmails: masking.holderEmails,
-    preserveEmailDomains: masking.preserveEmailDomains,
-  });
-}
 
 /** La cola manda solo lo mínimo para revisar: sin huellas ni dominios internos. */
 export function reviewQueueItemView(
@@ -24,8 +18,8 @@ export function reviewQueueItemView(
   return toJsonObject({
     id: item.id,
     receivedAt: item.receivedAt,
-    fromAddress: maskedEmailText(item.fromAddress, masking),
-    subject: maskedEmailText(item.subject, masking),
+    fromAddress: maskEmailTextView(item.fromAddress, masking),
+    subject: maskEmailTextView(item.subject, masking),
     processingStatus: item.processingStatus,
     partition: item.partition,
     status: item.status,

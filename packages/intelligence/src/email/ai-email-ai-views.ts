@@ -1,27 +1,20 @@
-import {
-  maskEmailPii,
-  type JsonObject,
-  type JsonValue,
-} from '@personal-os/contracts';
+import { type JsonObject, type JsonValue } from '@personal-os/contracts';
 import { isJsonObject } from '../capabilities/ai-capability-definition';
 import { untrustedEmailBlock } from '../shared/untrusted-email';
+import {
+  maskEmailTextView,
+  type EmailTextViewMasking,
+} from './email-text-masking';
 import type {
   ProposalApprovalView,
   ProposalDiscoveryView,
   ProposalView,
 } from './email-product-proposals.types';
 
-export type EmailTextViewMasking = {
-  readonly holderNames?: readonly string[];
-  readonly holderEmails?: readonly string[];
-  readonly preserveEmailDomains?: readonly string[];
-};
-
 type MessageProjectionRow = {
   id: string;
   subject: string;
   fromAddress: string;
-  fromDomain?: string | null;
   receivedAt: Date | string;
   processingStatus: string;
   classificationProvider?: string | null;
@@ -105,15 +98,6 @@ export function serializeClassification(value: unknown): JsonObject | null {
   return Object.keys(summary).length ? summary : null;
 }
 
-function maskedEmailText(text: string, masking: EmailTextViewMasking): string {
-  return maskEmailPii({
-    text,
-    holderNames: masking.holderNames,
-    holderEmails: masking.holderEmails,
-    preserveEmailDomains: masking.preserveEmailDomains,
-  });
-}
-
 export function serializeMessageSummary(
   row: MessageProjectionRow,
   masking: EmailTextViewMasking = {},
@@ -121,8 +105,10 @@ export function serializeMessageSummary(
   const classification = serializeClassification(row.classification);
   return {
     id: row.id,
-    subject: untrustedEmailBlock(maskedEmailText(row.subject, masking)),
-    fromAddress: untrustedEmailBlock(maskedEmailText(row.fromAddress, masking)),
+    subject: untrustedEmailBlock(maskEmailTextView(row.subject, masking)),
+    fromAddress: untrustedEmailBlock(
+      maskEmailTextView(row.fromAddress, masking),
+    ),
     receivedAt: dateToIso(row.receivedAt),
     processingStatus: row.processingStatus,
     classification: classification ?? {
@@ -139,8 +125,10 @@ export function serializeMessageDetail(
   const classification = serializeClassification(row.classification);
   return {
     id: row.id,
-    subject: untrustedEmailBlock(maskedEmailText(row.subject, masking)),
-    fromAddress: untrustedEmailBlock(maskedEmailText(row.fromAddress, masking)),
+    subject: untrustedEmailBlock(maskEmailTextView(row.subject, masking)),
+    fromAddress: untrustedEmailBlock(
+      maskEmailTextView(row.fromAddress, masking),
+    ),
     receivedAt: dateToIso(row.receivedAt),
     processingStatus: row.processingStatus,
     classificationProvider: row.classificationProvider ?? null,
@@ -170,7 +158,7 @@ function serializeEvidence(
   return {
     messageId: evidence.messageId,
     fromDomain: evidence.fromDomain,
-    subject: untrustedEmailBlock(maskedEmailText(evidence.subject, masking)),
+    subject: untrustedEmailBlock(maskEmailTextView(evidence.subject, masking)),
     receivedAt: evidence.receivedAt,
     match: evidenceMatch(evidence.match),
   };

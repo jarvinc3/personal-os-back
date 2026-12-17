@@ -1,3 +1,5 @@
+import { maskHolderNames } from './email-pii-holder';
+
 /**
  * Enmascaramiento determinista de datos personales en texto de correo antes de
  * que viaje a un proveedor externo de IA. No altera el texto guardado: se
@@ -22,28 +24,8 @@ type TextSpan = {
   readonly replacement: string;
 };
 
-type WordToken = {
-  readonly start: number;
-  readonly end: number;
-  readonly normalized: string;
-};
-
-const HONORIFICS = new Set([
-  'SR',
-  'SRA',
-  'SRTA',
-  'DR',
-  'DRA',
-  'LIC',
-  'ING',
-  'DON',
-  'DONA',
-]);
-
 const EMAIL_ADDRESS_PATTERN =
   /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
-const WORD_PATTERN = /[\p{L}\p{N}]+/gu;
-
 const DOCUMENT_WITH_DASHES_PATTERN = /(?<!\d)\d{3}-\d{7}-\d(?!\d)/gu;
 const MASKED_DOCUMENT_PATTERN =
   /(?<![\p{L}\p{N}Xx])[Xx]{3}-[Xx]{4}-\d{4}(?![\p{L}\p{N}])/gu;
@@ -84,7 +66,11 @@ export function maskEmailPii({
   masked = replaceDocuments(masked);
   masked = replacePhones(masked);
   masked = replaceAccounts(masked);
-  return replaceHolderNames(masked, holderNames);
+  return maskHolderNames({
+    text: masked,
+    holderNames,
+    placeholder: HOLDER_PLACEHOLDER,
+  });
 }
 
 function replaceEmailAddresses(
@@ -181,144 +167,6 @@ function accountPlaceholder(token: string): string {
   return lastFour.length === 4
     ? `${ACCOUNT_MASK_PREFIX}${lastFour}`
     : ACCOUNT_MASK_PREFIX;
-}
-
-function replaceHolderNames(
-  text: string,
-  holderNames: readonly string[],
-): string {
-  let masked = text;
-  for (const holderName of holderNames) {
-    const holderTokens = holderNameTokens(holderName);
-    if (!holderTokens.length) {
-      continue;
-    }
-    masked = maskSingleHolder(masked, holderTokens);
-  }
-  return masked;
-}
-
-function holderNameTokens(rawName: string): string[] {
-  return rawName
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter((token) => token.length > 1 && !HONORIFICS.has(token));
-}
-
-function maskSingleHolder(
-  text: string,
-  holderTokens: readonly string[],
-): string {
-  const holderSet = new Set(holderTokens);
-  const firstToken = holderTokens[0];
-  if (!firstToken) {
-    return text;
-  }
-  const tokens = wordTokens(text);
-  const replacements: TextSpan[] = [];
-  let index = 0;
-  while (index < tokens.length) {
-    const token = tokens[index];
-    if (!token || !holderSet.has(token.normalized)) {
-      index += 1;
-      continue;
-    }
-    const run = readHolderRun({ tokens, start: index, holderSet });
-    if (isHolderVariant({ run: run.significant, holderSet, firstToken })) {
-      const last = tokens[run.endIndex];
-      if (last) {
-        replacements.push({
-          start: token.start,
-          end: last.end,
-          replacement: HOLDER_PLACEHOLDER,
-        });
-      }
-    }
-    index = run.endIndex + 1;
-  }
-  return applyReplacements(text, replacements);
-}
-
-function wordTokens(text: string): WordToken[] {
-  const tokens: WordToken[] = [];
-  for (const match of text.matchAll(WORD_PATTERN)) {
-    const start = match.index ?? 0;
-    tokens.push({
-      start,
-      end: start + match[0].length,
-      normalized: normalizeToken(match[0]),
-    });
-  }
-  return tokens;
-}
-
-function normalizeToken(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '');
-}
-
-function readHolderRun({
-  tokens,
-  start,
-  holderSet,
-}: {
-  tokens: readonly WordToken[];
-  start: number;
-  holderSet: ReadonlySet<string>;
-}): { significant: string[]; endIndex: number } {
-  const significant: string[] = [];
-  let cursor = start;
-  let endIndex = start;
-  while (cursor < tokens.length) {
-    const current = tokens[cursor];
-    if (!current) {
-      break;
-    }
-    if (holderSet.has(current.normalized)) {
-      significant.push(current.normalized);
-      endIndex = cursor;
-      cursor += 1;
-      continue;
-    }
-    const next = tokens[cursor + 1];
-    if (
-      current.normalized.length === 1 &&
-      significant.length > 0 &&
-      next &&
-      holderSet.has(next.normalized)
-    ) {
-      endIndex = cursor;
-      cursor += 1;
-      continue;
-    }
-    break;
-  }
-  return { significant, endIndex };
-}
-
-function isHolderVariant({
-  run,
-  holderSet,
-  firstToken,
-}: {
-  run: readonly string[];
-  holderSet: ReadonlySet<string>;
-  firstToken: string;
-}): boolean {
-  if (!run.length || !run.includes(firstToken)) {
-    return false;
-  }
-  if (holderSet.size === 1) {
-    return run.length === 1;
-  }
-  return run.length >= 2 && run.every((token) => holderSet.has(token));
 }
 
 function hasDocumentLabelBefore(text: string, index: number): boolean {

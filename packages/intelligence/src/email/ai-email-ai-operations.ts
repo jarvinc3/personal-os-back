@@ -33,8 +33,8 @@ import {
   serializeProposalDiscovery,
   serializeProposalView,
   toJsonObject,
-  type EmailTextViewMasking,
 } from './ai-email-ai-views';
+import type { EmailTextViewMasking } from './email-text-masking';
 import { readEmailHolderIdentity } from './email-holder-identity';
 import {
   APPROVE_PROPOSAL_CAPABILITY_ID,

@@ -14,7 +14,7 @@ import {
   isAiModuleEnabled,
 } from '../capabilities/ai-module-availability';
 import { readEmailHolderIdentity } from '../email/email-holder-identity';
-import type { EmailTextViewMasking } from '../email/ai-email-ai-views';
+import type { EmailTextViewMasking } from '../email/email-text-masking';
 import { AiEvidenceService } from './ai-evidence.service';
 import type { ReadEmailTextMasking } from './ai-review-execution';
 import {
@@ -42,7 +42,7 @@ export class AiEvidenceAiCapabilities implements AiCapabilityProvider {
     private readonly config?: ConfigService<Env, true>,
   ) {}
 
-  private readMasking: ReadEmailTextMasking = async (userId) =>
+  private readMasking: ReadEmailTextMasking = (userId) =>
     this.emailTextMasking(userId);
 
   private async emailTextMasking(

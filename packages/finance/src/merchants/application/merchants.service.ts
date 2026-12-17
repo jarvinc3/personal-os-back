@@ -8,7 +8,10 @@ import {
 import { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
 import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import { MERCHANT_CATEGORY_SOURCE } from '../domain/merchant-category-source';
-import { MerchantAiEnricher } from '../infrastructure/merchant-ai-enricher';
+import {
+  MerchantAiEnricher,
+  type MerchantEmailHolderIdentity,
+} from '../infrastructure/merchant-ai-enricher';
 import { MerchantsRepository } from '../infrastructure/merchants.repository';
 import type { CreateMerchantDto } from '../presentation/dto/create-merchant.dto';
 import type { ListMerchantsQueryDto } from '../presentation/dto/list-merchants-query.dto';
@@ -39,6 +42,17 @@ export type MerchantMergeImpact = {
   targetName: string;
   movements: number;
 };
+
+async function readMerchantHolderIdentity(
+  users: UsersService,
+  userId: string,
+): Promise<MerchantEmailHolderIdentity> {
+  const user = await users.findById(userId);
+  return {
+    holderNames: user.fullName ? [user.fullName] : [],
+    holderEmails: user.email ? [user.email] : [],
+  };
+}
 
 @Injectable()
 export class MerchantsService {
@@ -71,13 +85,7 @@ export class MerchantsService {
             inference,
             undefined,
             users
-              ? async (userId) => {
-                  const user = await users.findById(userId);
-                  return {
-                    holderNames: user.fullName ? [user.fullName] : [],
-                    holderEmails: user.email ? [user.email] : [],
-                  };
-                }
+              ? (userId) => readMerchantHolderIdentity(users, userId)
               : undefined,
           )
         : undefined,

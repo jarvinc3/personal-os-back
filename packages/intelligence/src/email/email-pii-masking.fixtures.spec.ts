@@ -15,7 +15,7 @@ describe('maskEmailPii sobre los fixtures bancarios', () => {
       });
       const collapsed = masked.replace(/\s+/g, ' ').toUpperCase();
 
-      expect(masked).not.toMatch(/aria [Pp]erez|TITULAR DE PRUEBA/i);
+      expect(masked).not.toMatch(/maria perez|titular de prueba/i);
       const transaction = evaluationCase.expected.transaction;
       if (transaction?.merchant) {
         expect(collapsed).toContain(transaction.merchant.toUpperCase());

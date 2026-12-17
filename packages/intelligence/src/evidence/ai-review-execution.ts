@@ -1,8 +1,7 @@
-import {
-  maskEmailPii,
-  type AiActionPreview,
-  type AiExecutionContext,
-  type JsonObject,
+import type {
+  AiActionPreview,
+  AiExecutionContext,
+  JsonObject,
 } from '@personal-os/contracts';
 import { runIntelligenceAction } from '../capabilities/ai-capability-errors';
 import { toJsonObject } from '../capabilities/ai-capability-json';
@@ -12,7 +11,10 @@ import {
   previewCount,
 } from '../capabilities/ai-capability-preview';
 import type { AiEvidenceService } from './ai-evidence.service';
-import type { EmailTextViewMasking } from '../email/ai-email-ai-views';
+import {
+  maskEmailTextView,
+  type EmailTextViewMasking,
+} from '../email/email-text-masking';
 import { reviewQueueItemView } from './ai-evidence-views';
 import { REVIEW_GROUPS_INPUT, REVIEW_QUEUE_INPUT } from './ai-review-inputs';
 import {
@@ -29,15 +31,6 @@ const RECLASSIFICATION_WARNING =
 export type ReadEmailTextMasking = (
   userId: string,
 ) => Promise<EmailTextViewMasking>;
-
-function maskedText(text: string, masking: EmailTextViewMasking): string {
-  return maskEmailPii({
-    text,
-    holderNames: masking.holderNames,
-    holderEmails: masking.holderEmails,
-    preserveEmailDomains: masking.preserveEmailDomains,
-  });
-}
 
 export async function executeReviewQueueList({
   evidence,
@@ -87,9 +80,9 @@ export async function executeReviewGroupList({
     ...page,
     items: page.items.map((item) => ({
       ...item,
-      fromAddress: maskedText(item.fromAddress, masking),
+      fromAddress: maskEmailTextView(item.fromAddress, masking),
       sampleSubjects: item.sampleSubjects.map((subject) =>
-        maskedText(subject, masking),
+        maskEmailTextView(subject, masking),
       ),
     })),
   });
@@ -132,7 +125,7 @@ export async function previewReviewGroupVerify({
     readMasking(ctx.userId),
   ]);
   const label = verificationLabelText(dto);
-  const fromAddress = maskedText(dto.fromAddress, masking);
+  const fromAddress = maskEmailTextView(dto.fromAddress, masking);
   const groupLabel = `Grupo ${fromAddress}${dto.templateFingerprint ? ` · ${dto.templateFingerprint}` : ''}`;
   const excluded = [
     ...(state.holdoutExcluded
@@ -156,8 +149,8 @@ export async function previewReviewGroupVerify({
     examples: [
       { label: groupLabel, detail },
       ...state.samples.slice(0, 9).map((sample) => ({
-        label: maskedText(sample.subject, masking) || sample.id,
-        detail: `${maskedText(sample.fromAddress, masking)} · ${label}`,
+        label: maskEmailTextView(sample.subject, masking) || sample.id,
+        detail: `${maskEmailTextView(sample.fromAddress, masking)} · ${label}`,
       })),
     ],
     warnings: [IRREVERSIBLE_WARNING, RECLASSIFICATION_WARNING],
@@ -207,8 +200,8 @@ export async function previewMessageVerifyBatch({
     summary: `Se verifican ${previewCount(state.total, 'correo', 'correos')}: ${label}`,
     total: state.total,
     examples: state.samples.map((sample) => ({
-      label: maskedText(sample.subject, masking) || sample.id,
-      detail: `${maskedText(sample.fromAddress, masking)} · ${label}`,
+      label: maskEmailTextView(sample.subject, masking) || sample.id,
+      detail: `${maskEmailTextView(sample.fromAddress, masking)} · ${label}`,
     })),
     warnings: [IRREVERSIBLE_WARNING, RECLASSIFICATION_WARNING],
   });
@@ -252,14 +245,14 @@ export async function previewMessageVerify({
     readMasking(ctx.userId),
   ]);
   const label = verificationLabelText(dto);
-  const subject = maskedText(message.subject, masking) || message.id;
+  const subject = maskEmailTextView(message.subject, masking) || message.id;
   return intelligencePreview({
     summary: `Se verifica el correo «${subject}»: ${label}`,
     total: 1,
     examples: [
       {
         label: subject,
-        detail: `${maskedText(message.fromAddress, masking)} · ${label}`,
+        detail: `${maskEmailTextView(message.fromAddress, masking)} · ${label}`,
       },
     ],
     warnings: [IRREVERSIBLE_WARNING, RECLASSIFICATION_WARNING],
