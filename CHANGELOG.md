@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.143.2] - 2026-12-17
+
+### Agregado
+
+- Replay administrativo `POST /api/intelligence/admin/signals/replay` (solo `ADMIN`) para recuperar señales de correo atascadas cuyo evento `ai.signal.routed` quedó en `DEAD`: simulación por defecto (`dryRun`), filtros por usuario, rango de fechas UTC y lote, o lote explícito `signalIds`, y resultado por señal (`IMPORTED`, `DUPLICATE`, `REVIEW_REQUIRED`, `SKIPPED`, `ERROR`). Reentrega por el mismo `AiSignalRouter` que usa el worker, respeta `SignalImportPlanGuard`, la deduplicación por `importReference` y las revisiones (solo recalcula las reintentables por destino), cierra el evento `DEAD` como `COMPLETED` y no depende de Redis ni de BullMQ; repetir el replay no duplica transacciones y un lote ya importado informa cuántas señales ya estaban importadas ([#728](https://github.com/jarvinc3/personal-os-back/issues/728)).
+- `OutboxRelay` registra un log de severidad `error` con evento, señal, usuario, intentos y error cuando un evento pasa a `DEAD`, y `AiSignalStuckAlertScheduler` avisa cada cinco minutos si las señales `ROUTED` sin consumo superan el umbral configurado en código ([#728](https://github.com/jarvinc3/personal-os-back/issues/728)).
+
+### Corregido
+
+- Las transacciones válidas por correo sin comercio o sin categoría se guardan con `merchantId`/`categoryId` nulos y sin crear comercios ni categorías genéricas; el replay conserva esa regla y la cubre con pruebas unitarias, e2e y de integración ([#728](https://github.com/jarvinc3/personal-os-back/issues/728)).
+
 ## [0.143.1] - 2026-12-17
 
 ### Corregido
