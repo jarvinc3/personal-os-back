@@ -83,19 +83,135 @@ function setup(overrides: Record<string, unknown> = {}) {
     findLatestCategoryIdByMerchant: jest.fn().mockResolvedValue(null),
     ...((overrides.ledger as Record<string, jest.Mock> | undefined) ?? {}),
   };
+  const merchants = (overrides.merchants as
+    Record<string, unknown> | undefined) ?? {
+    suggest: jest.fn().mockResolvedValue(null),
+    resolve: jest.fn().mockResolvedValue(null),
+  };
   const consumer = createFinanceSignalConsumer({
     prisma: { ...prisma, ...overrides },
     importTransaction: importEmail,
     ledger: ledger,
     reverseTransaction: reverseTransaction,
     cardPaymentImport: { execute: jest.fn().mockResolvedValue(null) },
-    merchants: { suggest: jest.fn().mockResolvedValue(null) },
+    merchants,
     baseCurrency: baseCurrency,
   });
   return { consumer, prisma, importEmail, ledger, reverseTransaction };
 }
 
 describe('FinanceSignalConsumer', () => {
+  it('aplica la categoría del comercio recién creado a su primer movimiento', async () => {
+    const suggest = jest.fn().mockResolvedValue(null);
+    const resolve = jest.fn().mockResolvedValue({
+      id: 'merchant-market',
+      name: 'Market',
+      normalizedKey: 'MARKET',
+      categoryId: 'cat-food',
+      categorySource: 'LEARNED',
+    });
+    const { consumer, importEmail } = setup({
+      merchants: { suggest, resolve },
+    });
+
+    await expect(consumer.consume(signal)).resolves.toMatchObject({
+      outcome: 'APPLIED',
+    });
+
+    expect(resolve).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-1',
+        rawName: 'Market',
+        transactionType: 'DEBIT',
+        enrich: true,
+      }),
+    );
+    const input = importEmail.execute.mock.calls[0][1] as Record<
+      string,
+      unknown
+    >;
+    expect(input).toMatchObject({
+      merchantId: 'merchant-market',
+      categoryId: 'cat-food',
+      notes: expect.stringContaining('Categoría tomada del comercio'),
+    });
+  });
+
+  it('una transferencia no enriquece el comercio y conserva categoryId nulo', async () => {
+    const resolve = jest.fn().mockResolvedValue({
+      id: 'merchant-sender',
+      name: 'Remitente',
+      normalizedKey: 'REMITENTE',
+      categoryId: 'cat-income',
+      categorySource: 'LEARNED',
+    });
+    const { consumer, importEmail } = setup({
+      merchants: {
+        suggest: jest.fn().mockResolvedValue(null),
+        resolve,
+      },
+      finAccount: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'account-1',
+            accountNumberLast4: '5678',
+            isDefaultForInstitution: false,
+          },
+        ]),
+      },
+    });
+    const transferSignal = {
+      ...signal,
+      payload: {
+        ...signal.payload,
+        transaction: {
+          kind: 'TRANSACTION',
+          amount: 100,
+          currency: 'DOP',
+          transactionDate: '2026-11-01T00:00:00.000Z',
+          direction: 'TRANSFER',
+          movementClass: 'TRANSFER_OUT',
+          bankStatusNormalized: 'COMPLETED',
+          accountNumberLast4: '5678',
+          merchant: 'Remitente',
+        },
+      },
+    } as RoutedSignal;
+
+    await expect(consumer.consume(transferSignal)).resolves.toMatchObject({
+      outcome: 'APPLIED',
+    });
+
+    expect(resolve).toHaveBeenCalledWith(
+      expect.objectContaining({ enrich: false }),
+    );
+    const input = importEmail.executeUnpairedTransfer.mock
+      .calls[0][1] as Record<string, unknown>;
+    expect(input).toMatchObject({
+      categoryId: null,
+      merchantId: 'merchant-sender',
+    });
+  });
+
+  it('guarda el movimiento aunque falle la resolución del comercio', async () => {
+    const resolve = jest.fn().mockRejectedValue(new Error('merchant db down'));
+    const { consumer, importEmail } = setup({
+      merchants: {
+        suggest: jest.fn().mockResolvedValue(null),
+        resolve,
+      },
+    });
+
+    await expect(consumer.consume(signal)).resolves.toMatchObject({
+      outcome: 'APPLIED',
+    });
+
+    expect(importEmail.execute).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ merchantId: null, categoryId: null }),
+    );
+  });
+
   it('imports once by signal and stores source trace and original money evidence', async () => {
     const { consumer, prisma, importEmail } = setup();
     await expect(consumer.consume(signal)).resolves.toMatchObject({

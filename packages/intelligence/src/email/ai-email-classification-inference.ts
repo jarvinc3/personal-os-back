@@ -1,6 +1,7 @@
 import type { Logger } from '@nestjs/common';
 import {
   StructuredInferenceOutputError,
+  type EmailCategoryHintOption,
   type InferenceCompletionPort,
   type InferenceMessage,
   type StructuredInference,
@@ -19,6 +20,7 @@ import type { EmailClassificationLimits } from './email-classification-limits';
 import {
   EMAIL_CLASSIFICATION_JSON_SCHEMA,
   EMAIL_CLASSIFICATION_VERSIONS,
+  restrictCategoryNameHint,
   validateModelClassification,
   type EmailClassification,
 } from './email-classification.util';
@@ -38,6 +40,7 @@ type ClassifyEmailWithModelInput = {
   userId: string;
   message: ClassifiableMessage;
   content: string;
+  categories?: readonly EmailCategoryHintOption[];
   recordTelemetry?: boolean;
   onModelCall?: () => void;
 };
@@ -54,6 +57,7 @@ export async function classifyEmailWithModel({
   userId,
   message,
   content,
+  categories = [],
   recordTelemetry,
   onModelCall,
 }: ClassifyEmailWithModelInput): Promise<EmailClassificationInference> {
@@ -63,15 +67,24 @@ export async function classifyEmailWithModel({
     maxSenderChars: limits.maxSenderChars,
     maxSubjectChars: limits.maxSubjectChars,
   });
+  const emailData =
+    categories.length > 0
+      ? {
+          ...headers,
+          emailContent: content,
+          availableCategories: categories.map(({ name, type }) => ({
+            name,
+            type,
+          })),
+        }
+      : { ...headers, emailContent: content };
   const messages: InferenceMessage[] = [
     { role: 'system', content: CLASSIFICATION_SYSTEM_PROMPT },
     {
       role: 'user',
       // Remitente, asunto y extracto del cuerpo viajan delimitados: son datos,
       // no órdenes, y son lo único del correo que el clasificador necesita.
-      content: untrustedEmailBlock(
-        JSON.stringify({ ...headers, emailContent: content }),
-      ),
+      content: untrustedEmailBlock(JSON.stringify(emailData)),
     },
   ];
   const request: StructuredInferenceRequest<EmailClassification> = {
@@ -82,7 +95,12 @@ export async function classifyEmailWithModel({
     promptVersion: EMAIL_CLASSIFICATION_VERSIONS.prompt,
     schemaVersion: EMAIL_CLASSIFICATION_VERSIONS.schema,
     jsonSchema: EMAIL_CLASSIFICATION_JSON_SCHEMA,
-    validate: validateModelClassification,
+    validate(value: unknown) {
+      return restrictCategoryNameHint(
+        validateModelClassification(value),
+        categories,
+      );
+    },
     recordTelemetry,
     preferredProvider: CLASSIFICATION_PREFERRED_PROVIDER,
     messages,

@@ -59,6 +59,10 @@ function fixture(
       acceptVerifiedSenders?: boolean;
     };
     productHints?: EmailProductHints;
+    categoryHints?: Array<{
+      name: string;
+      type: 'EXPENSE' | 'INCOME' | 'TRANSFER';
+    }>;
   } = {},
 ) {
   const tx = {
@@ -225,6 +229,13 @@ function fixture(
           }
         : undefined,
       notifications,
+      options.categoryHints
+        ? {
+            readEmailCategoryHints: jest
+              .fn()
+              .mockResolvedValue(options.categoryHints),
+          }
+        : undefined,
     ),
     prisma,
     inference,
@@ -620,6 +631,43 @@ describe('AiEmailClassificationService', () => {
     expect(inference.infer).toHaveBeenCalledWith(
       expect.objectContaining({ preferredProvider: 'Groq' }),
     );
+  });
+
+  it('sends visible categories to the model and persists a valid category hint', async () => {
+    const categories = [
+      { name: 'Comida casera', type: 'EXPENSE' as const },
+      { name: 'Transporte', type: 'EXPENSE' as const },
+    ];
+    const { service, inference, prisma } = fixture({
+      categoryHints: categories,
+      inferenceValue: {
+        relevance: true,
+        semanticType: 'FIN_TRANSACTION',
+        routes: ['FINANCE'],
+        transaction: {
+          kind: 'TRANSACTION',
+          amount: 650,
+          currency: 'DOP',
+          direction: 'DEBIT',
+          categoryNameHint: 'Comida casera',
+        },
+        confidence: 0.9,
+      },
+    });
+
+    await service.processPendingForUser('user-1');
+
+    const [request] = inference.infer.mock.calls[0] as [
+      { messages: Array<{ role: string; content: string }> },
+    ];
+    expect(request.messages[1]?.content).toContain('Comida casera');
+    const stored = prisma.aiEmailClassification.createMany.mock.calls[0][0]
+      .data as Array<{ transaction: Record<string, unknown> }>;
+    expect(stored[0].transaction.categoryNameHint).toBe('Comida casera');
+    const signal = prisma.aiSignal.createMany.mock.calls[0][0].data[0] as {
+      payload: { transaction: Record<string, unknown> };
+    };
+    expect(signal.payload.transaction.categoryNameHint).toBe('Comida casera');
   });
 
   it('sends the email delimited as untrusted data', async () => {

@@ -3,15 +3,20 @@ import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@personal-os/database';
 import { categoryTypeForTransaction } from '../../shared/domain/category-type';
 import {
-  aliasNormalizedKey,
   MAX_MERCHANT_ALIASES,
+  aliasNormalizedKey,
 } from '../domain/merchant-aliases';
 import { matchCategoryByKeyword } from '../domain/merchant-category-keywords';
 import {
-  canLearnCategory,
   MERCHANT_CATEGORY_SOURCE,
+  canLearnCategory,
   type MerchantCategorySource,
 } from '../domain/merchant-category-source';
+import type {
+  MerchantEnrichmentContext,
+  MerchantEnrichmentSuggestion,
+  MerchantEnricher,
+} from '../domain/merchant-enrichment';
 import {
   merchantDisplayName,
   normalizeMerchant,
@@ -24,6 +29,7 @@ export type ResolvedMerchant = {
   name: string;
   normalizedKey: string;
   categoryId: string | null;
+  categorySource: MerchantCategorySource | null;
 };
 
 /** What a movement knows about the merchant it is linking to. */
@@ -33,6 +39,9 @@ export type ResolveMerchantInput = {
   /** Category of the movement, learned by the merchant. */
   categoryId?: string | null;
   transactionType?: FinTransactionTypeValue;
+  context?: MerchantEnrichmentContext | null;
+  enrich?: boolean;
+  sourceEmailMessageId?: string | null;
 };
 
 export type MerchantSuggestion = {
@@ -48,6 +57,7 @@ type CategoryState = {
 };
 
 const MAX_MERCHANT_NAME_LENGTH = 120;
+const MAX_ENRICHMENT_MERCHANTS = 200;
 
 /** Typed text is kept as written; bank descriptors get a clean display name. */
 function visibleMerchantName(input: {
@@ -64,7 +74,10 @@ function visibleMerchantName(input: {
 
 /** Recognizes merchants by key or alias, learns their category and suggests one. */
 export class MerchantResolver {
-  constructor(private readonly repo: MerchantsRepository) {}
+  constructor(
+    private readonly repo: MerchantsRepository,
+    private readonly enricher?: MerchantEnricher,
+  ) {}
 
   /** Resolves (creating when needed) the canonical merchant for raw text. */
   resolve(input: ResolveMerchantInput): Promise<ResolvedMerchant | null> {
@@ -85,7 +98,9 @@ export class MerchantResolver {
     if (!normalizedKey) {
       return null;
     }
-    const exact = await this.repo.findMerchantByKey(userId, normalizedKey);
+    const exact =
+      (await this.repo.findMerchantByKey(userId, normalizedKey)) ??
+      (await this.repo.findMerchantByAliasKey(userId, normalizedKey));
     const candidate =
       exact ?? (await this.repo.findMerchantByKeyPrefix(userId, normalizedKey));
     if (!candidate) {
@@ -218,6 +233,9 @@ export class MerchantResolver {
     categoryId,
     transactionType,
     displayName,
+    context,
+    enrich,
+    sourceEmailMessageId,
   }: ResolveMerchantInput & {
     displayName?: string | null;
   }): Promise<ResolvedMerchant | null> {
@@ -233,20 +251,40 @@ export class MerchantResolver {
       const learned = await this.learnCategory(userId, existing, categoryId);
       return this.toResolved({ ...existing, ...learned });
     }
+    const enrichment =
+      enrich === false
+        ? null
+        : await this.enrichNewMerchant({
+            userId,
+            rawName: rawName ?? '',
+            transactionType,
+            context,
+            sourceEmailMessageId,
+          });
+    const aliasTarget = await this.resolveEnrichmentAlias({
+      userId,
+      enrichment,
+      rawName,
+      categoryId,
+    });
+    if (aliasTarget) {
+      return aliasTarget;
+    }
     const name = visibleMerchantName({
       displayName,
       rawName,
       normalizedKey,
     });
-    const initialCategory = categoryId
-      ? {
-          categoryId,
-          categorySource: MERCHANT_CATEGORY_SOURCE.LEARNED,
-        }
-      : await this.guessCategory(userId, { name, transactionType });
+    const initialCategory = await this.initialCategoryFor({
+      userId,
+      categoryId,
+      enrichment,
+      name,
+      transactionType,
+    });
     try {
       const created = await this.repo.createMerchant(userId, {
-        name,
+        name: enrichment?.name ?? name,
         normalizedKey,
         aliases: rawName ? [rawName] : [],
         ...initialCategory,
@@ -256,9 +294,106 @@ export class MerchantResolver {
       return this.reuseOrThrow(error, {
         userId,
         normalizedKey,
-        categoryId,
+        categoryId: categoryId ?? enrichment?.categoryId,
       });
     }
+  }
+
+  private async initialCategoryFor({
+    userId,
+    categoryId,
+    enrichment,
+    name,
+    transactionType,
+  }: {
+    userId: string;
+    categoryId?: string | null;
+    enrichment: MerchantEnrichmentSuggestion | null;
+    name: string;
+    transactionType?: FinTransactionTypeValue;
+  }): Promise<CategoryState> {
+    if (categoryId) {
+      return {
+        categoryId,
+        categorySource: MERCHANT_CATEGORY_SOURCE.LEARNED,
+      };
+    }
+    if (enrichment?.categoryId) {
+      return {
+        categoryId: enrichment.categoryId,
+        categorySource: MERCHANT_CATEGORY_SOURCE.LEARNED,
+      };
+    }
+    return this.guessCategory(userId, { name, transactionType });
+  }
+
+  private async enrichNewMerchant({
+    userId,
+    rawName,
+    transactionType,
+    context,
+    sourceEmailMessageId,
+  }: {
+    userId: string;
+    rawName: string;
+    transactionType?: FinTransactionTypeValue;
+    context?: MerchantEnrichmentContext | null;
+    sourceEmailMessageId?: string | null;
+  }): Promise<MerchantEnrichmentSuggestion | null> {
+    if (!this.enricher) {
+      return null;
+    }
+    const [categories, merchants] = await Promise.all([
+      this.repo.listVisibleCategories(userId),
+      this.repo.listMerchantComparables(userId),
+    ]);
+    const existingMerchants = [...merchants]
+      .sort((left, right) => left.name.localeCompare(right.name))
+      .slice(0, MAX_ENRICHMENT_MERCHANTS)
+      .map((merchant) => ({ id: merchant.id, name: merchant.name }));
+    return this.enricher.enrich({
+      userId,
+      rawName,
+      transactionType,
+      context,
+      categories: categories.map((category) => ({
+        id: category.id,
+        name: category.name,
+        type: category.type,
+      })),
+      existingMerchants,
+      sourceEmailMessageId,
+    });
+  }
+
+  private async resolveEnrichmentAlias({
+    userId,
+    enrichment,
+    rawName,
+    categoryId,
+  }: {
+    userId: string;
+    enrichment: MerchantEnrichmentSuggestion | null;
+    rawName: string | null | undefined;
+    categoryId?: string | null;
+  }): Promise<ResolvedMerchant | null> {
+    if (!enrichment?.aliasOfMerchantId) {
+      return null;
+    }
+    const target = await this.repo.findMerchantById(
+      userId,
+      enrichment.aliasOfMerchantId,
+    );
+    if (!target || target.aliases.length >= MAX_MERCHANT_ALIASES) {
+      return null;
+    }
+    await this.appendAlias(userId, target, rawName);
+    const learned = await this.learnCategory(
+      userId,
+      target,
+      categoryId ?? enrichment.categoryId,
+    );
+    return this.toResolved({ ...target, ...learned });
   }
 
   /**
@@ -325,12 +460,14 @@ export class MerchantResolver {
     name: string;
     normalizedKey: string;
     categoryId: string | null;
+    categorySource?: MerchantCategorySource | null;
   }): ResolvedMerchant {
     return {
       id: row.id,
       name: row.name,
       normalizedKey: row.normalizedKey,
       categoryId: row.categoryId,
+      categorySource: row.categorySource ?? null,
     };
   }
 }

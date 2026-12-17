@@ -63,6 +63,7 @@ describe('UpdateTransactionUseCase category type', () => {
 
   const merchants = {
     resolveTyped: jest.fn().mockResolvedValue({ id: 'merchant-1' }),
+    confirmManualCategory: jest.fn().mockResolvedValue(undefined),
   };
 
   const useCase = new UpdateTransactionUseCase(
@@ -85,6 +86,18 @@ describe('UpdateTransactionUseCase category type', () => {
     ownership.assertCategoryVisible.mockResolvedValue({
       id: 'cat-expense',
       type: 'EXPENSE',
+    });
+  });
+
+  it('marca la categoría editada del movimiento como manual en su comercio', async () => {
+    findTransactionById.mockResolvedValue(tx({ merchantId: 'merchant-1' }));
+
+    await useCase.execute('user-1', 'tx-1', { categoryId: 'cat-expense' });
+
+    expect(merchants.confirmManualCategory).toHaveBeenCalledWith({
+      userId: 'user-1',
+      merchantId: 'merchant-1',
+      categoryId: 'cat-expense',
     });
   });
 

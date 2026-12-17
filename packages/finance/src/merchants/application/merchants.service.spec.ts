@@ -19,7 +19,7 @@ function merchantRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function build(repo: Partial<Mocked> = {}) {
+function build(repo: Partial<Mocked> = {}, inference?: unknown) {
   const fullRepo = {
     findMerchantByKey: jest.fn(),
     findMerchantByKeyPrefix: jest.fn(),
@@ -48,7 +48,12 @@ function build(repo: Partial<Mocked> = {}) {
     resolveUrl: jest.fn().mockReturnValue(null),
   };
   return {
-    service: new MerchantsService(fullRepo, ownership as never, logos as never),
+    service: new MerchantsService(
+      fullRepo,
+      ownership as never,
+      logos as never,
+      inference as never,
+    ),
     repo: fullRepo as unknown as Mocked,
   };
 }
@@ -78,6 +83,7 @@ describe('MerchantsService.resolve', () => {
       name: 'Uber',
       normalizedKey: 'UBER',
       categoryId: null,
+      categorySource: null,
     });
   });
 
@@ -203,6 +209,22 @@ describe('MerchantsService.suggest', () => {
       categoryId: null,
       categorySource: null,
     });
+    expect(repo.findMerchantByKeyPrefix).not.toHaveBeenCalled();
+  });
+
+  it('finds a merchant by alias key when the key itself does not match', async () => {
+    const repo = {
+      findMerchantByKey: jest.fn().mockResolvedValue(null),
+      findMerchantByAliasKey: jest
+        .fn()
+        .mockResolvedValue(merchantRow({ id: 'merchant-uber' })),
+      findMerchantByKeyPrefix: jest.fn(),
+    };
+    const { service } = build(repo);
+
+    const suggestion = await service.suggest('user-1', 'Ubr');
+
+    expect(suggestion?.merchantId).toBe('merchant-uber');
     expect(repo.findMerchantByKeyPrefix).not.toHaveBeenCalled();
   });
 
@@ -1230,5 +1252,286 @@ describe('MerchantsService.restore', () => {
     await expect(
       service.restore('user-1', 'merchant-1', new Date()),
     ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('MerchantsService AI enrichment', () => {
+  function inferenceResult(value: unknown) {
+    return { infer: jest.fn().mockResolvedValue({ value }) };
+  }
+
+  function createdMerchantRow(data: Record<string, unknown>) {
+    return merchantRow({
+      id: 'merchant-new',
+      name: data.name,
+      normalizedKey: data.normalizedKey,
+      aliases: [],
+      categoryId: data.categoryId ?? null,
+      categorySource: data.categorySource ?? null,
+    });
+  }
+
+  it('enriquece un comercio nuevo con nombre y categoría visible una sola vez', async () => {
+    const inference = inferenceResult({
+      name: 'Supermercados Nacional',
+      categoryName: 'Alimentación',
+      aliasOfMerchantId: null,
+      confidence: 0.92,
+    });
+    const repo = {
+      findMerchantByKey: jest.fn().mockResolvedValue(null),
+      findMerchantByAliasKey: jest.fn().mockResolvedValue(null),
+      listVisibleCategories: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'cat-food', name: 'Alimentación', type: 'EXPENSE' },
+        ]),
+      listMerchantComparables: jest.fn().mockResolvedValue([]),
+      createMerchant: jest
+        .fn()
+        .mockImplementation((_userId, data) =>
+          Promise.resolve(createdMerchantRow(data)),
+        ),
+    };
+    const { service } = build(repo, inference);
+
+    const resolved = await service.resolve({
+      userId: 'user-1',
+      rawName: 'SM NACIONAL LOPE DE VE',
+      transactionType: 'DEBIT',
+      context: {
+        emailSubject: 'BHD Notificación de Transacciones',
+        amount: 650,
+        currency: 'DOP',
+      },
+      sourceEmailMessageId: 'message-1',
+    });
+
+    expect(inference.infer).toHaveBeenCalledTimes(1);
+    const request = inference.infer.mock.calls[0][0] as {
+      task: string;
+      sourceId: string;
+      messages: Array<{ role: string; content: string }>;
+    };
+    expect(request.task).toBe('finance.merchant-enrichment');
+    expect(request.sourceId).toBe('message-1');
+    const userContent = request.messages[1]?.content ?? '';
+    expect(userContent).toContain('Alimentación (EXPENSE)');
+    expect(userContent).toContain('SM NACIONAL LOPE DE VE');
+    expect(userContent).toContain('BHD Notificación de Transacciones');
+    expect(repo.createMerchant).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({
+        name: 'Supermercados Nacional',
+        normalizedKey: 'SM NACIONAL LOPE DE VE',
+        categoryId: 'cat-food',
+        categorySource: 'LEARNED',
+      }),
+    );
+    expect(resolved).toMatchObject({
+      id: 'merchant-new',
+      categoryId: 'cat-food',
+      categorySource: 'LEARNED',
+    });
+  });
+
+  it('no llama a la IA cuando el comercio ya existe con categoría', async () => {
+    const inference = inferenceResult({
+      name: 'Otro',
+      categoryName: 'Alimentación',
+      confidence: 0.99,
+    });
+    const repo = {
+      findMerchantByKey: jest
+        .fn()
+        .mockResolvedValue(
+          merchantRow({ categoryId: 'cat-manual', categorySource: 'MANUAL' }),
+        ),
+    };
+    const { service } = build(repo, inference);
+
+    const resolved = await service.resolve({
+      userId: 'user-1',
+      rawName: 'UbEr',
+      transactionType: 'DEBIT',
+    });
+
+    expect(inference.infer).not.toHaveBeenCalled();
+    expect(resolved).toMatchObject({
+      categoryId: 'cat-manual',
+      categorySource: 'MANUAL',
+    });
+  });
+
+  it('vincula como alias el comercio existente cuando la IA tiene confianza', async () => {
+    const target = merchantRow({
+      id: 'merchant-uber',
+      name: 'Uber',
+      normalizedKey: 'UBER',
+      categoryId: 'cat-transport',
+      categorySource: 'MANUAL',
+      aliases: [{ alias: 'Uber Eats' }],
+    });
+    const inference = inferenceResult({
+      name: 'Uber',
+      categoryName: 'Transporte',
+      aliasOfMerchantId: 'merchant-uber',
+      confidence: 0.95,
+    });
+    const repo = {
+      findMerchantByKey: jest.fn().mockResolvedValue(null),
+      findMerchantByAliasKey: jest.fn().mockResolvedValue(null),
+      findMerchantById: jest.fn().mockResolvedValue(target),
+      listVisibleCategories: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'cat-transport', name: 'Transporte', type: 'EXPENSE' },
+        ]),
+      listMerchantComparables: jest.fn().mockResolvedValue([
+        {
+          id: 'merchant-uber',
+          name: 'Uber',
+          normalizedKey: 'UBER',
+          logoUrl: null,
+          aliases: [{ alias: 'Uber Eats' }],
+        },
+      ]),
+      addAlias: jest.fn().mockResolvedValue(undefined),
+      createMerchant: jest.fn(),
+    };
+    const { service } = build(repo, inference);
+
+    const resolved = await service.resolve({
+      userId: 'user-1',
+      rawName: 'Ubr',
+      transactionType: 'DEBIT',
+    });
+
+    expect(repo.createMerchant).not.toHaveBeenCalled();
+    expect(repo.addAlias).toHaveBeenCalledWith({
+      userId: 'user-1',
+      merchantId: 'merchant-uber',
+      alias: 'Ubr',
+      normalizedKey: 'UBR',
+    });
+    expect(resolved).toMatchObject({
+      id: 'merchant-uber',
+      categoryId: 'cat-transport',
+      categorySource: 'MANUAL',
+    });
+  });
+
+  it('con baja confianza deja el comercio nuevo sin categoría ni alias', async () => {
+    const target = merchantRow({
+      id: 'merchant-uber',
+      name: 'Uber',
+      normalizedKey: 'UBER',
+    });
+    const inference = inferenceResult({
+      name: 'Uber',
+      categoryName: 'Transporte',
+      aliasOfMerchantId: 'merchant-uber',
+      confidence: 0.2,
+    });
+    const repo = {
+      findMerchantByKey: jest.fn().mockResolvedValue(null),
+      findMerchantByAliasKey: jest.fn().mockResolvedValue(null),
+      findMerchantById: jest.fn().mockResolvedValue(target),
+      listVisibleCategories: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'cat-transport', name: 'Transporte', type: 'EXPENSE' },
+        ]),
+      listMerchantComparables: jest.fn().mockResolvedValue([
+        {
+          id: 'merchant-uber',
+          name: 'Uber',
+          normalizedKey: 'UBER',
+          logoUrl: null,
+          aliases: [],
+        },
+      ]),
+      addAlias: jest.fn(),
+      createMerchant: jest
+        .fn()
+        .mockImplementation((_userId, data) =>
+          Promise.resolve(createdMerchantRow(data)),
+        ),
+    };
+    const { service } = build(repo, inference);
+
+    const resolved = await service.resolve({
+      userId: 'user-1',
+      rawName: 'Ubr',
+      transactionType: 'DEBIT',
+    });
+
+    expect(repo.addAlias).not.toHaveBeenCalled();
+    expect(repo.createMerchant).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({
+        name: 'Ubr',
+        categoryId: null,
+        categorySource: null,
+      }),
+    );
+    expect(resolved?.categoryId).toBeNull();
+  });
+
+  it('un fallo del modelo no bloquea el alta del comercio', async () => {
+    const inference = {
+      infer: jest.fn().mockRejectedValue(new Error('provider down')),
+    };
+    const repo = {
+      findMerchantByKey: jest.fn().mockResolvedValue(null),
+      findMerchantByAliasKey: jest.fn().mockResolvedValue(null),
+      listVisibleCategories: jest.fn().mockResolvedValue([]),
+      listMerchantComparables: jest.fn().mockResolvedValue([]),
+      createMerchant: jest
+        .fn()
+        .mockImplementation((_userId, data) =>
+          Promise.resolve(createdMerchantRow(data)),
+        ),
+    };
+    const { service } = build(repo, inference);
+
+    const resolved = await service.resolve({
+      userId: 'user-1',
+      rawName: 'Ubr',
+      transactionType: 'DEBIT',
+    });
+
+    expect(repo.createMerchant).toHaveBeenCalledTimes(1);
+    expect(resolved?.categoryId).toBeNull();
+  });
+
+  it('respeta enrich=false sin llamar a la IA', async () => {
+    const inference = inferenceResult({
+      name: 'Uber',
+      categoryName: 'Transporte',
+      confidence: 0.99,
+    });
+    const repo = {
+      findMerchantByKey: jest.fn().mockResolvedValue(null),
+      findMerchantByAliasKey: jest.fn().mockResolvedValue(null),
+      listVisibleCategories: jest.fn().mockResolvedValue([]),
+      listMerchantComparables: jest.fn().mockResolvedValue([]),
+      createMerchant: jest
+        .fn()
+        .mockImplementation((_userId, data) =>
+          Promise.resolve(createdMerchantRow(data)),
+        ),
+    };
+    const { service } = build(repo, inference);
+
+    await service.resolve({
+      userId: 'user-1',
+      rawName: 'Ubr',
+      transactionType: 'DEBIT',
+      enrich: false,
+    });
+
+    expect(inference.infer).not.toHaveBeenCalled();
+    expect(repo.createMerchant).toHaveBeenCalledTimes(1);
   });
 });

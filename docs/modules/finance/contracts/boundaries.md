@@ -45,6 +45,13 @@ de Finance en Notifications.
 - Finance implementa `EmailProductHintsPort` de `@personal-os/contracts` para
   responder los últimos 4 de tarjetas y cuentas activas; AI lo consume por el
   token `EMAIL_PRODUCT_HINTS` y nunca lee las tablas `fin_*`.
+- Finance implementa `EmailCategoryHintsPort` de `@personal-os/contracts` para
+  exponer las categorías visibles del usuario (sistema y propias); Intelligence
+  lo consume por `EMAIL_CATEGORY_HINTS` para restringir `categoryNameHint` sin
+  leer `fin_categories`.
+- Finance puede usar el port neutral `INFERENCE_COMPLETION` para el
+  enriquecimiento de comercios nuevos; no importa inteligencia ni proveedores de
+  IA.
 - Finance puede usar los contratos neutrales, pero no los tipos de chat ni
   infraestructura/proveedores de Gmail.
 - Core transporta eventos y no es propietario de su semántica.

@@ -2,6 +2,7 @@ import type { RoutedSignal } from '@personal-os/contracts';
 import type { ImportCardPaymentInput } from '../ledger/application/import-card-payment.use-case';
 import type { ImportFinancialMovementInput } from '../ledger/application/import-financial-transaction.use-case';
 import type { MovementClass } from '../ledger/domain/movement-class';
+import type { MerchantEnrichmentContext } from '../merchants/domain/merchant-enrichment';
 import type { SignalCandidate, SignalPayload } from './signal-import-payload';
 
 export type ImportStatus =
@@ -34,6 +35,10 @@ export type ImportDraft = {
   input: ImportFinancialMovementInput;
   cashAccountId: string | null;
   transfer: boolean;
+  /** Contexto del correo para el enriquecimiento del comercio; no se persiste. */
+  merchantContext?: MerchantEnrichmentContext | null;
+  /** Pista de categoría que trajo el clasificador, para rehacer notas. */
+  categoryHint?: string | null;
 };
 
 export type ImportPlan =

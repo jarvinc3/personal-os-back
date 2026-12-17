@@ -3,11 +3,14 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '@personal-os/config';
 import {
+  EMAIL_CATEGORY_HINTS,
   EMAIL_PRODUCT_HINTS,
   INFERENCE_COMPLETION,
   MODULE_SETTINGS_READER,
   NOTIFICATION_INTENT_SINK,
   StructuredInferenceOutputError,
+  type EmailCategoryHintOption,
+  type EmailCategoryHintsPort,
   type EmailProductHints,
   type EmailProductHintsPort,
   type InferenceCompletionPort,
@@ -110,6 +113,9 @@ export class AiEmailClassificationService {
     @Optional()
     @Inject(NOTIFICATION_INTENT_SINK)
     private readonly notifications?: NotificationIntentSink,
+    @Optional()
+    @Inject(EMAIL_CATEGORY_HINTS)
+    private readonly categoryHints?: EmailCategoryHintsPort,
   ) {
     this.limits = readEmailClassificationLimits(this.config);
     const notices = new EmailClassificationNotices({
@@ -493,6 +499,7 @@ export class AiEmailClassificationService {
         message,
         content,
         budget,
+        categories: await this.readVisibleCategories(userId),
         recordTelemetry,
         onModelCall,
       });
@@ -616,6 +623,7 @@ export class AiEmailClassificationService {
         message,
         content,
         budget,
+        categories: await this.readVisibleCategories(userId),
         recordTelemetry,
         onModelCall,
       });
@@ -635,6 +643,7 @@ export class AiEmailClassificationService {
     message,
     content,
     budget,
+    categories,
     recordTelemetry,
     onModelCall,
   }: {
@@ -642,6 +651,7 @@ export class AiEmailClassificationService {
     message: ClassifiableMessage;
     content: string;
     budget: ModelBudgetGrant;
+    categories: readonly EmailCategoryHintOption[];
     recordTelemetry?: boolean;
     onModelCall?: () => void;
   }): Promise<StructuredInference<EmailClassification>> {
@@ -653,6 +663,7 @@ export class AiEmailClassificationService {
         userId,
         message,
         content,
+        categories,
         recordTelemetry,
         onModelCall,
       });
@@ -866,6 +877,7 @@ export class AiEmailClassificationService {
       receivedAt: input.message.receivedAt,
       classification: input.classification,
       provenance,
+      emailSubject: input.message.subject,
     });
     await this.prisma.$transaction([
       ...(input.replaceExisting
@@ -978,6 +990,15 @@ export class AiEmailClassificationService {
       body: message.content?.sanitizedBody ?? '',
       maxChars: this.limits.maxContentChars,
     });
+  }
+
+  private async readVisibleCategories(
+    userId: string,
+  ): Promise<readonly EmailCategoryHintOption[]> {
+    if (!this.categoryHints) {
+      return [];
+    }
+    return this.categoryHints.readEmailCategoryHints(userId);
   }
 
   private safeErrorDescription(error: unknown) {

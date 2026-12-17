@@ -68,6 +68,7 @@ const payloadSchema = z
     semanticType: z.string().optional(),
     confidence: z.number().min(0).max(1).optional(),
     transaction: transactionSchema.nullable().optional(),
+    emailSubject: z.string().trim().min(1).max(300).optional(),
     routes: z.array(z.string()).optional(),
   })
   .passthrough();

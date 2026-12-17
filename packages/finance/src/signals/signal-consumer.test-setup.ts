@@ -60,9 +60,18 @@ export function createFinanceSignalConsumer(
   const cardTargets = new CardPaymentTargets(prisma);
   const reversalTargets = new ReversalTargetResolver(prisma, ledger);
   const reversalPlanner = new SignalReversalPlanner(ledger, reversalTargets);
+  const providedMerchants = doubles.merchants as Partial<MerchantsService>;
+  const merchants = {
+    suggest: providedMerchants?.suggest
+      ? providedMerchants.suggest.bind(providedMerchants)
+      : jest.fn().mockResolvedValue(null),
+    resolve: providedMerchants?.resolve
+      ? providedMerchants.resolve.bind(providedMerchants)
+      : jest.fn().mockResolvedValue(null),
+  } as unknown as MerchantsService;
   const movementCategory = new SignalMovementCategory(
     prisma,
-    doubles.merchants as MerchantsService,
+    merchants,
     ledger,
   );
   const movementDuplicate = new SignalMovementDuplicate(targets, ledger);
@@ -90,6 +99,7 @@ export function createFinanceSignalConsumer(
     store,
     importTransaction,
     ledger,
+    merchants,
   );
   const applier = new SignalImportApplier(
     store,

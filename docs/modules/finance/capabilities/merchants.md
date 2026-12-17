@@ -34,18 +34,28 @@ Cada comercio recuerda una sola categoría y expone de dónde salió (`categoryS
 | `categorySource` | Origen                                         | ¿Definitiva? |
 | ---------------- | ---------------------------------------------- | ------------ |
 | `MANUAL`         | La puso o la confirmó el usuario               | Sí           |
-| `LEARNED`        | La trajo un movimiento con ese comercio        | No           |
+| `LEARNED`        | La trajo un movimiento o el enriquecimiento IA | No           |
 | `KEYWORD`        | Coincidencia de palabras con una lista interna | No           |
 
-- Precedencia: a mano, luego aprendida, luego palabra clave. Un origen menor nunca reemplaza a uno mayor: una categoría `MANUAL` no la toca ningún proceso automático, y una `LEARNED` no se cambia al vuelo con cada movimiento.
+- Precedencia: a mano, luego aprendida o de IA, luego palabra clave. Un origen menor nunca reemplaza a uno mayor: una categoría `MANUAL` no la toca ningún proceso automático, y una `LEARNED` no se cambia al vuelo con cada movimiento.
 - `LEARNED` rellena un comercio sin categoría y reemplaza una `KEYWORD`.
 - `KEYWORD` solo se asigna al crear el comercio sin categoría y sin movimiento que la traiga, con una categoría que ya existe y es visible para el usuario (nunca se crean categorías). La lista vive en `merchants/domain/merchant-category-keywords.ts` y se amplía por PR. Los nombres ambiguos («Google») no se categorizan solos.
-- `PATCH /finance/merchants/:id` con `categoryId` fija `MANUAL`, incluso si es el mismo que ya tenía (así se confirma). `categoryId: null` borra la categoría y su origen.
+- `PATCH /finance/merchants/:id` con `categoryId` fija `MANUAL`, incluso si es el mismo que ya tenía (así se confirma). `categoryId: null` borra la categoría y su origen. Editar la categoría de un movimiento también confirma esa categoría como `MANUAL` en su comercio.
 - `GET /finance/merchants/suggest` devuelve `categoryId` y `categorySource`; la web solo la aplica al movimiento si su tipo (gasto o ingreso) coincide.
-- La importación por señal usa la categoría del comercio antes del historial por texto crudo: primero la pista de la IA, luego el comercio, luego el historial (`source: 'merchant'`).
+- La importación por señal usa la categoría del comercio o alias existente antes de la pista de la IA (`source: 'merchant'`), luego la pista restringida a categorías visibles y luego el historial por texto crudo. Un comercio nuevo recibe su categoría al crearse y esa misma categoría queda en su primer movimiento. Una transferencia o un retiro de cajero quedan sin categoría por diseño.
 - Los movimientos ya guardados no se tocan.
 
-Evidencia: `merchants/application/merchants.service.ts`, `merchants/domain/merchant-category-*.ts`, `shared/domain/category-type.ts` y sus specs.
+## Enriquecimiento con IA de un comercio nuevo
+
+Cuando la importación de un correo encuentra un comercio que todavía no existe para el usuario, hace una sola llamada al modelo con el texto crudo del banco, el contexto del correo (asunto y datos del movimiento extraídos, delimitados como dato no confiable), las categorías visibles del usuario y la lista de comercios existentes.
+
+- La respuesta puede aportar un nombre limpio para mostrar (por ejemplo `SM NACIONAL LOPE DE VE` → `Supermercados Nacional`), una categoría por defecto de la lista visible del mismo tipo y un comercio existente del que es alias.
+- Solo se acepta una categoría visible y del tipo del movimiento; una categoría inventada se descarta. Una variante solo se guarda como alias de un comercio existente cuando la confianza alcanza; si no, nace un comercio nuevo.
+- El nombre, la categoría y el alias aceptados se guardan en el comercio. Las transacciones siguientes del mismo comercio reutilizan ese comercio sin volver a llamar a la IA para crearlo.
+- Si el modelo falla, tarda más de 8 segundos, responde por debajo del umbral de confianza o no aporta nada válido, el comercio nace con el nombre normalizado y sin categoría, y el movimiento se guarda igual con `categoryId = null`.
+- Una transferencia o un retiro de cajero no disparan el enriquecimiento. Una edición manual del usuario sobre el nombre, el alias o la categoría no se sobrescribe.
+
+Evidencia: `merchants/application/merchants.service.ts`, `merchants/application/merchant-resolver.ts`, `merchants/domain/merchant-enrichment.ts`, `merchants/infrastructure/merchant-ai-enricher.ts`, `ledger/application/email-category-hints.service.ts`, `shared/domain/category-type.ts` y sus specs.
 
 ## Alias
 

@@ -350,6 +350,7 @@ export class EmailReclassificationChunks {
           receivedAt: message.receivedAt,
           classification,
           provenance,
+          emailSubject: message.subject,
         });
         return built ? [built] : [];
       },
