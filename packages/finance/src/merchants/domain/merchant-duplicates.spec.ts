@@ -78,6 +78,24 @@ describe('duplicateReason', () => {
     );
   });
 
+  it('proposes a short abbreviation without inventing unrelated pairs', () => {
+    expect(duplicateReason(merchant('a', 'Ubr'), merchant('b', 'Uber'))).toBe(
+      MERCHANT_DUPLICATE_REASON.SIMILAR_NAME,
+    );
+    expect(duplicateReason(merchant('a', 'Uber'), merchant('b', 'Ubr'))).toBe(
+      MERCHANT_DUPLICATE_REASON.SIMILAR_NAME,
+    );
+    expect(
+      duplicateReason(merchant('a', 'ABC'), merchant('b', 'XYZ')),
+    ).toBeNull();
+    expect(
+      duplicateReason(merchant('a', 'ABC'), merchant('b', 'ABD')),
+    ).toBeNull();
+    expect(
+      duplicateReason(merchant('a', 'Ubr'), merchant('b', 'Ubs')),
+    ).toBeNull();
+  });
+
   it('never compares a merchant with itself and is symmetric', () => {
     const first = merchant('a', 'Supermercado Nacional');
     const second = merchant('b', 'Supermercado Nacional 5');

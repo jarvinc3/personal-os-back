@@ -40,6 +40,7 @@ function parse({
   body,
   fromDomain = 'bhd.com.do',
   receivedAt,
+  holderNames,
 }: {
   fixture?: BhdEmailFixture;
   productHints?: EmailProductHints | null;
@@ -47,6 +48,7 @@ function parse({
   body?: string;
   fromDomain?: string;
   receivedAt?: Date;
+  holderNames?: readonly string[];
 } = {}) {
   return parseBhdFixedFormat({
     fromDomain,
@@ -54,6 +56,7 @@ function parse({
     body: body ?? fixture.text,
     receivedAt: receivedAt ?? new Date(fixture.date),
     productHints,
+    holderNames,
   });
 }
 
@@ -247,6 +250,50 @@ describe('parseBhdFixedFormat', () => {
       accountNumberLast4: '0016',
       merchant: 'TITULAR DE PRUEBA',
     });
+  });
+
+  it('leaves an incoming transfer without a merchant when the sender is the holder', () => {
+    const parsed = parse({
+      subject: 'Notificaciones',
+      body: [
+        'Has recibido una transferencia de Pago al Instante.',
+        'Producto : DO26BCBHXXXXXXXXXXXXXXXX0016',
+        'Tipo de producto: CUENTA DE AHORRO',
+        'Banco Origen: BANCO POPULAR DOMINICANO, C. POR A.',
+        'Ordenante: Sr Jarvin R Collado Terrero',
+        'Monto: RD$500.00',
+        'Fecha y hora de la transacción: 06/11/2026 12:47 PM',
+      ].join(' '),
+      receivedAt: new Date('2026-11-06T16:47:29Z'),
+      holderNames: ['Jarvin R Collado Terrero'],
+    });
+
+    expect(parsed?.transaction).toMatchObject({
+      amount: 500,
+      currency: 'DOP',
+      movementClass: 'TRANSFER_IN',
+      accountNumberLast4: '0016',
+    });
+    expect(parsed?.transaction?.merchant).toBeUndefined();
+  });
+
+  it('keeps another person as the counterparty of an incoming transfer', () => {
+    const parsed = parse({
+      subject: 'Notificaciones',
+      body: [
+        'Has recibido una transferencia de Pago al Instante.',
+        'Producto : DO26BCBHXXXXXXXXXXXXXXXX0016',
+        'Tipo de producto: CUENTA DE AHORRO',
+        'Banco Origen: BANCO POPULAR DOMINICANO, C. POR A.',
+        'Ordenante: Luis Miguel Santos',
+        'Monto: RD$500.00',
+        'Fecha y hora de la transacción: 06/11/2026 12:47 PM',
+      ].join(' '),
+      receivedAt: new Date('2026-11-06T16:47:29Z'),
+      holderNames: ['Jarvin R Collado Terrero'],
+    });
+
+    expect(parsed?.transaction?.merchant).toBe('Luis Miguel Santos');
   });
 
   it('reads a statement notice without a transaction', () => {

@@ -64,20 +64,20 @@ Evidencia: `merchants/infrastructure/merchants.repository.ts`, `merchants/applic
 
 ## Clave normalizada, duplicados y fusion
 
-La clave de búsqueda de un comercio sale de `normalizeMerchant` (`merchants/domain/normalize-merchant.ts`): mayúsculas, sin acentos ni «Ñ», sin sufijo web (`.com`, `.com.do`), sin prefijo de pasarela, sin códigos de referencia, sin cola de ciudad y con el plural de la primera palabra plegado al singular («Cinemas Centro» = «Cinema Centro»). Las palabras posteriores no se tocan, para no mutilar apellidos que acaban en S. Un número final suelto **no** se descarta: «Supermercado Nacional 5» y «Supermercado Nacional» son dos comercios distintos.
+La clave de búsqueda de un comercio sale de `normalizeMerchant` (`merchants/domain/normalize-merchant.ts`): mayúsculas, sin acentos ni «Ñ», sin sufijo web (`.com`, `.com.do`), sin prefijo de pasarela, sin sufijos de pasarela unidos con guion (`-w`, `-wb` y equivalentes como `RIDES-W` o `NACIONAL-WB`), sin códigos de referencia, sin cola de ciudad y con el plural de la primera palabra plegado al singular («Cinemas Centro» = «Cinema Centro»). También quita las palabras de uso, periodo o eslogan después de la marca (`CURSOR USAGE MID SEP` y `Cursor AI Powered IDE` quedan como `CURSOR`), pero los meses sueltos sin una palabra de uso se conservan. Las palabras posteriores no se tocan, para no mutilar apellidos que acaban en S. Un número final suelto **no** se descarta: «Supermercado Nacional 5» y «Supermercado Nacional» son dos comercios distintos.
 
 `GET /api/finance/merchants/:id/duplicates` devuelve hasta 5 comercios del usuario que parecen el mismo, con `reason` y sus datos de lista (`id`, `name`, `logoUrl`, `monthSpend`, `monthMovements`):
 
-| `reason`          | Cuándo                                                      |
-| ----------------- | ----------------------------------------------------------- |
-| `SAME_KEY`        | La clave nueva del nombre es la misma                       |
-| `ALIAS_MATCH`     | Un alias de uno coincide con el nombre o un alias del otro  |
-| `TRAILING_NUMBER` | Solo difieren en un número final, con una base de 5+ letras |
-| `NAME_CONTAINED`  | Un nombre contiene al otro                                  |
-| `SIMILAR_NAME`    | Difieren en una sola letra                                  |
+| `reason`          | Cuándo                                                              |
+| ----------------- | ------------------------------------------------------------------- |
+| `SAME_KEY`        | La clave nueva del nombre es la misma                               |
+| `ALIAS_MATCH`     | Un alias de uno coincide con el nombre o un alias del otro          |
+| `TRAILING_NUMBER` | Solo difieren en un número final, con una base de 5+ letras         |
+| `NAME_CONTAINED`  | Un nombre contiene al otro                                          |
+| `SIMILAR_NAME`    | Difieren en una sola letra o `UBR` es `UBER` sin una letra interior |
 
 - La relación es simétrica, un comercio nunca es candidato de sí mismo y solo se comparan comercios del mismo usuario.
-- Reglas conservadoras: un nombre de menos de 5 letras solo coincide si es idéntico, y la regla del número final exige una base de al menos 5 letras.
+- Reglas conservadoras: un nombre de menos de 5 letras solo coincide si es idéntico o es una abreviatura corta de 3 letras que perdió una letra interior (`UBR` con `UBER`), nunca por dos siglas distintas ni por añadir una letra al final (`UBER` con `UBERA`); la regla del número final exige una base de al menos 5 letras.
 - La lista de comercios añade `possibleDuplicates` (cantidad) a cada elemento.
 - La detección calcula la normalización nueva sobre el nombre y los alias **al consultar**: los comercios creados antes de este cambio generan candidatos sin recalcular sus claves guardadas. La clave nueva se aplica a los comercios nuevos y a los renombrados.
 - La unión sigue siendo solo manual (`POST /finance/merchants/:id/merge`) y nunca se hace sola: la fusión borra el comercio origen y no se puede deshacer.

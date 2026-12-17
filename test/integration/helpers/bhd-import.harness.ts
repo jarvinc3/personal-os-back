@@ -72,7 +72,10 @@ export type BhdUser = {
 
 export type BhdImportHarness = {
   service: EmailSampleImportService;
-  createUser: (suffix: string) => Promise<BhdUser>;
+  createUser: (
+    suffix: string,
+    options?: { fullName?: string },
+  ) => Promise<BhdUser>;
   createMessage: (user: BhdUser, email: BhdEmailFixture) => Promise<string>;
   deleteUsers: (userIds: readonly string[]) => Promise<void>;
   setModelResponse: (value: unknown) => void;
@@ -234,13 +237,16 @@ export function createBhdImportHarness(
     new AiSignalsService(prisma),
   );
 
-  async function createUser(suffix: string): Promise<BhdUser> {
+  async function createUser(
+    suffix: string,
+    options: { fullName?: string } = {},
+  ): Promise<BhdUser> {
     const userId = randomUUID();
     await prisma.user.create({
       data: {
         id: userId,
         email: `${userId}@bhd-matrix.integration.test`,
-        fullName: `Fixture sintética BHD ${suffix}`,
+        fullName: options.fullName ?? `Fixture sintética BHD ${suffix}`,
       },
     });
     const connection = await prisma.aiEmailConnection.create({
