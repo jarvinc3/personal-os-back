@@ -1,5 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { LogoService, type LogoUploadFile } from '@personal-os/logos';
+import { UsersService } from '@personal-os/users';
 import {
   INFERENCE_COMPLETION,
   type InferenceCompletionPort,
@@ -54,6 +55,8 @@ export class MerchantsService {
     @Optional()
     @Inject(INFERENCE_COMPLETION)
     inference?: InferenceCompletionPort,
+    @Optional()
+    users?: UsersService,
   ) {
     this.duplicateFinder = new MerchantDuplicates(this.repo);
     this.directory = new MerchantDirectory({
@@ -63,7 +66,21 @@ export class MerchantsService {
     });
     this.resolver = new MerchantResolver(
       this.repo,
-      inference ? new MerchantAiEnricher(inference) : undefined,
+      inference
+        ? new MerchantAiEnricher(
+            inference,
+            undefined,
+            users
+              ? async (userId) => {
+                  const user = await users.findById(userId);
+                  return {
+                    holderNames: user.fullName ? [user.fullName] : [],
+                    holderEmails: user.email ? [user.email] : [],
+                  };
+                }
+              : undefined,
+          )
+        : undefined,
     );
     this.logoAssets = new MerchantLogos({
       repo: this.repo,

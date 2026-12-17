@@ -47,7 +47,7 @@ Cada comercio recuerda una sola categoría y expone de dónde salió (`categoryS
 
 ## Enriquecimiento con IA de un comercio nuevo
 
-Cuando la importación de un correo encuentra un comercio que todavía no existe para el usuario, hace una sola llamada al modelo con el texto crudo del banco, el contexto del correo (asunto y datos del movimiento extraídos, delimitados como dato no confiable), las categorías visibles del usuario y la lista de comercios existentes.
+Cuando la importación de un correo encuentra un comercio que todavía no existe para el usuario, hace una sola llamada al modelo con el texto crudo del banco, el contexto del correo (asunto enmascarado con los placeholders de PII de #734 y datos del movimiento extraídos, delimitados como dato no confiable), las categorías visibles del usuario y la lista de comercios existentes. El asunto se enmascara con el nombre y el correo del titular antes de salir.
 
 - La respuesta puede aportar un nombre limpio para mostrar (por ejemplo `SM NACIONAL LOPE DE VE` → `Supermercados Nacional`), una categoría por defecto de la lista visible del mismo tipo y un comercio existente del que es alias.
 - Solo se acepta una categoría visible y del tipo del movimiento; una categoría inventada se descarta. Una variante solo se guarda como alias de un comercio existente cuando la confianza alcanza; si no, nace un comercio nuevo.

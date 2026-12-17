@@ -15,6 +15,7 @@ import {
   previewMessageVerify,
   previewMessageVerifyBatch,
   previewReviewGroupVerify,
+  type ReadEmailTextMasking,
 } from './ai-review-execution';
 import { REVIEW_GROUPS_INPUT, REVIEW_QUEUE_INPUT } from './ai-review-inputs';
 import {
@@ -96,8 +97,10 @@ function verificationDefinition({
 
 export function reviewQueueListDefinition({
   evidence,
+  readMasking,
 }: {
   evidence: AiEvidenceService;
+  readMasking: ReadEmailTextMasking;
 }): AiCapabilityDefinition {
   return readOnlyDefinition({
     id: 'ai_review_queue_list',
@@ -105,14 +108,17 @@ export function reviewQueueListDefinition({
     description:
       'Lista los correos de tu cola de revisión con sus filtros combinables, hasta 50 por página y con cursor para la siguiente. Devuelve solo los campos mínimos para revisar y nunca crea una acción pendiente.',
     schema: REVIEW_QUEUE_INPUT,
-    handler: (ctx, args) => executeReviewQueueList({ evidence, ctx, args }),
+    handler: (ctx, args) =>
+      executeReviewQueueList({ evidence, ctx, args, readMasking }),
   });
 }
 
 export function reviewGroupListDefinition({
   evidence,
+  readMasking,
 }: {
   evidence: AiEvidenceService;
+  readMasking: ReadEmailTextMasking;
 }): AiCapabilityDefinition {
   return readOnlyDefinition({
     id: 'ai_review_group_list',
@@ -120,14 +126,17 @@ export function reviewGroupListDefinition({
     description:
       'Lista los grupos de revisión por remitente y plantilla con al menos un correo pendiente, ordenados por impacto y paginados. Devuelve solo los campos mínimos para elegir un grupo.',
     schema: REVIEW_GROUPS_INPUT,
-    handler: (ctx, args) => executeReviewGroupList({ evidence, ctx, args }),
+    handler: (ctx, args) =>
+      executeReviewGroupList({ evidence, ctx, args, readMasking }),
   });
 }
 
 export function reviewGroupVerifyDefinition({
   evidence,
+  readMasking,
 }: {
   evidence: AiEvidenceService;
+  readMasking: ReadEmailTextMasking;
 }): AiCapabilityDefinition {
   return verificationDefinition({
     id: 'ai_review_group_verify',
@@ -136,14 +145,17 @@ export function reviewGroupVerifyDefinition({
       'Aplica CONFIRMED o CORRECTED a los correos pendientes de un grupo (remitente y plantilla). Enseña al conocimiento y reclasifica la plantilla; no toca los HOLDOUT ni los ya verificados. Siempre pide confirmación y no se puede deshacer.',
     schema: REVIEW_GROUP_VERIFICATION_INPUT,
     handler: (ctx, args) => executeReviewGroupVerify({ evidence, ctx, args }),
-    preview: (ctx, args) => previewReviewGroupVerify({ evidence, ctx, args }),
+    preview: (ctx, args) =>
+      previewReviewGroupVerify({ evidence, ctx, args, readMasking }),
   });
 }
 
 export function messageVerifyBatchDefinition({
   evidence,
+  readMasking,
 }: {
   evidence: AiEvidenceService;
+  readMasking: ReadEmailTextMasking;
 }): AiCapabilityDefinition {
   return verificationDefinition({
     id: 'ai_message_verify_batch',
@@ -151,14 +163,17 @@ export function messageVerifyBatchDefinition({
     description: `Verifica entre 1 y ${VERIFICATION_BATCH_MAX_MESSAGES} correos seleccionados con el mismo veredicto y etiquetas. Si hay más, se rechaza con un motivo en español para que preguntes cuáles verificar. Siempre pide confirmación y no se puede deshacer.`,
     schema: REVIEW_SELECTION_VERIFICATION_INPUT,
     handler: (ctx, args) => executeMessageVerifyBatch({ evidence, ctx, args }),
-    preview: (ctx, args) => previewMessageVerifyBatch({ evidence, ctx, args }),
+    preview: (ctx, args) =>
+      previewMessageVerifyBatch({ evidence, ctx, args, readMasking }),
   });
 }
 
 export function messageVerifyDefinition({
   evidence,
+  readMasking,
 }: {
   evidence: AiEvidenceService;
+  readMasking: ReadEmailTextMasking;
 }): AiCapabilityDefinition {
   return verificationDefinition({
     id: 'ai_message_verify',
@@ -167,6 +182,7 @@ export function messageVerifyDefinition({
       'Registra CONFIRMED, CORRECTED o REJECTED para un correo propio con sus etiquetas y nota. Enseña al conocimiento y reclasifica la plantilla; siempre pide confirmación y no se puede deshacer.',
     schema: MESSAGE_VERIFICATION_INPUT,
     handler: (ctx, args) => executeMessageVerify({ evidence, ctx, args }),
-    preview: (ctx, args) => previewMessageVerify({ evidence, ctx, args }),
+    preview: (ctx, args) =>
+      previewMessageVerify({ evidence, ctx, args, readMasking }),
   });
 }

@@ -1,4 +1,8 @@
-import type { JsonObject, JsonValue } from '@personal-os/contracts';
+import {
+  maskEmailPii,
+  type JsonObject,
+  type JsonValue,
+} from '@personal-os/contracts';
 import { isJsonObject } from '../capabilities/ai-capability-definition';
 import { untrustedEmailBlock } from '../shared/untrusted-email';
 import type {
@@ -7,10 +11,17 @@ import type {
   ProposalView,
 } from './email-product-proposals.types';
 
+export type EmailTextViewMasking = {
+  readonly holderNames?: readonly string[];
+  readonly holderEmails?: readonly string[];
+  readonly preserveEmailDomains?: readonly string[];
+};
+
 type MessageProjectionRow = {
   id: string;
   subject: string;
   fromAddress: string;
+  fromDomain?: string | null;
   receivedAt: Date | string;
   processingStatus: string;
   classificationProvider?: string | null;
@@ -94,12 +105,24 @@ export function serializeClassification(value: unknown): JsonObject | null {
   return Object.keys(summary).length ? summary : null;
 }
 
-export function serializeMessageSummary(row: MessageProjectionRow): JsonObject {
+function maskedEmailText(text: string, masking: EmailTextViewMasking): string {
+  return maskEmailPii({
+    text,
+    holderNames: masking.holderNames,
+    holderEmails: masking.holderEmails,
+    preserveEmailDomains: masking.preserveEmailDomains,
+  });
+}
+
+export function serializeMessageSummary(
+  row: MessageProjectionRow,
+  masking: EmailTextViewMasking = {},
+): JsonObject {
   const classification = serializeClassification(row.classification);
   return {
     id: row.id,
-    subject: untrustedEmailBlock(row.subject),
-    fromAddress: untrustedEmailBlock(row.fromAddress),
+    subject: untrustedEmailBlock(maskedEmailText(row.subject, masking)),
+    fromAddress: untrustedEmailBlock(maskedEmailText(row.fromAddress, masking)),
     receivedAt: dateToIso(row.receivedAt),
     processingStatus: row.processingStatus,
     classification: classification ?? {
@@ -109,12 +132,15 @@ export function serializeMessageSummary(row: MessageProjectionRow): JsonObject {
   };
 }
 
-export function serializeMessageDetail(row: MessageProjectionRow): JsonObject {
+export function serializeMessageDetail(
+  row: MessageProjectionRow,
+  masking: EmailTextViewMasking = {},
+): JsonObject {
   const classification = serializeClassification(row.classification);
   return {
     id: row.id,
-    subject: untrustedEmailBlock(row.subject),
-    fromAddress: untrustedEmailBlock(row.fromAddress),
+    subject: untrustedEmailBlock(maskedEmailText(row.subject, masking)),
+    fromAddress: untrustedEmailBlock(maskedEmailText(row.fromAddress, masking)),
     receivedAt: dateToIso(row.receivedAt),
     processingStatus: row.processingStatus,
     classificationProvider: row.classificationProvider ?? null,
@@ -137,17 +163,23 @@ function evidenceMatch(value: unknown): JsonObject | null {
   return Object.keys(match).length ? match : null;
 }
 
-function serializeEvidence(evidence: ProposalEvidenceLike): JsonObject {
+function serializeEvidence(
+  evidence: ProposalEvidenceLike,
+  masking: EmailTextViewMasking,
+): JsonObject {
   return {
     messageId: evidence.messageId,
     fromDomain: evidence.fromDomain,
-    subject: untrustedEmailBlock(evidence.subject),
+    subject: untrustedEmailBlock(maskedEmailText(evidence.subject, masking)),
     receivedAt: evidence.receivedAt,
     match: evidenceMatch(evidence.match),
   };
 }
 
-export function serializeProposalView(view: ProposalView): JsonObject {
+export function serializeProposalView(
+  view: ProposalView,
+  masking: EmailTextViewMasking = {},
+): JsonObject {
   return {
     id: view.id,
     productType: view.productType,
@@ -177,15 +209,18 @@ export function serializeProposalView(view: ProposalView): JsonObject {
     },
     approvedProductId: view.approvedProductId,
     createdAt: view.createdAt,
-    evidence: view.evidence.map(serializeEvidence),
+    evidence: view.evidence.map((evidence) =>
+      serializeEvidence(evidence, masking),
+    ),
   };
 }
 
 export function serializeProposalApproval(
   view: ProposalApprovalView,
+  masking: EmailTextViewMasking = {},
 ): JsonObject {
   return {
-    proposal: serializeProposalView(view),
+    proposal: serializeProposalView(view, masking),
     approval: view.approval
       ? {
           duplicate: view.approval.duplicate,
@@ -198,6 +233,7 @@ export function serializeProposalApproval(
 
 export function serializeProposalDiscovery(
   view: ProposalDiscoveryView,
+  masking: EmailTextViewMasking = {},
 ): JsonObject {
   return {
     scanned: view.scanned,
@@ -208,6 +244,8 @@ export function serializeProposalDiscovery(
     ignored: view.ignored,
     alreadyExists: view.alreadyExists,
     ambiguous: view.ambiguous,
-    proposals: view.proposals.map(serializeProposalView),
+    proposals: view.proposals.map((proposal) =>
+      serializeProposalView(proposal, masking),
+    ),
   };
 }

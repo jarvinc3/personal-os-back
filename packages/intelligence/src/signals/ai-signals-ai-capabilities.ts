@@ -29,8 +29,8 @@ export class AiSignalsAiCapabilities implements AiCapabilityProvider {
 
   describe(): readonly AiCapabilityDefinition[] {
     return [
-      signalListDefinition({ signals: this.signals }),
-      signalGetDefinition({ signals: this.signals }),
+      signalListDefinition({ signals: this.signals, prisma: this.prisma }),
+      signalGetDefinition({ signals: this.signals, prisma: this.prisma }),
     ];
   }
 

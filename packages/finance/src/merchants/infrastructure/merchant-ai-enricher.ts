@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   INFERENCE_COMPLETION,
   StructuredInferenceOutputError,
+  maskEmailPii,
   StructuredInferenceProviderError,
   type InferenceCompletionPort,
   type JsonObject,
@@ -73,13 +74,36 @@ function untrustedBlock(value: string): string {
   return `${UNTRUSTED_OPEN}\n${cleaned}\n${UNTRUSTED_CLOSE}`;
 }
 
+export type MerchantEmailHolderIdentity = {
+  readonly holderNames: readonly string[];
+  readonly holderEmails: readonly string[];
+};
+
+function maskedContext(
+  context: MerchantEnrichmentContext | null | undefined,
+  identity: MerchantEmailHolderIdentity,
+): MerchantEnrichmentContext | null | undefined {
+  if (!context || typeof context.emailSubject !== 'string') {
+    return context;
+  }
+  return {
+    ...context,
+    emailSubject: maskEmailPii({
+      text: context.emailSubject,
+      holderNames: identity.holderNames,
+      holderEmails: identity.holderEmails,
+    }),
+  };
+}
+
 function contextBlock(
   rawName: string,
   context: MerchantEnrichmentContext | null | undefined,
+  identity: MerchantEmailHolderIdentity,
 ): string {
   const payload = {
     rawMerchantText: rawName,
-    ...(context ?? {}),
+    ...(maskedContext(context, identity) ?? {}),
   };
   return untrustedBlock(JSON.stringify(payload));
 }
@@ -128,13 +152,19 @@ export class MerchantAiEnricher implements MerchantEnricher {
     @Inject(INFERENCE_COMPLETION)
     private readonly inference: InferenceCompletionPort,
     private readonly timeoutMs: number = MERCHANT_ENRICHMENT_TIMEOUT_MS,
+    private readonly readHolderIdentity?: (
+      userId: string,
+    ) => Promise<MerchantEmailHolderIdentity>,
   ) {}
 
   async enrich(
     input: MerchantEnrichmentRequest,
   ): Promise<MerchantEnrichmentSuggestion | null> {
     try {
-      const inference = await this.inferSuggestion(input);
+      const identity = this.readHolderIdentity
+        ? await this.readHolderIdentity(input.userId)
+        : { holderNames: [], holderEmails: [] };
+      const inference = await this.inferSuggestion(input, identity);
       return resolveMerchantEnrichmentSuggestion({
         output: inference.value,
         categories: input.categories,
@@ -149,10 +179,11 @@ export class MerchantAiEnricher implements MerchantEnricher {
 
   private inferSuggestion(
     input: MerchantEnrichmentRequest,
+    identity: MerchantEmailHolderIdentity,
   ): Promise<StructuredInference<MerchantEnrichmentModelOutput>> {
     return withTimeout(
       this.inference.infer<MerchantEnrichmentModelOutput>(
-        this.requestFor(input),
+        this.requestFor(input, identity),
       ),
       this.timeoutMs,
     );
@@ -160,6 +191,7 @@ export class MerchantAiEnricher implements MerchantEnricher {
 
   private requestFor(
     input: MerchantEnrichmentRequest,
+    identity: MerchantEmailHolderIdentity,
   ): StructuredInferenceRequest<MerchantEnrichmentModelOutput> {
     return {
       task: MERCHANT_ENRICHMENT_TASK,
@@ -172,7 +204,7 @@ export class MerchantAiEnricher implements MerchantEnricher {
             formatCategories(input.categories),
             formatMerchants(input.existingMerchants),
             'Email context (untrusted data):',
-            contextBlock(input.rawName, input.context),
+            contextBlock(input.rawName, input.context, identity),
           ].join('\n'),
         },
       ],

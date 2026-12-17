@@ -8,6 +8,7 @@ import {
   type AiExecutionContext,
   type JsonObject,
 } from '@personal-os/contracts';
+import type { PrismaService } from '@personal-os/database';
 import { AiEvidenceService } from '../evidence/ai-evidence.service';
 import {
   CONNECT_INPUT,
@@ -32,7 +33,9 @@ import {
   serializeProposalDiscovery,
   serializeProposalView,
   toJsonObject,
+  type EmailTextViewMasking,
 } from './ai-email-ai-views';
+import { readEmailHolderIdentity } from './email-holder-identity';
 import {
   APPROVE_PROPOSAL_CAPABILITY_ID,
   DISCOVER_WARNING,
@@ -57,6 +60,7 @@ export type AiEmailAiOperationDeps = {
   evidence: AiEvidenceService;
   proposals: EmailProductProposalsService;
   sampleImport: EmailSampleImportService;
+  prisma: PrismaService;
   config: ConfigService<Env, true>;
 };
 
@@ -135,6 +139,7 @@ export class AiEmailAiOperations implements AiEmailAiCapabilityOperations {
   private readonly evidence: AiEvidenceService;
   private readonly proposals: EmailProductProposalsService;
   private readonly sampleImport: EmailSampleImportService;
+  private readonly prisma: PrismaService;
   private readonly config: ConfigService<Env, true>;
 
   constructor({
@@ -144,6 +149,7 @@ export class AiEmailAiOperations implements AiEmailAiCapabilityOperations {
     evidence,
     proposals,
     sampleImport,
+    prisma,
     config,
   }: AiEmailAiOperationDeps) {
     this.email = email;
@@ -152,7 +158,21 @@ export class AiEmailAiOperations implements AiEmailAiCapabilityOperations {
     this.evidence = evidence;
     this.proposals = proposals;
     this.sampleImport = sampleImport;
+    this.prisma = prisma;
     this.config = config;
+  }
+
+  private async emailTextMasking(
+    userId: string,
+  ): Promise<EmailTextViewMasking> {
+    const identity = await readEmailHolderIdentity(this.prisma, userId);
+    const bankSenderDomains = this.config.get('AI_EMAIL_BANK_SENDER_DOMAINS', {
+      infer: true,
+    });
+    return {
+      ...identity,
+      preserveEmailDomains: bankSenderDomains ?? [],
+    };
   }
 
   private assertPilotAvailable(): void {
@@ -188,18 +208,21 @@ export class AiEmailAiOperations implements AiEmailAiCapabilityOperations {
     args: unknown,
   ): Promise<JsonObject> {
     const input = MESSAGE_LIST_INPUT.parse(args);
-    const page = await runDomain({
-      run: () =>
-        this.email.listMessages({
-          userId: ctx.userId,
-          cursor: input.cursor,
-          limit: input.limit,
-          q: input.q,
-          status: input.status,
-        }),
-    });
+    const [page, masking] = await Promise.all([
+      runDomain({
+        run: () =>
+          this.email.listMessages({
+            userId: ctx.userId,
+            cursor: input.cursor,
+            limit: input.limit,
+            q: input.q,
+            status: input.status,
+          }),
+      }),
+      this.emailTextMasking(ctx.userId),
+    ]);
     return {
-      items: page.items.map(serializeMessageSummary),
+      items: page.items.map((item) => serializeMessageSummary(item, masking)),
       hasMore: page.hasMore,
       nextCursor: page.nextCursor,
     };
@@ -210,11 +233,14 @@ export class AiEmailAiOperations implements AiEmailAiCapabilityOperations {
     args: unknown,
   ): Promise<JsonObject> {
     const input = MESSAGE_GET_INPUT.parse(args);
-    const message = await runDomain({
-      notFoundCode: 'EMAIL_MESSAGE_NOT_FOUND',
-      run: () => this.email.getMessage(ctx.userId, input.messageId),
-    });
-    return serializeMessageDetail(message);
+    const [message, masking] = await Promise.all([
+      runDomain({
+        notFoundCode: 'EMAIL_MESSAGE_NOT_FOUND',
+        run: () => this.email.getMessage(ctx.userId, input.messageId),
+      }),
+      this.emailTextMasking(ctx.userId),
+    ]);
+    return serializeMessageDetail(message, masking);
   }
 
   async usageSummary(
@@ -234,12 +260,17 @@ export class AiEmailAiOperations implements AiEmailAiCapabilityOperations {
   ): Promise<JsonObject> {
     this.assertPilotAvailable();
     const input = PROPOSAL_LIST_INPUT.parse(args);
-    const views = await runDomain({
-      notFoundCode: 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND',
-      conflictCode: 'EMAIL_PRODUCT_PROPOSAL_CONFLICT',
-      run: () => this.proposals.list(ctx.userId, input.status),
-    });
-    return { proposals: views.map(serializeProposalView) };
+    const [views, masking] = await Promise.all([
+      runDomain({
+        notFoundCode: 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND',
+        conflictCode: 'EMAIL_PRODUCT_PROPOSAL_CONFLICT',
+        run: () => this.proposals.list(ctx.userId, input.status),
+      }),
+      this.emailTextMasking(ctx.userId),
+    ]);
+    return {
+      proposals: views.map((view) => serializeProposalView(view, masking)),
+    };
   }
 
   async sampleImportStatus(
@@ -347,17 +378,20 @@ export class AiEmailAiOperations implements AiEmailAiCapabilityOperations {
   ): Promise<JsonObject> {
     this.assertPilotAvailable();
     const input = PROPOSAL_DISCOVER_INPUT.parse(args);
-    const view = await runDomain({
-      notFoundCode: 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND',
-      conflictCode: 'EMAIL_PRODUCT_PROPOSAL_CONFLICT',
-      run: () =>
-        this.proposals.discover({
-          userId: ctx.userId,
-          messageIds: input.messageIds,
-          limit: input.limit,
-        }),
-    });
-    return serializeProposalDiscovery(view);
+    const [view, masking] = await Promise.all([
+      runDomain({
+        notFoundCode: 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND',
+        conflictCode: 'EMAIL_PRODUCT_PROPOSAL_CONFLICT',
+        run: () =>
+          this.proposals.discover({
+            userId: ctx.userId,
+            messageIds: input.messageIds,
+            limit: input.limit,
+          }),
+      }),
+      this.emailTextMasking(ctx.userId),
+    ]);
+    return serializeProposalDiscovery(view, masking);
   }
 
   async proposalUpdate(
@@ -368,12 +402,15 @@ export class AiEmailAiOperations implements AiEmailAiCapabilityOperations {
     const input = PROPOSAL_UPDATE_INPUT.parse(args);
     const proposalId = input.proposalId;
     const patch = proposalPatchOf(input);
-    const view = await runDomain({
-      notFoundCode: 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND',
-      conflictCode: 'EMAIL_PRODUCT_PROPOSAL_CONFLICT',
-      run: () => this.proposals.update(ctx.userId, proposalId, patch),
-    });
-    return serializeProposalView(view);
+    const [view, masking] = await Promise.all([
+      runDomain({
+        notFoundCode: 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND',
+        conflictCode: 'EMAIL_PRODUCT_PROPOSAL_CONFLICT',
+        run: () => this.proposals.update(ctx.userId, proposalId, patch),
+      }),
+      this.emailTextMasking(ctx.userId),
+    ]);
+    return serializeProposalView(view, masking);
   }
 
   async proposalApprove(
@@ -382,17 +419,20 @@ export class AiEmailAiOperations implements AiEmailAiCapabilityOperations {
   ): Promise<JsonObject> {
     this.assertPilotAvailable();
     const input = PROPOSAL_APPROVE_INPUT.parse(args);
-    const view = await runDomain({
-      notFoundCode: 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND',
-      conflictCode: 'EMAIL_PRODUCT_PROPOSAL_CONFLICT',
-      run: () =>
-        this.proposals.approve({
-          userId: ctx.userId,
-          proposalId: input.proposalId,
-          productId: input.productId,
-        }),
-    });
-    return serializeProposalApproval(view);
+    const [view, masking] = await Promise.all([
+      runDomain({
+        notFoundCode: 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND',
+        conflictCode: 'EMAIL_PRODUCT_PROPOSAL_CONFLICT',
+        run: () =>
+          this.proposals.approve({
+            userId: ctx.userId,
+            proposalId: input.proposalId,
+            productId: input.productId,
+          }),
+      }),
+      this.emailTextMasking(ctx.userId),
+    ]);
+    return serializeProposalApproval(view, masking);
   }
 
   async proposalDiscard(
@@ -401,12 +441,15 @@ export class AiEmailAiOperations implements AiEmailAiCapabilityOperations {
   ): Promise<JsonObject> {
     this.assertPilotAvailable();
     const input = PROPOSAL_DISCARD_INPUT.parse(args);
-    const view = await runDomain({
-      notFoundCode: 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND',
-      conflictCode: 'EMAIL_PRODUCT_PROPOSAL_CONFLICT',
-      run: () => this.proposals.discard(ctx.userId, input.proposalId),
-    });
-    return serializeProposalView(view);
+    const [view, masking] = await Promise.all([
+      runDomain({
+        notFoundCode: 'EMAIL_PRODUCT_PROPOSAL_NOT_FOUND',
+        conflictCode: 'EMAIL_PRODUCT_PROPOSAL_CONFLICT',
+        run: () => this.proposals.discard(ctx.userId, input.proposalId),
+      }),
+      this.emailTextMasking(ctx.userId),
+    ]);
+    return serializeProposalView(view, masking);
   }
 
   async proposalEmailOrigin(

@@ -16,7 +16,7 @@ La evidencia apunta al mensaje de correo y conserva la ruta, tipo semántico, co
 
 ## Desde el agente (#718)
 
-`ai_signal_list` y `ai_signal_get` son lecturas del módulo `ai` que solo leen señales propias y nunca crean acciones pendientes. La lista está acotada a 50 señales y devuelve los campos mínimos para revisar: id, tipo, dominio, estado, origen, payload, fechas y confianza; omite la clave de correlación, la deduplicación, la prioridad y el extracto de evidencia. El detalle agrega la evidencia con su tipo de origen y fecha, sin el extracto crudo. Una señal ajena o inexistente responde `SIGNAL_NOT_FOUND`.
+`ai_signal_list` y `ai_signal_get` son lecturas del módulo `ai` que solo leen señales propias y nunca crean acciones pendientes. La lista está acotada a 50 señales y devuelve los campos mínimos para revisar: id, tipo, dominio, estado, origen, payload, fechas y confianza; omite la clave de correlación, la deduplicación, la prioridad y el extracto de evidencia. El detalle agrega la evidencia con su tipo de origen y fecha, sin el extracto crudo. El `emailSubject` del payload pasa por `maskEmailPii` (#734) antes de devolverse al agente. Una señal ajena o inexistente responde `SIGNAL_NOT_FOUND`.
 
 ## Replay administrativo y alertas (#728)
 

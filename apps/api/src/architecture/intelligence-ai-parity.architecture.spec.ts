@@ -409,6 +409,12 @@ function createServices() {
     userModule: {
       findFirst: jest.fn().mockResolvedValue({ id: 'um-ai' }),
     },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({
+        fullName: 'Titular de Prueba',
+        email: 'titular@example.com',
+      }),
+    },
     aiKnowledge: { count: jest.fn().mockResolvedValue(0) },
     aiMemory: { count: jest.fn().mockResolvedValue(0) },
     aiEmailMessage: { count: jest.fn().mockResolvedValue(0) },
@@ -571,6 +577,14 @@ function createFakeActionsRepository(): FakeRepository {
   return { repository: repository as unknown as AiActionsRepository, rows };
 }
 
+function bankDomainConfig() {
+  return {
+    get: jest.fn((key: string) =>
+      key === 'AI_EMAIL_BANK_SENDER_DOMAINS' ? ['banco.com'] : undefined,
+    ),
+  };
+}
+
 function createHarness({
   confirmBeforeActions = true,
   moduleEnabled = true,
@@ -588,6 +602,7 @@ function createHarness({
     new AiEvidenceAiCapabilities(
       services.evidence as never,
       services.prisma as never,
+      bankDomainConfig() as never,
     ),
   );
   registry.register(
@@ -643,6 +658,7 @@ function createHarness({
         new AiEvidenceAiCapabilities(
           services.evidence as never,
           services.prisma as never,
+          bankDomainConfig() as never,
         ),
         new AiKnowledgeAiCapabilities(
           services.prisma as never,

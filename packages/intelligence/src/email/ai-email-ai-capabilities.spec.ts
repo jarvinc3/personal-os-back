@@ -234,9 +234,20 @@ function setup({
         .fn()
         .mockResolvedValue(moduleEnabled ? { id: 'um-ai' } : null),
     },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({
+        fullName: 'Titular de Prueba',
+        email: 'titular@example.com',
+      }),
+    },
   };
   const config = {
-    get: jest.fn((key: string) => (key === 'NODE_ENV' ? nodeEnv : undefined)),
+    get: jest.fn((key: string) => {
+      if (key === 'AI_EMAIL_BANK_SENDER_DOMAINS') {
+        return ['bhd.com.do'];
+      }
+      return key === 'NODE_ENV' ? nodeEnv : undefined;
+    }),
   };
   const provider = new AiEmailAiCapabilities(
     email as never,
@@ -427,6 +438,43 @@ describe('AiEmailAiCapabilities', () => {
     expect(String(items[0]?.fromAddress)).toContain(UNTRUSTED_EMAIL_OPEN);
     expect(JSON.stringify(page)).not.toContain('fingerprint');
     expect(JSON.stringify(page)).not.toContain('CUERPO');
+  });
+
+  it('enmascara la PII del titular en las vistas de correo del agente', async () => {
+    const { definitionOf, email, prisma } = setup();
+    prisma.user.findUnique.mockResolvedValue({
+      fullName: 'Maria Perez',
+      email: 'maria@example.com',
+    });
+    email.listMessages.mockResolvedValue({
+      items: [
+        {
+          id: MESSAGE_ID,
+          receivedAt: new Date('2026-12-10T09:00:00.000Z'),
+          fromAddress: 'alertas@bhd.com.do',
+          fromDomain: 'bhd.com.do',
+          subject: 'Hola Maria Perez, escribe a maria@example.com',
+          processingStatus: 'PROCESSED',
+          contentFingerprint: 'fingerprint',
+          classificationProvider: 'Groq',
+          classificationModel: 'model-1',
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    });
+
+    const page = await definitionOf('ai_email_message_list').handler?.(
+      CONTEXT,
+      {},
+    );
+
+    const serialized = JSON.stringify(page);
+    expect(serialized).not.toContain('Maria Perez');
+    expect(serialized).not.toContain('maria@example.com');
+    expect(serialized).toContain('[TITULAR]');
+    expect(serialized).toContain('[EMAIL]');
+    expect(serialized).toContain('alertas@bhd.com.do');
   });
 
   it('el detalle de un correo nunca incluye cuerpo, destinatarios ni encabezados', async () => {

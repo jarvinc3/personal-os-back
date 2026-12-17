@@ -72,6 +72,12 @@ function setup({
         .fn()
         .mockResolvedValue(moduleEnabled ? { id: 'um-ai' } : null),
     },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({
+        fullName: 'Maria Perez',
+        email: 'maria@example.com',
+      }),
+    },
   };
   const provider = new AiSignalsAiCapabilities(
     signals as unknown as AiSignalsService,
@@ -127,6 +133,29 @@ describe('capacidades de señales del agente', () => {
     expect(rows[0]).not.toHaveProperty('correlationKey');
     expect(rows[0]).not.toHaveProperty('evidence');
     expect(JSON.stringify(rows[0])).not.toContain('inferenceProvider');
+  });
+
+  it('enmascara el asunto del correo dentro del payload de la señal', async () => {
+    const { provider, signals } = setup();
+    signals.listForUser.mockResolvedValue({
+      data: [
+        {
+          ...signal,
+          payload: {
+            ...signal.payload,
+            emailSubject: 'Hola Maria Perez, escribe a maria@example.com',
+          },
+        },
+      ],
+    });
+
+    const output = await provider.execute(CONTEXT, 'ai_signal_list', {});
+
+    const serialized = JSON.stringify(output);
+    expect(serialized).not.toContain('Maria Perez');
+    expect(serialized).not.toContain('maria@example.com');
+    expect(serialized).toContain('[TITULAR]');
+    expect(serialized).toContain('[EMAIL]');
   });
 
   it('lee una señal propia con su evidencia mínima', async () => {

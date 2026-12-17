@@ -1,6 +1,7 @@
 import type { Logger } from '@nestjs/common';
 import {
   StructuredInferenceOutputError,
+  maskEmailPii,
   type EmailCategoryHintOption,
   type InferenceCompletionPort,
   type InferenceMessage,
@@ -40,6 +41,8 @@ type ClassifyEmailWithModelInput = {
   userId: string;
   message: ClassifiableMessage;
   content: string;
+  holderNames?: readonly string[];
+  holderEmails?: readonly string[];
   categories?: readonly EmailCategoryHintOption[];
   recordTelemetry?: boolean;
   onModelCall?: () => void;
@@ -57,27 +60,46 @@ export async function classifyEmailWithModel({
   userId,
   message,
   content,
+  holderNames = [],
+  holderEmails = [],
   categories = [],
   recordTelemetry,
   onModelCall,
 }: ClassifyEmailWithModelInput): Promise<EmailClassificationInference> {
+  const preserveEmailDomains = [message.fromDomain];
   const headers = emailModelHeaders({
-    fromAddress: message.fromAddress,
-    subject: message.subject,
+    fromAddress: maskEmailPii({
+      text: message.fromAddress,
+      holderNames,
+      holderEmails,
+      preserveEmailDomains,
+    }),
+    subject: maskEmailPii({
+      text: message.subject,
+      holderNames,
+      holderEmails,
+      preserveEmailDomains,
+    }),
     maxSenderChars: limits.maxSenderChars,
     maxSubjectChars: limits.maxSubjectChars,
+  });
+  const emailContent = maskEmailPii({
+    text: content,
+    holderNames,
+    holderEmails,
+    preserveEmailDomains,
   });
   const emailData =
     categories.length > 0
       ? {
           ...headers,
-          emailContent: content,
+          emailContent,
           availableCategories: categories.map(({ name, type }) => ({
             name,
             type,
           })),
         }
-      : { ...headers, emailContent: content };
+      : { ...headers, emailContent };
   const messages: InferenceMessage[] = [
     { role: 'system', content: CLASSIFICATION_SYSTEM_PROMPT },
     {

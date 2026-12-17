@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   UNTRUSTED_EMAIL_CLOSE,
   UNTRUSTED_EMAIL_OPEN,
@@ -48,10 +50,14 @@ async function requestOf({
   message = MESSAGE,
   content = 'Cargo de RD$1,250.00 en Comercio.',
   categories = [],
+  holderNames = [],
+  holderEmails = [],
 }: {
   message?: ClassifiableMessage;
   content?: string;
   categories?: Array<{ name: string; type: 'EXPENSE' | 'INCOME' }>;
+  holderNames?: readonly string[];
+  holderEmails?: readonly string[];
 } = {}) {
   const { infer, logger } = build();
 
@@ -63,6 +69,8 @@ async function requestOf({
     message,
     content,
     categories,
+    holderNames,
+    holderEmails,
   });
 
   const request = infer.mock.calls[0][0] as {
@@ -210,6 +218,82 @@ describe('classifyEmailWithModel', () => {
     expect(request.messages[0]?.content).toContain('untrusted data');
     expect(userMessage?.content.startsWith(UNTRUSTED_EMAIL_OPEN)).toBe(true);
     expect(userMessage?.content.endsWith(UNTRUSTED_EMAIL_CLOSE)).toBe(true);
+  });
+
+  it('enmascara la PII del titular en el payload y conserva los datos de la transacción', async () => {
+    const fixture = JSON.parse(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../../test/fixtures/bank-email-evaluation/popular/consumo-tarjeta.json',
+        ),
+        'utf8',
+      ),
+    ) as { from: string; subject: string; date: string; text: string };
+    const body = [
+      fixture.text,
+      'Correo del titular: maria.personal@gmail.com',
+      'Cédula: 001-1234567-8',
+      'Cuenta: 1234567890123456',
+    ].join('\n');
+    const { userMessage } = await requestOf({
+      message: {
+        ...MESSAGE,
+        fromAddress: fixture.from,
+        fromDomain: 'popularenlinea.com',
+        subject: fixture.subject,
+      },
+      content: body,
+      holderNames: ['Maria Perez'],
+      holderEmails: ['maria.personal@gmail.com'],
+    });
+    const data = emailDataOf(userMessage!);
+    const serialized = JSON.stringify(data);
+
+    expect(serialized).not.toContain('MARIA PEREZ');
+    expect(serialized).not.toContain('maria.personal@gmail.com');
+    expect(serialized).not.toContain('001-1234567-8');
+    expect(serialized).not.toContain('1234567890123456');
+    expect(serialized).toContain('[TITULAR]');
+    expect(serialized).toContain('[EMAIL]');
+    expect(serialized).toContain('[DOCUMENTO]');
+    expect(serialized).toContain('****3456');
+    expect(data.from).toBe(fixture.from);
+    expect(data.emailContent).toContain('RD$70.00');
+    expect(data.emailContent).toContain('09/12/2026');
+    expect(data.emailContent).toContain('PAYPAL *UBER BV');
+    expect(data.emailContent).toContain('5615');
+  });
+
+  it('conserva referencia, fecha, monto y últimos 4 en un fixture de transferencia', async () => {
+    const fixture = JSON.parse(
+      readFileSync(
+        resolve(
+          __dirname,
+          '../../test/fixtures/bank-email-evaluation/bhd/transferencia-mis-productos.json',
+        ),
+        'utf8',
+      ),
+    ) as { from: string; subject: string; date: string; text: string };
+    const { userMessage } = await requestOf({
+      message: {
+        ...MESSAGE,
+        fromAddress: fixture.from,
+        fromDomain: 'bhd.com.do',
+        subject: fixture.subject,
+      },
+      content: fixture.text,
+      holderNames: ['Maria Perez'],
+    });
+    const emailContent = String(emailDataOf(userMessage!).emailContent);
+
+    expect(emailContent).not.toContain('MARIA PEREZ');
+    expect(emailContent).toContain('[TITULAR]');
+    expect(emailContent).toContain('RD$ 5,000.00');
+    expect(emailContent).toContain('M02-1111-2222-3333-4');
+    expect(emailContent).toContain('17/12/2026 - 7:26 AM');
+    expect(emailContent).toContain('****1001');
+    expect(emailContent).toContain('****2468');
   });
 
   it('no deja que el cuerpo cierre el bloque por su cuenta', async () => {
