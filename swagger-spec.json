@@ -2031,6 +2031,49 @@
         ]
       }
     },
+    "/api/intelligence/admin/signals/replay": {
+      "post": {
+        "operationId": "AiSignalReplayController_replay",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayRoutedSignalsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSignalReplayResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros o rango de fechas inválidos"
+          },
+          "403": {
+            "description": "El usuario no tiene rol ADMIN"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Reintenta señales de correo atascadas en ai.signal.routed DEAD (solo ADMIN)",
+        "tags": [
+          "intelligence"
+        ]
+      }
+    },
     "/api/intelligence/conversations": {
       "post": {
         "operationId": "AiConversationController_create",
@@ -9946,7 +9989,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.143.0",
+    "version": "0.143.2",
     "contact": {}
   },
   "tags": [
@@ -13651,6 +13694,193 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "ReplayRoutedSignalsDto": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean",
+            "default": true,
+            "description": "Con true no escribe: solo cuenta eventos DEAD y señales ROUTED que se recuperarían"
+          },
+          "userId": {
+            "type": "string",
+            "description": "Limita el replay a las señales de este usuario"
+          },
+          "from": {
+            "type": "string",
+            "description": "Primer instante UTC de detección de la señal (ISO 8601); inclusivo",
+            "example": "2026-11-01T00:00:00.000Z"
+          },
+          "to": {
+            "type": "string",
+            "description": "Último instante UTC de detección de la señal (ISO 8601); inclusivo",
+            "example": "2026-11-30T23:59:59.999Z"
+          },
+          "limit": {
+            "type": "number",
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Señales por corrida cuando se selecciona por usuario y fechas. Se ignora si vienen signalIds"
+          },
+          "signalIds": {
+            "maxItems": 100,
+            "description": "Lote explícito de señalIds para repetir o verificar un replay; admite señales ya consumidas para informarlas como duplicadas",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AiSignalReplayFiltersDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "nullable": true
+          },
+          "from": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "signalIds": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "limit"
+        ]
+      },
+      "AiSignalReplayCountsDto": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "number",
+            "description": "Eventos ai.signal.routed DEAD asociados a las señales"
+          },
+          "signals": {
+            "type": "number",
+            "description": "Señales incluidas en la corrida (en dry-run, recuperables)"
+          },
+          "imported": {
+            "type": "number",
+            "description": "Resultado APPLIED del consumidor"
+          },
+          "duplicate": {
+            "type": "number",
+            "description": "Resultado ALREADY_APPLIED o señal ya consumida"
+          },
+          "reviewRequired": {
+            "type": "number",
+            "description": "Resultado REVIEW_REQUIRED; no crea movimiento"
+          },
+          "skipped": {
+            "type": "number",
+            "description": "Resultado REJECTED o señal no ruteable"
+          },
+          "errors": {
+            "type": "number",
+            "description": "Señales que fallaron al reentregarse"
+          }
+        },
+        "required": [
+          "events",
+          "signals",
+          "imported",
+          "duplicate",
+          "reviewRequired",
+          "skipped",
+          "errors"
+        ]
+      },
+      "AiSignalReplayItemDto": {
+        "type": "object",
+        "properties": {
+          "signalId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Evento DEAD asociado (el primero si hubiera más de uno)"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CANDIDATE",
+              "IMPORTED",
+              "DUPLICATE",
+              "REVIEW_REQUIRED",
+              "SKIPPED",
+              "ERROR"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "transactionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "signalId",
+          "userId",
+          "status"
+        ]
+      },
+      "AiSignalReplayResponseDto": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AiSignalReplayFiltersDto"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AiSignalReplayCountsDto"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiSignalReplayItemDto"
+            }
+          }
+        },
+        "required": [
+          "dryRun",
+          "filters",
+          "counts",
+          "results"
         ]
       },
       "AiInvocationEntityRefDto": {

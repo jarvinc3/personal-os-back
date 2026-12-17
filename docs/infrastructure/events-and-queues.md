@@ -56,6 +56,32 @@ Las marcas históricas creadas antes de esta corrección no se eliminan ni se
 reproducen automáticamente. El puente genérico outbox → BullMQ para Signals
 se construye en AI-7; hoy el relay publica mediante `EventEmitter2`.
 
+## Replay administrativo y alertas (#728)
+
+`OutboxRelay` registra un log de severidad `error` con `eventName`, `eventId`,
+`aggregateId` (el id de la señal en `ai.signal.routed`), `userId`, `attempts` y
+`error` cada vez que una fila pasa a `DEAD`, tanto al agotar los intentos del
+dispatch como al vencer el lease en el último intento. Las filas `DEAD` siguen
+siendo terminales para el cron: no se reintentan solas.
+
+El replay administrativo de señales es
+`POST /api/intelligence/admin/signals/replay` (solo `ADMIN`; contrato en
+[intelligence/capabilities/signals.md](../modules/intelligence/capabilities/signals.md)):
+selecciona señales `ROUTED` con evento `ai.signal.routed` en `DEAD`, acotadas por
+usuario, rango de fechas de `detectedAt` (UTC) y lote, o un lote explícito de
+`signalIds`. En `dryRun` (predeterminado) solo cuenta eventos y señales; al
+ejecutar reentrega cada señal por el mismo `AiSignalRouter` que usa el worker
+(`FinanceSignalConsumer`, `SignalImportPlanGuard`, deduplicación por
+`importReference` y revisiones) y cierra el evento `DEAD` como `COMPLETED`. No
+depende de Redis ni de BullMQ, así que recupera movimientos aunque la cola esté
+caída. Las revisiones no reintentables se conservan y el resultado informa por
+señal `IMPORTED`, `DUPLICATE`, `REVIEW_REQUIRED`, `SKIPPED` o `ERROR`.
+
+Además, `AiSignalStuckAlertScheduler` corre cada cinco minutos y registra un
+`error` si hay más de `STUCK_SIGNAL_ALERT_THRESHOLD` (10) señales `ROUTED` con
+más de `STUCK_SIGNAL_MIN_AGE_MINUTES` (15) minutos sin `payload.consumption`.
+Las señales en revisión humana ya tienen consumo y no cuentan como atascadas.
+
 Despliegue: drenar o detener los workers de la versión anterior, aplicar la
 migración aditiva y arrancar la nueva versión. No mezclar relays pre-lease con
 relays nuevos: el código anterior cierra filas sin verificar el intento. Para
@@ -83,23 +109,24 @@ Evidencia: `packages/core/src/events/outbox/outbox-relay.spec.ts`,
 
 ## Crons (VERIFICADO)
 
-Los 14 `@Cron` registrados por los módulos, de menor a mayor cadencia:
+Los 15 `@Cron` registrados por los módulos, de menor a mayor cadencia:
 
-| Cron               | Handler                                    | Qué hace                                                         |
-| ------------------ | ------------------------------------------ | ---------------------------------------------------------------- |
-| `EVERY_30_SECONDS` | `OutboxRelay` (Core)                       | Reclama y despacha los eventos del outbox                        |
-| `EVERY_MINUTE`     | `AuthDeletionOutboxProcessor` (Users)      | Procesa los borrados de Auth pendientes                          |
-| `EVERY_5_MINUTES`  | `AiActionsReaperService` (Intelligence)    | Marca como fallidas las acciones `RUNNING` de más de 15 min      |
-| `EVERY_HOUR`       | `WeeklySummaryScheduler` (Finance)         | Envía el resumen semanal en el día y la hora locales del usuario |
-| `EVERY_DAY_AT_1AM` | `CardStatementsScheduler` (Finance)        | Sincroniza los estados de cuenta de las tarjetas de crédito      |
-| `EVERY_DAY_AT_2AM` | `BudgetRecurringScheduler` (Finance)       | Crea el período siguiente de cada presupuesto recurrente         |
-| `EVERY_DAY_AT_2AM` | `DeletionJournalRetentionScheduler`        | Purga el diario de borrados fuera de su retención de 30 días     |
-| `EVERY_DAY_AT_2AM` | `AiEmailRetentionScheduler` (Intelligence) | Purga el contenido crudo de correos fuera de retención           |
-| `EVERY_DAY_AT_3AM` | `IdempotencyKeyRetentionScheduler` (Core)  | Purga por tandas las claves de idempotencia vencidas             |
-| `EVERY_DAY_AT_3AM` | `RecurringDetectionScheduler` (Finance)    | Detecta patrones recurrentes y emite sus alertas                 |
-| `EVERY_DAY_AT_3AM` | `AiInferenceRetentionScheduler`            | Purga las inferencias de IA vencidas                             |
-| `EVERY_DAY_AT_4AM` | `BalanceIntegrityScheduler` (Finance)      | Barrido nocturno de desvíos de saldo, usuario por usuario        |
-| `EVERY_DAY_AT_6AM` | `SubscriptionRemindersScheduler` (Finance) | Recordatorios de renovación y cargos de suscripción perdidos     |
-| `EVERY_DAY_AT_7AM` | `CardPaymentRemindersScheduler` (Finance)  | Aviso previo al pago de un estado de cuenta cerrado              |
+| Cron               | Handler                                      | Qué hace                                                         |
+| ------------------ | -------------------------------------------- | ---------------------------------------------------------------- |
+| `EVERY_30_SECONDS` | `OutboxRelay` (Core)                         | Reclama y despacha los eventos del outbox                        |
+| `EVERY_MINUTE`     | `AuthDeletionOutboxProcessor` (Users)        | Procesa los borrados de Auth pendientes                          |
+| `EVERY_5_MINUTES`  | `AiActionsReaperService` (Intelligence)      | Marca como fallidas las acciones `RUNNING` de más de 15 min      |
+| `EVERY_5_MINUTES`  | `AiSignalStuckAlertScheduler` (Intelligence) | Avisa si las señales `ROUTED` sin consumo superan el umbral      |
+| `EVERY_HOUR`       | `WeeklySummaryScheduler` (Finance)           | Envía el resumen semanal en el día y la hora locales del usuario |
+| `EVERY_DAY_AT_1AM` | `CardStatementsScheduler` (Finance)          | Sincroniza los estados de cuenta de las tarjetas de crédito      |
+| `EVERY_DAY_AT_2AM` | `BudgetRecurringScheduler` (Finance)         | Crea el período siguiente de cada presupuesto recurrente         |
+| `EVERY_DAY_AT_2AM` | `DeletionJournalRetentionScheduler`          | Purga el diario de borrados fuera de su retención de 30 días     |
+| `EVERY_DAY_AT_2AM` | `AiEmailRetentionScheduler` (Intelligence)   | Purga el contenido crudo de correos fuera de retención           |
+| `EVERY_DAY_AT_3AM` | `IdempotencyKeyRetentionScheduler` (Core)    | Purga por tandas las claves de idempotencia vencidas             |
+| `EVERY_DAY_AT_3AM` | `RecurringDetectionScheduler` (Finance)      | Detecta patrones recurrentes y emite sus alertas                 |
+| `EVERY_DAY_AT_3AM` | `AiInferenceRetentionScheduler`              | Purga las inferencias de IA vencidas                             |
+| `EVERY_DAY_AT_4AM` | `BalanceIntegrityScheduler` (Finance)        | Barrido nocturno de desvíos de saldo, usuario por usuario        |
+| `EVERY_DAY_AT_6AM` | `SubscriptionRemindersScheduler` (Finance)   | Recordatorios de renovación y cargos de suscripción perdidos     |
+| `EVERY_DAY_AT_7AM` | `CardPaymentRemindersScheduler` (Finance)    | Aviso previo al pago de un estado de cuenta cerrado              |
 
 Gmail no usa `@Cron`: `GmailSyncService` corre con `setInterval` cada `AI_EMAIL_SYNC_INTERVAL_MINUTES`, más un watchdog de sincronizaciones estancadas. No arranca en `NODE_ENV=test` ni sin OAuth configurado.

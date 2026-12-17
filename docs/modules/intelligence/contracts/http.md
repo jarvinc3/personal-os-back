@@ -319,6 +319,57 @@ Errores: 400 por un período o un filtro con formato inválido. En una reconexi�
 
 La respuesta contiene `type`, `domain`, `status`, `sourceType`, `sourceId`, `payload`, `correlationKey`, `occurredAt`, `detectedAt`, `confidence` y `evidence`. Las señales de correo llevan el candidato clasificado como payload y un enlace a `EMAIL_CLASSIFICATION`; `payload.consumption` registra resultado, motivo, referencias del dominio y fecha de procesamiento. AI-11 crea el movimiento en Finance solo tras una señal válida, con importación idempotente; los candidatos ambiguos quedan en revisión. La evidencia no incluye el cuerpo del correo.
 
+### Replay de señales atascadas (#728)
+
+`POST /api/intelligence/admin/signals/replay` requiere rol `ADMIN` y responde 200 con el envelope común. El cuerpo es opcional; todos los campos son opcionales y se combinan entre sí:
+
+| Campo       | Tipo                               | Default | Regla                                                                                                 |
+| ----------- | ---------------------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `dryRun`    | boolean                            | `true`  | Con `true` no escribe: cuenta eventos `ai.signal.routed` en `DEAD` y señales `ROUTED` recuperables.   |
+| `userId`    | string                             | —       | Limita a las señales de ese usuario.                                                                  |
+| `from`      | ISO 8601                           | —       | Primer instante UTC inclusivo de `detectedAt` de la señal.                                            |
+| `to`        | ISO 8601                           | —       | Último instante UTC inclusivo de `detectedAt` de la señal. Un rango invertido responde 400.           |
+| `limit`     | entero 1–100                       | `20`    | Señales por corrida en la selección por filtros. Se ignora si viene `signalIds`.                      |
+| `signalIds` | array de strings, 1–100 ids únicos | —       | Lote explícito. Admite señales ya consumidas para informarlas como `DUPLICATE`; no puede venir vacío. |
+
+La respuesta contiene `dryRun`, `filters` con los filtros normalizados (`from`, `to`, `limit`, `userId`, `signalIds`; `null` si no se enviaron), `counts` y `results`. `counts.events` son los eventos `DEAD` asociados a las señales seleccionadas; `counts.signals` es la cantidad de señales de la corrida (en `dryRun`, solo las recuperables `ROUTED`). `imported`, `duplicate`, `reviewRequired`, `skipped` y `errors` cuentan los resultados de la ejecución y quedan en cero en simulación. Cada item de `results` trae `signalId`, `userId`, `eventId` (el primer evento `DEAD` asociado o `null`), `status`, `outcome`, `reason`, `transactionId` y `error`.
+
+```json
+{
+  "dryRun": false,
+  "filters": {
+    "userId": null,
+    "from": null,
+    "to": null,
+    "limit": 20,
+    "signalIds": null
+  },
+  "counts": {
+    "events": 2,
+    "signals": 2,
+    "imported": 1,
+    "duplicate": 1,
+    "reviewRequired": 0,
+    "skipped": 0,
+    "errors": 0
+  },
+  "results": [
+    {
+      "signalId": "email-1",
+      "userId": "user-1",
+      "eventId": "ai.signal.routed:email-1",
+      "status": "IMPORTED",
+      "outcome": "APPLIED",
+      "reason": null,
+      "transactionId": "tx-1",
+      "error": null
+    }
+  ]
+}
+```
+
+`status` es `CANDIDATE` en `dryRun`, o `IMPORTED` (`APPLIED`), `DUPLICATE` (`ALREADY_APPLIED` o señal ya consumida), `REVIEW_REQUIRED`, `SKIPPED` (`REJECTED` o señal no ruteable) o `ERROR` (la señal se queda `ROUTED` y su evento `DEAD` sin cerrar). El replay no altera `ai_signal` a mano: usa `AiSignalRouter` y `recordConsumerOutcome`; cierra el evento `DEAD` como `COMPLETED` cuando la reentrega termina sin error. Un `userId` sin señales o un rango sin coincidencias devuelve conteos en cero. Un cuerpo inválido o un rango invertido responde 400; un usuario sin rol ADMIN responde 403.
+
 # Conversaciones (AI-9)
 
 Todas las rutas requieren JWT y operan con el `userId` autenticado. Una conversación ajena o inexistente responde 404. El chat no se corta por presupuesto: al 100 % (`state: exhausted`) sigue respondiendo lecturas y solo se detienen las escrituras, sin 429. El freno global de gasto de IA sí responde 429 con `code: AI_DAILY_COST_LIMIT_REACHED` y no llama al modelo; con `stream: true` y el flujo ya abierto, el mismo código llega como evento `error`.

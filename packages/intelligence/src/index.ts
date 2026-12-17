@@ -1,5 +1,9 @@
 export { AiCoreModule } from './ai-core.module';
+export { AI_SIGNAL_ROUTED_EVENT } from './signals/ai-signal.constants';
 export { AiSignalConsumerRegistry } from './signals/ai-signal-consumer.registry';
+export { AiSignalReplaySelector } from './signals/ai-signal-replay.selector';
+export { AiSignalReplayService } from './signals/ai-signal-replay.service';
+export { AiSignalRouter } from './signals/ai-signal-router';
 export { EmailSampleImportService } from './email/email-sample-import.service';
 export { AiProactiveService } from './proactive/ai-proactive.service';
 export { EmailProductProposalCatalogRegistry } from './email/email-product-proposal-catalog.registry';
@@ -13,6 +17,16 @@ export { EmailProductProposalDraftSource } from './email/email-product-proposal-
 export { AiEvidenceAiCapabilities } from './evidence/ai-evidence-ai-capabilities';
 export { AiMemoriesAiCapabilities } from './memories/ai-memories-ai-capabilities';
 export { AiSignalsAiCapabilities } from './signals/ai-signals-ai-capabilities';
+export {
+  AiSignalStuckAlertScheduler,
+  STUCK_SIGNAL_ALERT_THRESHOLD,
+  STUCK_SIGNAL_MIN_AGE_MINUTES,
+} from './signals/ai-signal-stuck-alert.scheduler';
+export {
+  AI_SIGNAL_REPLAY_DEFAULT_BATCH_SIZE,
+  AI_SIGNAL_REPLAY_MAX_BATCH_SIZE,
+  AI_SIGNAL_REPLAY_STATUS_VALUES,
+} from './signals/ai-signal-replay.types';
 export { AiActionsRepository } from './actions/infrastructure/ai-actions.repository';
 export { AiActionSourceRepository } from './actions/infrastructure/ai-action-source.repository';
 export { AiActionsService } from './actions/application/ai-actions.service';

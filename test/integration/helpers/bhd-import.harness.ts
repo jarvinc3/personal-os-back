@@ -14,6 +14,9 @@ import type { UsersRepositoryPort } from '@personal-os/users';
 import { createFinanceSignalConsumer } from '../../../packages/finance/src/signals/signal-consumer.test-setup';
 import {
   AiSignalConsumerRegistry,
+  AiSignalReplaySelector,
+  AiSignalReplayService,
+  AiSignalRouter,
   EmailSampleImportService,
 } from '@personal-os/intelligence';
 // eslint-disable-next-line no-restricted-imports -- El barrel no expone este servicio interno.
@@ -72,6 +75,7 @@ export type BhdUser = {
 
 export type BhdImportHarness = {
   service: EmailSampleImportService;
+  replay: AiSignalReplayService;
   createUser: (
     suffix: string,
     options?: { fullName?: string },
@@ -229,12 +233,20 @@ export function createBhdImportHarness(
   );
   const registry = new AiSignalConsumerRegistry();
   registry.register(consumer);
+  const signals = new AiSignalsService(prisma);
   const service = new EmailSampleImportService(
     prisma,
     new EmailSampleImportJobsRepository(prisma),
     classification,
     registry,
-    new AiSignalsService(prisma),
+    signals,
+  );
+  const replay = new AiSignalReplayService(
+    prisma,
+    new AiSignalReplaySelector(prisma),
+    new AiSignalRouter(prisma, registry, signals, {
+      consider: () => Promise.resolve({ outcome: 'IGNORED' }),
+    } as never),
   );
 
   async function createUser(
@@ -337,6 +349,7 @@ export function createBhdImportHarness(
 
   return {
     service,
+    replay,
     createUser,
     createMessage,
     deleteUsers,

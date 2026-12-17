@@ -3,6 +3,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import type { Queue } from 'bullmq';
 import { QueueNames } from '@personal-os/core';
+import { AI_SIGNAL_ROUTED_EVENT } from './ai-signal.constants';
 
 type RoutedSignalEvent = {
   eventId: string;
@@ -20,7 +21,7 @@ export class AiSignalOutboxBridge {
     private readonly queue?: Queue,
   ) {}
 
-  @OnEvent('ai.signal.routed', { suppressErrors: false })
+  @OnEvent(AI_SIGNAL_ROUTED_EVENT, { suppressErrors: false })
   async enqueue(event: RoutedSignalEvent) {
     if (!this.queue) {
       throw new Error('AI signal routing queue is not configured');
