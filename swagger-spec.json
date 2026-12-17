@@ -9946,7 +9946,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.135.22",
+    "version": "0.143.0",
     "contact": {}
   },
   "tags": [
