@@ -62,8 +62,9 @@ export function matchCategoryByHint(
 }
 
 /**
- * Resolve category for an email import: LLM hint first, then the category the
- * merchant already remembers, then the history of the same raw text.
+ * Resolve category for an email import: existing merchant memory first, then
+ * the LLM hint, then the history of the same raw text. The merchant/alias
+ * category is layer 1 and wins over a new AI suggestion.
  */
 export async function resolveCategoryIdForImport(params: {
   categories: Array<{ id: string; name: string; type: string }>;
@@ -73,6 +74,24 @@ export async function resolveCategoryIdForImport(params: {
   findMerchantCategoryId: (merchant: string) => Promise<string | null>;
   findCategoryIdByMerchant: (merchant: string) => Promise<string | null>;
 }): Promise<CategoryResolveResult> {
+  const merchant = params.merchant?.trim();
+  const expected = categoryTypeForTransaction(params.transactionType);
+  if (!expected) {
+    return { categoryId: null, source: null };
+  }
+
+  if (merchant) {
+    const fromMerchant = await params.findMerchantCategoryId(merchant);
+    const merchantAllowed =
+      fromMerchant !== null &&
+      params.categories.some(
+        (c) => c.id === fromMerchant && c.type === expected,
+      );
+    if (merchantAllowed) {
+      return { categoryId: fromMerchant, source: 'merchant' };
+    }
+  }
+
   const fromHint = matchCategoryByHint(
     params.categories,
     params.hint,
@@ -82,22 +101,8 @@ export async function resolveCategoryIdForImport(params: {
     return { categoryId: fromHint, source: 'hint' };
   }
 
-  const merchant = params.merchant?.trim();
   if (!merchant) {
     return { categoryId: null, source: null };
-  }
-
-  const expected = categoryTypeForTransaction(params.transactionType);
-  if (!expected) {
-    return { categoryId: null, source: null };
-  }
-
-  const fromMerchant = await params.findMerchantCategoryId(merchant);
-  const merchantAllowed =
-    fromMerchant !== null &&
-    params.categories.some((c) => c.id === fromMerchant && c.type === expected);
-  if (merchantAllowed) {
-    return { categoryId: fromMerchant, source: 'merchant' };
   }
 
   const fromHistory = await params.findCategoryIdByMerchant(merchant);

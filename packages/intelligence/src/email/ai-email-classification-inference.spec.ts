@@ -47,9 +47,11 @@ function build() {
 async function requestOf({
   message = MESSAGE,
   content = 'Cargo de RD$1,250.00 en Comercio.',
+  categories = [],
 }: {
   message?: ClassifiableMessage;
   content?: string;
+  categories?: Array<{ name: string; type: 'EXPENSE' | 'INCOME' }>;
 } = {}) {
   const { infer, logger } = build();
 
@@ -60,10 +62,14 @@ async function requestOf({
     userId: 'user-1',
     message,
     content,
+    categories,
   });
 
   const request = infer.mock.calls[0][0] as {
     messages: Array<{ role: string; content: string }>;
+    validate: (value: unknown) => {
+      transaction?: { categoryNameHint?: string };
+    };
   };
   const userMessage = request.messages.find((entry) => entry.role === 'user');
 
@@ -140,6 +146,61 @@ describe('classifyEmailWithModel', () => {
     const { userMessage } = await requestOf({ content: 'Extracto recortado.' });
 
     expect(emailDataOf(userMessage!).emailContent).toBe('Extracto recortado.');
+  });
+
+  it('envía las categorías visibles y normaliza la pista válida', async () => {
+    const categories = [
+      { name: 'Alimentación', type: 'EXPENSE' as const },
+      { name: 'Transporte', type: 'EXPENSE' as const },
+    ];
+    const { request, userMessage } = await requestOf({ categories });
+
+    expect(emailDataOf(userMessage!).availableCategories).toEqual(categories);
+    expect(
+      request.validate({
+        relevance: true,
+        semanticType: 'FIN_TRANSACTION',
+        routes: ['FINANCE'],
+        transaction: {
+          kind: 'TRANSACTION',
+          direction: 'DEBIT',
+          categoryNameHint: 'alimentacion',
+        },
+        confidence: 0.9,
+      }).transaction?.categoryNameHint,
+    ).toBe('Alimentación');
+  });
+
+  it('descarta una categoría inventada o del tipo equivocado', async () => {
+    const { request } = await requestOf({
+      categories: [
+        { name: 'Alimentación', type: 'EXPENSE' },
+        { name: 'Salario', type: 'INCOME' },
+      ],
+    });
+    const transaction = (direction: string, categoryNameHint: string) =>
+      request.validate({
+        relevance: true,
+        semanticType: 'FIN_TRANSACTION',
+        routes: ['FINANCE'],
+        transaction: {
+          kind: 'TRANSACTION',
+          direction,
+          categoryNameHint,
+        },
+        confidence: 0.9,
+      }).transaction;
+
+    expect(transaction('DEBIT', 'Inventada')).not.toHaveProperty(
+      'categoryNameHint',
+    );
+    expect(transaction('DEBIT', 'Salario')).not.toHaveProperty(
+      'categoryNameHint',
+    );
+    expect(transaction('CREDIT', 'Salario')?.categoryNameHint).toBe('Salario');
+    expect(transaction('TRANSFER', 'Alimentación')).not.toHaveProperty(
+      'categoryNameHint',
+    );
   });
 
   it('usa el prompt de sistema y delimita el correo como dato', async () => {

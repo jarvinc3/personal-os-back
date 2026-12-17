@@ -628,6 +628,7 @@ export class EmailSampleImportService {
       messageId: selected.messageId,
       receivedAt: row.receivedAt,
       classification,
+      emailSubject: row.subject,
       provenance: {
         method: classificationOutcome.method,
         provider: classificationOutcome.provider,

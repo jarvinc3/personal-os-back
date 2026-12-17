@@ -171,7 +171,34 @@ export class UpdateTransactionUseCase {
     if (!updated) {
       throw new NotFoundException('Transacción no encontrada');
     }
+    await this.confirmManualCategory({
+      userId,
+      merchantId:
+        data.merchantId !== undefined
+          ? (data.merchantId ?? null)
+          : (existing.merchantId ?? null),
+      categoryId: command.categoryId,
+    });
     void this.relay.wake();
     return mapLedgerTransaction(updated.transaction);
+  }
+
+  private async confirmManualCategory({
+    userId,
+    merchantId,
+    categoryId,
+  }: {
+    userId: string;
+    merchantId: string | null;
+    categoryId: string | null | undefined;
+  }): Promise<void> {
+    if (categoryId === undefined || categoryId === null || !merchantId) {
+      return;
+    }
+    await this.merchants.confirmManualCategory({
+      userId,
+      merchantId,
+      categoryId,
+    });
   }
 }

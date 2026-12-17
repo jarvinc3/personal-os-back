@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { JsonObject } from '@personal-os/contracts';
+import type {
+  EmailCategoryHintOption,
+  JsonObject,
+} from '@personal-os/contracts';
 import {
   SEMANTIC_ROUTES,
   SEMANTIC_TYPES,
@@ -120,6 +123,84 @@ export const EMAIL_CLASSIFICATION_JSON_SCHEMA = z.toJSONSchema(
   modelClassificationSchema,
   { target: 'draft-07', unrepresentable: 'any' },
 ) as JsonObject;
+
+const CATEGORY_FREE_MOVEMENT_CLASSES = new Set([
+  'ATM_WITHDRAWAL',
+  'TRANSFER_IN',
+  'TRANSFER_OUT',
+]);
+
+function normalizeCategoryName(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function expectedCategoryType(
+  direction: string | undefined,
+): 'EXPENSE' | 'INCOME' | null {
+  if (direction === 'DEBIT') {
+    return 'EXPENSE';
+  }
+  if (direction === 'CREDIT') {
+    return 'INCOME';
+  }
+  return null;
+}
+
+/**
+ * El modelo solo puede nombrar una categoría visible del usuario. Si inventa
+ * una, la pista se descarta sin tumbar la clasificación ni el movimiento.
+ */
+export function restrictCategoryNameHint(
+  classification: EmailClassification,
+  categories: readonly EmailCategoryHintOption[],
+): EmailClassification {
+  const transaction = classification.transaction;
+  const hint = transaction?.categoryNameHint?.trim();
+  if (!transaction || !hint) {
+    return classification;
+  }
+  const match = matchingCategoryHint({ categories, hint, transaction });
+  const remaining = { ...transaction };
+  delete remaining.categoryNameHint;
+  return {
+    ...classification,
+    transaction: match
+      ? { ...remaining, categoryNameHint: match.name }
+      : remaining,
+  };
+}
+
+function matchingCategoryHint({
+  categories,
+  hint,
+  transaction,
+}: {
+  categories: readonly EmailCategoryHintOption[];
+  hint: string;
+  transaction: NonNullable<EmailClassification['transaction']>;
+}): EmailCategoryHintOption | null {
+  if (
+    transaction.direction === 'TRANSFER' ||
+    (transaction.movementClass !== undefined &&
+      CATEGORY_FREE_MOVEMENT_CLASSES.has(transaction.movementClass))
+  ) {
+    return null;
+  }
+  const expected = expectedCategoryType(transaction.direction);
+  const normalizedHint = normalizeCategoryName(hint);
+  return (
+    categories.find(
+      (category) =>
+        normalizeCategoryName(category.name) === normalizedHint &&
+        (expected === null || category.type === expected),
+    ) ?? null
+  );
+}
 
 const REQUIRED_ROUTES: Partial<
   Record<EmailClassification['semanticType'], string>
@@ -398,7 +479,7 @@ export function isRecallAuditSample(messageId: string, rate = 100): boolean {
 export const EMAIL_CLASSIFICATION_VERSIONS = {
   pipeline: 'email-classification-v2',
   detector: 'email-relevance-detector-v1',
-  prompt: 'email-classification-prompt-v3',
+  prompt: 'email-classification-prompt-v4',
   schema: 'email-classification-schema-v3',
   parser: 'known-template-parser-v2',
 } as const;

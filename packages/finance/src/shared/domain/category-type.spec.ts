@@ -124,6 +124,22 @@ describe('resolveCategoryIdForImport', () => {
     expect(findCategoryIdByMerchant).not.toHaveBeenCalled();
   });
 
+  it('prefers the existing merchant category over the LLM hint', async () => {
+    const findMerchantCategoryId = jest.fn().mockResolvedValue('exp-transport');
+    const findCategoryIdByMerchant = jest.fn().mockResolvedValue(null);
+
+    await expect(
+      resolveCategoryIdForImport({
+        categories,
+        hint: 'Alimentación',
+        transactionType: 'DEBIT',
+        merchant: 'Uber',
+        findMerchantCategoryId,
+        findCategoryIdByMerchant,
+      }),
+    ).resolves.toEqual({ categoryId: 'exp-transport', source: 'merchant' });
+  });
+
   it('ignores a merchant category whose type does not match', async () => {
     const findMerchantCategoryId = jest.fn().mockResolvedValue('inc-1');
     const findCategoryIdByMerchant = jest.fn().mockResolvedValue('exp-food');

@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { RoutedSignal } from '@personal-os/contracts';
+import { buildFinancialImportNotes } from '../ledger/application/build-import-notes';
 import { ImportFinancialTransactionUseCase } from '../ledger/application/import-financial-transaction.use-case';
 import { LedgerQueryService } from '../ledger/application/ledger-query.service';
 import {
@@ -9,6 +10,10 @@ import {
   PartialReversalNotApplicableError,
 } from '../ledger/application/partial-reversal.errors';
 import { REVERSAL_REVIEW_REASON } from '../ledger/application/resolve-reversal-target';
+import {
+  MerchantsService,
+  type ResolvedMerchant,
+} from '../merchants/application/merchants.service';
 import {
   buildConsumeResult,
   type ImportDraft,
@@ -27,10 +32,13 @@ export type MovementWriteOutcome =
 /** Writes the movement of an import plan and records its final state. */
 @Injectable()
 export class SignalImportMovementWriter {
+  private readonly logger = new Logger(SignalImportMovementWriter.name);
+
   constructor(
     private readonly store: SignalImportStore,
     private readonly importTransaction: ImportFinancialTransactionUseCase,
     private readonly ledger: LedgerQueryService,
+    private readonly merchants: MerchantsService,
   ) {}
 
   /**
@@ -42,7 +50,8 @@ export class SignalImportMovementWriter {
     draft: ImportDraft,
   ): Promise<MovementWriteOutcome> {
     try {
-      const written = await this.writeMovement(signal, draft);
+      const prepared = await this.prepareDraft(signal, draft);
+      const written = await this.writeMovement(signal, prepared);
       if (written.kind === 'DONE') {
         return written;
       }
@@ -72,6 +81,95 @@ export class SignalImportMovementWriter {
       }
       throw error;
     }
+  }
+
+  /**
+   * Resuelve o crea el comercio antes de guardar el primer movimiento: la
+   * categoría que el comercio recibe al nacer también queda en esa transacción.
+   */
+  private async prepareDraft(
+    signal: RoutedSignal,
+    draft: ImportDraft,
+  ): Promise<ImportDraft> {
+    const input = draft.input;
+    if (draft.cashAccountId || !input.merchant || input.merchantIsPlaceholder) {
+      return draft;
+    }
+    const resolved = await this.resolveMerchant(signal, draft);
+    const categoryId = this.finalCategoryId({ draft, resolved });
+    const notes = this.notesForDraft({ draft, resolved, categoryId });
+    return {
+      ...draft,
+      input: {
+        ...input,
+        merchantId: resolved?.id ?? null,
+        categoryId,
+        notes,
+      },
+    };
+  }
+
+  private async resolveMerchant(
+    signal: RoutedSignal,
+    draft: ImportDraft,
+  ): Promise<ResolvedMerchant | null> {
+    const input = draft.input;
+    try {
+      return await this.merchants.resolve({
+        userId: signal.userId,
+        rawName: input.merchant,
+        categoryId: input.categoryId ?? null,
+        transactionType: input.type,
+        context: draft.merchantContext ?? null,
+        enrich: !draft.transfer,
+        sourceEmailMessageId: signal.sourceId,
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.name : 'UNKNOWN_ERROR';
+      this.logger.warn(
+        `Import ${signal.signalId} kept moving without merchant (${reason})`,
+      );
+      return null;
+    }
+  }
+
+  private notesForDraft({
+    draft,
+    resolved,
+    categoryId,
+  }: {
+    draft: ImportDraft;
+    resolved: ResolvedMerchant | null;
+    categoryId: string | null;
+  }): string | null {
+    const plannedCategoryId = draft.input.categoryId ?? null;
+    if (categoryId === plannedCategoryId) {
+      return draft.input.notes ?? null;
+    }
+    return buildFinancialImportNotes({
+      llmNotes: null,
+      categoryId,
+      categorySource: resolved?.categoryId ? 'merchant' : null,
+      categoryNameHint: draft.categoryHint ?? null,
+      status: draft.input.status,
+      skipUncategorizedWarning: draft.transfer || Boolean(draft.cashAccountId),
+    });
+  }
+
+  private finalCategoryId({
+    draft,
+    resolved,
+  }: {
+    draft: ImportDraft;
+    resolved: ResolvedMerchant | null;
+  }): string | null {
+    if (draft.transfer) {
+      return null;
+    }
+    if (draft.input.linkedTransactionId) {
+      return draft.input.categoryId ?? null;
+    }
+    return resolved?.categoryId ?? draft.input.categoryId ?? null;
   }
 
   private async writeMovement(

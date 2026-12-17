@@ -11,6 +11,7 @@ export { FinanceSettingsAiCapabilities } from './ai/finance-settings-ai-capabili
 export { FinanceModule } from './finance.module';
 export { FinanceSignalConsumer } from './signals/finance-signal-consumer';
 export { FinanceEmailProductHints } from './ledger/application/email-product-hints.service';
+export { FinanceEmailCategoryHints } from './ledger/application/email-category-hints.service';
 export { FINANCE_SETTINGS_DESCRIPTOR } from './settings.descriptor';
 export {
   FINANCE_NOTIFICATION_KEYS,

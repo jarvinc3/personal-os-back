@@ -6,7 +6,10 @@ import { randomUUID } from 'crypto';
 import { ResolveAmountsUseCase } from '../../fx/application/resolve-amounts.use-case';
 import { withRateMetadata } from '../../fx/application/rate-metadata';
 import { ResolveUserBaseCurrencyUseCase } from '../../fx/application/resolve-user-base-currency';
-import { MerchantsService } from '../../merchants/application/merchants.service';
+import {
+  MerchantsService,
+  type ResolvedMerchant,
+} from '../../merchants/application/merchants.service';
 import {
   LEDGER_IMPORT_REPOSITORY,
   LEDGER_QUERY_REPOSITORY,
@@ -36,6 +39,15 @@ function toTransferStatus(status: FinTxStatus): TransferStatus {
   return TRANSFER_STATUS.CANCELLED;
 }
 
+function withoutTransportFlags(
+  data: ImportFinancialMovementInput,
+): ImportFinancialMovementInput {
+  const movement = { ...data };
+  delete movement.categoryFixed;
+  delete movement.skipMerchantAi;
+  return movement;
+}
+
 export type ImportFinancialMovementInput = {
   accountId?: string;
   cardId?: string;
@@ -46,6 +58,10 @@ export type ImportFinancialMovementInput = {
   merchant: string | null;
   merchantId?: string | null;
   merchantIsPlaceholder?: boolean;
+  /** La categoría ya la fijó quien llama (transferencia o reverso). */
+  categoryFixed?: boolean;
+  /** Una transferencia no dispara enriquecimiento de comercio. */
+  skipMerchantAi?: boolean;
   description: string;
   notes?: string | null;
   transactionDate: Date;
@@ -92,24 +108,58 @@ export class ImportFinancialTransactionUseCase {
       transactionDate: data.transactionDate,
     });
 
-    const resolvedMerchant =
-      data.merchant && !data.merchantIsPlaceholder
-        ? await this.merchants.resolve({
-            userId,
-            rawName: data.merchant,
-            categoryId: data.categoryId,
-            transactionType: data.type,
-          })
-        : null;
+    const merchantAlreadyResolved = data.merchantId !== undefined;
+    const resolvedMerchant = merchantAlreadyResolved
+      ? null
+      : await this.resolveMerchantForImport(userId, data);
+    const merchantId = merchantAlreadyResolved
+      ? (data.merchantId ?? null)
+      : (resolvedMerchant?.id ?? null);
+    const finalCategoryId = this.finalCategoryId({ data, resolvedMerchant });
 
+    const movement = withoutTransportFlags(data);
     const created = await this.repo.createImportedTransaction(userId, {
-      ...data,
+      ...movement,
       aiMetadata: withRateMetadata({ aiMetadata: data.aiMetadata, amounts }),
-      merchantId: resolvedMerchant?.id ?? null,
+      merchantId,
+      categoryId: finalCategoryId,
       amounts,
     });
     void this.relay.wake();
     return created;
+  }
+
+  private async resolveMerchantForImport(
+    userId: string,
+    data: ImportFinancialMovementInput,
+  ): Promise<ResolvedMerchant | null> {
+    if (!data.merchant || data.merchantIsPlaceholder) {
+      return null;
+    }
+    return this.merchants.resolve({
+      userId,
+      rawName: data.merchant,
+      categoryId: data.categoryId,
+      transactionType: data.type,
+      enrich: !data.skipMerchantAi,
+    });
+  }
+
+  private finalCategoryId({
+    data,
+    resolvedMerchant,
+  }: {
+    data: ImportFinancialMovementInput;
+    resolvedMerchant: ResolvedMerchant | null;
+  }): string | null {
+    if (
+      data.merchantId !== undefined ||
+      data.categoryFixed ||
+      data.linkedTransactionId
+    ) {
+      return data.categoryId ?? null;
+    }
+    return resolvedMerchant?.categoryId ?? data.categoryId ?? null;
   }
 
   executeUnpairedTransfer(userId: string, data: ImportFinancialMovementInput) {
@@ -117,6 +167,8 @@ export class ImportFinancialTransactionUseCase {
       ...data,
       cardId: undefined,
       categoryId: null,
+      categoryFixed: true,
+      skipMerchantAi: true,
       transferGroupId: data.transferGroupId ?? randomUUID(),
       legRole:
         data.legRole ??

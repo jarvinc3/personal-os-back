@@ -10,6 +10,7 @@ export type MerchantRow = {
   aliases: Array<{ alias: string }>;
   categoryId: string | null;
   categorySource?: MerchantCategorySource | null;
+  category?: { type: string } | null;
   domain?: string | null;
   logoPath?: string | null;
   customLogoPath?: string | null;

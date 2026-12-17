@@ -23,6 +23,7 @@ import { FinanceAiCapabilities } from './ai/finance-ai-capabilities';
 import { FinanceEmailProductAiCapabilities } from './ai/finance-email-product-create';
 import { FinanceSettingsAiCapabilities } from './ai/finance-settings-ai-capabilities';
 import { FinanceEmailProductHints } from './ledger/application/email-product-hints.service';
+import { FinanceEmailCategoryHints } from './ledger/application/email-category-hints.service';
 import { ImportReviewResolutionService } from './signals/import-review-resolution.service';
 import { FinanceSignalsModule } from './signals/signals.module';
 import { ImportReviewController } from './signals/presentation/import-review.controller';
@@ -66,6 +67,7 @@ import { PrismaUnusualExpenseRepository } from './notifications/prisma-unusual-e
     ImportReviewResolutionService,
     FinanceEmailProductProposalCatalog,
     FinanceEmailProductHints,
+    FinanceEmailCategoryHints,
     FinanceNotificationIntents,
     FinanceNotificationsListener,
     PrismaUnusualExpenseRepository,
@@ -78,6 +80,7 @@ import { PrismaUnusualExpenseRepository } from './notifications/prisma-unusual-e
     FinanceSettingsAiCapabilities,
     FinanceEmailProductProposalCatalog,
     FinanceEmailProductHints,
+    FinanceEmailCategoryHints,
     FinanceNotificationIntents,
     FinanceSignalsModule,
   ],

@@ -5,6 +5,7 @@ import {
   type ExchangeRateResult,
   type InferenceCompletionPort,
   type StructuredInference,
+  type StructuredInferenceRequest,
 } from '@personal-os/contracts';
 import type { Env } from '@personal-os/config';
 import { PrismaService } from '@personal-os/database';
@@ -27,6 +28,8 @@ import { AiEmailClassificationService } from '../../../packages/intelligence/src
 import { EmailSampleImportJobsRepository } from '../../../packages/intelligence/src/email/email-sample-import-jobs.repository';
 // eslint-disable-next-line no-restricted-imports -- El arnés ejercita los servicios reales contra la base.
 import { FinanceEmailProductHints } from '../../../packages/finance/src/ledger/application/email-product-hints.service';
+// eslint-disable-next-line no-restricted-imports -- El arnés ejercita los servicios reales contra la base.
+import { FinanceEmailCategoryHints } from '../../../packages/finance/src/ledger/application/email-category-hints.service';
 // eslint-disable-next-line no-restricted-imports -- El arnés ejercita los servicios reales contra la base.
 import { ImportCardPaymentUseCase } from '../../../packages/finance/src/ledger/application/import-card-payment.use-case';
 // eslint-disable-next-line no-restricted-imports -- El arnés ejercita los servicios reales contra la base.
@@ -83,8 +86,11 @@ export type BhdImportHarness = {
   createMessage: (user: BhdUser, email: BhdEmailFixture) => Promise<string>;
   deleteUsers: (userIds: readonly string[]) => Promise<void>;
   setModelResponse: (value: unknown) => void;
+  setTaskModelResponse: (task: string, value: unknown) => void;
   clearModelResponse: () => void;
   failModelInference: () => void;
+  failTaskModelInference: (task: string) => void;
+  modelCallsForTask: (task: string) => number;
 };
 
 const CLASSIFICATION_LIMITS: Record<string, unknown> = {
@@ -165,10 +171,52 @@ export function createBhdImportHarness(
   const env = { get: () => 'DOP' } as unknown as ConfigService<Env, true>;
   const baseCurrency = new ResolveUserBaseCurrencyUseCase(users, env);
   const resolveAmounts = new ResolveAmountsUseCase(syntheticExchangeRates());
+
+  type ModelResponse =
+    { kind: 'value'; value: unknown } | { kind: 'failure'; error: Error };
+  let modelResponse: ModelResponse | null = null;
+  const taskResponses = new Map<string, ModelResponse>();
+  const taskCalls = new Map<string, number>();
+  const inference = {
+    complete: () => Promise.reject(new Error('completion no usada')),
+    infer: <T>(
+      request: StructuredInferenceRequest<T>,
+    ): Promise<StructuredInference<T>> => {
+      taskCalls.set(request.task, (taskCalls.get(request.task) ?? 0) + 1);
+      const response = taskResponses.get(request.task) ?? modelResponse;
+      if (response?.kind === 'failure') {
+        return Promise.reject(response.error);
+      }
+      if (response?.kind === 'value') {
+        try {
+          const value = request.validate(response.value);
+          return Promise.resolve({
+            value,
+            provider: 'synthetic',
+            model: 'synthetic-model',
+            latencyMs: 1,
+            fallbackCount: 0,
+            inputTokens: null,
+            outputTokens: null,
+            costUsd: null,
+          });
+        } catch (error) {
+          return Promise.reject(
+            error instanceof Error ? error : new Error(String(error)),
+          );
+        }
+      }
+      return Promise.reject(
+        new Error('El caso no preparó una respuesta del modelo'),
+      );
+    },
+  } satisfies InferenceCompletionPort;
+
   const merchants = new MerchantsService(
     new MerchantsRepository(prisma),
     new FinanceOwnershipService(prisma),
     logos,
+    inference,
   );
   const consumer = createFinanceSignalConsumer({
     prisma,
@@ -196,40 +244,14 @@ export function createBhdImportHarness(
     baseCurrency,
   });
 
-  let modelResponse:
-    | { kind: 'value'; value: unknown }
-    | { kind: 'failure'; error: Error }
-    | null = null;
-  const inference = {
-    complete: () => Promise.reject(new Error('completion no usada')),
-    infer: <T>(): Promise<StructuredInference<T>> => {
-      if (modelResponse?.kind === 'failure') {
-        return Promise.reject(modelResponse.error);
-      }
-      if (modelResponse?.kind === 'value') {
-        return Promise.resolve({
-          value: modelResponse.value as T,
-          provider: 'synthetic',
-          model: 'synthetic-model',
-          latencyMs: 1,
-          fallbackCount: 0,
-          inputTokens: null,
-          outputTokens: null,
-          costUsd: null,
-        });
-      }
-      return Promise.reject(
-        new Error('El caso no preparó una respuesta del modelo'),
-      );
-    },
-  } satisfies InferenceCompletionPort;
-
   const classification = new AiEmailClassificationService(
     prisma,
     inference,
     fakeConfig(),
     undefined,
     new FinanceEmailProductHints(prisma),
+    undefined,
+    new FinanceEmailCategoryHints(prisma),
   );
   const registry = new AiSignalConsumerRegistry();
   registry.register(consumer);
@@ -356,8 +378,13 @@ export function createBhdImportHarness(
     setModelResponse: (value) => {
       modelResponse = { kind: 'value', value };
     },
+    setTaskModelResponse: (task, value) => {
+      taskResponses.set(task, { kind: 'value', value });
+    },
     clearModelResponse: () => {
       modelResponse = null;
+      taskResponses.clear();
+      taskCalls.clear();
     },
     failModelInference: () => {
       modelResponse = {
@@ -369,5 +396,16 @@ export function createBhdImportHarness(
         ),
       };
     },
+    failTaskModelInference: (task) => {
+      taskResponses.set(task, {
+        kind: 'failure',
+        error: new StructuredInferenceProviderError(
+          true,
+          'synthetic',
+          'synthetic',
+        ),
+      });
+    },
+    modelCallsForTask: (task) => taskCalls.get(task) ?? 0,
   };
 }

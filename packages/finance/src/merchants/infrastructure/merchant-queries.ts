@@ -17,6 +17,7 @@ export type MerchantSpend = {
 
 export const MERCHANT_INCLUDE = {
   aliases: { select: { alias: true }, orderBy: { createdAt: 'asc' } },
+  category: { select: { type: true } },
 } satisfies Prisma.FinMerchantInclude;
 
 export function merchantListConditions(

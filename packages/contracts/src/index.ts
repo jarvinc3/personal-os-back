@@ -4,6 +4,7 @@ export * from './ai-action-definition';
 export * from './ai-capabilities';
 export * from './ai-conversation';
 export * from './domain-events';
+export * from './email-category-hints';
 export * from './email-product-hints';
 export * from './email-product-proposals';
 export * from './inference';

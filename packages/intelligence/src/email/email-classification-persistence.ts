@@ -1,4 +1,5 @@
 import { Prisma } from '@personal-os/database';
+import { EMAIL_MODEL_SUBJECT_MAX_CHARS } from './email-model-input';
 import type { EmailClassification } from './email-classification.util';
 import { AI_SIGNAL_ROUTED_EVENT } from '../signals/ai-signal.constants';
 
@@ -120,17 +121,20 @@ export function buildFinanceSignal({
   receivedAt,
   classification,
   provenance,
+  emailSubject,
 }: {
   userId: string;
   messageId: string;
   receivedAt: Date;
   classification: EmailClassification;
   provenance: ClassificationProvenance;
+  emailSubject?: string | null;
 }): FinanceSignalRecords | null {
   if (!publishesFinanceSignal(classification)) {
     return null;
   }
   const signalId = `email-${messageId}`;
+  const subject = emailSubject?.trim().slice(0, EMAIL_MODEL_SUBJECT_MAX_CHARS);
   return {
     signal: {
       id: signalId,
@@ -146,6 +150,7 @@ export function buildFinanceSignal({
         confidence: classification.confidence,
         routes: classification.routes,
         messageId,
+        ...(subject ? { emailSubject: subject } : {}),
       } satisfies Prisma.InputJsonValue,
       status: 'ROUTED',
       priority: Math.round(classification.confidence * 100),

@@ -278,6 +278,15 @@ Los códigos son estables; el texto visible puede cambiar sin cambiar el código
 - La búsqueda de comercio, la sugerencia de categoría y el emparejamiento no usan el texto de relleno como si fuera un comercio real.
 - En los candidatos de reverso, un correo sin comercio usa la tarjeta y su cuenta (sección 6.3); la regla de relleno aplica al movimiento que se registra, no al auto-vínculo del reverso.
 
+### 5.5 Comercio y categoría del movimiento
+
+- El comercio (o su alias) se resuelve o se crea antes de fijar la categoría del movimiento, así el primer movimiento de un comercio nuevo recibe la categoría que el comercio acaba de obtener.
+- Si el comercio o un alias ya existe y tiene categoría, esa categoría manda y no se llama a la IA; una categoría `MANUAL` no se sobrescribe.
+- Si el comercio es nuevo, una sola llamada de enriquecimiento con IA puede proponer nombre limpio, categoría visible del usuario (sistema o personalizada) y alias de un comercio existente. Solo se acepta una categoría visible del mismo tipo y un alias de un comercio del usuario con confianza suficiente; si falla, tarda o duda, el movimiento se guarda con `categoryId = null`.
+- El clasificador de correo puede enviar `categoryNameHint`; cualquier nombre fuera de las categorías visibles del usuario o de tipo incompatible se descarta.
+- Transferencias y retiros de cajero siguen con `categoryId = null` y no disparan enriquecimiento.
+- La edición manual de la categoría de un movimiento confirma esa categoría como manual en su comercio.
+
 ## 6. Reversos
 
 ### 6.1 Cadena de resolución

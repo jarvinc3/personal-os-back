@@ -148,6 +148,16 @@ export class SignalMovementPlanner {
     return {
       cashAccountId,
       transfer,
+      merchantContext: {
+        emailSubject: payload.emailSubject ?? null,
+        description: candidate.merchant ?? payload.semanticType ?? null,
+        semanticType: payload.semanticType ?? null,
+        movementClass,
+        amount,
+        currency,
+        bankStatusNormalized: candidate.bankStatusNormalized ?? 'UNKNOWN',
+      },
+      categoryHint: candidate.categoryNameHint ?? null,
       input: {
         accountId: target.accountId,
         cardId: target.cardId,

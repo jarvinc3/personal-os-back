@@ -38,6 +38,32 @@ describe('Finance signal from email labels', () => {
     ).toBeNull();
   });
 
+  it('sends the email subject to Finance as email context', () => {
+    const payment = validateEmailClassification({
+      relevance: true,
+      semanticType: 'FIN_TRANSACTION',
+      routes: ['FINANCE'],
+      transaction: {
+        kind: 'TRANSACTION',
+        amount: 500,
+        currency: 'DOP',
+        direction: 'DEBIT',
+      },
+      confidence: 0.9,
+    });
+    const records = buildFinanceSignal({
+      userId: 'user-1',
+      messageId: 'message-1',
+      receivedAt,
+      classification: payment,
+      provenance,
+      emailSubject: 'BHD Notificación de Transacciones',
+    });
+    expect(records?.signal.payload).toMatchObject({
+      emailSubject: 'BHD Notificación de Transacciones',
+    });
+  });
+
   it('sends the card payment hints to Finance', () => {
     const payment = validateEmailClassification({
       relevance: true,
