@@ -553,6 +553,33 @@ describe('MerchantsService category learning', () => {
     );
   });
 
+  it('ignores the category of another transaction type without forgetting it', async () => {
+    const repo = {
+      findMerchantByKey: jest.fn().mockResolvedValue(
+        merchantRow({
+          categoryId: 'cat-income',
+          categorySource: 'LEARNED',
+          category: { type: 'INCOME' },
+        }),
+      ),
+      updateMerchant: jest.fn(),
+    };
+    const { service } = build(repo);
+
+    const resolved = await service.resolve({
+      userId: 'user-1',
+      rawName: 'Uber',
+      transactionType: 'DEBIT',
+    });
+
+    expect(resolved).toMatchObject({
+      id: 'merchant-1',
+      categoryId: null,
+      categorySource: null,
+    });
+    expect(repo.updateMerchant).not.toHaveBeenCalled();
+  });
+
   it('guesses a category by keyword when there is no history', async () => {
     const repo = {
       findMerchantByKey: jest.fn().mockResolvedValue(null),

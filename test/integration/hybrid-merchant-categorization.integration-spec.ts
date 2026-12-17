@@ -196,6 +196,48 @@ describe('Categorización híbrida de comercios importados por correo', () => {
     expect(harness.modelCallsForTask(ENRICHMENT_TASK)).toBe(1);
   });
 
+  it('ignora una categoría del comercio que no corresponde al tipo del movimiento', async () => {
+    const user = await createUser('hybrid-wrong-type');
+    const income = await prisma.finCategory.findFirstOrThrow({
+      where: { isSystem: true, type: 'INCOME' },
+      select: { id: true },
+    });
+    const existing = await prisma.finMerchant.create({
+      data: {
+        userId: user.userId,
+        name: 'Uber',
+        normalizedKey: 'UBER',
+        categoryId: income.id,
+        categorySource: 'LEARNED',
+      },
+      select: { id: true },
+    });
+
+    const { manifest } = await importEmails(user, [
+      cardAlertEmail({
+        messageId: 'hybrid-wrong-type-1',
+        transactionDate: '2031-06-09T15:00:00.000Z',
+        amount: '90.00',
+        currency: 'DOP',
+        merchant: 'Uber',
+      }),
+    ]);
+
+    expect(manifest.items[0]?.execution?.outcome).toBe('APPLIED');
+    const row = await prisma.finTransaction.findFirstOrThrow({
+      where: { userId: user.userId },
+    });
+    expect(row).toMatchObject({ merchantId: existing.id, categoryId: null });
+    const stored = await prisma.finMerchant.findUniqueOrThrow({
+      where: { id: existing.id },
+    });
+    expect(stored).toMatchObject({
+      categoryId: income.id,
+      categorySource: 'LEARNED',
+    });
+    expect(harness.modelCallsForTask(ENRICHMENT_TASK)).toBe(0);
+  });
+
   it('guarda el movimiento sin categoría cuando falla el enriquecimiento', async () => {
     const user = await createUser('hybrid-failure');
 
@@ -264,6 +306,7 @@ describe('Categorización híbrida de comercios importados por correo', () => {
         direction: 'DEBIT',
         movementClass: 'PURCHASE',
         bankStatusNormalized: 'COMPLETED',
+        last4: '1111',
         merchant: 'Comercio Clasificado',
         categoryNameHint: 'Alimentación',
       },
@@ -307,6 +350,7 @@ describe('Categorización híbrida de comercios importados por correo', () => {
         direction: 'DEBIT',
         movementClass: 'PURCHASE',
         bankStatusNormalized: 'COMPLETED',
+        last4: '1111',
         merchant: 'Comercio Clasificado',
         categoryNameHint: 'Categoría Inventada',
       },

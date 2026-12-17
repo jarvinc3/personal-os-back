@@ -60,6 +60,37 @@ type CategoryState = {
 const MAX_MERCHANT_NAME_LENGTH = 120;
 const MAX_ENRICHMENT_MERCHANTS = 200;
 
+/**
+ * La categoría recordada del comercio solo vale para un movimiento del mismo
+ * tipo; una categoría de otro tipo se ignora sin borrarla del comercio.
+ */
+function categoryStateForTransaction({
+  categoryId,
+  categorySource,
+  storedCategory,
+  previousCategoryId,
+  transactionType,
+}: {
+  categoryId: string | null;
+  categorySource: MerchantCategorySource | null;
+  storedCategory?: { type: string } | null;
+  previousCategoryId?: string | null;
+  transactionType?: FinTransactionTypeValue;
+}): CategoryState {
+  if (!categoryId) {
+    return { categoryId: null, categorySource: null };
+  }
+  const sameStoredCategory =
+    previousCategoryId === undefined || previousCategoryId === categoryId;
+  if (transactionType && storedCategory && sameStoredCategory) {
+    const expected = categoryTypeForTransaction(transactionType);
+    if (!expected || storedCategory.type !== expected) {
+      return { categoryId: null, categorySource: null };
+    }
+  }
+  return { categoryId, categorySource };
+}
+
 /** Typed text is kept as written; bank descriptors get a clean display name. */
 function visibleMerchantName(input: {
   displayName?: string | null;
@@ -254,7 +285,18 @@ export class MerchantResolver {
     if (existing) {
       await this.appendAlias(userId, existing, rawName);
       const learned = await this.learnCategory(userId, existing, categoryId);
-      return this.toResolved({ ...existing, ...learned });
+      const category = categoryStateForTransaction({
+        categoryId: learned.categoryId,
+        categorySource: learned.categorySource,
+        storedCategory: existing.category,
+        previousCategoryId: existing.categoryId,
+        transactionType,
+      });
+      return this.toResolved({
+        ...existing,
+        ...learned,
+        ...category,
+      });
     }
     const enrichment =
       enrich === false
@@ -271,6 +313,7 @@ export class MerchantResolver {
       enrichment,
       rawName,
       categoryId,
+      transactionType,
     });
     if (aliasTarget) {
       return aliasTarget;
@@ -328,6 +371,7 @@ export class MerchantResolver {
         userId,
         normalizedKey,
         categoryId: categoryId ?? enrichment?.categoryId,
+        transactionType,
       });
     }
   }
@@ -404,11 +448,13 @@ export class MerchantResolver {
     enrichment,
     rawName,
     categoryId,
+    transactionType,
   }: {
     userId: string;
     enrichment: MerchantEnrichmentSuggestion | null;
     rawName: string | null | undefined;
     categoryId?: string | null;
+    transactionType?: FinTransactionTypeValue;
   }): Promise<ResolvedMerchant | null> {
     if (!enrichment?.aliasOfMerchantId) {
       return null;
@@ -426,7 +472,14 @@ export class MerchantResolver {
       target,
       categoryId ?? enrichment.categoryId,
     );
-    return this.toResolved({ ...target, ...learned });
+    const category = categoryStateForTransaction({
+      categoryId: learned.categoryId,
+      categorySource: learned.categorySource,
+      storedCategory: target.category,
+      previousCategoryId: target.categoryId,
+      transactionType,
+    });
+    return this.toResolved({ ...target, ...learned, ...category });
   }
 
   /**
@@ -465,6 +518,7 @@ export class MerchantResolver {
       userId: string;
       normalizedKey: string;
       categoryId?: string | null;
+      transactionType?: FinTransactionTypeValue;
     },
   ): Promise<ResolvedMerchant> {
     if (!(
@@ -485,7 +539,14 @@ export class MerchantResolver {
       existing,
       input.categoryId,
     );
-    return this.toResolved({ ...existing, ...learned });
+    const category = categoryStateForTransaction({
+      categoryId: learned.categoryId,
+      categorySource: learned.categorySource,
+      storedCategory: existing.category,
+      previousCategoryId: existing.categoryId,
+      transactionType: input.transactionType,
+    });
+    return this.toResolved({ ...existing, ...learned, ...category });
   }
 
   private toResolved(row: {

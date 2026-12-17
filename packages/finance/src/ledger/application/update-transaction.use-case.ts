@@ -27,7 +27,6 @@ import type {
 import { mapLedgerTransaction } from './ledger-mappers';
 import type { LedgerWriteRepositoryPort } from './ports/ledger-write.repository.port';
 import type { LedgerQueryRepositoryPort } from './ports/ledger-query.repository.port';
-import type { LedgerTransactionRow } from './ports/ledger.repository.port';
 import { resolveLedgerCurrencyForTarget } from './resolve-ledger-currency';
 
 @Injectable()
@@ -174,7 +173,10 @@ export class UpdateTransactionUseCase {
     }
     await this.confirmManualCategory({
       userId,
-      existing,
+      merchantId:
+        data.merchantId !== undefined
+          ? (data.merchantId ?? null)
+          : (existing.merchantId ?? null),
       categoryId: command.categoryId,
     });
     void this.relay.wake();
@@ -183,23 +185,19 @@ export class UpdateTransactionUseCase {
 
   private async confirmManualCategory({
     userId,
-    existing,
+    merchantId,
     categoryId,
   }: {
     userId: string;
-    existing: LedgerTransactionRow;
+    merchantId: string | null;
     categoryId: string | null | undefined;
   }): Promise<void> {
-    if (
-      categoryId === undefined ||
-      categoryId === null ||
-      !existing.merchantId
-    ) {
+    if (categoryId === undefined || categoryId === null || !merchantId) {
       return;
     }
     await this.merchants.confirmManualCategory({
       userId,
-      merchantId: existing.merchantId,
+      merchantId,
       categoryId,
     });
   }

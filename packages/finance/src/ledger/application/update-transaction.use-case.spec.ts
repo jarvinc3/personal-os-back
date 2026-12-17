@@ -101,6 +101,22 @@ describe('UpdateTransactionUseCase category type', () => {
     });
   });
 
+  it('confirma la categoría manual sobre el comercio que quedó en el movimiento', async () => {
+    findTransactionById.mockResolvedValue(tx({ merchantId: 'merchant-old' }));
+    merchants.resolveTyped.mockResolvedValueOnce({ id: 'merchant-new' });
+
+    await useCase.execute('user-1', 'tx-1', {
+      merchant: 'Comercio Nuevo',
+      categoryId: 'cat-expense',
+    });
+
+    expect(merchants.confirmManualCategory).toHaveBeenCalledWith({
+      userId: 'user-1',
+      merchantId: 'merchant-new',
+      categoryId: 'cat-expense',
+    });
+  });
+
   it('allows a legacy CREDIT transaction to keep an EXPENSE category', async () => {
     await useCase.execute('user-1', 'tx-1', { categoryId: 'cat-expense' });
 
