@@ -18,20 +18,24 @@ correos en fixtures del repositorio:
   usan titular, tarjeta y comercio ficticios, y muestras anonimizadas propias en
   `packages/intelligence/test/fixtures/bank-email-evaluation/bhd/`. Se miden
   consumo, reverso, transferencia de entrada y salida, transferencia a otros
-  bancos (copia del emisor y del beneficiario), aviso de estado de cuenta,
-  marketing, pago de servicio, pago de servicio recurrente, recurrencia
-  rechazada y procesada, y alerta de tarjeta con verificación de cheque.
+  bancos (copia del emisor y del beneficiario), aviso de estado de cuenta (en la
+  app y de tarjeta de crédito con PDF adjunto), marketing, pago de servicio,
+  pago de servicio recurrente, recurrencia rechazada y procesada, y alerta de
+  tarjeta con verificación de cheque.
 - Popular: depósito de nómina, transferencia instantánea, retiro y consumo con
   tarjeta.
 - Qik: depósito ACH, Toke y consumo con tarjeta de crédito.
-- Banco Santa Cruz: consumo con tarjeta de crédito.
-- APAP: consumo con tarjeta en dólares y pago de tarjeta.
+- Banco Santa Cruz: consumo con tarjeta de crédito y aviso de estado de cuenta.
+- APAP: consumo con tarjeta en dólares, pago de tarjeta y aviso de estado de
+  cuenta de ahorro.
 
-Las muestras nuevas salen de 37 correos reenviados de los bancos: se quitó la
+Las muestras nuevas salen de 41 correos reenviados de los bancos: se quitó la
 cabecera de reenvío, se agruparon por banco y formato y se conservó una muestra
 por plantilla distinta. Nombres, correos personales, cuentas, tarjetas,
 teléfonos, referencias y montos se reemplazaron por valores ficticios
 consistentes en `packages/intelligence/test/fixtures/bank-email-evaluation/`.
+Los avisos de estado de cuenta conservan solo el cuerpo del correo; los PDF
+adjuntos no se versionan.
 
 Cada caso declara `relevance`, `semanticType`, `routes` y, si es un movimiento,
 `movementClass`, `direction`, monto, moneda, fecha, comercio y últimos 4. Los

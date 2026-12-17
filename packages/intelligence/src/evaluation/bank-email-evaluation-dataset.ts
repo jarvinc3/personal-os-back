@@ -447,4 +447,34 @@ export const BANK_EMAIL_EVALUATION_CASES: readonly BankEmailEvaluationCase[] = [
       },
     },
   },
+  {
+    id: 'bhd-credit-card-statement-notice',
+    bank: 'BHD',
+    fixture: `${EVALUATION_FIXTURES}/bhd/estado-cuenta-tarjeta-credito.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_STATEMENT_NOTICE',
+      routes: ['FINANCE'],
+    },
+  },
+  {
+    id: 'santa-cruz-credit-card-statement-notice',
+    bank: 'SANTA_CRUZ',
+    fixture: `${EVALUATION_FIXTURES}/santa-cruz/estado-cuenta-tarjeta-credito.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_STATEMENT_NOTICE',
+      routes: ['FINANCE'],
+    },
+  },
+  {
+    id: 'apap-savings-statement-notice',
+    bank: 'APAP',
+    fixture: `${EVALUATION_FIXTURES}/apap/estado-cuenta-ahorro.json`,
+    expected: {
+      relevance: true,
+      semanticType: 'FIN_STATEMENT_NOTICE',
+      routes: ['FINANCE'],
+    },
+  },
 ];

@@ -6,7 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [Se
 
 ### Agregado
 
-- El conjunto de evaluación de correos bancarios suma 12 fixtures anonimizados de BHD, Popular, Qik, Banco Santa Cruz y APAP, sacados de 37 muestras reenviadas y deduplicados por banco y plantilla: transferencias entre productos propios y a otros bancos (copia del emisor y del beneficiario), recurrencias rechazada y procesada, pago de servicio recurrente, consumo con tarjeta con verificación de cheque, consumo de Popular, Qik y Banco Santa Cruz, consumo en dólares y pago de tarjeta de APAP. Nombres, correos, cuentas, tarjetas, teléfonos, referencias y montos se reemplazaron por valores ficticios; las pruebas cubren estructura, anonimización, normalización de comercios, exclusión del titular y los formatos fijos de BHD.
+- El conjunto de evaluación de correos bancarios suma 15 fixtures anonimizados de BHD, Popular, Qik, Banco Santa Cruz y APAP, sacados de 41 muestras reenviadas y deduplicados por banco y plantilla: transferencias entre productos propios y a otros bancos (copia del emisor y del beneficiario), recurrencias rechazada y procesada, pago de servicio recurrente, consumo con tarjeta con verificación de cheque, consumo de Popular, Qik y Banco Santa Cruz, consumo en dólares y pago de tarjeta de APAP, y avisos de estado de cuenta de BHD, Banco Santa Cruz y APAP. Nombres, correos, cuentas, tarjetas, teléfonos, referencias y montos se reemplazaron por valores ficticios; las pruebas cubren estructura, anonimización, normalización de comercios, exclusión del titular y los formatos fijos de BHD.
 
 ## [0.143.3] - 2026-12-17
 
