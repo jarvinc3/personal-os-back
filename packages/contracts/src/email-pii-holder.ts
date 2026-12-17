@@ -41,11 +41,12 @@ export function maskHolderNames({
   return masked;
 }
 
+function normalizeName(value: string): string {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+}
+
 function holderNameTokens(rawName: string): string[] {
-  return rawName
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toUpperCase()
+  return normalizeName(rawName)
     .replace(/[^A-Z0-9]+/g, ' ')
     .trim()
     .split(/\s+/)
@@ -103,11 +104,7 @@ function wordTokens(text: string): WordToken[] {
 }
 
 function normalizeToken(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '');
+  return normalizeName(value).replace(/[^A-Z0-9]/g, '');
 }
 
 function readHolderRun({
