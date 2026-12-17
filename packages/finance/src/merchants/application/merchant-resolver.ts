@@ -40,6 +40,7 @@ export type ResolveMerchantInput = {
   categoryId?: string | null;
   transactionType?: FinTransactionTypeValue;
   context?: MerchantEnrichmentContext | null;
+  /** False en caminos manuales: solo la importación de correo enriquece. */
   enrich?: boolean;
   sourceEmailMessageId?: string | null;
 };
@@ -256,15 +257,15 @@ export class MerchantResolver {
       return this.toResolved({ ...existing, ...learned });
     }
     const enrichment =
-      enrich === true
-        ? await this.enrichNewMerchant({
+      enrich === false
+        ? null
+        : await this.enrichNewMerchant({
             userId,
             rawName: rawName ?? '',
             transactionType,
             context,
             sourceEmailMessageId,
-          })
-        : null;
+          });
     const aliasTarget = await this.resolveEnrichmentAlias({
       userId,
       enrichment,

@@ -292,6 +292,7 @@ describe('RecurringService.update', () => {
       rawName: 'Renta',
       categoryId: null,
       transactionType: 'DEBIT',
+      enrich: false,
     });
     expect(repo.updatePattern).toHaveBeenCalledWith(
       'user-1',

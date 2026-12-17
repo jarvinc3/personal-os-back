@@ -136,6 +136,7 @@ export class RecurringWriteService {
       rawName: dto.merchant,
       categoryId: dto.categoryId ?? existing.categoryId,
       transactionType: existing.kind === 'INCOME' ? 'CREDIT' : 'DEBIT',
+      enrich: false,
     });
     return {
       merchant: resolved?.name ?? dto.merchant.trim(),
@@ -208,6 +209,7 @@ export class RecurringWriteService {
       rawName: dto.merchant,
       categoryId: dto.categoryId ?? null,
       transactionType: dto.kind === 'INCOME' ? 'CREDIT' : 'DEBIT',
+      enrich: false,
     });
   }
 }
