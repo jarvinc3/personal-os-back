@@ -108,12 +108,15 @@ function statementLines(text: string): string[] {
   return text.split('\n');
 }
 
-function detectBank(text: string): 'APAP' | 'BHD' | null {
+function detectBank(text: string): 'APAP' | 'BHD' | 'Qik' | null {
   if (text.includes('Banco BHD')) {
     return 'BHD';
   }
   if (text.includes('APAP')) {
     return 'APAP';
+  }
+  if (text.includes('Qik Banco Digital')) {
+    return 'Qik';
   }
   return null;
 }
@@ -274,11 +277,110 @@ describe('bank statement PDF fixtures', () => {
     );
   });
 
+  it('extracts the three Qik credit-card pages with period, summary, table and closing sections', async () => {
+    const text = await extractor.extractText({
+      bytes: readStatement('qik/estado-cuenta-tarjeta-credito.pdf'),
+    });
+    const lines = statementLines(text);
+
+    expect(detectBank(text)).toBe('Qik');
+    expect(detectStatementKind(text)).toBe('TARJETA_CREDITO');
+    for (const marker of ['Página 1 de 3', 'Página 2 de 3', 'Página 3 de 3']) {
+      expect(text).toContain(marker);
+    }
+    expect(new Set(maskedIdentifiers(text))).toEqual(
+      new Set(['************1234']),
+    );
+    expect(text).toContain('MARIA PEREZ');
+    expect(text).toContain('usuario@example.com');
+    expect(text).toContain('Este es tu estado de cuenta de enero');
+    expect(text).toContain('Período: 15 dic - 14 ene 2026');
+    expect(text).toContain('Fecha de corte: 14 ene 2026');
+    expect(text).toContain('Límite Aprobado: RD$ 150,000.00');
+    expect(text).toContain('Fecha Límite de Pago: 05 feb 2026');
+    expect(text).toContain('Balance al corte: RD$ 48,375.00');
+    expect(text).toContain('Monto mínimo a pagar: RD$ 2,418.75');
+    expect(text).toContain('Balance al corte anterior 32,450.00');
+    expect(text).toContain('Compras y retiros: RD$ 31,250.00');
+    expect(text).toContain('Pagos realizados en el mes: RD$ 15,000.00');
+    expect(text).toContain('Cashback ganado: RD$ 325.00');
+
+    const tableHeaders = lines
+      .map((line, index) =>
+        line === 'Fecha Entrada Descripción Monto' ? index : -1,
+      )
+      .filter((index) => index >= 0);
+    expect(tableHeaders).toHaveLength(2);
+    expect(lines).toContain(
+      '15/12/2025 16/12/2025 SUPERMERCADO EJEMPLOSANTO DOMINGODO RD$ 4,250.00',
+    );
+    expect(lines).toContain(
+      '19/12/2025 19/12/2025 PAGO DESDE CUENTA DE AHORRO QIK - RD$ 10,000.00',
+    );
+    expect(lines).toContain('26/12/2025 26/12/2025 Cashback 1% - RD$ 125.00');
+    expect(lines).toContain(
+      '02/01/2026 02/01/2026 PAGO ACH CUENTA EXTERNA - RD$ 5,000.00',
+    );
+    expect(lines).toContain(
+      '09/01/2026 09/01/2026 Cashback_qik_completivo - RD$ 80.00',
+    );
+    expect(lines).toContain(
+      '14/01/2026 14/01/2026 REBATE RECOMPENSAS QIK - RD$ 120.00',
+    );
+    expect(
+      lines.filter(
+        (line) =>
+          line ===
+          '04/01/2026 05/01/2026 CAFE EJEMPLO CENTROSTO DOMINGODO RD$ 350.00',
+      ),
+    ).toHaveLength(2);
+
+    const twoLineDescription = lines.indexOf(
+      '24/12/2025 26/12/2025 TIENDA EJEMPLOSANTO DOMINGODO RD$ 6,400.00',
+    );
+    expect(twoLineDescription).toBeGreaterThanOrEqual(0);
+    expect(lines[twoLineDescription + 1]).toBe(
+      'Compra con tarjeta - Sucursal Ejemplo',
+    );
+
+    const firstPageCashback = lines.indexOf(
+      '26/12/2025 26/12/2025 Cashback 1% - RD$ 125.00',
+    );
+    expect(tableHeaders[0]).toBeGreaterThanOrEqual(0);
+    expect(firstPageCashback).toBeGreaterThan(tableHeaders[0]);
+    expect(firstPageCashback).toBeLessThan(tableHeaders[1]);
+    expect(
+      lines.indexOf(
+        '02/01/2026 02/01/2026 PAGO ACH CUENTA EXTERNA - RD$ 5,000.00',
+      ),
+    ).toBeGreaterThan(tableHeaders[1]);
+
+    const lastMovement = lines.indexOf(
+      '14/01/2026 14/01/2026 REBATE RECOMPENSAS QIK - RD$ 120.00',
+    );
+    const additionalInfo = lines.indexOf('Información Adicional');
+    const definitions = lines.indexOf('Definiciones');
+    expect(additionalInfo).toBeGreaterThan(lastMovement);
+    expect(definitions).toBeGreaterThan(additionalInfo);
+    expect(text).toContain('Cuotas vencidas: 0');
+    expect(text).toContain('Balance promedio diario: RD$ 41,200.00');
+    expect(text).toContain(
+      'Balance de capital promedio del mes anterior: RD$ 32,450.00',
+    );
+    expect(text).toContain('Intereses por financiamiento: RD$ 0.00');
+    expect(text).toContain('Tasa anual: 28.50%');
+    expect(text).toContain('TAE: 32.10%');
+    expect(lines.indexOf('Emitido Por: Qik Banco Digital')).toBeGreaterThan(
+      definitions,
+    );
+  });
+
   it('accepts every synthetic statement without a password', async () => {
     const files = [
       'apap/estado-cuenta-ahorro.pdf',
       'apap/estado-cuenta-tarjeta.pdf',
       'bhd/estado-cuenta-tarjeta-credito.pdf',
+      'qik/estado-cuenta-tarjeta-credito.pdf',
     ];
     for (const file of files) {
       await expect(
