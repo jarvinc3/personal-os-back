@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.143.6] - 2026-12-17
+
+### Agregado
+
+- Fixtures sintéticos anonimizados de estados de cuenta PDF de APAP (ahorro y tarjeta) y BHD (tarjeta de crédito), generados con `build-fixtures.mjs` ampliado a varias páginas, y pruebas de `PdfjsStatementTextExtractor` sobre esos PDF; sin datos personales reales, red ni LLM.
+- El prompt de `AiStatementExtractor` (`statement-extraction-v2`) reconoce los alias de BHD y APAP (`Balance Disponible`, `Pago mínimo total`, `Pague antes de`), las columnas y secciones en pesos y dólares, los pagos a la tarjeta como crédito, las fechas cortas `DD/MM` y las páginas de ayuda o secciones informativas que no son movimientos.
+
 ## [0.143.5] - 2026-12-17
 
 ### Seguridad
