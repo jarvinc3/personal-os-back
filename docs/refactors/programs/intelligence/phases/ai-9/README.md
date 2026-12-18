@@ -10,7 +10,7 @@ Permitir consultas del agente sobre datos reales a través de capacidades, con c
 
 ## Alcance y límite
 
-El runtime reúne contexto, ejecuta herramientas de solo lectura y obtiene inferencia desde el gateway. La UX de chat web se implementó después en `personal-os-web` como overlay global del agente; ver `docs/modules/intelligence/agent-overlay.md`.
+El runtime reúne contexto, ejecuta herramientas de solo lectura y obtiene inferencia desde el gateway. La UX de chat web se implementó después en `personal-os-web` como overlay global del agente; ver `personal-os-web/docs/modules/intelligence/agent-overlay.md`.
 
 ## Gate
 

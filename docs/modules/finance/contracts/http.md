@@ -6,26 +6,26 @@ Envelope `{ data, meta }`.
 
 ## Controllers
 
-| Área               | Controllers                                                                            |
-| ------------------ | -------------------------------------------------------------------------------------- |
-| Ledger             | `TransactionsController`, `TransfersController`, `CardPaymentsController`              |
-| Catalog            | Institutions, Accounts, Cards, Categories                                              |
-| Statements         | `CardStatementsController`                                                             |
-| Import de estados  | `StatementImportsController`                                                           |
-| Import de señales  | `ImportReviewController`                                                               |
-| Planning           | Budgets, SavingsGoals, Loans, Receivables, TransactionLinks                            |
-| Recurrentes        | `RecurringController`                                                                  |
-| Suscripciones      | `SubscriptionsController`                                                              |
-| Comercios          | `MerchantsController`                                                                  |
-| Cobros compartidos | `ReceivableSharesController` (auth) y `PublicReceivableSharesController` (`@Public()`) |
-| Conciliación       | `ReconciliationsController`, `BankChargesController`                                   |
-| Integridad         | `IntegrityController`, `RecycleBinController`                                          |
-| Entidades          | `EntitiesController`                                                                   |
-| Quick entry        | `QuickEntryController`                                                                 |
-| Analytics          | `AnalyticsController`                                                                  |
-| Balance sheet      | `BalanceSheetController`                                                               |
-| FX                 | `CurrenciesController`                                                                 |
-| Logos de marca     | `brands/search` (Logos, requiere Finance)                                              |
+| Área               | Controllers                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| Ledger             | `TransactionsController`, `TransfersController`, `CardPaymentsController`               |
+| Catalog            | Institutions, Accounts, Cards, Categories                                               |
+| Statements         | `CardStatementsController`                                                              |
+| Import de estados  | `StatementImportsController`                                                            |
+| Import de señales  | `ImportReviewController`                                                                |
+| Planning           | Budgets, SavingsGoals, Loans, Receivables, TransactionLinks                             |
+| Recurrentes        | `RecurringController`                                                                   |
+| Suscripciones      | `SubscriptionsController`                                                               |
+| Comercios          | `MerchantsController`                                                                   |
+| Cobros compartidos | `ReceivableSharesController` (auth) y `PublicReceivableSharesController` (`@Public()`)  |
+| Conciliación       | `ReconciliationsController`, `BankChargesController`                                    |
+| Integridad         | `IntegrityController`, `RecycleBinController`                                           |
+| Entidades          | `EntitiesController`                                                                    |
+| Quick entry        | `QuickEntryController`                                                                  |
+| Analytics          | `AnalyticsController`                                                                   |
+| Balance sheet      | `BalanceSheetController`                                                                |
+| FX                 | `CurrenciesController`                                                                  |
+| Logos de marca     | `LogosController`: `GET /api/brands/search` (fuera de `/api/finance`, requiere Finance) |
 
 ## List shapes (`data`)
 

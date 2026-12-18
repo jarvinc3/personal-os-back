@@ -119,7 +119,8 @@ Lo administra Intelligence; los correos se leen con permiso de solo lectura.
 
 **Email message** (correo procesado):
 Un correo bancario guardado por Intelligence (`AiEmailMessage`) con su estado de
-procesamiento (`INGESTED`, `QUEUED`, `PROCESSED`, `REVIEW_REQUIRED`, `FAILED`) y su
+procesamiento (`INGESTED`, `QUEUED`, `CLASSIFYING`, `PROCESSED`,
+`REVIEW_REQUIRED`, `DISCARDED`, `FAILED`) y su
 clasificación estructurada. Las señales que salen de él son las que importa Finance.
 
 **Domain event** (evento de dominio):
