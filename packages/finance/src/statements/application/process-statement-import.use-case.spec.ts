@@ -1,5 +1,9 @@
 import { STATEMENT_IMPORT_ERROR } from '../domain/statement-import-errors';
-import type { StatementExtractionResult } from './ports/statement-extractor.port';
+import type {
+  ExtractedStatementHeader,
+  ExtractedStatementLine,
+  StatementExtractionResult,
+} from './ports/statement-extractor.port';
 import {
   StatementPasswordError,
   type StatementPdfTextPort,
@@ -8,6 +12,9 @@ import { ProcessStatementImportUseCase } from './process-statement-import.use-ca
 
 const utc = (year: number, month: number, day: number) =>
   new Date(Date.UTC(year, month - 1, day));
+
+const endOfUtcDay = (year: number, month: number, day: number) =>
+  new Date(Date.UTC(year, month - 1, day, 23, 59, 59, 999));
 
 function context(overrides: Record<string, unknown> = {}) {
   return {
@@ -36,6 +43,7 @@ const statementResult: StatementExtractionResult = {
       currency: 'DOP',
       periodStart: '2026-09-01',
       periodEnd: '2026-09-30',
+      cutoffDate: null,
       previousBalance: 145320.55,
       closingBalance: 203169.25,
       minimumPayment: null,
@@ -64,6 +72,74 @@ const statementResult: StatementExtractionResult = {
   },
 };
 
+function extraction(
+  header: Partial<ExtractedStatementHeader>,
+  lines: readonly ExtractedStatementLine[],
+): StatementExtractionResult {
+  return {
+    ok: true,
+    provider: 'test',
+    model: 'test',
+    statement: {
+      header: {
+        currency: 'DOP',
+        periodStart: null,
+        periodEnd: null,
+        cutoffDate: null,
+        previousBalance: null,
+        closingBalance: null,
+        minimumPayment: null,
+        dueDate: null,
+        ...header,
+      },
+      lines: [...lines],
+    },
+  };
+}
+
+function line(
+  date: string,
+  overrides: Partial<ExtractedStatementLine> = {},
+): ExtractedStatementLine {
+  return {
+    date,
+    description: 'Compra',
+    amount: 100,
+    currency: 'DOP',
+    type: 'DEBIT',
+    reference: null,
+    categoryNameHint: null,
+    ...overrides,
+  };
+}
+
+function accountContext() {
+  return {
+    cardId: null,
+    card: null,
+    accountId: 'account-1',
+    account: { id: 'account-1', name: 'Ahorros', currency: 'DOP' },
+  };
+}
+
+function lastUpdate(repo: { updateResult: { mock: { calls: unknown[][] } } }) {
+  const calls = repo.updateResult.mock.calls;
+  return calls[calls.length - 1][0] as {
+    parsed: {
+      period: { from: string; to: string } | null;
+      header: Record<string, unknown>;
+    };
+  };
+}
+
+function executeImport(useCase: ProcessStatementImportUseCase) {
+  return useCase.execute({
+    userId: 'user-1',
+    importId: 'import-1',
+    bytes: new Uint8Array([1]),
+  });
+}
+
 function setup(
   options: {
     extraction?: StatementExtractionResult;
@@ -71,11 +147,17 @@ function setup(
     textError?: Error;
     movements?: unknown[];
     categories?: unknown[];
+    context?: Record<string, unknown>;
+    priorImports?: Array<{
+      cardId?: string | null;
+      accountId?: string | null;
+      parsed: unknown;
+    }>;
   } = {},
 ) {
   const repo = {
     findImportContext: jest.fn<Promise<unknown>, []>(() =>
-      Promise.resolve(context()),
+      Promise.resolve(context(options.context)),
     ),
     listCategories: jest.fn(() =>
       Promise.resolve(
@@ -87,6 +169,18 @@ function setup(
     ),
     findMovementsForMatching: jest.fn(() =>
       Promise.resolve(options.movements ?? []),
+    ),
+    findPriorStatementImports: jest.fn(
+      (input: { cardId: string | null; accountId: string | null }) =>
+        Promise.resolve(
+          (options.priorImports ?? [])
+            .filter((prior) =>
+              input.cardId !== null
+                ? prior.cardId === input.cardId
+                : prior.accountId === input.accountId,
+            )
+            .map((prior) => ({ parsed: prior.parsed })),
+        ),
     ),
     replaceLines: jest.fn<void, [string, Array<Record<string, unknown>>]>(),
     updateResult: jest.fn<void, [unknown]>(),
@@ -251,12 +345,196 @@ describe('ProcessStatementImportUseCase', () => {
     const { repo, useCase } = setup();
     repo.findImportContext.mockResolvedValue(null);
 
-    await useCase.execute({
-      userId: 'user-1',
-      importId: 'import-1',
-      bytes: new Uint8Array([1]),
-    });
+    await executeImport(useCase);
 
     expect(repo.replaceLines).not.toHaveBeenCalled();
+  });
+
+  it('uses the cutoff date and the first line without an explicit range or prior statement', async () => {
+    const { repo, useCase } = setup({
+      context: accountContext(),
+      extraction: extraction(
+        { cutoffDate: '2026-09-30', dueDate: '2026-10-15' },
+        [line('2026-09-05'), line('2026-09-20')],
+      ),
+    });
+
+    await executeImport(useCase);
+
+    expect(repo.findMovementsForMatching).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cardId: null,
+        accountId: 'account-1',
+        from: utc(2026, 9, 5),
+        to: endOfUtcDay(2026, 9, 30),
+      }),
+    );
+    expect(lastUpdate(repo).parsed.period).toEqual({
+      from: utc(2026, 9, 5).toISOString(),
+      to: '2026-09-30T23:59:59.999Z',
+    });
+  });
+
+  it('starts after the prior statement end for the same account', async () => {
+    const { repo, useCase } = setup({
+      context: accountContext(),
+      priorImports: [
+        {
+          accountId: 'account-1',
+          parsed: { period: null, header: { cutoffDate: '2026-07-31' } },
+        },
+        {
+          accountId: 'account-1',
+          parsed: { period: { to: '2026-08-31T23:59:59.999Z' } },
+        },
+        {
+          accountId: 'account-1',
+          parsed: { period: { to: '2026-09-30T23:59:59.999Z' } },
+        },
+      ],
+      extraction: extraction({ cutoffDate: '2026-09-30' }, [
+        line('2026-09-10'),
+      ]),
+    });
+
+    await executeImport(useCase);
+
+    expect(repo.findPriorStatementImports).toHaveBeenCalledWith({
+      userId: 'user-1',
+      importId: 'import-1',
+      cardId: null,
+      accountId: 'account-1',
+    });
+    expect(lastUpdate(repo).parsed.period).toEqual({
+      from: '2026-09-01T00:00:00.000Z',
+      to: '2026-09-30T23:59:59.999Z',
+    });
+  });
+
+  it('ignores prior statements from another card or account', async () => {
+    const { repo, useCase } = setup({
+      priorImports: [
+        {
+          cardId: 'card-2',
+          parsed: { period: { to: '2026-08-31T23:59:59.999Z' } },
+        },
+        {
+          accountId: 'account-1',
+          parsed: { period: { to: '2026-08-31T23:59:59.999Z' } },
+        },
+      ],
+      extraction: extraction({ cutoffDate: '2026-09-30' }, [
+        line('2026-09-10'),
+      ]),
+    });
+
+    await executeImport(useCase);
+
+    expect(repo.findPriorStatementImports).toHaveBeenCalledWith({
+      userId: 'user-1',
+      importId: 'import-1',
+      cardId: 'card-1',
+      accountId: null,
+    });
+    expect(lastUpdate(repo).parsed.period).toEqual({
+      from: utc(2026, 9, 10).toISOString(),
+      to: '2026-09-30T23:59:59.999Z',
+    });
+  });
+
+  it('expands the computed period to cover movements outside it', async () => {
+    const { repo, useCase } = setup({
+      context: accountContext(),
+      priorImports: [
+        {
+          accountId: 'account-1',
+          parsed: { period: { to: '2026-08-31T23:59:59.999Z' } },
+        },
+      ],
+      extraction: extraction({ cutoffDate: '2026-09-30' }, [
+        line('2026-08-25'),
+        line('2026-09-10'),
+        line('2026-10-02'),
+      ]),
+    });
+
+    await executeImport(useCase);
+
+    expect(lastUpdate(repo).parsed.period).toEqual({
+      from: '2026-08-25T00:00:00.000Z',
+      to: '2026-10-02T23:59:59.999Z',
+    });
+  });
+
+  it('respects an explicit range and does not look up a prior statement', async () => {
+    const { repo, useCase } = setup({
+      extraction: extraction(
+        {
+          periodStart: '2026-09-01',
+          periodEnd: '2026-09-30',
+          cutoffDate: '2026-09-28',
+        },
+        [line('2026-09-05'), line('2026-09-29')],
+      ),
+    });
+
+    await executeImport(useCase);
+
+    expect(repo.findPriorStatementImports).not.toHaveBeenCalled();
+    expect(lastUpdate(repo).parsed.period).toEqual({
+      from: '2026-09-01T00:00:00.000Z',
+      to: '2026-09-30T23:59:59.999Z',
+    });
+  });
+
+  it('expands an explicit range when a line falls outside it', async () => {
+    const { repo, useCase } = setup({
+      extraction: extraction(
+        { periodStart: '2026-09-01', periodEnd: '2026-09-30' },
+        [line('2026-08-25'), line('2026-09-10'), line('2026-10-02')],
+      ),
+    });
+
+    await executeImport(useCase);
+
+    expect(lastUpdate(repo).parsed.period).toEqual({
+      from: '2026-08-25T00:00:00.000Z',
+      to: '2026-10-02T23:59:59.999Z',
+    });
+  });
+
+  it('keeps the line-date fallback when there is no range and no cutoff', async () => {
+    const { repo, useCase } = setup({
+      extraction: extraction({}, [line('2026-09-02'), line('2026-09-05')]),
+    });
+
+    await executeImport(useCase);
+
+    expect(repo.findMovementsForMatching).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: utc(2026, 9, 2),
+        to: endOfUtcDay(2026, 9, 5),
+      }),
+    );
+    expect(lastUpdate(repo).parsed.period).toEqual({
+      from: '2026-09-02T00:00:00.000Z',
+      to: '2026-09-05T23:59:59.999Z',
+    });
+  });
+
+  it('never uses dueDate as the period end', async () => {
+    const { repo, useCase } = setup({
+      extraction: extraction({ dueDate: '2026-10-15' }, [
+        line('2026-09-02'),
+        line('2026-09-05'),
+      ]),
+    });
+
+    await executeImport(useCase);
+
+    expect(lastUpdate(repo).parsed.period).toEqual({
+      from: '2026-09-02T00:00:00.000Z',
+      to: '2026-09-05T23:59:59.999Z',
+    });
   });
 });

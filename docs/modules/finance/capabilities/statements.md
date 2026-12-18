@@ -25,11 +25,12 @@ Importación por correo: el contrato objetivo de un pago confirmado usa la misma
 - El parseo corre en la cola `statement-import` (`PARSING`). Sin BullMQ corre en la misma petición. Al terminar, `FinStatementImport.status` queda `READY` o `FAILED`.
 - Texto con pdf.js (`PdfjsStatementTextExtractor`, token `STATEMENT_PDF_TEXT`) y extracción con LLM y esquema estricto (token `STATEMENT_EXTRACTOR`).
 - La cabecera parseada (periodo, saldo anterior, saldo al corte, mínimo, fecha límite) vive en `parsed`; las filas en `FinStatementImportLine`. El archivo no se guarda.
+- Sin `periodStart`/`periodEnd` explícitos, el fin es la Fecha de Corte (`cutoffDate`, fin del día) y nunca `dueDate`; si tampoco hay Fecha de Corte, la última línea. El inicio es el día siguiente al cierre del import anterior de la misma tarjeta o cuenta (el último cierre anterior `READY`/`APPLIED`), o la primera línea si no hay anterior. El periodo se amplía siempre para cubrir todas las líneas del estado. La fecha de corte queda en `parsed.header.cutoffDate`, `period.to` y `FinCardStatement.cycleEnd`; no necesita columna nueva.
 
 `GET /finance/statement-imports/:id` devuelve estado, cabecera, líneas con la propuesta de match, movimientos que sobran y la diferencia de saldo. `PATCH .../lines/:lineId` cambia la decisión (`MATCH`, `CREATE`, `IGNORE`). `POST .../apply` crea las filas marcadas, cierra el corte de la tarjeta (`CLOSED`) y ajusta la diferencia si se pide; es idempotente. `DELETE .../:id` descarta el import.
 
 El matcher es puro (`statement-line-matching.ts`): o misma referencia, o mismo monto y moneda con ±3 días y similitud de texto ≥ 0.8. Las filas sin match son «faltan en la app» y los movimientos del ciclo sin fila son «sobran en la app».
 
-Evidencia: `statements/domain/statement-line-matching.spec.ts`, `statements/application/statement-imports.service.spec.ts`, `statements/infrastructure/pdfjs-statement-text.extractor.spec.ts` y el e2e `test/finance.e2e-spec.ts` (upload → apply). Fixtures sintéticos en `packages/finance/test/fixtures/bank-statements/`.
+Evidencia: `statements/domain/statement-line-matching.spec.ts`, `statements/application/statement-imports.service.spec.ts`, `statements/application/process-statement-import.use-case.spec.ts`, `statements/infrastructure/statement-imports.repository.spec.ts`, `statements/infrastructure/pdfjs-statement-text.extractor.spec.ts` y el e2e `test/finance.e2e-spec.ts` (upload → apply). Fixtures sintéticos en `packages/finance/test/fixtures/bank-statements/`.
 
 Evidencia: `statements/` (dominio + servicio + specs). Código: `packages/finance/src/statements/`.

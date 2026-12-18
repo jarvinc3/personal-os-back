@@ -62,6 +62,24 @@ const MOVEMENT_STATUSES: $Enums.FinTransactionStatus[] = [
   'CONFIRMED',
 ];
 
+const PRIOR_STATEMENT_STATUSES: $Enums.FinStatementImportStatus[] = [
+  'READY',
+  'APPLIED',
+];
+
+function statementTarget(input: {
+  cardId: string | null;
+  accountId: string | null;
+}): { cardId: string } | { accountId: string } | null {
+  if (input.cardId) {
+    return { cardId: input.cardId };
+  }
+  if (input.accountId) {
+    return { accountId: input.accountId };
+  }
+  return null;
+}
+
 @Injectable()
 export class StatementImportsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -164,6 +182,27 @@ export class StatementImportsRepository {
 
   async deleteImport(importId: string): Promise<void> {
     await this.prisma.finStatementImport.delete({ where: { id: importId } });
+  }
+
+  findPriorStatementImports(input: {
+    userId: string;
+    importId: string;
+    cardId: string | null;
+    accountId: string | null;
+  }): Promise<Array<{ parsed: Prisma.JsonValue }>> {
+    const target = statementTarget(input);
+    if (!target) {
+      return Promise.resolve([]);
+    }
+    return this.prisma.finStatementImport.findMany({
+      where: {
+        userId: input.userId,
+        id: { not: input.importId },
+        status: { in: PRIOR_STATEMENT_STATUSES },
+        ...target,
+      },
+      select: { parsed: true },
+    });
   }
 
   async findMovementsForMatching(input: {
