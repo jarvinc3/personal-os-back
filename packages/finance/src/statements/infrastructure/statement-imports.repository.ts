@@ -67,15 +67,18 @@ const PRIOR_STATEMENT_STATUSES: $Enums.FinStatementImportStatus[] = [
   'APPLIED',
 ];
 
-function statementTarget(input: {
+function statementTarget({
+  cardId,
+  accountId,
+}: {
   cardId: string | null;
   accountId: string | null;
 }): { cardId: string } | { accountId: string } | null {
-  if (input.cardId) {
-    return { cardId: input.cardId };
+  if (cardId) {
+    return { cardId };
   }
-  if (input.accountId) {
-    return { accountId: input.accountId };
+  if (accountId) {
+    return { accountId };
   }
   return null;
 }
@@ -184,20 +187,25 @@ export class StatementImportsRepository {
     await this.prisma.finStatementImport.delete({ where: { id: importId } });
   }
 
-  findPriorStatementImports(input: {
+  findPriorStatementImports({
+    userId,
+    importId,
+    cardId,
+    accountId,
+  }: {
     userId: string;
     importId: string;
     cardId: string | null;
     accountId: string | null;
   }): Promise<Array<{ parsed: Prisma.JsonValue }>> {
-    const target = statementTarget(input);
+    const target = statementTarget({ cardId, accountId });
     if (!target) {
       return Promise.resolve([]);
     }
     return this.prisma.finStatementImport.findMany({
       where: {
-        userId: input.userId,
-        id: { not: input.importId },
+        userId,
+        id: { not: importId },
         status: { in: PRIOR_STATEMENT_STATUSES },
         ...target,
       },

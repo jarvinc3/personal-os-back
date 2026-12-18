@@ -168,7 +168,11 @@ export class ProcessStatementImportUseCase {
       })
       .filter((line): line is NonNullable<typeof line> => line !== null);
 
-    const period = await this.resolvePeriod(context, statement, parsedLines);
+    const period = await this.resolvePeriod({
+      context,
+      statement,
+      parsedLines,
+    });
     const movements = period
       ? await this.repo.findMovementsForMatching({
           userId: context.userId,
@@ -242,11 +246,15 @@ export class ProcessStatementImportUseCase {
     });
   }
 
-  private async resolvePeriod(
-    context: StatementImportContext,
-    statement: ExtractedStatement,
-    parsedLines: readonly ParsedLine[],
-  ): Promise<{ from: Date; to: Date } | null> {
+  private async resolvePeriod({
+    context,
+    statement,
+    parsedLines,
+  }: {
+    context: StatementImportContext;
+    statement: ExtractedStatement;
+    parsedLines: readonly ParsedLine[];
+  }): Promise<{ from: Date; to: Date } | null> {
     const to = this.periodEnd(statement.header, parsedLines);
     if (!to) {
       return null;
@@ -274,23 +282,23 @@ export class ProcessStatementImportUseCase {
     );
   }
 
-  private async periodStart(input: {
+  private async periodStart({
+    context,
+    header,
+    parsedLines,
+    currentEnd,
+  }: {
     context: StatementImportContext;
     header: ExtractedStatement['header'];
     parsedLines: readonly ParsedLine[];
     currentEnd: Date;
   }): Promise<Date | null> {
-    if (input.header.periodStart) {
-      const explicit = parseDay(input.header.periodStart);
-      if (explicit) {
-        return explicit;
-      }
+    const explicit = header.periodStart ? parseDay(header.periodStart) : null;
+    if (explicit) {
+      return explicit;
     }
-    const priorStart = await this.startAfterPriorStatement(
-      input.context,
-      input.currentEnd,
-    );
-    return priorStart ?? this.earliestLineDate(input.parsedLines);
+    const priorStart = await this.startAfterPriorStatement(context, currentEnd);
+    return priorStart ?? this.earliestLineDate(parsedLines);
   }
 
   private coverLines(
