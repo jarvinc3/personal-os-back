@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.143.8] - 2026-12-18
+
+### Agregado
+
+- Fixture sintético anonimizado del estado de cuenta PDF de tarjeta de crédito Qik (3 páginas, solo RD$), generado por `build-fixtures.mjs` ampliado, y pruebas de `PdfjsStatementTextExtractor` sobre el PDF con detección de banco Qik; sin datos personales reales, red ni LLM.
+- El prompt de `AiStatementExtractor` (`statement-extraction-v3`) reconoce los alias de Qik (`Balance al corte anterior`, `Monto mínimo a pagar`), el período `DD mmm - DD mmm YYYY` con cruce de año, la columna `Fecha` frente a `Entrada`, los créditos con `- RD$` (pagos, cashback y rebates) y omite las secciones `Información Adicional` y `Definiciones`.
+
 ## [0.143.7] - 2026-12-17
 
 ### Cambiado

@@ -1,0 +1,124 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Length 1419 >>
+stream
+BT
+/F1 9 Tf
+11 TL
+40 760 Td
+(Estado de Cuenta Tarjeta de Crédito Qik) Tj T*
+(MARIA PEREZ) Tj T*
+(usuario@example.com) Tj T*
+(Este es tu estado de cuenta de enero) Tj T*
+(Tarjeta ************1234) Tj T*
+(Período: 15 dic - 14 ene 2026) Tj T*
+(Fecha de corte: 14 ene 2026) Tj T*
+(Límite Aprobado: RD$ 150,000.00) Tj T*
+(Fecha Límite de Pago: 05 feb 2026) Tj T*
+(Balance al corte: RD$ 48,375.00) Tj T*
+(Monto mínimo a pagar: RD$ 2,418.75) Tj T*
+(Balance al corte anterior 32,450.00) Tj T*
+(Compras y retiros: RD$ 31,250.00) Tj T*
+(Pagos realizados en el mes: RD$ 15,000.00) Tj T*
+(Cashback ganado: RD$ 325.00) Tj T*
+() Tj T*
+(Fecha        Entrada      Descripción                             Monto) Tj T*
+(15/12/2025   16/12/2025   SUPERMERCADO EJEMPLOSANTO DOMINGODO    RD$ 4,250.00) Tj T*
+(18/12/2025   19/12/2025   FARMACIA CENTRAL EJEMPLOSANTO DOMINGODO RD$ 1,875.00) Tj T*
+(19/12/2025   19/12/2025   PAGO DESDE CUENTA DE AHORRO QIK       - RD$ 10,000.00) Tj T*
+(22/12/2025   23/12/2025   RESTAURANTE EL EJEMPLO SANTO DOMINGODO RD$ 2,300.00) Tj T*
+(24/12/2025   26/12/2025   TIENDA EJEMPLOSANTO DOMINGODO          RD$ 6,400.00) Tj T*
+(                         Compra con tarjeta - Sucursal Ejemplo) Tj T*
+(26/12/2025   26/12/2025   Cashback 1%                            - RD$ 125.00) Tj T*
+() Tj T*
+(Qik Banco Digital | Av. Ejemplo No. 100, Santo Domingo, Rep. Dom. | Tel.: 809-000-0000) Tj T*
+(Página 1 de 3) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 1726 >>
+stream
+BT
+/F1 9 Tf
+11 TL
+40 760 Td
+(Fecha        Entrada      Descripción                             Monto) Tj T*
+(02/01/2026   02/01/2026   PAGO ACH CUENTA EXTERNA                - RD$ 5,000.00) Tj T*
+(04/01/2026   05/01/2026   CAFE EJEMPLO CENTROSTO DOMINGODO       RD$ 350.00) Tj T*
+(04/01/2026   05/01/2026   CAFE EJEMPLO CENTROSTO DOMINGODO       RD$ 350.00) Tj T*
+(07/01/2026   08/01/2026   COLEGIO EJEMPLO SANTO DOMINGODO        RD$ 8,500.00) Tj T*
+(09/01/2026   09/01/2026   Cashback_qik_completivo                - RD$ 80.00) Tj T*
+(10/01/2026   11/01/2026   TRANSPORTE EJEMPLO SANTO DOMINGODO     RD$ 2,750.00) Tj T*
+(12/01/2026   13/01/2026   SERVICIO EJEMPLO INTERNET              RD$ 1,525.00) Tj T*
+(13/01/2026   14/01/2026   LIBRERIA EJEMPLO SANTO DOMINGODO       RD$ 2,950.00) Tj T*
+(14/01/2026   14/01/2026   REBATE RECOMPENSAS QIK                 - RD$ 120.00) Tj T*
+() Tj T*
+(Información Adicional) Tj T*
+(Cuotas vencidas: 0) Tj T*
+(Balance promedio diario: RD$ 41,200.00) Tj T*
+(Balance de capital promedio del mes anterior: RD$ 32,450.00) Tj T*
+(Intereses por financiamiento: RD$ 0.00) Tj T*
+(Tasa anual: 28.50%) Tj T*
+(TAE: 32.10%) Tj T*
+() Tj T*
+(Definiciones) Tj T*
+(Balance al corte: es el monto total adeudado correspondiente a las transacciones del período.) Tj T*
+(Fecha de corte: es la fecha en que se cierran las transacciones del mes.) Tj T*
+(Fecha Límite de Pago: último día para pagar sin cargos por mora.) Tj T*
+(Período: rango de fechas que cubre este estado de cuenta.) Tj T*
+(Monto mínimo a pagar: es el monto mínimo requerido para mantener la tarjeta al día.) Tj T*
+() Tj T*
+(Qik Banco Digital | Av. Ejemplo No. 100, Santo Domingo, Rep. Dom. | Tel.: 809-000-0000) Tj T*
+(Página 2 de 3) Tj T*
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 186 >>
+stream
+BT
+/F1 9 Tf
+11 TL
+40 760 Td
+(Emitido Por: Qik Banco Digital) Tj T*
+(Qik Banco Digital | Av. Ejemplo No. 100, Santo Domingo, Rep. Dom. | Tel.: 809-000-0000) Tj T*
+(Página 3 de 3) Tj T*
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000127 00000 n 
+0000000224 00000 n 
+0000001695 00000 n 
+0000001821 00000 n 
+0000003599 00000 n 
+0000003725 00000 n 
+0000003962 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+4088
+%%EOF

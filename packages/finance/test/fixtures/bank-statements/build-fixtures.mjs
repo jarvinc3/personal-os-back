@@ -346,6 +346,86 @@ const QIK = [
   'Balance final: 17,019.75',
 ];
 
+const QIK_FOOTER = (page, total) => [
+  'Qik Banco Digital | Av. Ejemplo No. 100, Santo Domingo, Rep. Dom. | Tel.: 809-000-0000',
+  `Página ${page} de ${total}`,
+];
+
+const QIK_CREDIT_HEADER = [
+  'Estado de Cuenta Tarjeta de Crédito Qik',
+  'MARIA PEREZ',
+  'usuario@example.com',
+  'Este es tu estado de cuenta de enero',
+  'Tarjeta ************1234',
+  'Período: 15 dic - 14 ene 2026',
+  'Fecha de corte: 14 ene 2026',
+  'Límite Aprobado: RD$ 150,000.00',
+];
+
+const QIK_CREDIT_SUMMARY = [
+  'Fecha Límite de Pago: 05 feb 2026',
+  'Balance al corte: RD$ 48,375.00',
+  'Monto mínimo a pagar: RD$ 2,418.75',
+  'Balance al corte anterior 32,450.00',
+  'Compras y retiros: RD$ 31,250.00',
+  'Pagos realizados en el mes: RD$ 15,000.00',
+  'Cashback ganado: RD$ 325.00',
+];
+
+const QIK_CREDIT_COLUMNS =
+  'Fecha        Entrada      Descripción                             Monto';
+
+const QIK_CREDIT_PAGE_1 = [
+  ...QIK_CREDIT_HEADER,
+  ...QIK_CREDIT_SUMMARY,
+  '',
+  QIK_CREDIT_COLUMNS,
+  '15/12/2025   16/12/2025   SUPERMERCADO EJEMPLOSANTO DOMINGODO    RD$ 4,250.00',
+  '18/12/2025   19/12/2025   FARMACIA CENTRAL EJEMPLOSANTO DOMINGODO RD$ 1,875.00',
+  '19/12/2025   19/12/2025   PAGO DESDE CUENTA DE AHORRO QIK       - RD$ 10,000.00',
+  '22/12/2025   23/12/2025   RESTAURANTE EL EJEMPLO SANTO DOMINGODO RD$ 2,300.00',
+  '24/12/2025   26/12/2025   TIENDA EJEMPLOSANTO DOMINGODO          RD$ 6,400.00',
+  '                         Compra con tarjeta - Sucursal Ejemplo',
+  '26/12/2025   26/12/2025   Cashback 1%                            - RD$ 125.00',
+  '',
+  ...QIK_FOOTER(1, 3),
+];
+
+const QIK_CREDIT_PAGE_2 = [
+  QIK_CREDIT_COLUMNS,
+  '02/01/2026   02/01/2026   PAGO ACH CUENTA EXTERNA                - RD$ 5,000.00',
+  '04/01/2026   05/01/2026   CAFE EJEMPLO CENTROSTO DOMINGODO       RD$ 350.00',
+  '04/01/2026   05/01/2026   CAFE EJEMPLO CENTROSTO DOMINGODO       RD$ 350.00',
+  '07/01/2026   08/01/2026   COLEGIO EJEMPLO SANTO DOMINGODO        RD$ 8,500.00',
+  '09/01/2026   09/01/2026   Cashback_qik_completivo                - RD$ 80.00',
+  '10/01/2026   11/01/2026   TRANSPORTE EJEMPLO SANTO DOMINGODO     RD$ 2,750.00',
+  '12/01/2026   13/01/2026   SERVICIO EJEMPLO INTERNET              RD$ 1,525.00',
+  '13/01/2026   14/01/2026   LIBRERIA EJEMPLO SANTO DOMINGODO       RD$ 2,950.00',
+  '14/01/2026   14/01/2026   REBATE RECOMPENSAS QIK                 - RD$ 120.00',
+  '',
+  'Información Adicional',
+  'Cuotas vencidas: 0',
+  'Balance promedio diario: RD$ 41,200.00',
+  'Balance de capital promedio del mes anterior: RD$ 32,450.00',
+  'Intereses por financiamiento: RD$ 0.00',
+  'Tasa anual: 28.50%',
+  'TAE: 32.10%',
+  '',
+  'Definiciones',
+  'Balance al corte: es el monto total adeudado correspondiente a las transacciones del período.',
+  'Fecha de corte: es la fecha en que se cierran las transacciones del mes.',
+  'Fecha Límite de Pago: último día para pagar sin cargos por mora.',
+  'Período: rango de fechas que cubre este estado de cuenta.',
+  'Monto mínimo a pagar: es el monto mínimo requerido para mantener la tarjeta al día.',
+  '',
+  ...QIK_FOOTER(2, 3),
+];
+
+const QIK_CREDIT_PAGE_3 = [
+  'Emitido Por: Qik Banco Digital',
+  ...QIK_FOOTER(3, 3),
+];
+
 const fixtures = {
   'bhd/estado-cuenta-ahorro.pdf': BHD_SAVINGS,
   'bhd/estado-cuenta-visa-6506.pdf': BHD_VISA,
@@ -358,6 +438,11 @@ const fixtures = {
   'apap/estado-cuenta-tarjeta.pdf': APAP_CARD,
   'popular/estado-cuenta-ahorro-5089.pdf': POPULAR,
   'qik/estado-cuenta-3695.pdf': QIK,
+  'qik/estado-cuenta-tarjeta-credito.pdf': [
+    QIK_CREDIT_PAGE_1,
+    QIK_CREDIT_PAGE_2,
+    QIK_CREDIT_PAGE_3,
+  ],
 };
 
 for (const [relativePath, pages] of Object.entries(fixtures)) {

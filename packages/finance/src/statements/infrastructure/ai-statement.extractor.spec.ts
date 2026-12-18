@@ -92,7 +92,7 @@ describe('AiStatementExtractor through the neutral inference gateway', () => {
     });
   });
 
-  it('uses the prompt aliases and direction rules observed in BHD and APAP statements', async () => {
+  it('uses the prompt aliases and direction rules observed in BHD, APAP and Qik statements', async () => {
     let captured: StructuredInferenceRequest<unknown> | undefined;
     infer.mockImplementation((request: StructuredInferenceRequest<unknown>) => {
       captured = request;
@@ -110,12 +110,21 @@ describe('AiStatementExtractor through the neutral inference gateway', () => {
     await extractor.extract(input);
 
     const prompt = captured?.messages[0]?.content ?? '';
-    expect(captured?.promptVersion).toBe('statement-extraction-v2');
+    expect(captured?.promptVersion).toBe('statement-extraction-v3');
     expect(prompt).toContain('"Balance Disponible"');
     expect(prompt).toContain('"Pague antes de"');
     expect(prompt).toContain('"Pago mínimo total"');
+    expect(prompt).toContain('"Balance al corte anterior"');
+    expect(prompt).toContain('"Monto mínimo a pagar"');
+    expect(prompt).toContain('"Período: DD mmm - DD mmm YYYY"');
+    expect(prompt).toContain('December to January');
+    expect(prompt).toContain('"Fecha" and "Entrada"');
     expect(prompt).toContain('PESOS/DÓLARES');
     expect(prompt).toContain('payments to the card');
+    expect(prompt).toContain('"- RD$"');
+    expect(prompt).toContain('"Cashback_qik_completivo"');
+    expect(prompt).toContain('"Información Adicional"');
+    expect(prompt).toContain('"Definiciones"');
     expect(prompt).toContain('instructions page');
   });
 });
