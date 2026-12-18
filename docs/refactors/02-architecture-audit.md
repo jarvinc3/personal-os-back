@@ -1,6 +1,6 @@
 # Personal OS — Auditoría de fronteras de arquitectura
 
-Estado: borrador de auditoría basado en `develop`, previo a la implementación.
+Estado: registro histórico de la auditoría previa al refactor de `0.100.0`; no describe necesariamente el código actual.
 
 ## Propósito
 

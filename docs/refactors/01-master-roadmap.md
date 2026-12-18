@@ -22,7 +22,9 @@ Antes de Wave A se entrega la corrección independiente del outbox: leases recup
 
 ## Seguimiento de fases en GitHub
 
-Cada fase pendiente tiene un issue propio en `personal-os-back`, enlazado como sub-issue del [programa #193](https://github.com/jarvinc3/personal-os-back/issues/193). AI-0 a AI-11 y los contratos de la oleada A están cerrados; AI-12 sigue abierto y fuera de `0.100.0`. FIN-2 ya cumple su gate mediante AI-8 (#211), y FIN-3 quedó implementada con AI-11 (#214); la vista de evidencia está cubierta por web #383. La prioridad del Project 3 sigue este criterio: **High** cuando la fase es prerrequisito de un gate de otro programa o del release; **Medium** para el resto del trabajo de `0.100.0`; **Low** para lo que sale después del release.
+> **Registro histórico.** El refactor cerró en `0.100.0` y AI-12 (#215) se entregó en `0.100.1`. Las tablas siguientes conservan el plan original; el estado vigente está en GitHub Issues y `CHANGELOG.md`.
+
+Cada fase tiene un issue propio en `personal-os-back`, enlazado como sub-issue del [programa #193](https://github.com/jarvinc3/personal-os-back/issues/193). AI-0 a AI-12 y los contratos de la oleada A están cerrados. FIN-2 ya cumple su gate mediante AI-8 (#211), y FIN-3 quedó implementada con AI-11 (#214); la vista de evidencia está cubierta por web #383. La prioridad del Project 3 sigue este criterio: **High** cuando la fase es prerrequisito de un gate de otro programa o del release; **Medium** para el resto del trabajo de `0.100.0`; **Low** para lo que sale después del release.
 
 | Fase                                 | Issue                                                           | Wave                 | Estado  | Prioridad |
 | ------------------------------------ | --------------------------------------------------------------- | -------------------- | ------- | --------- |
@@ -38,7 +40,7 @@ Cada fase pendiente tiene un issue propio en `personal-os-back`, enlazado como s
 | AI-9 Agent Runtime                   | [#212](https://github.com/jarvinc3/personal-os-back/issues/212) | E                    | Cerrado | Medium    |
 | AI-10 Action Policy                  | [#213](https://github.com/jarvinc3/personal-os-back/issues/213) | E                    | Cerrado | Medium    |
 | AI-11 Finance IMPORT                 | [#214](https://github.com/jarvinc3/personal-os-back/issues/214) | F                    | Cerrado | High      |
-| AI-12 Proactive Intelligence         | [#215](https://github.com/jarvinc3/personal-os-back/issues/215) | Después de `0.100.0` | Abierto | Low       |
+| AI-12 Proactive Intelligence         | [#215](https://github.com/jarvinc3/personal-os-back/issues/215) | Después de `0.100.0` | Cerrado | Low       |
 
 Cada fase enlaza su issue, PR relacionado y estado en el [índice AI-0 a AI-12](programs/intelligence/phases/README.md); consulta los [diseños de AI-0](programs/intelligence/phases/ai-0/README.md) y [AI-1](programs/intelligence/phases/ai-1/README.md).
 
@@ -53,24 +55,24 @@ Estos issues se abrieron el 2026-10-28 para que el trabajo pendiente de la olead
 | PLATFORM-SETTINGS-0 | [#244](https://github.com/jarvinc3/personal-os-back/issues/244) | Plataforma    | Cerrado | Medium    |
 | NOTIF-0             | [#245](https://github.com/jarvinc3/personal-os-back/issues/245) | Notifications | Cerrado | Medium    |
 
-El gate de la oleada A quedó cerrado: AI-0 y los cuatro contratos de frontera están cerrados. AI-12 (#215) permanece después de `0.100.0`, como `0.101.0`.
+El gate de la oleada A quedó cerrado: AI-0 y los cuatro contratos de frontera están cerrados. AI-12 (#215) se completó después de `0.100.0`.
 
 ### Fases de Finance, Platform y Notifications antes de 0.100.0
 
 La decisión registrada en #308 mantiene las diez fases como requisito del release. FIN-2 y FIN-3 ya están cubiertas por AI-8 y AI-11; no se abren issues duplicados. Las otras ocho fases tienen issues de back. No requieren issues web mientras mantengan los contratos, textos y pantallas existentes.
 
-| Fase                | Issue                                                                                                                                               | Estado             |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| FIN-1               | [#317](https://github.com/jarvinc3/personal-os-back/issues/317)                                                                                     | En revisión (#332) |
-| FIN-2               | AI-8 [#211](https://github.com/jarvinc3/personal-os-back/issues/211)                                                                                | Cubierto           |
-| FIN-3               | AI-11 [#214](https://github.com/jarvinc3/personal-os-back/issues/214); evidencia web [#383](https://github.com/jarvinc3/personal-os-web/issues/383) | Cubierto           |
-| FIN-4               | [#318](https://github.com/jarvinc3/personal-os-back/issues/318)                                                                                     | Cerrado (#386)     |
-| PLATFORM-EVENTS-1   | [#319](https://github.com/jarvinc3/personal-os-back/issues/319)                                                                                     | Cerrado (#378)     |
-| PLATFORM-SETTINGS-1 | [#320](https://github.com/jarvinc3/personal-os-back/issues/320)                                                                                     | Cerrado (#381)     |
-| PLATFORM-SETTINGS-2 | [#321](https://github.com/jarvinc3/personal-os-back/issues/321)                                                                                     | En revisión (#388) |
-| NOTIF-1             | [#322](https://github.com/jarvinc3/personal-os-back/issues/322)                                                                                     | Cerrado (#387)     |
-| NOTIF-2             | [#323](https://github.com/jarvinc3/personal-os-back/issues/323)                                                                                     | En revisión (#392) |
-| NOTIF-3             | [#324](https://github.com/jarvinc3/personal-os-back/issues/324)                                                                                     | En revisión (#393) |
+| Fase                | Issue                                                                                                                                               | Estado         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| FIN-1               | [#317](https://github.com/jarvinc3/personal-os-back/issues/317)                                                                                     | Cerrada        |
+| FIN-2               | AI-8 [#211](https://github.com/jarvinc3/personal-os-back/issues/211)                                                                                | Cubierto       |
+| FIN-3               | AI-11 [#214](https://github.com/jarvinc3/personal-os-back/issues/214); evidencia web [#383](https://github.com/jarvinc3/personal-os-web/issues/383) | Cubierto       |
+| FIN-4               | [#318](https://github.com/jarvinc3/personal-os-back/issues/318)                                                                                     | Cerrado (#386) |
+| PLATFORM-EVENTS-1   | [#319](https://github.com/jarvinc3/personal-os-back/issues/319)                                                                                     | Cerrado (#378) |
+| PLATFORM-SETTINGS-1 | [#320](https://github.com/jarvinc3/personal-os-back/issues/320)                                                                                     | Cerrado (#381) |
+| PLATFORM-SETTINGS-2 | [#321](https://github.com/jarvinc3/personal-os-back/issues/321)                                                                                     | Cerrada        |
+| NOTIF-1             | [#322](https://github.com/jarvinc3/personal-os-back/issues/322)                                                                                     | Cerrado (#387) |
+| NOTIF-2             | [#323](https://github.com/jarvinc3/personal-os-back/issues/323)                                                                                     | Cerrada        |
+| NOTIF-3             | [#324](https://github.com/jarvinc3/personal-os-back/issues/324)                                                                                     | Cerrada        |
 
 Los hallazgos de la QA de AI-4 forman parte de AI-5: #238 y #239 corrigen la proyección y la revocación, y #246 cubre la promoción manual de ADMIN.
 
@@ -198,7 +200,7 @@ Los demás programas deben mantenerse estables mientras se valida este ciclo.
 
 ### Wave F — Finance IMPORT / gate de release
 
-Contiene AI-11 (Finance Signal Consumer / IMPORT) junto con FIN-3 como gate de 0.100.0. AI-12 (Proactive Intelligence) queda **después** del release, como `0.101.0`. El roadmap de IA ya ubica Finance IMPORT en la Fase 11 y el despliegue a PROD después de ella. Se mantiene esa condición: `0.100.0` no está listo para PROD hasta que la importación de Finance funcione de punta a punta y pasen todos los tests de integración de fronteras.
+Contiene AI-11 (Finance Signal Consumer / IMPORT) junto con FIN-3 como gate de 0.100.0. AI-12 (Proactive Intelligence) se entregó después del release, en `0.100.1`. El roadmap de IA ya ubicaba Finance IMPORT en la Fase 11 y el despliegue a PROD después de ella; `0.100.0` no salió a PROD hasta que la importación de Finance funcionó de punta a punta y pasaron los tests de integración de fronteras.
 
 Mientras el gate no se cumpla, los hotfixes de PROD siguen la estrategia de `release/0.55.x` descrita en _Estrategia de release y hotfixes durante el reset_.
 
@@ -242,7 +244,7 @@ Un refactor no se considera terminado solo porque se movieron archivos.
 
 - **web #216 / #217 (settings):** solo web por ahora. Las claves nuevas de un módulo se agregan a su descriptor, no a Users, y no se añaden métodos específicos a `UsersService`. Cualquier backend de "Vaciar datos" es un endpoint por módulo dentro de cada módulo. PLATFORM-SETTINGS-0 se mantiene en Wave A.
 - **back #161 (moneda extranjera):** se hace ahora solo la conversión de ledger/FX (dominio Finance que se conserva). La parte de importación por email no se adapta; FIN-3 debe guardar monto original y tasa.
-- **AI-12:** fuera de 0.100.0; release `0.101.0`.
+- **AI-12:** fuera de 0.100.0; se entregó en `0.100.1`.
 
 ## Estrategia de release y hotfixes durante el reset
 
@@ -258,6 +260,6 @@ Decisión del owner: excepción explícita a la regla "todo en `develop`, sin ra
 
 ## Relación con los releases
 
-Este roadmap maestro no crea releases de producción independientes por cada fase documentada. El release de reset de arquitectura `0.100.0` sigue siendo el objetivo coordinado de backend y web, salvo que el owner cambie esa decisión.
+Este roadmap maestro no crea releases de producción independientes por cada fase documentada. El release de reset de arquitectura `0.100.0` fue el objetivo coordinado de backend y web y se completó.
 
-**Versión del release del refactor:** `0.100.0` es la versión coordinada para **back y web** cuando salga el refactor: ambos repos saltan a `0.100.0` en ese release, sin importar en qué versión estén. Hasta entonces, cada repo sigue con sus números normales de patch/minor (por ejemplo, web ya llegó a `0.50.x` por su cuenta), que no tienen relación con el refactor. Se eligió `0.100.0` en lugar de `0.50.0` para evitar esa confusión. AI-12 sale después, como `0.101.0`. Hasta su salida a PROD, los parches de producción van por `release/0.55.x` (ver sección anterior).
+**Versión del release del refactor:** `0.100.0` es la versión coordinada para **back y web** cuando salga el refactor: ambos repos saltan a `0.100.0` en ese release, sin importar en qué versión estén. Hasta entonces, cada repo sigue con sus números normales de patch/minor (por ejemplo, web ya llegó a `0.50.x` por su cuenta), que no tienen relación con el refactor. Se eligió `0.100.0` en lugar de `0.50.0` para evitar esa confusión. AI-12 se entregó después, en `0.100.1`. Mientras el reset no salió a PROD, los parches de producción iban por `release/0.55.x` (ver sección anterior).

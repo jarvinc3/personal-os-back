@@ -3,6 +3,8 @@
 - Estado: `accepted`
 - Fecha: 2026-08 (documentado en `docs/architecture/modules.md`)
 
+> Nota: la ubicación actual de los módulos es `packages/<nombre>/src/`; la decisión de capas y fronteras sigue vigente.
+
 ## Contexto
 
 Un árbol global `controllers/` + `services/` no escala con finance (ledger, ingestión, catálogo) ni con AI (chat vs actions).

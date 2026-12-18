@@ -1,5 +1,7 @@
 # Decisiones de implementación previas al reset
 
+> Registro histórico: estas decisiones se acordaron antes del reset de `0.100.0`, que ya se completó. Se conservan como contexto; el estado vigente está en `docs/modules/`, los issues y `CHANGELOG.md`.
+
 Decisiones acordadas el 2026-10-24. Seguimiento: [programa #193](https://github.com/jarvinc3/personal-os-back/issues/193), [outbox #192](https://github.com/jarvinc3/personal-os-back/issues/192) y [drift #194](https://github.com/jarvinc3/personal-os-back/issues/194). Este documento precisa los programas de
 `01-master-roadmap.md`; no declara implementadas las fases futuras.
 

@@ -1,7 +1,9 @@
 # ADR-003: Deduplicación de transacciones importadas por correo
 
-- Estado: `accepted`
+- Estado: `superseded` (decisión histórica)
 - Fecha: 2026-10
+
+> Reemplazada por el contrato vigente de [importación por correo](../modules/finance/contracts/email-import.md) y por la separación de fuentes de correo en Intelligence (AI-2) y el consumidor de señales de Finance (AI-11). Este texto conserva la decisión original y sus aclaraciones; los modelos `FinEmail*` ya no existen.
 
 ## Contexto
 

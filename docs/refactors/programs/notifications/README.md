@@ -1,5 +1,7 @@
 # Fronteras de Notifications
 
+> Registro histórico: NOTIF-0 a NOTIF-3 se completaron en el refactor. El estado vigente está en `docs/modules/notifications/` y `CHANGELOG.md`.
+
 ## Diagnóstico
 
 La entrada ya es neutral después de NOTIF-2: `NotificationsEventsListener` solo atiende eventos de plataforma y los dominios productores, como Finance, traducen sus propios eventos y envían intents al sink. No queda interpretación de eventos, estados ni copy de Finance en este paquete.

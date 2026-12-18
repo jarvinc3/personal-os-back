@@ -66,7 +66,7 @@ module-name/
     …same skeleton
 ```
 
-`intelligence` organizes code with capability folders (`inference/`, `conversations/`, `actions/`, `capabilities/`, `email/`, `evidence/`, `knowledge/`, `signals/`, `consent/`, `roles/`) plus `providers/` and `shared/`. `AiCoreModule` connects the provider kernel (`AiService`) to the neutral inference port in `contracts`; `AiModule` is the boundary consumed by `apps/api`. It does not import Finance or Notifications.
+`intelligence` organizes code with capability folders (`inference/`, `conversations/`, `actions/`, `capabilities/`, `email/`, `evidence/`, `knowledge/`, `memories/`, `proactive/`, `signals/`, `suggestions/`, `consent/`, `roles/`, `evaluation/`) plus `providers/` and `shared/`. `AiCoreModule` connects the provider kernel (`AiService`) to the neutral inference port in `contracts`; `AiModule` is the boundary consumed by `apps/api`. It does not import Finance or Notifications.
 
 ## Layer dependency rules
 

@@ -9,7 +9,7 @@ Una señal que quedó esperando una decisión del dueño produce una sugerencia 
 - **Salida:** sugerencia listada más notificación interna (`IN_APP`).
 - **Frecuencia:** al alcanzar el límite el evento se descarta y el listado informa el conteo.
 - **Topes:** se reutilizan los de sugerencias por vista (20 por minuto y 100 por día) y el tope global de 5 USD/día.
-- **Versión:** se registra bajo `Unreleased — 0.100.0`, sin etiqueta; el corte lo decide el owner.
+- **Versión:** entregada en `0.100.1` (#215); sigue la política normal de releases.
 
 ## Flujo
 

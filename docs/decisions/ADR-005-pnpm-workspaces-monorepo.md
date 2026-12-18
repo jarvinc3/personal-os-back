@@ -17,4 +17,4 @@ Nx: grafo, caché y generadores que hoy no se necesitan y son más caros de quit
 
 ## Consecuencias
 
-Reescritura de imports a `@personal-os/*`. El build exige `pnpm build:packages` antes del app y del lint type-aware; las pruebas no. Los ciclos se rompieron: el guard de idempotencia y el puerto de chat viven en `core`, y `AiCoreModule` es global. Prisma genera en `packages/database/src/generated`. Migración completa: 9 paquetes y la app en `apps/api`.
+Reescritura de imports a `@personal-os/*`. El build exige `pnpm build:packages` antes del app y del lint type-aware; las pruebas no. Los ciclos se rompieron: el guard de idempotencia y el puerto de chat viven en `core`, y `AiCoreModule` es global. Prisma genera en `packages/database/src/generated`. Migración completa: los paquetes y la app en `apps/api`; hoy son 10 paquetes, incluido `@personal-os/contracts`, añadido en AI-0.

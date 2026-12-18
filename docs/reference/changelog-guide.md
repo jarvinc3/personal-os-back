@@ -61,6 +61,6 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [Se
 2. Si cambió el año, mueve las versiones del año anterior a `docs/changelog/AAAA.md`.
 3. Agrega la entrada arriba del todo en `CHANGELOG.md`, con la versión nueva y la fecha de hoy.
 4. Sube `version` en `package.json`.
-5. Corre `pnpm format:check`, `pnpm lint` y `pnpm test`.
+5. Corre las comprobaciones obligatorias descritas en [AGENTS.md](../../AGENTS.md) (`pnpm format:check`, `pnpm lint`, `pnpm build`, `pnpm test` y `pnpm test:e2e`).
 6. Commitea `chore(release): vX.Y.Z`.
 7. Crea el tag: `git tag vX.Y.Z`.

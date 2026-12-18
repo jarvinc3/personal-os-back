@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.143.7] - 2026-12-17
+
+### Cambiado
+
+- La documentación se alinea con el código actual de `develop`: se retiró la excepción obsoleta de AI-0, se actualizaron entorno, base de datos, colas, seguridad, contratos de Finanzas e Intelligence, scripts, CI y el historial del refactor, y se corrigieron enlaces rotos. Sin cambios de comportamiento (#737).
+
 ## [0.143.6] - 2026-12-17
 
 ### Agregado

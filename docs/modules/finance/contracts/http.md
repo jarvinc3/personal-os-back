@@ -1,23 +1,31 @@
 # Finance — HTTP
 
-Base: `/api/finance`. Auth: Bearer + `@RequiresEnabledModule('finance')` salvo callback OAuth `@Public()`.
+Base: `/api/finance`. Auth: Bearer + `@RequiresEnabledModule('finance')`. El link público de cobros vive fuera, en `/api/public/receivable-shares/:token` (`@Public()`).
 
 Envelope `{ data, meta }`.
 
 ## Controllers
 
-| Área               | Controllers                                                                            |
-| ------------------ | -------------------------------------------------------------------------------------- |
-| Ledger             | `TransactionsController`, `TransfersController`                                        |
-| Catalog            | Institutions, Accounts, Cards, Categories                                              |
-| Statements         | `CardStatementsController`                                                             |
-| Import de estados  | `StatementImportsController`                                                           |
-| Import de correo   | `ImportReviewController`                                                               |
-| Planning           | Budgets, Savings, Loans, Receivables                                                   |
-| Cobros compartidos | `ReceivableSharesController` (auth) y `PublicReceivableSharesController` (`@Public()`) |
-| Analytics          | `AnalyticsController`                                                                  |
-| Balance sheet      | `BalanceSheetController`                                                               |
-| FX                 | `CurrenciesController`                                                                 |
+| Área               | Controllers                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| Ledger             | `TransactionsController`, `TransfersController`, `CardPaymentsController`               |
+| Catalog            | Institutions, Accounts, Cards, Categories                                               |
+| Statements         | `CardStatementsController`                                                              |
+| Import de estados  | `StatementImportsController`                                                            |
+| Import de señales  | `ImportReviewController`                                                                |
+| Planning           | Budgets, SavingsGoals, Loans, Receivables, TransactionLinks                             |
+| Recurrentes        | `RecurringController`                                                                   |
+| Suscripciones      | `SubscriptionsController`                                                               |
+| Comercios          | `MerchantsController`                                                                   |
+| Cobros compartidos | `ReceivableSharesController` (auth) y `PublicReceivableSharesController` (`@Public()`)  |
+| Conciliación       | `ReconciliationsController`, `BankChargesController`                                    |
+| Integridad         | `IntegrityController`, `RecycleBinController`                                           |
+| Entidades          | `EntitiesController`                                                                    |
+| Quick entry        | `QuickEntryController`                                                                  |
+| Analytics          | `AnalyticsController`                                                                   |
+| Balance sheet      | `BalanceSheetController`                                                                |
+| FX                 | `CurrenciesController`                                                                  |
+| Logos de marca     | `LogosController`: `GET /api/brands/search` (fuera de `/api/finance`, requiere Finance) |
 
 ## List shapes (`data`)
 
@@ -33,11 +41,11 @@ El cursor es opaco: codifica la fecha de orden y el id de la última fila. Las c
 
 ## Prefijo de rutas
 
-Cada recurso vive bajo `finance/<recurso>` (por ejemplo `finance/bank-charges`, no `finance/analytics/bank-charges`). `finance/analytics` agrupa solo los resúmenes (`analytics/*`); los catálogos y operaciones no se montan bajo analítica. El mismo criterio aplica fuera de finance: `ai/sessions`, `ai/actions`, `ai/sessions/:id/actions`.
+Cada recurso vive bajo `finance/<recurso>` (por ejemplo `finance/bank-charges`, no `finance/analytics/bank-charges`). `finance/analytics` agrupa solo los resúmenes (`analytics/*`); los catálogos y operaciones no se montan bajo analítica. El mismo criterio aplica fuera de finance: `intelligence/conversations`, `intelligence/actions`, `intelligence/memories`.
 
 ## Rutas (resumen)
 
-Ver inventario en código: `*controller.ts` bajo cada capability. Incluye `POST /api/finance/transactions/:id/reverse` y `/unconfirm`, `GET /api/finance/accounts/:id/history` + `/cards/:id/history`, `POST /api/finance/transfers` + `PATCH /api/finance/transfers/:id` + `POST /api/finance/transfers/:id/unconfirm` + `/confirm` + `/reverse` + `DELETE /api/finance/transfers/:id`, `GET /api/finance/balance-sheet`, `POST /api/finance/entities/lookup`, `GET /api/finance/cards/:id/statements`, `POST /api/finance/cards/:id/statements/import` + `POST /api/finance/accounts/:id/statements/import` + `GET`/`DELETE /api/finance/statement-imports/:id` + `PATCH /api/finance/statement-imports/:id/lines/:lineId` + `POST /api/finance/statement-imports/:id/apply`, `GET /api/finance/loans/:id` + `/installments`, `POST /api/finance/loans/:id/pay-next-installment`, `POST` + `DELETE /api/finance/savings-goals/:id/contributions[/:contributionId]`.
+Ver inventario en código: `*controller.ts` bajo cada capability. Incluye `POST /api/finance/transactions/:id/reverse` y `/unconfirm`, `GET /api/finance/accounts/:id/history` + `/cards/:id/history`, `POST /api/finance/transfers` + `PATCH /api/finance/transfers/:id` + `POST /api/finance/transfers/:id/unconfirm` + `/confirm` + `/reverse` + `DELETE /api/finance/transfers/:id`, `GET /api/finance/balance-sheet`, `POST /api/finance/entities/lookup`, `GET /api/finance/cards/:id/statements`, `POST /api/finance/cards/:id/statements/import` + `POST /api/finance/accounts/:id/statements/import` + `GET`/`DELETE /api/finance/statement-imports/:id` + `PATCH /api/finance/statement-imports/:id/lines/:lineId` + `POST /api/finance/statement-imports/:id/apply`, `GET /api/finance/loans/:id` + `/installments`, `POST /api/finance/loans/:id/pay-next-installment`, `POST` + `DELETE /api/finance/savings-goals/:id/allocations[/:allocationId]` (con `contributions` como alias equivalente).
 
 ## Resolución de importaciones en revisión
 

@@ -10,25 +10,6 @@
 
 ## Regla 1: versión y etapa
 
-### Excepción única: reset de arquitectura 0.100.0
-
-Al iniciar AI-0, después de verificar el corte estable de PROD (base prevista
-0.55.1 más hotfixes previos aprobados), backend y web pasan a `0.100.0`
-**unreleased**. Los commits del programa acumulan cambios bajo
-`Unreleased — 0.100.0`, sin bump, release ni tag por sesión. Esta excepción
-prevalece sobre la regla general de release por sesión. Las correcciones
-independientes previas al reset siguen con PATCH normal.
-
-La rama de hotfixes del backend será `release/0.55.x`, creada desde el master
-estable verificado al iniciar el reset. El master local antiguo no acredita
-el despliegue de 0.55.1. No se crea esa rama anticipadamente. El owner decide
-merges y deploys. `0.100.0` solo puede salir tras AI-11 y los gates integrados;
-AI-12 pertenece a `0.101.0`. Después del release final vuelve la política normal.
-
-Detalle: [decisiones de implementación](refactors/03-implementation-decisions.md).
-
-### Política general
-
 1. Mientras el proyecto esté en beta, la versión es siempre `0.MINOR.PATCH`.
 2. **MINOR** (`0.20.0` → `0.21.0`): una función nueva, una pantalla, un endpoint, una capacidad visible o un módulo nuevo (por ejemplo agenda o proyectos). En `0.x` un cambio que rompe compatibilidad también sube MINOR, y se marca en el changelog.
 3. **PATCH** (`0.20.0` → `0.20.1`): correcciones, ajustes visuales, textos, refactors sin cambio de comportamiento y documentación.
@@ -63,7 +44,7 @@ git push origin v0.20.1
 
 1. El proyecto se marca como **beta** hasta `1.0.0`:
    - `README.md` de cada repo: línea `**Estado:** beta (0.x)`;
-   - web: insignia "Beta" junto al nombre "Personal OS" en la barra lateral (`src/shared/components/layout/app-sidebar.tsx`).
+   - web: insignia "Beta" junto al nombre "Personal OS" en la barra lateral (`src/shared/components/shell/app-sidebar.tsx`).
 2. No se quita ni se oculta la marca de beta mientras la versión sea `0.x`.
 3. Al pasar a `1.0.0` (y solo entonces) se quita la marca en el README y en la UI.
 
@@ -103,6 +84,16 @@ git push origin v0.20.1
 
 Incorrecto: `## [2.0.0] - Agenda` o `## [3.0.0] - Proyectos`.
 
+## Regla 5: notas de usuario (hoja «Novedades»)
+
+1. Cada release agrega una entrada al inicio de `src/shared/constants/release-notes/entries-latest.ts` (la lista que reexporta `src/shared/constants/release-notes.ts`), con la misma versión que `package.json`. Va en español de usuario (se dice **App**, nunca módulo) y explica qué cambió para quien usa la app, no el detalle técnico.
+2. `LATEST_RELEASE_VERSION` es la versión de la primera entrada y debe coincidir con `package.json`; la prueba `src/shared/lib/release-notes-format.spec.ts` lo verifica.
+3. La hoja muestra todas las versiones con cambios posteriores a `lastSeenReleaseVersion` del perfil (`GET /users/me`) y hasta la versión actual, de la más nueva a la más vieja, cada una con su número de versión como encabezado. La comparación es por número de versión (semver), no por posición en la lista, así que funciona aunque la versión vista no tenga entrada propia.
+   - Las versiones cuya única nota empieza por «Sin cambios visibles» no se listan. Si todas las versiones no vistas son así, la versión actual se marca como vista en silencio y la hoja no aparece.
+   - Si hay más de 10 versiones con cambios visibles sin ver, la hoja muestra las 10 más recientes y una línea con cuántas versiones anteriores quedan fuera.
+   - Al cerrarla se marca como vista la versión actual, no solo la mostrada, con `PATCH /users/me/release-notes-seen`. En la **primera visita** (`null`) la versión actual se marca en silencio, sin hoja. `localStorage` (clave `releaseNotesSeenVersion`) queda solo como caché para no mostrar la hoja mientras responde el perfil.
+4. La hoja vive en el shell autenticado (`app/(app)/layout.tsx`): no aparece en rutas públicas. Se abre por ruta (`?sheet=release-notes-sheet`), que ella misma escribe cuando hay novedades sin ver; si al entrar ya hay otra hoja en la URL, espera a que se cierre. Atrás y «Entendido» la cierran y marcan la versión actual.
+
 ## Lista de verificación del agente
 
 - [ ] La versión nueva es mayor que la actual y sigue `0.MINOR.PATCH`.
@@ -110,4 +101,5 @@ Incorrecto: `## [2.0.0] - Agenda` o `## [3.0.0] - Proyectos`.
 - [ ] `CHANGELOG.md` y `package.json` dicen la misma versión.
 - [ ] Commit `chore(release): vX.Y.Z`, push de `develop`, tag `vX.Y.Z` y push del tag.
 - [ ] La marca de beta sigue en el README (y en la UI de la web).
+- [ ] Si el release trae cambios visibles, agregué su entrada en `src/shared/constants/release-notes/entries-latest.ts` (regla 5).
 - [ ] No subí a `1.0.0` sin que el usuario lo pidiera.
