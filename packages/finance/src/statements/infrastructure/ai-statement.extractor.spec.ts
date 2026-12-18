@@ -91,4 +91,31 @@ describe('AiStatementExtractor through the neutral inference gateway', () => {
       reason: 'Extracted statement failed schema validation',
     });
   });
+
+  it('uses the prompt aliases and direction rules observed in BHD and APAP statements', async () => {
+    let captured: StructuredInferenceRequest<unknown> | undefined;
+    infer.mockImplementation((request: StructuredInferenceRequest<unknown>) => {
+      captured = request;
+      return {
+        value: request.validate({ currency: 'DOP', lines: [] }),
+        provider: 'fallback',
+        model: 'model-two',
+        latencyMs: 20,
+        fallbackCount: 0,
+        inputTokens: 12,
+        outputTokens: 23,
+      };
+    });
+
+    await extractor.extract(input);
+
+    const prompt = captured?.messages[0]?.content ?? '';
+    expect(captured?.promptVersion).toBe('statement-extraction-v2');
+    expect(prompt).toContain('"Balance Disponible"');
+    expect(prompt).toContain('"Pague antes de"');
+    expect(prompt).toContain('"Pago mínimo total"');
+    expect(prompt).toContain('PESOS/DÓLARES');
+    expect(prompt).toContain('payments to the card');
+    expect(prompt).toContain('instructions page');
+  });
 });
