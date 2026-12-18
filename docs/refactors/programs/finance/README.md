@@ -1,5 +1,7 @@
 # Fronteras de Finance
 
+> Registro histórico: FIN-1, FIN-2, FIN-3 y FIN-4 se completaron en el refactor (AI-8, AI-11 y `0.100.0`). El estado vigente está en `docs/modules/finance/` y `CHANGELOG.md`.
+
 ## Diagnóstico
 
 Finance ya separa sus áreas de dominio y debe conservar esa lógica. El límite pendiente es la propiedad: Finance aún tiene restos de la ingesta de Gmail, expone contratos demasiado amplios a la IA y mantiene semántica de notificaciones y eventos que debe vivir en sus dominios productores, no en infraestructura compartida.

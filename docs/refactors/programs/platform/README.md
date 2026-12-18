@@ -1,5 +1,7 @@
 # Fronteras de plataforma
 
+> Registro histórico: PLATFORM-EVENTS-1 y PLATFORM-SETTINGS-1/2 se completaron en el refactor. El estado vigente está en `docs/modules/` y `CHANGELOG.md`.
+
 ## Diagnóstico
 
 Core concentra hoy contratos semánticos de eventos de varios dominios y ya aloja la infraestructura genérica de outbox (`OutboxRelay`, `PrismaDomainEventOutbox` y `DomainEventsModule`). Users conserva identidad y preferencias globales después de PLATFORM-SETTINGS-1; los defaults y validadores de cada módulo viven en su descriptor. El límite de eventos quedó resuelto en PLATFORM-EVENTS-1 y el de settings en PLATFORM-SETTINGS-1; queda migrar los consumidores a los providers genéricos en PLATFORM-SETTINGS-2.

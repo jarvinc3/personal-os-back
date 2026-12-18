@@ -104,7 +104,8 @@ Estado derivado de un estado de cuenta: `OPEN`, `CLOSED`, `PARTIAL`, `MINIMUM_PA
 
 **Recurring pattern** (patrón recurrente):
 Comerciante, monto y frecuencia detectados en movimientos pasados para predecir el próximo
-cargo. Está reservado en el esquema y todavía no tiene API.
+cargo. Tiene API REST (`/api/finance/recurring`), façade y tools del agente; su estado es
+`SUGGESTED`, `CONFIRMED` o `DISMISSED`.
 _Avoid_: usar "recurrente" para `Budget.recurring` o `Transaction.isRecurring` sin aclarar
 que son banderas distintas.
 
@@ -113,17 +114,13 @@ Una cuenta o una tarjeta vista como un único objeto con historial (cambios de l
 ajustes, cierres). Agrupa lo que comparten ambas.
 
 **Email connection** (buzón):
-Correo autorizado (Gmail o IMAP) del que se leen las notificaciones bancarias; uno por
-proveedor y dirección.
-
-**Email source** (fuente):
-Vínculo entre un buzón y una institución, filtrado por los remitentes del banco. No es un
-destino de ledger.
+Correo autorizado por OAuth de Gmail (`AiEmailConnection`), uno por usuario en el piloto.
+Lo administra Intelligence; los correos se leen con permiso de solo lectura.
 
 **Email message** (correo procesado):
-Un correo bancario procesado, con su resultado de extracción y, si aplica, el movimiento que
-produjo. Su resultado es la cola de revisión (`IMPORTED`, `PENDING_ASSIGNMENT`,
-`PENDING_AMOUNT`, `SKIPPED_*`, `FAILED_*`).
+Un correo bancario guardado por Intelligence (`AiEmailMessage`) con su estado de
+procesamiento (`INGESTED`, `QUEUED`, `PROCESSED`, `REVIEW_REQUIRED`, `FAILED`) y su
+clasificación estructurada. Las señales que salen de él son las que importa Finance.
 
 **Domain event** (evento de dominio):
 Hecho del negocio guardado en la misma transacción que el cambio y publicado después del

@@ -49,7 +49,7 @@ consentimiento), notificaciones y ajustes (`/users/me` y módulos).
 
 Los usuarios de prueba se crean con Prisma y se borran al terminar; sus correos
 llevan el sufijo `@user-isolation.integration.test`. Quedan fuera los recursos
-sin endpoint por ID (comercios y suscripciones no tienen `DELETE`), los que
+sin endpoint por ID (las suscripciones no tienen `DELETE` y se cancelan), los que
 exigen un proveedor externo (mensajes del agente, importación de estados de
 cuenta) y los que solo admiten rol admin.
 

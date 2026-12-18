@@ -1,7 +1,9 @@
 # ADR-004: Frecuencia de sincronización de Gmail configurable por usuario
 
-- Estado: `accepted`
+- Estado: `superseded` (decisión histórica)
 - Fecha: 2026-10
+
+> Reemplazada por el sync de Gmail propiedad de Intelligence (AI-2), con intervalo global `AI_EMAIL_SYNC_INTERVAL_MINUTES` y cursor por conexión. La configuración `emailSync.schedule` por usuario y `/finance/sync` ya no existen.
 
 ## Contexto
 

@@ -18,4 +18,4 @@ EventEmitter síncrono solo in-process; cola por cada write; event sourcing comp
 
 ## Consecuencias
 
-Listeners ligeros. EMAIL source usa batch `finance.email_sync.completed` para no inundar. `finance.transaction.deleted` se reclama en notificaciones sin toast.
+Listeners ligeros. Los eventos de Finance viven en `FinanceEvents` (`packages/finance/src/contracts/finance-events.ts`); `finance.transaction.deleted` se reclama en notificaciones sin toast.

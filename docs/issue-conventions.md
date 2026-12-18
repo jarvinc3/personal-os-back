@@ -136,7 +136,7 @@ El título debe permitir reconocer el resultado en la lista de issues sin abrirl
 | `Cambios en weekly-summary.tsx`        | `Mostrar el gasto de la semana agrupado por categoría`           |
 | `Fix de query de transacciones`        | `Corregir movimientos omitidos al filtrar por tarjeta`           |
 | `Implementar ingesta de correo con IA` | `Importar movimientos desde los correos del banco`               |
-| `Agregar columna en FinEmailMessage`   | `Evitar que dos lecturas del mismo correo creen dos movimientos` |
+| `Agregar columna en AiEmailMessage`    | `Evitar que dos lecturas del mismo correo creen dos movimientos` |
 
 ## Qué incluir en el issue
 
@@ -284,7 +284,7 @@ Un criterio bueno es:
 
 - **Criterio de aceptación**: `Un usuario sin la app finance habilitada recibe 403 y la pantalla muestra que la app está apagada.`
 - **Prueba derivada**: test del guard que demuestra ese criterio.
-- **Verificación de PR**: typecheck, lint, build y suites ejecutadas.
+- **Verificación de PR**: lint, formato, build/typecheck y suites ejecutadas según el repo.
 
 Los comandos y herramientas pueden cambiar; el comportamiento aceptado debe permanecer estable.
 

@@ -1,6 +1,6 @@
 # Refactors de arquitectura
 
-Este directorio reúne el roadmap y los documentos activos de los refactors. El roadmap maestro ordena las dependencias entre programas; cada programa conserva su diagnóstico, objetivo e índice de fases.
+Este directorio conserva la planificación histórica del refactor de arquitectura, cerrado en `0.100.0` (y con AI-12 entregada en `0.100.1`). El roadmap maestro ordena las dependencias entre programas; cada programa conserva su diagnóstico, objetivo e índice de fases. Los estados "abierto", "en revisión" o "pendiente" que aparezcan en estos documentos describen el momento de redacción: el estado vigente vive en GitHub Issues y `CHANGELOG.md`.
 
 ## Programas
 

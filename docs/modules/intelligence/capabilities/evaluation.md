@@ -42,7 +42,7 @@ escritura, dato faltante, pedido sin herramienta) y por forma de escribir
 - Reglas de comparación: `agent-evaluation-matcher.ts`.
 - Ejecutor, alcance de herramientas y turno: `agent-evaluation-runner.ts`, `agent-evaluation-turn.ts` con `resolveToolScope`.
 - Informe y comparación: `agent-evaluation-report.ts` y `agent-evaluation-markdown.ts`.
-- Comando: `pnpm ai:eval` (`scripts/ai/evaluate-agent.ts`).
+- Comando: `scripts/ai/evaluate-agent.ts`. `package.json` todavía no expone el alias `ai:eval`; usa `pnpm exec ts-node -r tsconfig-paths/register scripts/ai/evaluate-agent.ts` mientras siga faltando, y ten en cuenta que `.github/workflows/ai-evaluation.yml` invoca `pnpm ai:eval`.
 
 **Decisión de diseño.** El issue pedía unos 50 pedidos por módulo; hay 128 en el
 lote 1 para que cada capacidad del registro de ese momento tuviera al menos dos
@@ -127,16 +127,16 @@ como `qapos`).
 
 ```bash
 pnpm db:generate && pnpm build:packages
-GROQ_API_KEY=<clave> pnpm ai:eval
+GROQ_API_KEY=<clave> pnpm exec ts-node -r tsconfig-paths/register scripts/ai/evaluate-agent.ts
 
 # Un modelo concreto, para comparar dos ejecuciones
-pnpm ai:eval -- --provider groq --model qwen/qwen3.8-27b
+pnpm exec ts-node -r tsconfig-paths/register scripts/ai/evaluate-agent.ts -- --provider groq --model qwen/qwen3.8-27b
 
 # Menos casos, o sin pausa entre llamadas
-pnpm ai:eval -- --limit 10 --pause-ms 0
+pnpm exec ts-node -r tsconfig-paths/register scripts/ai/evaluate-agent.ts -- --limit 10 --pause-ms 0
 
 # Comparar con la ejecución anterior
-pnpm ai:eval -- --against reports/ai-evaluation/<archivo>.json
+pnpm exec ts-node -r tsconfig-paths/register scripts/ai/evaluate-agent.ts -- --against reports/ai-evaluation/<archivo>.json
 ```
 
 Opciones: `--provider groq|openrouter`, `--model <id>`, `--module <slug>`,

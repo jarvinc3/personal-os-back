@@ -10,18 +10,18 @@ Un solo backend desplegable. Los módulos viven como paquetes del workspace y la
 
 ## Paquetes
 
-| Paquete                      | Contenido                                                                                    | Depende de                                                       |
-| ---------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `@personal-os/config`        | env Zod, límites de IA                                                                       | —                                                                |
-| `@personal-os/contracts`     | interfaces y tokens neutrales de inferencia, capacidades, settings, intents y eventos        | —                                                                |
-| `@personal-os/database`      | PrismaService, cliente generado, pool pg                                                     | config                                                           |
-| `@personal-os/core`          | guards, filters, eventos, colas y paginación                                                 | config, database                                                 |
-| `@personal-os/logos`         | LogoService y dominio                                                                        | config, core                                                     |
-| `@personal-os/auth`          | Supabase JWT, admin y estrategia                                                             | config, core                                                     |
-| `@personal-os/users`         | usuarios, módulos y preferencias                                                             | auth, core, database                                             |
-| `@personal-os/finance`       | ledger, ingesta, catálogo, planeación, analytics                                             | config, contracts, core, database, logos, users                  |
-| `@personal-os/notifications` | push, websockets y correo                                                                    | auth, config, core, database, finance, users                     |
-| `@personal-os/intelligence`  | inferencia, conversaciones, capacidades, acciones, correo, evidencia, conocimiento y señales | config, contracts, core, database, finance, notifications, users |
+| Paquete                      | Contenido                                                                                    | Depende de                                              |
+| ---------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `@personal-os/config`        | env Zod, límites de IA                                                                       | —                                                       |
+| `@personal-os/contracts`     | interfaces y tokens neutrales de inferencia, capacidades, settings, intents y eventos        | —                                                       |
+| `@personal-os/database`      | PrismaService, cliente generado, pool pg                                                     | config                                                  |
+| `@personal-os/core`          | guards, filters, eventos, colas y paginación                                                 | config, contracts, database                             |
+| `@personal-os/logos`         | LogoService y dominio                                                                        | config, contracts, core                                 |
+| `@personal-os/auth`          | Supabase JWT, admin y estrategia                                                             | config, contracts, core                                 |
+| `@personal-os/users`         | usuarios, módulos y preferencias                                                             | auth, config, contracts, core, database                 |
+| `@personal-os/finance`       | ledger, señales, catálogo, planeación, analytics                                             | config, contracts, core, database, logos, users         |
+| `@personal-os/notifications` | push, websockets y correo                                                                    | auth, config, contracts, core, database, users          |
+| `@personal-os/intelligence`  | inferencia, conversaciones, capacidades, acciones, correo, evidencia, conocimiento y señales | config, contracts, core, database, notifications, users |
 
 ## Build y pruebas
 

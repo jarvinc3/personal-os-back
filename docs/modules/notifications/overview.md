@@ -52,4 +52,4 @@ así que reencolar la misma fila no duplica el job mientras la cola lo conserva.
 La entrega es la vigente: WebSocket para IN_APP, cola `notifications` para PUSH
 y EMAIL con sus reintentos. Los productores de dominio envían sus intents al
 sink; Finance lo hace desde su propio listener y este módulo no conoce sus
-tipos. NOTIF-3 moverá la lectura de preferencias a los providers genéricos.
+tipos. La policy lee la preferencia con `MODULE_SETTINGS_READER` (NOTIF-3).

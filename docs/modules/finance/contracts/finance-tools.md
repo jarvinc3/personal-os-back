@@ -5,7 +5,7 @@ Las capacidades de Finanzas viven en `packages/finance/src/ai/` y se registran u
 Reglas que valen para todas:
 
 - Solo responden si `user_modules` tiene la fila de `finance` con `isEnabled: true`; si no, el registry responde `CAPABILITY_UNAVAILABLE` y el turno sigue sin esa herramienta.
-- El agente recibe todas las capacidades de Finanzas cuando el chat está en una vista del módulo (`/finance/...`). En el chat general recibe solo las lecturas y pide las escrituras con `request_write_tools({ moduleSlug: "finance" })`, que quedan cargadas el resto de la conversación. Detalle en [alcance de herramientas por módulo](../intelligence/capabilities/tools.md#alcance-de-herramientas-por-módulo-619).
+- El agente recibe todas las capacidades de Finanzas cuando el chat está en una vista del módulo (`/finance/...`). En el chat general recibe solo las lecturas y pide las escrituras con `request_write_tools({ moduleSlug: "finance" })`, que quedan cargadas el resto de la conversación. Detalle en [alcance de herramientas por módulo](../../intelligence/capabilities/tools.md#alcance-de-herramientas-por-módulo-619).
 - Una escritura reversible sigue `ai.confirmBeforeActions`: con `true` —y siempre que la preferencia no se pueda leer— queda como propuesta y el usuario la confirma en `POST /api/intelligence/actions/:actionId/confirm`; con `false` se aplica dentro del turno y queda en el historial con su botón de deshacer. Ajustar saldo y toda escritura irreversible confirman siempre.
 - Los importes viajan como string decimal, igual que en el resto de las respuestas de Finanzas.
 
@@ -49,7 +49,7 @@ Cambia el tope de un presupuesto existente. Declara `reversibility: REVERSIBLE` 
 
 Delega en `FinanceFacade.updateBudget`.
 
-Declara su inversa: `POST /api/intelligence/actions/:actionId/undo` vuelve al tope anterior (`previousLimit`) si el presupuesto sigue con el tope que dejó la acción. Si alguien lo cambió después, responde `UNDO_TARGET_CHANGED` y no lo pisa; si ya no existe, `UNDO_TARGET_MISSING`. El historial comprueba una página entera con una sola lectura: `FinanceFacade.lookupBudgetLimits` trae el tope de los presupuestos afectados por id, sin el gasto del periodo, y la comparación se hace en memoria (`#636`). Reglas de la ventana y de la idempotencia en [actions.md](../intelligence/capabilities/actions.md#deshacer-una-acción-aplicada-ai-13).
+Declara su inversa: `POST /api/intelligence/actions/:actionId/undo` vuelve al tope anterior (`previousLimit`) si el presupuesto sigue con el tope que dejó la acción. Si alguien lo cambió después, responde `UNDO_TARGET_CHANGED` y no lo pisa; si ya no existe, `UNDO_TARGET_MISSING`. El historial comprueba una página entera con una sola lectura: `FinanceFacade.lookupBudgetLimits` trae el tope de los presupuestos afectados por id, sin el gasto del periodo, y la comparación se hace en memoria (`#636`). Reglas de la ventana y de la idempotencia en [actions.md](../../intelligence/capabilities/actions.md#deshacer-una-acción-aplicada-ai-13).
 
 ## Lote 1 — Movimientos del día a día (#637)
 
@@ -433,4 +433,4 @@ El lote 5 y las tandas 1 (#712), 2 (#713) y 3 (#714) de cobertura dejan el detal
 
 - REST: [http.md](./http.md)
 - Façade: [rest-vs-facade.md](./rest-vs-facade.md) · `packages/finance/src/finance.facade.ts`
-- Registro y alcance: [tools.md](../intelligence/capabilities/tools.md)
+- Registro y alcance: [tools.md](../../intelligence/capabilities/tools.md)

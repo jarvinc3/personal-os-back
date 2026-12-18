@@ -7,9 +7,12 @@ Catálogo de plataforma: [`packages/core/src/events/event.constants.ts`](../../p
 | Constante                                        | Valor                      | Emisor típico              | Consumidores   |
 | ------------------------------------------------ | -------------------------- | -------------------------- | -------------- |
 | `USER_LOGGED_IN`                                 | `user.logged_in`           | Auth session (debounce 1h) | AI → cola      |
+| `USER_ACCOUNT_DELETING`                          | `user.account.deleting`    | Users                      | outbox         |
 | `NOTIFICATION_CREATED`                           | `notification.created`     | Notifications              | log / pipeline |
+| `AI_EMAIL_SYNC_UPDATED`                          | `ai.email.sync.updated`    | Intelligence               | WebSocket      |
 | `USER_PREFERENCES_UPDATED`                       | `user.preferences.updated` | Users                      | AI             |
 | `MODULE_ENABLED` / `DISABLED` / `CONFIG_UPDATED` | `module.*`                 | Users                      | AI             |
+| `USER_DATA_WIPED`                                | `user.data.wiped`          | Users                      | otros módulos  |
 
 Los nombres y payloads Finance viven en `FinanceEvents` de `@personal-os/finance`; consulte [eventos Finance](../modules/finance/capabilities/events.md).
 
@@ -98,10 +101,9 @@ Evidencia: `packages/core/src/events/outbox/outbox-relay.spec.ts`,
 
 | Nombre                   | Uso                                                   |
 | ------------------------ | ----------------------------------------------------- |
-| `notifications`          | Dispatch push                                         |
-| `gmail-sync`             | Import bancario email                                 |
-| `ai-processing`          | Insights IA                                           |
+| `notifications`          | Dispatch PUSH de notificaciones                       |
 | `email-sync`             | Envío EMAIL (Resend) si `EMAIL_DELIVERY_ENABLED=true` |
+| `statement-import`       | Extracción de estados de cuenta subidos por PDF       |
 | `ai-signal-routing`      | Entrega de señales a sus consumidores                 |
 | `ai-email-sample-import` | Corrida asíncrona de `sample-import` (#355)           |
 
@@ -109,7 +111,7 @@ Evidencia: `packages/core/src/events/outbox/outbox-relay.spec.ts`,
 
 ## Crons (VERIFICADO)
 
-Los 15 `@Cron` registrados por los módulos, de menor a mayor cadencia:
+Los 16 `@Cron` registrados por los módulos, de menor a mayor cadencia:
 
 | Cron               | Handler                                      | Qué hace                                                         |
 | ------------------ | -------------------------------------------- | ---------------------------------------------------------------- |
@@ -125,8 +127,9 @@ Los 15 `@Cron` registrados por los módulos, de menor a mayor cadencia:
 | `EVERY_DAY_AT_3AM` | `IdempotencyKeyRetentionScheduler` (Core)    | Purga por tandas las claves de idempotencia vencidas             |
 | `EVERY_DAY_AT_3AM` | `RecurringDetectionScheduler` (Finance)      | Detecta patrones recurrentes y emite sus alertas                 |
 | `EVERY_DAY_AT_3AM` | `AiInferenceRetentionScheduler`              | Purga las inferencias de IA vencidas                             |
+| `EVERY_DAY_AT_4AM` | `AiActionsRetentionScheduler` (Intelligence) | Resume y purga las acciones de IA fuera de retención             |
 | `EVERY_DAY_AT_4AM` | `BalanceIntegrityScheduler` (Finance)        | Barrido nocturno de desvíos de saldo, usuario por usuario        |
 | `EVERY_DAY_AT_6AM` | `SubscriptionRemindersScheduler` (Finance)   | Recordatorios de renovación y cargos de suscripción perdidos     |
 | `EVERY_DAY_AT_7AM` | `CardPaymentRemindersScheduler` (Finance)    | Aviso previo al pago de un estado de cuenta cerrado              |
 
-Gmail no usa `@Cron`: `GmailSyncService` corre con `setInterval` cada `AI_EMAIL_SYNC_INTERVAL_MINUTES`, más un watchdog de sincronizaciones estancadas. No arranca en `NODE_ENV=test` ni sin OAuth configurado.
+Gmail no usa `@Cron`: `GmailSyncService` corre con `setInterval` cada `AI_EMAIL_SYNC_INTERVAL_MINUTES`, más un watchdog de sincronizaciones estancadas. No arranca en `NODE_ENV=test` ni sin OAuth configurado. El detalle de Gmail vive en [inteligencia de correo](../modules/intelligence/capabilities/email-intelligence.md).

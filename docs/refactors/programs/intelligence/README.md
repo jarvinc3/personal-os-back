@@ -6,7 +6,7 @@ El corte AI-0 retiró el runtime anterior de chat y la propiedad de Gmail que es
 
 ## Objetivo
 
-Entregar el ciclo de inteligencia de correo con privacidad por usuario, evidencia trazable y pruebas/gates por fase. Finance consume señales mediante contratos propios; la IA accede a dominios por capacidades registradas. El programa se sigue en [#193](https://github.com/jarvinc3/personal-os-back/issues/193).
+Entregar el ciclo de inteligencia de correo con privacidad por usuario, evidencia trazable y pruebas/gates por fase. Finance consume señales mediante contratos propios; la IA accede a dominios por capacidades registradas. El programa cerró con AI-12 en `0.100.1`; el seguimiento histórico está en [#193](https://github.com/jarvinc3/personal-os-back/issues/193) y el estado vigente en `docs/modules/intelligence/` y `CHANGELOG.md`. Este texto es registro histórico.
 
 ## Fases
 

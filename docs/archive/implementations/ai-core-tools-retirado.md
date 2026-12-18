@@ -2,7 +2,7 @@
 
 > Documento histórico. El catálogo de tools de contexto `general` fue reemplazado por el registro de capacidades `AiCapabilityRegistry` (AI-8). Se conserva como registro; no describe el contrato vigente.
 
-Dueño: módulo AI Agent. Las tools de finance viven en [finance-tools.md](../../finance/contracts/finance-tools.md).
+Dueño: módulo AI Agent. Las tools de finance viven en [finance-tools.md](../../modules/finance/contracts/finance-tools.md).
 
 Available when `moduleSlug` is `general` or unset. Source: `MODULE_CONTEXT.general`.
 

@@ -18,7 +18,7 @@ Mapa para agentes y reviewers. Estándar: [documentation-standard.md](./document
 
 Estado, roadmap y hallazgos: GitHub Issues del repositorio (label `roadmap`).
 
-Refactor en preparación: [índice de programas](refactors/README.md), [roadmap maestro](refactors/01-master-roadmap.md) y [diseño técnico de AI-0](refactors/programs/intelligence/phases/ai-0/README.md).
+Historial del refactor de arquitectura (cerrado en `0.100.0`): [índice de programas](refactors/README.md), [roadmap maestro](refactors/01-master-roadmap.md) y [diseño técnico de AI-0](refactors/programs/intelligence/phases/ai-0/README.md). El estado vigente vive en los issues y en `CHANGELOG.md`.
 
 ## Módulos Nest reales
 

@@ -2,7 +2,7 @@
 
 ## Requisitos
 
-- Node.js 20+
+- Node.js 22+ (`.nvmrc`; el CI usa Node 24)
 - pnpm
 - CLI de Infisical con sesión iniciada (`infisical login`). El repo ya incluye `.infisical.json`.
 - PostgreSQL (Supabase) + Auth
