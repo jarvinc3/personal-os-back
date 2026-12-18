@@ -252,6 +252,7 @@ export type PrismaMock = {
   finStatementImport: {
     create: MockFn;
     findFirst: MockFn;
+    findMany: MockFn;
     update: MockFn;
     updateMany: MockFn;
     delete: MockFn;
@@ -617,6 +618,7 @@ function createTransactionClient(prismaMock: PrismaMock) {
     finStatementImport: {
       create: jest.fn().mockResolvedValue({ id: 'import-1' }),
       findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
       update: jest.fn().mockResolvedValue({}),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       delete: jest.fn().mockResolvedValue({}),
@@ -685,6 +687,7 @@ function createTransactionClient(prismaMock: PrismaMock) {
       deleteMany: prismaMock.finSubscriptionAlertDismissal.deleteMany,
     },
     finStatementImport: {
+      findMany: jest.fn().mockResolvedValue([]),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       count: jest.fn().mockResolvedValue(0),
     },
@@ -1097,6 +1100,7 @@ export function createPrismaMock(): PrismaMock {
     finStatementImport: {
       create: jest.fn().mockResolvedValue({ id: 'import-1' }),
       findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
       update: jest.fn().mockResolvedValue({}),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       delete: jest.fn().mockResolvedValue({}),

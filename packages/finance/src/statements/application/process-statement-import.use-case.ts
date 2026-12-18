@@ -48,6 +48,16 @@ function endOfDay(value: string): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+function startOfNextDay(value: Date): Date {
+  return new Date(
+    Date.UTC(
+      value.getUTCFullYear(),
+      value.getUTCMonth(),
+      value.getUTCDate() + 1,
+    ),
+  );
+}
+
 @Injectable()
 export class ProcessStatementImportUseCase {
   private readonly logger = new Logger(ProcessStatementImportUseCase.name);
@@ -158,7 +168,11 @@ export class ProcessStatementImportUseCase {
       })
       .filter((line): line is NonNullable<typeof line> => line !== null);
 
-    const period = this.resolvePeriod(statement, parsedLines);
+    const period = await this.resolvePeriod({
+      context,
+      statement,
+      parsedLines,
+    });
     const movements = period
       ? await this.repo.findMovementsForMatching({
           userId: context.userId,
@@ -232,22 +246,118 @@ export class ProcessStatementImportUseCase {
     });
   }
 
-  private resolvePeriod(
-    statement: ExtractedStatement,
-    parsedLines: readonly ParsedLine[],
-  ): { from: Date; to: Date } | null {
-    const from =
-      (statement.header.periodStart
-        ? parseDay(statement.header.periodStart)
-        : null) ?? this.earliestLineDate(parsedLines);
-    const to =
-      (statement.header.periodEnd
-        ? endOfDay(statement.header.periodEnd)
-        : null) ?? this.latestLineDate(parsedLines);
-    if (!from || !to) {
+  private async resolvePeriod({
+    context,
+    statement,
+    parsedLines,
+  }: {
+    context: StatementImportContext;
+    statement: ExtractedStatement;
+    parsedLines: readonly ParsedLine[];
+  }): Promise<{ from: Date; to: Date } | null> {
+    const to = this.periodEnd(statement.header, parsedLines);
+    if (!to) {
       return null;
     }
-    return { from, to };
+    const from = await this.periodStart({
+      context,
+      header: statement.header,
+      parsedLines,
+      currentEnd: to,
+    });
+    if (!from) {
+      return null;
+    }
+    return this.coverLines({ from, to }, parsedLines);
+  }
+
+  private periodEnd(
+    header: ExtractedStatement['header'],
+    parsedLines: readonly ParsedLine[],
+  ): Date | null {
+    return (
+      (header.periodEnd ? endOfDay(header.periodEnd) : null) ??
+      (header.cutoffDate ? endOfDay(header.cutoffDate) : null) ??
+      this.latestLineDate(parsedLines)
+    );
+  }
+
+  private async periodStart({
+    context,
+    header,
+    parsedLines,
+    currentEnd,
+  }: {
+    context: StatementImportContext;
+    header: ExtractedStatement['header'];
+    parsedLines: readonly ParsedLine[];
+    currentEnd: Date;
+  }): Promise<Date | null> {
+    const explicit = header.periodStart ? parseDay(header.periodStart) : null;
+    if (explicit) {
+      return explicit;
+    }
+    const priorStart = await this.startAfterPriorStatement(context, currentEnd);
+    return priorStart ?? this.earliestLineDate(parsedLines);
+  }
+
+  private coverLines(
+    period: { from: Date; to: Date },
+    parsedLines: readonly ParsedLine[],
+  ): { from: Date; to: Date } {
+    const earliest = this.earliestLineDate(parsedLines);
+    const latest = this.latestLineDate(parsedLines);
+    return {
+      from:
+        earliest && earliest.getTime() < period.from.getTime()
+          ? earliest
+          : period.from,
+      to: latest && latest.getTime() > period.to.getTime() ? latest : period.to,
+    };
+  }
+
+  private async startAfterPriorStatement(
+    context: StatementImportContext,
+    currentEnd: Date,
+  ): Promise<Date | null> {
+    if (!context.cardId && !context.accountId) {
+      return null;
+    }
+    const priorImports = await this.repo.findPriorStatementImports({
+      userId: context.userId,
+      importId: context.id,
+      cardId: context.cardId,
+      accountId: context.accountId,
+    });
+    const priorEnds = priorImports
+      .map((entry) => this.storedPeriodEnd(readParsedStatement(entry.parsed)))
+      .filter(
+        (end): end is Date =>
+          end !== null && end.getTime() < currentEnd.getTime(),
+      );
+    if (priorEnds.length === 0) {
+      return null;
+    }
+    const latestPriorEnd = new Date(
+      Math.max(...priorEnds.map((end) => end.getTime())),
+    );
+    return startOfNextDay(latestPriorEnd);
+  }
+
+  private storedPeriodEnd(parsed: StatementImportParsed): Date | null {
+    if (parsed.period) {
+      const end = new Date(parsed.period.to);
+      if (!Number.isNaN(end.getTime())) {
+        return end;
+      }
+    }
+    if (parsed.header.cutoffDate) {
+      const end = endOfDay(parsed.header.cutoffDate);
+      if (end) {
+        return end;
+      }
+    }
+    return parsed.header.periodEnd ? endOfDay(parsed.header.periodEnd) : null;
   }
 
   private earliestLineDate(parsedLines: readonly ParsedLine[]): Date | null {

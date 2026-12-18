@@ -19,6 +19,7 @@ export type ExtractedStatementHeader = {
   currency: string;
   periodStart: string | null;
   periodEnd: string | null;
+  cutoffDate: string | null;
   previousBalance: number | null;
   closingBalance: number | null;
   minimumPayment: number | null;

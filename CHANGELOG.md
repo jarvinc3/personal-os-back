@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.144.0] - 2026-12-18
+
+### Agregado
+
+- La extracción de estados de cuenta (`statement-extraction-v3`) lee la Fecha de Corte (`cutoffDate`) separada de la fecha límite de pago y la guarda en `parsed.header.cutoffDate`; el inicio y el fin resueltos quedan en `parsed.period` y el fin en `FinCardStatement.cycleEnd`, sin migración (#741).
+
+### Cambiado
+
+- El periodo de un estado de cuenta sin rango impreso termina en la Fecha de Corte (fin del día) y nunca en la fecha límite de pago; sin Fecha de Corte se mantiene la última línea (#741). El inicio es el día siguiente al cierre del estado anterior importado de la misma tarjeta o cuenta (`READY` o `APPLIED`), o la primera línea si no hay anterior, y el periodo se amplía siempre para cubrir todas las líneas del estado (#741).
+
 ## [0.143.8] - 2026-12-18
 
 ### Agregado

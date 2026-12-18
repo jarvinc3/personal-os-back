@@ -4,6 +4,7 @@ export type StatementImportHeader = {
   currency: string;
   periodStart: string | null;
   periodEnd: string | null;
+  cutoffDate: string | null;
   previousBalance: number | null;
   closingBalance: number | null;
   minimumPayment: number | null;
@@ -34,6 +35,7 @@ const EMPTY_PARSED: StatementImportParsed = {
     currency: 'DOP',
     periodStart: null,
     periodEnd: null,
+    cutoffDate: null,
     previousBalance: null,
     closingBalance: null,
     minimumPayment: null,

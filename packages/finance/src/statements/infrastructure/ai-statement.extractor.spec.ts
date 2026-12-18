@@ -127,4 +127,39 @@ describe('AiStatementExtractor through the neutral inference gateway', () => {
     expect(prompt).toContain('"Definiciones"');
     expect(prompt).toContain('instructions page');
   });
+
+  it('extracts cutoffDate separately from dueDate', async () => {
+    let captured: StructuredInferenceRequest<unknown> | undefined;
+    infer.mockImplementation((request: StructuredInferenceRequest<unknown>) => {
+      captured = request;
+      return {
+        value: request.validate({
+          currency: 'DOP',
+          cutoffDate: '2026-09-30',
+          dueDate: '2026-10-15',
+          lines: [],
+        }),
+        provider: 'test',
+        model: 'test',
+        latencyMs: 10,
+        fallbackCount: 0,
+        inputTokens: 10,
+        outputTokens: 20,
+      };
+    });
+
+    await expect(extractor.extract(input)).resolves.toMatchObject({
+      ok: true,
+      statement: {
+        header: {
+          cutoffDate: '2026-09-30',
+          dueDate: '2026-10-15',
+        },
+      },
+    });
+    const prompt = captured?.messages[0]?.content ?? '';
+    expect(prompt).toContain('"cutoffDate"');
+    expect(prompt).toContain('"Fecha de Corte"');
+    expect(prompt).toContain('"Fecha de corte"');
+  });
 });
