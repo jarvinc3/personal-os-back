@@ -65,6 +65,7 @@ export type ImportResolutionOverride = {
   transactionDate?: Date;
   destination?: { accountId?: string; cardId?: string };
   originalTransactionId?: string;
+  confirmedByUser?: boolean;
 };
 
 export type SignalImportMetadata = {

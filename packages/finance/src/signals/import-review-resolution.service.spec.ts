@@ -27,6 +27,23 @@ const reviewImport = {
   updatedAt: new Date('2026-11-02T10:00:00.000Z'),
 };
 
+const cardPaymentReviewImport = {
+  ...reviewImport,
+  reviewReason: 'CARD_PAYMENT_NOT_CONFIRMED',
+  candidate: {
+    transaction: {
+      kind: 'TRANSACTION',
+      amount: 3000,
+      currency: 'DOP',
+      transactionDate: '2026-11-01T18:30:00.000Z',
+      direction: 'DEBIT',
+      movementClass: 'CARD_PAYMENT',
+      last4: '6506',
+      accountNumberLast4: '0016',
+    },
+  },
+};
+
 const settledImport = {
   status: 'IMPORTED',
   transactionId: 'transaction-1',
@@ -390,6 +407,150 @@ describe('ImportReviewResolutionService', () => {
         },
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('rechaza CONFIRM_CARD_PAYMENT sobre un import que no es pago de tarjeta', async () => {
+    const { service, signals } = setup();
+
+    await expect(
+      service.resolve({
+        userId: 'user-1',
+        importId: 'import-1',
+        input: { action: 'CONFIRM_CARD_PAYMENT' },
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(signals.consumeResolved).not.toHaveBeenCalled();
+  });
+
+  it('confirma un pago de tarjeta con el destino opcional y audita la acción', async () => {
+    const { service, signals, prisma } = setup({
+      reviewRow: cardPaymentReviewImport,
+    });
+
+    await expect(
+      service.resolve({
+        userId: 'user-1',
+        importId: 'import-1',
+        input: {
+          action: 'CONFIRM_CARD_PAYMENT',
+          cardId: 'card-visa',
+          accountId: 'account-bhd',
+        },
+      }),
+    ).resolves.toEqual({
+      id: 'import-1',
+      status: 'IMPORTED',
+      outcome: 'IMPORTED',
+      transactionId: 'transaction-1',
+      reviewReason: null,
+    });
+
+    expect(signals.consumeResolved).toHaveBeenCalledWith({
+      signal: expect.objectContaining({
+        signalId: 'signal-1',
+        signalType: 'FINANCE.TRANSACTION_DETECTED',
+        sourceId: 'message-1',
+      }),
+      override: {
+        confirmedByUser: true,
+        destination: { cardId: 'card-visa', accountId: 'account-bhd' },
+      },
+    });
+    expect(prisma.finSignalImportResolution.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'CONFIRM_CARD_PAYMENT',
+          outcome: 'PENDING',
+          changes: { cardId: 'card-visa', accountId: 'account-bhd' },
+        }),
+      }),
+    );
+    expect(prisma.finSignalImportResolution.updateMany).toHaveBeenCalledWith({
+      where: { id: 'resolution-1', userId: 'user-1' },
+      data: { outcome: 'IMPORTED', reason: null },
+    });
+  });
+
+  it('confirma un pago de tarjeta sin destino elegido', async () => {
+    const { service, signals } = setup({
+      reviewRow: cardPaymentReviewImport,
+    });
+
+    await expect(
+      service.resolve({
+        userId: 'user-1',
+        importId: 'import-1',
+        input: { action: 'CONFIRM_CARD_PAYMENT' },
+      }),
+    ).resolves.toMatchObject({ status: 'IMPORTED', outcome: 'IMPORTED' });
+
+    expect(signals.consumeResolved).toHaveBeenCalledWith(
+      expect.objectContaining({ override: { confirmedByUser: true } }),
+    );
+  });
+
+  it('deja en revisión un pago confirmado si falta la tarjeta o no es de crédito', async () => {
+    for (const reason of [
+      'CARD_PAYMENT_CARD_NOT_FOUND',
+      'CARD_PAYMENT_CARD_NOT_CREDIT',
+    ]) {
+      const { service } = setup({
+        reviewRow: cardPaymentReviewImport,
+        consumeResult: {
+          outcome: 'REVIEW_REQUIRED',
+          domainReferences: [],
+          reason,
+        },
+        settledRow: {
+          status: 'REVIEW_REQUIRED',
+          transactionId: null,
+          reviewReason: reason,
+        },
+      });
+
+      await expect(
+        service.resolve({
+          userId: 'user-1',
+          importId: 'import-1',
+          input: { action: 'CONFIRM_CARD_PAYMENT' },
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          message: 'El import sigue en revisión',
+          importId: 'import-1',
+          reason,
+        },
+      });
+    }
+  });
+
+  it('reporta DUPLICATE cuando el pago confirmado ya existía', async () => {
+    const { service } = setup({
+      reviewRow: cardPaymentReviewImport,
+      consumeResult: {
+        outcome: 'ALREADY_APPLIED',
+        domainReferences: [{ type: 'FinTransaction', id: 'existing-payment' }],
+      },
+      settledRow: {
+        status: 'DUPLICATE',
+        transactionId: null,
+        reviewReason: null,
+      },
+    });
+
+    await expect(
+      service.resolve({
+        userId: 'user-1',
+        importId: 'import-1',
+        input: { action: 'CONFIRM_CARD_PAYMENT' },
+      }),
+    ).resolves.toEqual({
+      id: 'import-1',
+      status: 'DUPLICATE',
+      outcome: 'DUPLICATE',
+      transactionId: null,
+      reviewReason: null,
+    });
   });
 
   it('avisa cuando el import sigue en revisión y deja la auditoría', async () => {

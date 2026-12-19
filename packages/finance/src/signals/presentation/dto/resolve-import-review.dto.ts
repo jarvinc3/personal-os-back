@@ -16,7 +16,7 @@ export class ResolveImportReviewDto {
   @ApiProperty({
     enum: IMPORT_REVIEW_ACTIONS,
     description:
-      'SET_DATE fija la fecha, SET_DESTINATION elige cuenta o tarjeta, LINK_REVERSAL enlaza el original y DISCARD descarta el import.',
+      'SET_DATE fija la fecha, SET_DESTINATION elige cuenta o tarjeta, LINK_REVERSAL enlaza el original, CONFIRM_CARD_PAYMENT confirma un pago de tarjeta y DISCARD descarta el import.',
   })
   @IsIn(IMPORT_REVIEW_ACTIONS)
   action!: ImportReviewAction;
@@ -30,14 +30,16 @@ export class ResolveImportReviewDto {
   transactionDate?: string;
 
   @ApiPropertyOptional({
-    description: 'Cuenta de destino para SET_DESTINATION',
+    description:
+      'Cuenta de destino para SET_DESTINATION o cuenta de origen para CONFIRM_CARD_PAYMENT',
   })
   @IsOptional()
   @IsUUID()
   accountId?: string;
 
   @ApiPropertyOptional({
-    description: 'Tarjeta de destino para SET_DESTINATION',
+    description:
+      'Tarjeta de destino para SET_DESTINATION o tarjeta pagada para CONFIRM_CARD_PAYMENT',
   })
   @IsOptional()
   @IsUUID()

@@ -7,6 +7,7 @@ export const IMPORT_REVIEW_ACTIONS = [
   'SET_DATE',
   'SET_DESTINATION',
   'LINK_REVERSAL',
+  'CONFIRM_CARD_PAYMENT',
   'DISCARD',
 ] as const;
 
@@ -16,5 +17,6 @@ export const IMPORT_REVIEW_ACTION = {
   SET_DATE: 'SET_DATE',
   SET_DESTINATION: 'SET_DESTINATION',
   LINK_REVERSAL: 'LINK_REVERSAL',
+  CONFIRM_CARD_PAYMENT: 'CONFIRM_CARD_PAYMENT',
   DISCARD: 'DISCARD',
 } as const satisfies Record<ImportReviewAction, ImportReviewAction>;

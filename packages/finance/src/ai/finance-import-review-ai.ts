@@ -40,7 +40,7 @@ const RESOLVE_BASE_INPUT = z
     action: z
       .enum(IMPORT_REVIEW_ACTIONS)
       .describe(
-        'SET_DATE fija la fecha, SET_DESTINATION elige cuenta o tarjeta, LINK_REVERSAL enlaza el original y DISCARD descarta el import.',
+        'SET_DATE fija la fecha, SET_DESTINATION elige cuenta o tarjeta, LINK_REVERSAL enlaza el original, CONFIRM_CARD_PAYMENT confirma un pago de tarjeta y DISCARD descarta el import.',
       ),
     transactionDate: z
       .string()
@@ -51,12 +51,16 @@ const RESOLVE_BASE_INPUT = z
     accountId: z
       .string()
       .uuid()
-      .describe('Cuenta de destino para SET_DESTINATION.')
+      .describe(
+        'Cuenta de destino para SET_DESTINATION o cuenta de origen para CONFIRM_CARD_PAYMENT.',
+      )
       .optional(),
     cardId: z
       .string()
       .uuid()
-      .describe('Tarjeta de destino para SET_DESTINATION.')
+      .describe(
+        'Tarjeta de destino para SET_DESTINATION o tarjeta pagada para CONFIRM_CARD_PAYMENT.',
+      )
       .optional(),
     originalTransactionId: z
       .string()
@@ -342,6 +346,15 @@ async function resolvePreviewCopy({
       examples: [movement],
     };
   }
+  if (input.action === 'CONFIRM_CARD_PAYMENT') {
+    const destination = await destinationLabel({ facade, ctx, input });
+    return {
+      summary: destination
+        ? `Se confirma el pago de tarjeta con ${destination} y se procesa el movimiento del correo`
+        : 'Se confirma el pago de tarjeta y se procesa el movimiento del correo',
+      examples: [movement],
+    };
+  }
   if (input.action === 'LINK_REVERSAL') {
     const original = await requireOwnedTransaction({
       facade,
@@ -404,7 +417,10 @@ async function validateResolveTargets({
   ctx: AiExecutionContext;
   input: ResolveInput;
 }): Promise<void> {
-  if (input.action === 'SET_DESTINATION') {
+  if (
+    input.action === 'SET_DESTINATION' ||
+    input.action === 'CONFIRM_CARD_PAYMENT'
+  ) {
     if (input.accountId) {
       const account = await findAccount(facade, ctx.userId, input.accountId);
       if (!account) {

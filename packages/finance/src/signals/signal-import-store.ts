@@ -115,7 +115,7 @@ export class SignalImportStore {
         signalId: signal.signalId,
         sourceEmailMessageId: signal.sourceId,
         status,
-        reviewReason,
+        reviewReason: reviewReason ?? null,
         transactionId,
         duplicateOfTransactionId,
         candidate: reviewEvidence
@@ -124,7 +124,7 @@ export class SignalImportStore {
       },
       update: {
         status,
-        reviewReason,
+        reviewReason: reviewReason ?? null,
         transactionId,
         duplicateOfTransactionId,
       },

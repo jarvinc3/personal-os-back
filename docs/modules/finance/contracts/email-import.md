@@ -425,7 +425,7 @@ Un aviso de reverso con monto menor al del original es un reverso parcial (decis
 - Referencia compartida: dos patas de la misma operación no son duplicado ni conflicto; la ventana es de 7 días.
 - Referencia bancaria: no es obligatoria ni única; un match es candidato y un conflicto de atributos va a revisión. La contraparte legítima (tipo opuesto y cuenta distinta) no es duplicado ni conflicto. El fallback y la conciliación manual cubren su ausencia.
 - Revisión por falta de destino: al volver a calcular el plan (aprobar una propuesta o repetir `sample-import`), un import previo en revisión por falta de cuenta o tarjeta vuelve a resolver el destino contra el libro actual. Si el destino ya existe, el movimiento se importa una sola vez; si sigue ausente, el import permanece en revisión. Un import aplicado o en revisión por otro motivo no cambia.
-- Resolución humana de la cola: un import en `REVIEW_REQUIRED` admite fijar la fecha, fijar la cuenta o tarjeta de destino, enlazar el reverso original o descartarlo con motivo. La decisión se aplica recalculando el mismo plan de importación con ese dato, se audita y solo escribe en el ledger si el plan la acepta. El descarte es terminal y no crea movimiento (sección 12).
+- Resolución humana de la cola: un import en `REVIEW_REQUIRED` admite fijar la fecha, fijar la cuenta o tarjeta de destino, confirmar un pago de tarjeta, enlazar el reverso original o descartarlo con motivo. La decisión se aplica recalculando el mismo plan de importación con ese dato, se audita y solo escribe en el ledger si el plan la acepta. El descarte es terminal y no crea movimiento (sección 12).
 
 ### 8.2 Pendiente concretar
 
@@ -626,16 +626,18 @@ Un import en `REVIEW_REQUIRED` tiene salida: el dueño de la cuenta fija el dato
 que faltaba o descarta el import. Cada decisión se aplica recalculando el mismo
 plan de importación con ese dato; no existe una segunda ruta de escritura.
 
-| Acción            | Dato                    | Efecto                                                                                                                   |
-| ----------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `SET_DATE`        | `transactionDate`       | La fecha elegida manda sobre la del correo y sobre la sugerencia del encabezado.                                         |
-| `SET_DESTINATION` | `accountId` o `cardId`  | El movimiento se registra contra el producto elegido. Una cuenta de efectivo no sirve como destino.                      |
-| `LINK_REVERSAL`   | `originalTransactionId` | El reverso se aplica al original elegido y pasa por las reglas de 6.2; no se duplica el movimiento.                      |
-| `DISCARD`         | `reason`                | El import pasa a `DISMISSED`, no se crea movimiento y repetir el mismo correo se rechaza con `IMPORT_DISMISSED_BY_USER`. |
+| Acción                 | Dato                                | Efecto                                                                                                                                                                                 |
+| ---------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SET_DATE`             | `transactionDate`                   | La fecha elegida manda sobre la del correo y sobre la sugerencia del encabezado.                                                                                                       |
+| `SET_DESTINATION`      | `accountId` o `cardId`              | El movimiento se registra contra el producto elegido. Una cuenta de efectivo no sirve como destino.                                                                                    |
+| `LINK_REVERSAL`        | `originalTransactionId`             | El reverso se aplica al original elegido y pasa por las reglas de 6.2; no se duplica el movimiento.                                                                                    |
+| `CONFIRM_CARD_PAYMENT` | `cardId` y/o `accountId` opcionales | Solo para un pago de tarjeta: equivale a `CONFIRMED` y aplica las validaciones de tarjeta, cuenta, moneda, duplicados y referencia. Sin destino resuelve por los últimos 4 del correo. |
+| `DISCARD`              | `reason`                            | El import pasa a `DISMISSED`, no se crea movimiento y repetir el mismo correo se rechaza con `IMPORT_DISMISSED_BY_USER`.                                                               |
 
 Reglas:
 
 - Solo se resuelve un import en `REVIEW_REQUIRED`; otro estado responde 409 sin tocar el ledger. Un import de otro usuario responde 404.
+- `CONFIRM_CARD_PAYMENT` solo aplica a un import con clase de movimiento `CARD_PAYMENT`; en otro caso responde 400.
 - El destino se valida contra un producto activo del usuario. Una transferencia exige cuenta y un pago de tarjeta exige una tarjeta de crédito. Si el dato no encaja con el movimiento, el import sigue en revisión con su motivo.
 - En un pago de tarjeta, `accountId` es la cuenta de origen y `cardId` la tarjeta, y se pueden enviar juntos. Una misma decisión puede llevar varias correcciones (por ejemplo fecha y destino) y se aplican en el mismo intento.
 - La resolución y el descarte toman un bloqueo por usuario, así que un descarte no puede cruzarse con una resolución en curso ni reabrir un import descartado.

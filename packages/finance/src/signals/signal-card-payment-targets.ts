@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@personal-os/database';
 import { accountMatchesHint } from '../ledger/application/resolve-ledger-target-from-hints';
+import { isBankAccountType } from '../shared/domain/account-number';
 
 export type CardPaymentCardResolution =
   | { kind: 'resolved'; cardId: string; currencies: string[] }
@@ -13,6 +14,7 @@ export type CardPaymentAccountResolution =
 export type CardPaymentAccountCandidate = {
   id: string;
   accountNumberLast4: string | null;
+  type: string;
   currency: string;
 };
 
@@ -118,7 +120,9 @@ export class CardPaymentTargets {
     accounts: readonly CardPaymentAccountCandidate[];
     accountId: string;
   }): CardPaymentAccountResolution {
-    const account = accounts.find((row) => row.id === accountId);
+    const account = accounts.find(
+      (row) => row.id === accountId && isBankAccountType(row.type),
+    );
     if (!account) {
       return {
         kind: 'review',

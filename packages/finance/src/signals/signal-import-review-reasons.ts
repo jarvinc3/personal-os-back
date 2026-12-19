@@ -16,6 +16,7 @@ import {
   resolveMovementClass,
   type SignalCandidate,
 } from './signal-import-payload';
+import type { ImportResolutionOverride } from './signal-import-plan';
 import { CardPaymentTargets } from './signal-card-payment-targets';
 import { SignalImportTargets } from './signal-import-targets';
 import { SignalReversalPlanner } from './signal-reversal-planner';
@@ -35,9 +36,11 @@ export class SignalImportReviewReasons {
   async collect({
     signal,
     primaryReason,
+    override,
   }: {
     signal: RoutedSignal;
     primaryReason?: string;
+    override?: ImportResolutionOverride;
   }): Promise<string[]> {
     const reasons = primaryReason ? [primaryReason] : ['REVIEW_REQUIRED'];
     const payload = parseSignalPayload(signal.payload);
@@ -63,6 +66,7 @@ export class SignalImportReviewReasons {
           candidate,
           status,
           accounts,
+          confirmedByUser: override?.confirmedByUser ?? false,
         })),
       );
       return orderFinanceReviewReasons(reasons);
@@ -123,14 +127,16 @@ export class SignalImportReviewReasons {
     candidate,
     status,
     accounts,
+    confirmedByUser,
   }: {
     signal: RoutedSignal;
     candidate: SignalCandidate;
     status: string;
     accounts: Awaited<ReturnType<SignalImportTargets['findActiveAccounts']>>;
+    confirmedByUser: boolean;
   }): Promise<string[]> {
     const reasons: string[] = [];
-    if (status !== 'CONFIRMED') {
+    if (status !== 'CONFIRMED' && !confirmedByUser) {
       reasons.push('CARD_PAYMENT_NOT_CONFIRMED');
     }
     const card = await this.cardPaymentTargets.resolveCard({

@@ -39,7 +39,8 @@ export class ImportReviewController {
   @Post(':id/resolve')
   @Timeout(RESOLVE_IMPORT_TIMEOUT_MS)
   @ApiOperation({
-    summary: 'Fija fecha o destino, enlaza el reverso o descarta un import',
+    summary:
+      'Fija fecha o destino, confirma un pago de tarjeta, enlaza el reverso o descarta un import',
   })
   @ApiOkResponse({ type: ImportReviewResolutionResponseDto })
   resolve(

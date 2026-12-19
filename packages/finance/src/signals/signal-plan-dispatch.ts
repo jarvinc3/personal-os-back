@@ -53,6 +53,7 @@ export class SignalPlanDispatch {
         status: prepared.status,
         cardId: override?.destination?.cardId,
         sourceAccountId: override?.destination?.accountId,
+        confirmedByUser: override?.confirmedByUser,
       });
     }
     return this.movement.plan({

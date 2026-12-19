@@ -410,13 +410,13 @@ Un id ajeno responde como no encontrado: `STATEMENT_IMPORT_NOT_FOUND`, `IMPORT_R
 
 ### Escrituras destructivas o siempre confirmadas
 
-| Capacidad                          | Entrada                                                                                       | Vista previa                                                                                            |
-| ---------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `finance_statement_import_discard` | `importId`                                                                                    | Lista las líneas que se pierden, con importe y fecha; avisa que no se puede deshacer                    |
-| `finance_import_review_resolve`    | `importId`, `action` (`SET_DATE`, `SET_DESTINATION`, `LINK_REVERSAL` o `DISCARD`) y sus datos | Movimiento que se crea, enlaza o descarta; para `LINK_REVERSAL` muestra el original; aviso irreversible |
-| `finance_reconciliation_delete`    | `reconciliationId`                                                                            | Ajustes que se deshacen y saldos antes y después; avisa que no se puede deshacer                        |
-| `finance_integrity_recalculate`    | `accountId` o `cardId` (con `currency` obligatoria en tarjeta)                                | Cada saldo desviado con guardado y recalculado; avisa que no se puede deshacer                          |
-| `finance_merchant_logo_delete`     | `merchantId`                                                                                  | Logo propio que se quita; avisa que no se puede deshacer                                                |
+| Capacidad                          | Entrada                                                                                                               | Vista previa                                                                                            |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `finance_statement_import_discard` | `importId`                                                                                                            | Lista las líneas que se pierden, con importe y fecha; avisa que no se puede deshacer                    |
+| `finance_import_review_resolve`    | `importId`, `action` (`SET_DATE`, `SET_DESTINATION`, `LINK_REVERSAL`, `CONFIRM_CARD_PAYMENT` o `DISCARD`) y sus datos | Movimiento que se crea, enlaza o descarta; para `LINK_REVERSAL` muestra el original; aviso irreversible |
+| `finance_reconciliation_delete`    | `reconciliationId`                                                                                                    | Ajustes que se deshacen y saldos antes y después; avisa que no se puede deshacer                        |
+| `finance_integrity_recalculate`    | `accountId` o `cardId` (con `currency` obligatoria en tarjeta)                                                        | Cada saldo desviado con guardado y recalculado; avisa que no se puede deshacer                          |
+| `finance_merchant_logo_delete`     | `merchantId`                                                                                                          | Logo propio que se quita; avisa que no se puede deshacer                                                |
 
 - **Resolver una revisión** valida el destino (`accountId`/`cardId`) o el movimiento original con las mismas comprobaciones de propiedad; un import que ya salió de revisión o sigue sin resolverse responde `IMPORT_REVIEW_NOT_RESOLVABLE`.
 - **Recalcular integridad** mueve el saldo; con una tarjeta exige moneda y un destino ajeno responde `ACCOUNT_OR_CARD_NOT_FOUND`.

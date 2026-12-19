@@ -94,6 +94,38 @@ function setup({
 }
 
 describe('FinanceSignalConsumer card payments', () => {
+  it('keeps a card payment without a confirmed status in review until a person confirms it', async () => {
+    const { consumer, cardPaymentImport } = setup();
+    const unconfirmed: RoutedSignal = {
+      ...signal,
+      payload: {
+        ...signal.payload,
+        transaction: {
+          ...(signal.payload.transaction as Record<string, unknown>),
+          bankStatusNormalized: undefined,
+          statusConfidence: undefined,
+        },
+      },
+    };
+
+    await expect(consumer.consume(unconfirmed)).resolves.toMatchObject({
+      outcome: 'REVIEW_REQUIRED',
+      reason: 'CARD_PAYMENT_NOT_CONFIRMED',
+    });
+    expect(cardPaymentImport.execute).not.toHaveBeenCalled();
+
+    await expect(
+      consumer.consumeResolved({
+        signal: unconfirmed,
+        override: { confirmedByUser: true },
+      }),
+    ).resolves.toMatchObject({ outcome: 'APPLIED' });
+    expect(cardPaymentImport.execute).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ status: 'CONFIRMED' }),
+    );
+  });
+
   it('previews both payment legs without writing', async () => {
     const { consumer, cardPaymentImport, prisma } = setup();
 

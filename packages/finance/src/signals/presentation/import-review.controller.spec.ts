@@ -1,4 +1,6 @@
 import { TIMEOUT_MS_KEY } from '@personal-os/core';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { ImportReviewController } from './import-review.controller';
 import { ResolveImportReviewDto } from './dto/resolve-import-review.dto';
 
@@ -16,6 +18,20 @@ describe('ImportReviewController', () => {
   it('da al endpoint de resolución el margen de la transacción', () => {
     expect(timeoutFor('resolve')).toBe(30_000);
     expect(timeoutFor('list')).toBeUndefined();
+  });
+
+  it('acepta CONFIRM_CARD_PAYMENT con tarjeta y cuenta opcionales', async () => {
+    const dto = plainToInstance(ResolveImportReviewDto, {
+      action: 'CONFIRM_CARD_PAYMENT',
+      cardId: '11111111-1111-4111-8111-111111111111',
+      accountId: '22222222-2222-4222-8222-222222222222',
+    });
+    const withoutDestination = plainToInstance(ResolveImportReviewDto, {
+      action: 'CONFIRM_CARD_PAYMENT',
+    });
+
+    await expect(validate(dto)).resolves.toHaveLength(0);
+    await expect(validate(withoutDestination)).resolves.toHaveLength(0);
   });
 
   it('pasa usuario, import y decisión al servicio', async () => {
