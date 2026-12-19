@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.146.0] - 2026-12-19
+
+### Agregado
+
+- `POST /api/finance/imports/review/:id/resolve` acepta la acción `CONFIRM_CARD_PAYMENT` con `cardId` y/o `accountId` opcionales para confirmar un pago de tarjeta desde la cola de revisión. Solo aplica a imports `CARD_PAYMENT`, equivale a estado `CONFIRMED`, conserva las validaciones de tarjeta de crédito, cuenta de origen, moneda, duplicados y referencia, y queda auditada en `fin_signal_import_resolutions`. La migración agrega el valor al enum de auditoría y `swagger-spec.json` publica la acción nueva; el agente puede usar la misma acción en `finance_import_review_resolve`.
+
+### Corregido
+
+- Los correos BHD "Transacciones entre mis productos" cuyo destino es una tarjeta de crédito propia se clasifican como pago de tarjeta confirmado (`CARD_PAYMENT`, `COMPLETED`, confianza 0.99 y evidencia `Número de confirmación: <ref>`); las transferencias entre productos propios no cambian su estado.
+- Al resolver un import, el motivo de revisión anterior se limpia cuando el registro deja de estar en `REVIEW_REQUIRED`.
+
 ## [0.145.0] - 2026-12-19
 
 ### Agregado
