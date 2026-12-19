@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.145.0] - 2026-12-19
+
+### Agregado
+
+- Las propuestas de productos detectados en correos amplían su cobertura a Banco Popular (`popularenlinea.com` y subdominios, `popular.com.do`): los retiros y consumos con tarjeta proponen la tarjeta de débito y su red, y también la cuenta asociada cuando el correo la trae; las tarjetas de crédito se proponen como `CREDIT` y las transferencias y nóminas como `ACCOUNT`. La institución se propone con nombre, dominio del remitente y país `DO`.
+- La detección de propuestas corre automáticamente al terminar de enrutar una señal de correo de Finance que queda en revisión, sin intervención manual, de forma idempotente y aislada para que un fallo no afecte el routing ni el sync.
+
+### Cambiado
+
+- El descubrimiento de propuestas acepta los dominios de bancos soportados en lugar de solo `bhd.com.do`, conserva la deduplicación por dominio, tipo y últimos 4 contra productos y propuestas existentes, y respeta las propuestas descartadas sin volver a crearlas ni sumarles evidencia.
+
 ## [0.144.0] - 2026-12-18
 
 ### Agregado
