@@ -78,18 +78,29 @@ Los avisos de depósito de nómina de Popular (`popularenlinea.com`, plantillas 
 El proceso de propuestas lee mensajes y señales ya persistidos; no inicia OAuth,
 no sincroniza Gmail, no reclasifica con IA y no escribe productos durante el
 descubrimiento. `POST /api/intelligence/email/product-proposals/discover`
-revisa hasta 200 señales BHD en `ROUTED` cuyo preview de Finance muestra un
-bloqueo de destino. Reconoce solo etiquetas explícitas de tarjeta BHD y la
-cuenta propia que indica la clase: `Producto origen` en `TRANSFER_OUT` y en
-`CARD_PAYMENT`, y en `TRANSFER_IN` el `Producto destino` o la etiqueta
-`Producto :` de la transferencia recibida. El número del producto son los cuatro
-dígitos finales del token completo: un IBAN enmascarado como
+revisa hasta 200 señales en `ROUTED` de bancos soportados (`bhd.com.do`,
+`popularenlinea.com` y sus subdominios, `popular.com.do`) cuyo preview de
+Finance muestra un bloqueo de destino. Para BHD reconoce solo etiquetas
+explícitas de tarjeta y la cuenta propia que indica la clase: `Producto origen`
+en `TRANSFER_OUT` y en `CARD_PAYMENT`, y en `TRANSFER_IN` el `Producto destino`
+o la etiqueta `Producto :` de la transferencia recibida. El número del producto
+son los cuatro dígitos finales del token completo: un IBAN enmascarado como
 `DO26BCBH000000000XXXXXXX0016` da `0016`, no `0000`. Ese número se confirma
 contra `accountNumberLast4` de la señal; si no coincide, no hay propuesta ni
 evidencia, y la evidencia guarda la etiqueta y el lado que aportaron el número.
 La contraparte, el ordenante y el banco de origen nunca se proponen. Un destino no registrado no se adivina como
 tarjeta ni como cuenta. Identificar el lado o el tipo con ambigüedad no produce
 propuesta.
+
+Para otros bancos, empezando por Banco Popular, la detección parte de lo que ya
+extrajo la clasificación en el payload de la señal (`last4` de la tarjeta,
+`accountNumberLast4` de la cuenta, `movementClass`, `currency` y `merchant`) y
+del dominio y texto del correo. Un retiro o consumo con tarjeta propone la
+`CARD` `DEBIT` con su red si aparece en el texto y, si el correo trae la cuenta
+asociada, también esa `ACCOUNT`; una tarjeta de crédito se propone como `CARD`
+`CREDIT`; una transferencia o nómina propone la `ACCOUNT` del titular. La
+institución lleva nombre, dominio del remitente y país `DO`. Si no hay últimos 4
+confiables de tarjeta ni de cuenta, no hay propuesta ni evidencia.
 
 `GET /api/intelligence/email/product-proposals` lista las propuestas con
 asunto, dominio, fecha e indicio mínimo de cada correo de origen. La evidencia
@@ -125,12 +136,22 @@ listar, editar, aprobar y descartar propuestas con las herramientas
 de correo del agente solo devuelven los campos mínimos y el texto del correo
 viaja delimitado como dato (#627).
 
+La detección también corre sola al terminar de procesar un correo: el
+`AiSignalRouter`, compartido por el worker de BullMQ y el replay, la dispara
+después de registrar el resultado de Finance cuando la señal quedó en
+`REVIEW_REQUIRED`. Trabaja solo el mensaje de esa señal (`messageIds`), es
+idempotente por la deduplicación y la evidencia única por mensaje, y un fallo
+se registra como advertencia sin afectar el routing ni el sync. Aprobar una
+propuesta reevalúa las señales de su evidencia sin volver a disparar el
+descubrimiento, así que no hay ciclos.
+
 El descubrimiento no crea una propuesta cuando ya existe un producto activo
 compatible con los mismos últimos 4: lo cuenta en `alreadyExists` o en
 `ambiguous` si hay varios. Un producto archivado no cuenta como existente y la
 propuesta se puede volver a detectar. Si ya había una propuesta PENDING para ese
 producto, la evidencia nueva se le sigue sumando y el listado la marca con
-`matchedProductId` para vincularla.
+`matchedProductId` para vincularla. Una propuesta descartada no se vuelve a crear
+ni recibe evidencia nueva.
 
 Una cuenta requiere tipo y últimos cuatro antes de aprobar. El número completo
 es opcional: si se proporciona se cifra con `DATA_ENCRYPTION_KEY` y el API solo

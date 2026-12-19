@@ -1,6 +1,28 @@
-export function readTransaction(
+export type ProposalSignalTransaction = {
+  readonly movementClass: string | null;
+  readonly accountNumberLast4: string | null;
+  readonly last4: string | null;
+  readonly currency: string | null;
+  readonly merchant: string | null;
+};
+
+export function readTransaction(payload: unknown): ProposalSignalTransaction {
+  const fields = readTransactionFields(payload);
+  if (!fields) {
+    return emptyTransaction();
+  }
+  return {
+    movementClass: readString(fields, 'movementClass'),
+    accountNumberLast4: readString(fields, 'accountNumberLast4'),
+    last4: readString(fields, 'last4'),
+    currency: readString(fields, 'currency'),
+    merchant: readString(fields, 'merchant'),
+  };
+}
+
+function readTransactionFields(
   payload: unknown,
-): { movementClass: string | null; accountNumberLast4: string | null } | null {
+): Record<string, unknown> | null {
   if (
     typeof payload !== 'object' ||
     payload === null ||
@@ -9,18 +31,30 @@ export function readTransaction(
     return null;
   }
   const transaction = (payload as Record<string, unknown>).transaction;
-  if (typeof transaction !== 'object' || transaction === null) {
+  if (
+    typeof transaction !== 'object' ||
+    transaction === null ||
+    Array.isArray(transaction)
+  ) {
     return null;
   }
-  const transactionFields = transaction as Record<string, unknown>;
+  return transaction as Record<string, unknown>;
+}
+
+function emptyTransaction(): ProposalSignalTransaction {
   return {
-    movementClass:
-      typeof transactionFields.movementClass === 'string'
-        ? transactionFields.movementClass
-        : null,
-    accountNumberLast4:
-      typeof transactionFields.accountNumberLast4 === 'string'
-        ? transactionFields.accountNumberLast4
-        : null,
+    movementClass: null,
+    accountNumberLast4: null,
+    last4: null,
+    currency: null,
+    merchant: null,
   };
+}
+
+function readString(
+  fields: Record<string, unknown>,
+  key: string,
+): string | null {
+  const value = fields[key];
+  return typeof value === 'string' ? value : null;
 }

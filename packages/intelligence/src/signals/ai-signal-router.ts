@@ -1,10 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import type {
   JsonObject,
   RoutedSignal,
   SignalConsumer,
 } from '@personal-os/contracts';
 import { PrismaService } from '@personal-os/database';
+import { EmailProductProposalsService } from '../email/email-product-proposals.service';
 import { AiProactiveService } from '../proactive/ai-proactive.service';
 import { AiSignalConsumerRegistry } from './ai-signal-consumer.registry';
 import { AiSignalsService } from './ai-signals.service';
@@ -33,11 +34,14 @@ export type AiSignalRouteResult =
 export class AiSignalRouter {
   private readonly logger = new Logger(AiSignalRouter.name);
 
+  // eslint-disable-next-line max-params -- El router comparte la detección de propuestas con el worker y el replay.
   constructor(
     private readonly prisma: PrismaService,
     private readonly consumers: AiSignalConsumerRegistry,
     private readonly signals: AiSignalsService,
     private readonly proactive: AiProactiveService,
+    @Optional()
+    private readonly proposals?: EmailProductProposalsService,
   ) {}
 
   async route({ signalId, userId }: SignalRoute): Promise<AiSignalRouteResult> {
@@ -61,6 +65,7 @@ export class AiSignalRouter {
     };
     const consumption = await consumer.consume(signal);
     await this.signals.recordConsumerOutcome(row.userId, row.id, consumption);
+    await this.detectProductProposals({ row, consumption });
     // La proactividad mira la señal ya consumida: su relevancia depende del
     // resultado que dejó el consumidor del dominio. Un fallo suyo no invalida
     // el consumo ya registrado.
@@ -86,5 +91,43 @@ export class AiSignalRouter {
       reason: consumption.reason ?? null,
       domainReferences: consumption.domainReferences,
     };
+  }
+
+  /**
+   * La propuesta se apoya en el resultado que Finance ya dejó en la señal. Un
+   * fallo aquí no invalida el routing ni lo vuelve a ejecutar.
+   */
+  private async detectProductProposals({
+    row,
+    consumption,
+  }: {
+    row: {
+      domain: string;
+      sourceType: string;
+      sourceId: string;
+      userId: string;
+    };
+    consumption: AiSignalConsumeResult;
+  }): Promise<void> {
+    if (
+      !this.proposals ||
+      row.domain !== 'FINANCE' ||
+      row.sourceType !== 'EMAIL_MESSAGE' ||
+      consumption.outcome !== 'REVIEW_REQUIRED'
+    ) {
+      return;
+    }
+    try {
+      await this.proposals.discoverForMessage(row.userId, row.sourceId);
+    } catch (error) {
+      this.logger.warn(
+        {
+          userId: row.userId,
+          sourceId: row.sourceId,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'Email product proposal detection failed after signal routing',
+      );
+    }
   }
 }
