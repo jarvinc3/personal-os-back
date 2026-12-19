@@ -137,6 +137,11 @@ function setup({
   priorStatus = 'REVIEW_REQUIRED',
   accounts = [bhdAccount],
   cards = [visaPremia],
+  chosenCard = {
+    id: 'card-visa',
+    type: 'CREDIT',
+    balances: [{ currency: 'DOP' }],
+  },
   chosenOriginal = confirmedPurchase,
   pendingReversals = [],
   pendingReversalStatus = 'REVIEW_REQUIRED',
@@ -144,6 +149,7 @@ function setup({
   priorStatus?: string | null;
   accounts?: Array<Record<string, unknown>>;
   cards?: Array<Record<string, unknown>>;
+  chosenCard?: Record<string, unknown> | null;
   chosenOriginal?: Record<string, unknown> | null;
   pendingReversals?: Array<Record<string, unknown>>;
   pendingReversalStatus?: string;
@@ -185,11 +191,7 @@ function setup({
     finAccount: { findMany: jest.fn().mockResolvedValue(accounts) },
     finCard: {
       findMany: jest.fn().mockResolvedValue(cards),
-      findFirst: jest.fn().mockResolvedValue({
-        id: 'card-visa',
-        type: 'CREDIT',
-        balances: [{ currency: 'DOP' }],
-      }),
+      findFirst: jest.fn().mockResolvedValue(chosenCard),
     },
     finCategory: { findMany: jest.fn().mockResolvedValue([]) },
   };
@@ -382,6 +384,127 @@ describe('FinanceSignalConsumer con decisión humana', () => {
       reason: 'AMBIGUOUS_LEDGER_TARGET',
     });
     expect(importTransaction.execute).not.toHaveBeenCalled();
+  });
+
+  it('confirma un pago de tarjeta sin estado y lo importa como CONFIRMED', async () => {
+    const { consumer, cardPaymentImport, prisma } = setup();
+    const unconfirmed: RoutedSignal = {
+      ...cardPaymentSignal,
+      payload: {
+        ...cardPaymentSignal.payload,
+        transaction: {
+          ...cardPaymentSignal.payload.transaction,
+          last4: '6506',
+          bankStatusNormalized: undefined,
+          statusConfidence: undefined,
+        },
+      },
+    };
+
+    await expect(
+      consumer.consumeResolved({
+        signal: unconfirmed,
+        override: { confirmedByUser: true },
+      }),
+    ).resolves.toMatchObject({ outcome: 'APPLIED' });
+
+    expect(cardPaymentImport.execute).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ status: 'CONFIRMED' }),
+    );
+    expect(prisma.finSignalImport.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({ status: 'IMPORTED' }),
+      }),
+    );
+  });
+
+  it('confirma un pago de tarjeta con la tarjeta y la cuenta elegidas', async () => {
+    const { consumer, cardPaymentImport, prisma } = setup();
+    const unconfirmed: RoutedSignal = {
+      ...cardPaymentSignal,
+      payload: {
+        ...cardPaymentSignal.payload,
+        transaction: {
+          ...cardPaymentSignal.payload.transaction,
+          last4: '6506',
+          bankStatusNormalized: undefined,
+        },
+      },
+    };
+
+    await expect(
+      consumer.consumeResolved({
+        signal: unconfirmed,
+        override: {
+          confirmedByUser: true,
+          destination: {
+            cardId: 'card-visa',
+            accountId: 'account-bhd',
+          },
+        },
+      }),
+    ).resolves.toMatchObject({ outcome: 'APPLIED' });
+
+    expect(prisma.finCard.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'card-visa', userId: 'user-1', isActive: true },
+      }),
+    );
+    expect(cardPaymentImport.execute).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({
+        cardId: 'card-visa',
+        sourceAccountId: 'account-bhd',
+        status: 'CONFIRMED',
+      }),
+    );
+  });
+
+  it('deja en revisión un pago confirmado si la tarjeta no existe o no es de crédito', async () => {
+    const missing = setup({ cards: [] });
+    const unconfirmed: RoutedSignal = {
+      ...cardPaymentSignal,
+      payload: {
+        ...cardPaymentSignal.payload,
+        transaction: {
+          ...cardPaymentSignal.payload.transaction,
+          last4: '6506',
+          bankStatusNormalized: undefined,
+        },
+      },
+    };
+
+    await expect(
+      missing.consumer.consumeResolved({
+        signal: unconfirmed,
+        override: { confirmedByUser: true },
+      }),
+    ).resolves.toMatchObject({
+      outcome: 'REVIEW_REQUIRED',
+      reason: 'CARD_PAYMENT_CARD_NOT_FOUND',
+    });
+
+    const debit = setup({
+      chosenCard: {
+        id: 'card-visa',
+        type: 'DEBIT',
+        balances: [{ currency: 'DOP' }],
+      },
+    });
+    await expect(
+      debit.consumer.consumeResolved({
+        signal: unconfirmed,
+        override: {
+          confirmedByUser: true,
+          destination: { cardId: 'card-visa' },
+        },
+      }),
+    ).resolves.toMatchObject({
+      outcome: 'REVIEW_REQUIRED',
+      reason: 'CARD_PAYMENT_CARD_NOT_CREDIT',
+    });
+    expect(debit.cardPaymentImport.execute).not.toHaveBeenCalled();
   });
 
   it('usa la tarjeta elegida en un pago de tarjeta', async () => {

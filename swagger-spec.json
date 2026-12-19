@@ -3016,7 +3016,7 @@
             "access-token": []
           }
         ],
-        "summary": "Fija fecha o destino, enlaza el reverso o descarta un import",
+        "summary": "Fija fecha o destino, confirma un pago de tarjeta, enlaza el reverso o descarta un import",
         "tags": [
           "finance"
         ]
@@ -15255,9 +15255,10 @@
               "SET_DATE",
               "SET_DESTINATION",
               "LINK_REVERSAL",
+              "CONFIRM_CARD_PAYMENT",
               "DISCARD"
             ],
-            "description": "SET_DATE fija la fecha, SET_DESTINATION elige cuenta o tarjeta, LINK_REVERSAL enlaza el original y DISCARD descarta el import."
+            "description": "SET_DATE fija la fecha, SET_DESTINATION elige cuenta o tarjeta, LINK_REVERSAL enlaza el original, CONFIRM_CARD_PAYMENT confirma un pago de tarjeta y DISCARD descarta el import."
           },
           "transactionDate": {
             "type": "string",
@@ -15266,11 +15267,11 @@
           },
           "accountId": {
             "type": "string",
-            "description": "Cuenta de destino para SET_DESTINATION"
+            "description": "Cuenta de destino para SET_DESTINATION o cuenta de origen para CONFIRM_CARD_PAYMENT"
           },
           "cardId": {
             "type": "string",
-            "description": "Tarjeta de destino para SET_DESTINATION"
+            "description": "Tarjeta de destino para SET_DESTINATION o tarjeta pagada para CONFIRM_CARD_PAYMENT"
           },
           "originalTransactionId": {
             "type": "string",

@@ -139,6 +139,8 @@ describe('parseBhdFixedFormat', () => {
       accountNumberLast4: '0016',
       bankReference: 'M01-1111-2222-3333-4',
     });
+    expect(parsed?.transaction?.bankStatusNormalized).toBeUndefined();
+    expect(parsed?.transaction?.statusEvidence).toBeUndefined();
   });
 
   it('reads a card payment when the destination is one of the cards', () => {
@@ -163,8 +165,51 @@ describe('parseBhdFixedFormat', () => {
       direction: 'DEBIT',
       accountNumberLast4: '0016',
       last4: '6506',
+      bankStatusNormalized: 'COMPLETED',
+      statusConfidence: 0.99,
+      statusEvidence: 'Número de confirmación: M01-1111-2222-3333-4',
     });
   });
+
+  it.each([
+    {
+      currencyMarker: 'RD$',
+      amount: '12,345.67',
+      expectedCurrency: 'DOP',
+    },
+    {
+      currencyMarker: 'US$',
+      amount: '1,234.56',
+      expectedCurrency: 'USD',
+    },
+  ])(
+    'marks an own products card payment as completed in $expectedCurrency',
+    ({ currencyMarker, amount, expectedCurrency }) => {
+      const parsed = parse({
+        body: [
+          'Producto origen: XXXXXXX0016',
+          'Producto destino: XXXXXXXXXXXX6506',
+          'Descripción: Pago de saldo al corte',
+          `Monto: ${currencyMarker} ${amount}`,
+          'Beneficiario: TITULAR DE PRUEBA',
+          'Número de confirmación: M01-1111-2222-3333-4',
+          'Fecha y hora de la transacción: 06/11/2026 - 10:14 AM',
+        ].join(' '),
+        subject: 'Transacciones entre mis productos',
+        productHints: { creditCardLast4: ['6506'], ownProductLast4: [] },
+        receivedAt: new Date('2026-11-06T14:14:36Z'),
+      });
+
+      expect(parsed?.transaction).toMatchObject({
+        movementClass: 'CARD_PAYMENT',
+        direction: 'DEBIT',
+        currency: expectedCurrency,
+        bankStatusNormalized: 'COMPLETED',
+        statusConfidence: 0.99,
+        statusEvidence: 'Número de confirmación: M01-1111-2222-3333-4',
+      });
+    },
+  );
 
   it('reads a transfer when the destination is a debit card', () => {
     const parsed = parse({
@@ -188,6 +233,8 @@ describe('parseBhdFixedFormat', () => {
       accountNumberLast4: '0016',
     });
     expect(parsed?.transaction?.last4).toBeUndefined();
+    expect(parsed?.transaction?.bankStatusNormalized).toBeUndefined();
+    expect(parsed?.transaction?.statusEvidence).toBeUndefined();
   });
 
   it('keeps the outgoing side when the destination is not a known product', () => {

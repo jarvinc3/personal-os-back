@@ -56,12 +56,13 @@ Ver inventario en código: `*controller.ts` bajo cada capability. Incluye `POST 
 
 Cuerpo de `resolve`:
 
-| `action`          | Campos                           | Resultado                                                                                       |
-| ----------------- | -------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `SET_DATE`        | `transactionDate` (ISO)          | Registra el movimiento con esa fecha.                                                           |
-| `SET_DESTINATION` | `accountId`, `cardId` o ambos    | Registra contra el producto elegido; en un pago de tarjeta, `accountId` es la cuenta de origen. |
-| `LINK_REVERSAL`   | `originalTransactionId`          | Enlaza el reverso sin duplicar el movimiento.                                                   |
-| `DISCARD`         | `reason` (obligatorio, 500 máx.) | Pasa a `DISMISSED` sin crear movimiento.                                                        |
+| `action`               | Campos                              | Resultado                                                                                                                                                                 |
+| ---------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SET_DATE`             | `transactionDate` (ISO)             | Registra el movimiento con esa fecha.                                                                                                                                     |
+| `SET_DESTINATION`      | `accountId`, `cardId` o ambos       | Registra contra el producto elegido; en un pago de tarjeta, `accountId` es la cuenta de origen.                                                                           |
+| `LINK_REVERSAL`        | `originalTransactionId`             | Enlaza el reverso sin duplicar el movimiento.                                                                                                                             |
+| `CONFIRM_CARD_PAYMENT` | `cardId` y/o `accountId` opcionales | Confirma un pago de tarjeta como `CONFIRMED` y aplica las validaciones del pago; sin destino resuelve por los últimos 4 del correo. Solo aplica a imports `CARD_PAYMENT`. |
+| `DISCARD`              | `reason` (obligatorio, 500 máx.)    | Pasa a `DISMISSED` sin crear movimiento.                                                                                                                                  |
 
 Una misma petición puede incluir varias correcciones (por ejemplo `transactionDate` y `accountId`); se aplican juntas. La resolución y el descarte se serializan con un bloqueo por usuario.
 

@@ -278,6 +278,36 @@ describe('BHD email grounding', () => {
     });
   });
 
+  it('keeps the completion status of an own products card payment', () => {
+    const grounded = ground({
+      receivedAt: new Date('2026-11-06T14:14:36.000Z'),
+      body: [
+        'Producto origen: XXXXXXX0016',
+        'Producto destino: XXXXXXXXXXXX6506',
+        'Monto: RD$ 138.79',
+        'Número de confirmación: M01-1111-2222-3333-4',
+        'Fecha y hora de la transacción: 06/11/2026 - 10:14 AM',
+      ].join(' '),
+      transaction: {
+        amount: 138.79,
+        currency: 'DOP',
+        direction: 'DEBIT',
+        movementClass: 'CARD_PAYMENT',
+        bankStatusNormalized: 'COMPLETED',
+        statusConfidence: 0.99,
+        statusEvidence: 'Número de confirmación: M01-1111-2222-3333-4',
+      },
+    });
+
+    expect(grounded.transaction).toMatchObject({
+      movementClass: 'CARD_PAYMENT',
+      direction: 'DEBIT',
+      bankStatusNormalized: 'COMPLETED',
+      statusConfidence: 0.99,
+      statusEvidence: 'Número de confirmación: M01-1111-2222-3333-4',
+    });
+  });
+
   it('does not mutate the classification it receives', () => {
     const input = classification();
     const snapshot = structuredClone(input);

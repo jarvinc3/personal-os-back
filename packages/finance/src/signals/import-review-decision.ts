@@ -6,6 +6,10 @@ import {
   IMPORT_REVIEW_ACTION,
   type ImportReviewAction,
 } from './import-review-actions';
+import {
+  parseSignalPayload,
+  resolveMovementClass,
+} from './signal-import-payload';
 
 export type ResolveImportReviewInput = {
   action: ImportReviewAction;
@@ -32,10 +36,12 @@ export class ImportReviewDecision {
   async prepare({
     userId,
     input,
+    candidate,
     tx,
   }: {
     userId: string;
     input: ResolveImportReviewInput;
+    candidate?: Prisma.JsonValue;
     tx: Prisma.TransactionClient;
   }): Promise<PreparedResolution> {
     const override: ImportResolutionOverride = {};
@@ -45,8 +51,15 @@ export class ImportReviewDecision {
       override.transactionDate = resolvedDate;
       changes.transactionDate = resolvedDate.toISOString();
     }
+    if (input.action === IMPORT_REVIEW_ACTION.CONFIRM_CARD_PAYMENT) {
+      assertCardPaymentCandidate(candidate);
+      override.confirmedByUser = true;
+    }
     if (input.accountId || input.cardId) {
-      const destination = await this.prepareDestination({ userId, input, tx });
+      const destination =
+        input.action === IMPORT_REVIEW_ACTION.CONFIRM_CARD_PAYMENT
+          ? readConfirmedDestination(input)
+          : await this.prepareDestination({ userId, input, tx });
       override.destination = destination.destination;
       Object.assign(changes, destination.changes);
     }
@@ -184,6 +197,41 @@ function assertActionHasData({
       'La acción LINK_REVERSAL requiere originalTransactionId',
     );
   }
+}
+
+function assertCardPaymentCandidate(
+  candidate: Prisma.JsonValue | undefined,
+): void {
+  const payload = parseSignalPayload(candidate);
+  const transaction = payload?.transaction;
+  if (
+    !transaction ||
+    transaction.kind === 'NOT_TRANSACTION' ||
+    resolveMovementClass(transaction) !== 'CARD_PAYMENT'
+  ) {
+    throw new BadRequestException(
+      'La acción CONFIRM_CARD_PAYMENT solo aplica a un pago de tarjeta',
+    );
+  }
+}
+
+function readConfirmedDestination(input: ResolveImportReviewInput): {
+  destination: { accountId?: string; cardId?: string };
+  changes: ReplaceableChanges;
+} {
+  const destination: { accountId?: string; cardId?: string } = {};
+  const changes: ReplaceableChanges = {};
+  const accountId = input.accountId?.trim() || null;
+  const cardId = input.cardId?.trim() || null;
+  if (accountId) {
+    destination.accountId = accountId;
+    changes.accountId = accountId;
+  }
+  if (cardId) {
+    destination.cardId = cardId;
+    changes.cardId = cardId;
+  }
+  return { destination, changes };
 }
 
 function readTransactionDate(transactionDate: string): Date {

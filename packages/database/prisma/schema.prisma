@@ -1973,6 +1973,7 @@ enum FinSignalImportResolutionAction {
   SET_DESTINATION
   LINK_REVERSAL
   DISCARD
+  CONFIRM_CARD_PAYMENT
 
   @@map("fin_signal_import_resolution_action")
 }

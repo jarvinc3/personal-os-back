@@ -27,6 +27,7 @@ type CardPaymentPlanInput = {
   status: FinTransactionStatusValue;
   cardId?: string;
   sourceAccountId?: string;
+  confirmedByUser?: boolean;
 };
 
 /**
@@ -42,7 +43,7 @@ export class CardPaymentPlanner {
   ) {}
 
   async build(input: CardPaymentPlanInput): Promise<ImportPlan> {
-    if (input.status !== 'CONFIRMED') {
+    if (input.status !== 'CONFIRMED' && !input.confirmedByUser) {
       return reviewPlan('CARD_PAYMENT_NOT_CONFIRMED');
     }
     const resolution = await this.resolveTargets(input);

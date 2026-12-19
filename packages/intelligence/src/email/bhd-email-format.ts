@@ -162,6 +162,10 @@ function readOwnProductsTransfer({
   if (!originLast4 || !destinationLast4 || amount === null || !reference) {
     return null;
   }
+  const movement = decideOwnProductsMovement({
+    destinationLast4,
+    productHints,
+  });
   return financeClassification({
     transaction: {
       kind: 'TRANSACTION',
@@ -169,10 +173,14 @@ function readOwnProductsTransfer({
       ...readVerifiedDateAndCurrency({ text, amount, receivedAt }),
       bankReference: reference,
       accountNumberLast4: originLast4,
-      ...decideOwnProductsMovement({
-        destinationLast4,
-        productHints,
-      }),
+      ...movement,
+      ...(movement.movementClass === 'CARD_PAYMENT'
+        ? {
+            bankStatusNormalized: 'COMPLETED',
+            statusConfidence: BHD_FORMAT_CONFIDENCE,
+            statusEvidence: `Número de confirmación: ${reference}`,
+          }
+        : {}),
     },
   });
 }

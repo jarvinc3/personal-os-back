@@ -514,14 +514,30 @@ describe('Matriz QA19 BHD con datos sintéticos', () => {
     const user = await createUser('pag-02');
     const { manifest, messageIds } = await importEmails({
       user,
-      emails: [
-        ownProductsTransferEmail({
-          messageId: 'qa19-pag-02',
+      modelResponse: {
+        relevance: true,
+        semanticType: 'FIN_TRANSACTION',
+        routes: ['FINANCE'],
+        confidence: 0.95,
+        transaction: {
+          kind: 'PENDING',
+          amount: 800,
+          currency: 'DOP',
           transactionDate: '2031-05-10T18:00:00.000Z',
-          originLast4: '1111',
-          destinationLast4: '1111',
-          amount: '800.00',
-          reference: 'M01-QA19-11',
+          direction: 'DEBIT',
+          movementClass: 'CARD_PAYMENT',
+          last4: '1111',
+          accountNumberLast4: '1111',
+          bankStatusNormalized: 'PENDING',
+          statusConfidence: 0.95,
+        },
+      },
+      emails: [
+        serviceEmail({
+          messageId: 'qa19-pag-02',
+          subject: 'Aviso de pago de tarjeta pendiente',
+          text: 'Aviso de pago de tarjeta pendiente de confirmación por RD$800.00. Fecha y hora de la transacción: 10/05/2031 - 2:00 PM.',
+          receivedAt: '2031-05-10T18:02:00.000Z',
         }),
       ],
     });

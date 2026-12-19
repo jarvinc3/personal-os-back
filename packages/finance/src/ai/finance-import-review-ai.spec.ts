@@ -94,6 +94,17 @@ describe('herramientas de revisión de importaciones de correo', () => {
       outcome: 'IMPORTED',
     });
 
+    await definition.handler?.(CONTEXT, {
+      importId: IMPORT_REVIEW_ID,
+      action: 'CONFIRM_CARD_PAYMENT',
+      cardId: CARD_ID,
+    });
+    expect(facade.resolveImportReview).toHaveBeenCalledWith(
+      'user-1',
+      IMPORT_REVIEW_ID,
+      { action: 'CONFIRM_CARD_PAYMENT', cardId: CARD_ID },
+    );
+
     facade.getImportReview.mockRejectedValue(new NotFoundException());
     await expect(
       definition.handler?.(CONTEXT, {
@@ -142,6 +153,18 @@ describe('herramientas de revisión de importaciones de correo', () => {
     });
     expect(reversalPreview.summary).toContain('Súper');
     expect(reversalPreview.examples).toHaveLength(2);
+
+    const confirmPreview = await previewOf(
+      provider,
+      'finance_import_review_resolve',
+    )(CONTEXT, {
+      importId: IMPORT_REVIEW_ID,
+      action: 'CONFIRM_CARD_PAYMENT',
+      cardId: CARD_ID,
+    });
+    expect(confirmPreview.summary).toContain('confirma el pago de tarjeta');
+    expect(confirmPreview.summary).toContain('Visa Oro');
+    expect(confirmPreview.warnings[0]).toContain('no se puede deshacer');
 
     const discardPreview = await previewOf(
       provider,

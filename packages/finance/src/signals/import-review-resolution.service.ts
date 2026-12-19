@@ -106,7 +106,12 @@ export class ImportReviewResolutionService {
           });
           return { kind: 'resolved', resolution } satisfies ResolutionAttempt;
         }
-        const prepared = await this.decision.prepare({ userId, input, tx });
+        const prepared = await this.decision.prepare({
+          userId,
+          input,
+          candidate: reviewImport.candidate,
+          tx,
+        });
         return this.applyResolution({
           userId,
           reviewImport,
