@@ -25,11 +25,20 @@ const routedRow: RouterSignalRow = {
   status: 'ROUTED',
 };
 
-function setup({ row = routedRow }: { row?: RouterSignalRow } = {}) {
+function setup({
+  row = routedRow,
+  outcome = 'APPLIED',
+  proposals,
+}: {
+  row?: RouterSignalRow;
+  outcome?: 'APPLIED' | 'REVIEW_REQUIRED' | 'REJECTED';
+  proposals?: { discoverForMessage: jest.Mock };
+} = {}) {
   const findFirst = jest.fn().mockResolvedValue(row);
   const consume = jest.fn().mockResolvedValue({
-    outcome: 'APPLIED',
+    outcome,
     domainReferences: [{ type: 'FinTransaction', id: 'tx-1' }],
+    ...(outcome === 'REVIEW_REQUIRED' ? { reason: 'NO_LEDGER_TARGET' } : {}),
   });
   const registry = {
     get: jest.fn().mockReturnValue({ domain: 'FINANCE', consume }),
@@ -38,13 +47,25 @@ function setup({ row = routedRow }: { row?: RouterSignalRow } = {}) {
   const proactive = {
     consider: jest.fn().mockResolvedValue({ outcome: 'IGNORED' }),
   };
+  const productProposals = proposals ?? {
+    discoverForMessage: jest.fn().mockResolvedValue({}),
+  };
   const router = new AiSignalRouter(
     { aiSignal: { findFirst } } as never,
     registry as never,
     signals as never,
     proactive as never,
+    productProposals as never,
   );
-  return { router, findFirst, consume, registry, signals, proactive };
+  return {
+    router,
+    findFirst,
+    consume,
+    registry,
+    signals,
+    proactive,
+    productProposals,
+  };
 }
 
 describe('AiSignalRouter', () => {
@@ -95,6 +116,81 @@ describe('AiSignalRouter', () => {
     expect(consume).not.toHaveBeenCalled();
     expect(signals.recordConsumerOutcome).not.toHaveBeenCalled();
     expect(proactive.consider).not.toHaveBeenCalled();
+  });
+
+  it('detects product proposals for the reviewed email of the signal', async () => {
+    const { router, productProposals, proactive } = setup({
+      outcome: 'REVIEW_REQUIRED',
+      row: {
+        ...routedRow,
+        payload: {
+          transaction: {
+            movementClass: 'ATM_WITHDRAWAL',
+            last4: '5089',
+          },
+        },
+      },
+    });
+
+    const route = await router.route({
+      signalId: 'signal-1',
+      userId: 'user-1',
+    });
+
+    expect(productProposals.discoverForMessage).toHaveBeenCalledWith(
+      'user-1',
+      'email-1',
+    );
+    expect(proactive.consider).toHaveBeenCalled();
+    expect(route).toMatchObject({
+      routed: true,
+      outcome: 'REVIEW_REQUIRED',
+      reason: 'NO_LEDGER_TARGET',
+    });
+  });
+
+  it('keeps routing when product proposal detection fails', async () => {
+    const proposals = {
+      discoverForMessage: jest
+        .fn()
+        .mockRejectedValue(new Error('proposal down')),
+    };
+    const { router, signals, proactive } = setup({
+      outcome: 'REVIEW_REQUIRED',
+      proposals,
+    });
+    const loggerWarn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    const route = await router.route({
+      signalId: 'signal-1',
+      userId: 'user-1',
+    });
+
+    expect(signals.recordConsumerOutcome).toHaveBeenCalled();
+    expect(proactive.consider).toHaveBeenCalled();
+    expect(route).toMatchObject({
+      routed: true,
+      outcome: 'REVIEW_REQUIRED',
+    });
+    expect(loggerWarn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-1',
+        sourceId: 'email-1',
+        error: 'proposal down',
+      }),
+      'Email product proposal detection failed after signal routing',
+    );
+    loggerWarn.mockRestore();
+  });
+
+  it('does not detect proposals when Finance applied the transaction', async () => {
+    const { router, productProposals } = setup({ outcome: 'APPLIED' });
+
+    await router.route({ signalId: 'signal-1', userId: 'user-1' });
+
+    expect(productProposals.discoverForMessage).not.toHaveBeenCalled();
   });
 
   it('keeps the consumption result when the proactive suggestion fails', async () => {

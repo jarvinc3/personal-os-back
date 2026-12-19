@@ -13,6 +13,7 @@ import { EmailProductProposalReader } from './email-product-proposals.reader';
 import { EmailProductProposalSignals } from './email-product-proposals.signals';
 import type {
   ProposalApprovalView,
+  ProposalDiscoverySummary,
   ProposalDiscoveryView,
   ProposalStatus,
   ProposalView,
@@ -73,6 +74,14 @@ export class EmailProductProposalsService {
       ...summary,
       proposals: await this.reader.list(userId, 'PENDING'),
     };
+  }
+
+  /** Detecta propuestas solo con la evidencia del mensaje procesado. */
+  async discoverForMessage(
+    userId: string,
+    messageId: string,
+  ): Promise<ProposalDiscoverySummary> {
+    return this.discovery.run({ userId, messageIds: [messageId], limit: 1 });
   }
 
   async list(userId: string, status?: ProposalStatus): Promise<ProposalView[]> {

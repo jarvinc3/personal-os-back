@@ -55,6 +55,46 @@ function storedSignal(id: string, lastFour = '0016') {
   };
 }
 
+function popularSignal(
+  id: string,
+  overrides: {
+    fromDomain?: string;
+    subject?: string;
+    body?: string;
+    transaction?: Record<string, unknown>;
+  } = {},
+) {
+  return {
+    id: `signal-${id}`,
+    userId: 'user-1',
+    type: 'FINANCE.TRANSACTION_DETECTED',
+    domain: 'FINANCE',
+    sourceType: 'EMAIL_MESSAGE',
+    sourceId: id,
+    payload: {
+      transaction: {
+        movementClass: 'ATM_WITHDRAWAL',
+        last4: '5089',
+        currency: 'DOP',
+        ...overrides.transaction,
+      },
+    },
+    occurredAt: new Date('2026-12-18T15:12:00.000Z'),
+    detectedAt: new Date('2026-12-18T15:13:00.000Z'),
+    emailMessage: {
+      id,
+      fromDomain: overrides.fromDomain ?? 'popularenlinea.com',
+      subject: overrides.subject ?? 'Notificación de Retiro',
+      receivedAt: new Date('2026-12-18T15:12:58.000Z'),
+      content: {
+        sanitizedBody:
+          overrides.body ??
+          'Gracias por utilizar su Tarjeta Visa Débito Clásica, terminada en 5089. RD$500.00 Aprobada',
+      },
+    },
+  };
+}
+
 function maskedIbanSignal(id: string, accountNumberLast4: string) {
   const row = storedSignal(id);
   return {
@@ -127,7 +167,7 @@ function createService(overrides?: {
       findUnique: jest.fn(({ where }: any) => {
         const key = `${where.userId_deduplicationKey.userId}:${where.userId_deduplicationKey.deduplicationKey}`;
         const value = [...proposals.values()].find((item) => item.key === key);
-        return value ? { id: value.id } : null;
+        return value ? { id: value.id, status: value.status } : null;
       }),
       findMany: jest.fn(({ where }: any) =>
         [...proposals.values()]
@@ -276,6 +316,133 @@ describe('EmailProductProposalsService', () => {
       side: 'SOURCE',
       lastFour: '0016',
     });
+  });
+
+  it('proposes a Popular debit card and its associated account from one email', async () => {
+    const { service, proposals, evidence } = createService({
+      signals: [
+        popularSignal('popular-1', {
+          fromDomain: 'alertas.popularenlinea.com',
+          transaction: {
+            movementClass: 'ATM_WITHDRAWAL',
+            last4: '5089',
+            accountNumberLast4: '3447',
+          },
+        }),
+      ],
+    });
+
+    const result = await service.discover({ userId: 'user-1', limit: 20 });
+
+    expect(result.created).toBe(2);
+    const drafts = [...proposals.values()].map((item) => item.draft);
+    expect(drafts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          productType: 'CARD',
+          name: 'Visa Débito Clásica',
+          lastFour: '5089',
+          cardType: 'DEBIT',
+          network: 'VISA',
+          institution: {
+            name: 'Banco Popular Dominicano',
+            type: 'bank',
+            domain: 'popularenlinea.com',
+            country: 'DO',
+          },
+        }),
+        expect.objectContaining({
+          productType: 'ACCOUNT',
+          name: 'Cuenta Popular ****3447',
+          lastFour: '3447',
+        }),
+      ]),
+    );
+    expect(evidence.size).toBe(2);
+  });
+
+  it('proposes a Popular payroll account and ignores a non-bank sender', async () => {
+    const { service, proposals } = createService({
+      signals: [
+        popularSignal('popular-payroll', {
+          subject: 'Notificación Depósito de Nómina',
+          body: 'Le informamos que ha sido acreditado el pago de su nómina en su cuenta terminada en 3447.',
+          transaction: {
+            movementClass: 'PAYROLL',
+            last4: null,
+            accountNumberLast4: '3447',
+          },
+        }),
+        popularSignal('not-bank', {
+          fromDomain: 'example.com',
+          transaction: { movementClass: 'PURCHASE', last4: '1234' },
+        }),
+      ],
+    });
+
+    const result = await service.discover({ userId: 'user-1', limit: 20 });
+
+    expect(result.created).toBe(1);
+    expect(result.ignored).toBe(1);
+    expect([...proposals.values()][0].draft).toMatchObject({
+      productType: 'ACCOUNT',
+      name: 'Cuenta Popular ****3447',
+      lastFour: '3447',
+    });
+  });
+
+  it('does not recreate or add evidence to a discarded proposal', async () => {
+    const row = {
+      id: 'proposal-discarded',
+      userId: 'user-1',
+      productType: 'ACCOUNT',
+      status: 'DISCARDED',
+      draft: draft(),
+      approvedProductId: null,
+      createdAt: new Date('2026-11-06T16:00:00.000Z'),
+    };
+    const { service, proposals, evidence } = createService({
+      signals: [
+        popularSignal('popular-payroll', {
+          subject: 'Notificación Depósito de Nómina',
+          body: 'Le informamos que ha sido acreditado el pago de su nómina en su cuenta terminada en 3447.',
+          transaction: {
+            movementClass: 'PAYROLL',
+            last4: null,
+            accountNumberLast4: '3447',
+          },
+        }),
+      ],
+      proposal: {
+        ...row,
+        key: 'user-1:popularenlinea.com:ACCOUNT:3447',
+      },
+    });
+
+    const result = await service.discover({ userId: 'user-1', limit: 20 });
+
+    expect(result.created).toBe(0);
+    expect(result.evidenceAdded).toBe(0);
+    expect(result.ignored).toBe(1);
+    expect(proposals.size).toBe(1);
+    expect(proposals.get('proposal-discarded')?.status).toBe('DISCARDED');
+    expect(evidence.size).toBe(0);
+  });
+
+  it('keeps automatic detection idempotent for the same message', async () => {
+    const { service, proposals, evidence } = createService({
+      signals: [popularSignal('popular-auto')],
+    });
+
+    const first = await service.discoverForMessage('user-1', 'popular-auto');
+    const second = await service.discoverForMessage('user-1', 'popular-auto');
+
+    expect(first.created).toBe(1);
+    expect(first.evidenceAdded).toBe(1);
+    expect(second.created).toBe(0);
+    expect(second.evidenceAdded).toBe(0);
+    expect(proposals.size).toBe(1);
+    expect(evidence.size).toBe(1);
   });
 
   it('skips the proposal when the IBAN does not match the signal account', async () => {

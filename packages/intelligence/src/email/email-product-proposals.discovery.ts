@@ -8,10 +8,11 @@ import type {
 import type { Prisma, PrismaService } from '@personal-os/database';
 import type { AiSignalConsumerRegistry } from '../signals/ai-signal-consumer.registry';
 import type { EmailProductProposalCatalogRegistry } from './email-product-proposal-catalog.registry';
+import type { DetectedEmailProductProposal } from './email-product-proposal-detector';
 import {
-  detectBhdEmailProductProposal,
-  type DetectedEmailProductProposal,
-} from './email-product-proposal-detector';
+  detectEmailProductProposal,
+  proposalBankDomainFilters,
+} from './email-product-proposal-detection';
 import { MAX_DISCOVERY_LIMIT } from './email-product-proposals.constants';
 import {
   isProductTargetReview,
@@ -47,7 +48,7 @@ type EmailProductProposalDiscoveryDependencies = {
   catalogs: EmailProductProposalCatalogRegistry;
 };
 
-/** Encuentra productos BHD en señales de revisión y guarda su propuesta. */
+/** Encuentra productos de bancos soportados en señales de revisión y guarda su propuesta. */
 export class EmailProductProposalDiscovery {
   private readonly prisma: PrismaService;
   private readonly consumers: AiSignalConsumerRegistry;
@@ -120,10 +121,8 @@ export class EmailProductProposalDiscovery {
         sourceType: 'EMAIL_MESSAGE',
         status: 'ROUTED',
         ...(ids ? { sourceId: { in: [...ids] } } : {}),
-        emailMessage: {
-          fromDomain: { equals: 'bhd.com.do', mode: 'insensitive' },
-          content: { isNot: null },
-        },
+        OR: proposalBankDomainFilters(),
+        emailMessage: { content: { isNot: null } },
       },
       include: {
         emailMessage: {
@@ -165,12 +164,11 @@ export class EmailProductProposalDiscovery {
       return tally;
     }
     const transaction = readTransaction(row.payload);
-    const detections = detectBhdEmailProductProposal({
+    const detections = detectEmailProductProposal({
       fromDomain: message.fromDomain,
       subject: message.subject,
       body,
-      movementClass: transaction?.movementClass ?? null,
-      accountNumberLast4: transaction?.accountNumberLast4 ?? null,
+      ...transaction,
     });
     if (!detections.length) {
       tally.ignored = 1;
@@ -222,8 +220,11 @@ export class EmailProductProposalDiscovery {
     const previousProposal =
       await this.prisma.aiEmailProductProposal.findUnique({
         where: { userId_deduplicationKey: { userId, deduplicationKey } },
-        select: { id: true },
+        select: { id: true, status: true },
       });
+    if (previousProposal?.status === 'DISCARDED') {
+      return ['ignored'];
+    }
     // Si ya hay propuesta para este producto, la evidencia se sigue sumando
     // aunque el producto exista; el listado la marca para vincularlo mientras
     // siga pendiente.
