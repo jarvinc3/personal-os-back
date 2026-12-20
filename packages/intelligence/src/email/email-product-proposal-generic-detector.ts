@@ -198,7 +198,7 @@ function readCardLabel(text: string): string | null {
     const match = pattern.exec(text);
     const label = match?.[1]?.trim().replace(/\s+/g, ' ');
     if (label) {
-      return label;
+      return label.replace(/^de\s+/i, '');
     }
   }
   return null;

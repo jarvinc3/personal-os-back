@@ -20,7 +20,7 @@ export function detectEmailProductProposal(
   input: EmailProductProposalDetectionInput,
 ): DetectedEmailProductProposal[] {
   const fromDomain = input.fromDomain.trim().toLowerCase();
-  if (fromDomain === BHD_DOMAIN || fromDomain.endsWith(`.${BHD_DOMAIN}`)) {
+  if (fromDomain === BHD_DOMAIN) {
     return detectBhdEmailProductProposal(input);
   }
   if (popularInstitutionDomain(fromDomain)) {

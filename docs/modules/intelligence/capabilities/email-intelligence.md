@@ -78,13 +78,15 @@ Los avisos de depósito de nómina de Popular (`popularenlinea.com`, plantillas 
 El proceso de propuestas lee mensajes y señales ya persistidos; no inicia OAuth,
 no sincroniza Gmail, no reclasifica con IA y no escribe productos durante el
 descubrimiento. `POST /api/intelligence/email/product-proposals/discover`
-revisa hasta 200 señales en `ROUTED` de bancos conocidos (BHD, Popular, Qik,
+revisa hasta 200 señales en `ROUTED` de bancos conocidos (Popular, Qik,
 APAP, Banco Santa Cruz, Banreservas, Scotiabank, López de Haro, Vimenca,
-Caribe, Promerica, BDI y Alaver, con sus alias y subdominios) y de dominios con
-un indicador bancario en el nombre registrable, cuyo preview de Finance muestra
-un bloqueo de destino. El filtro por dominio se aplica en la consulta, así los
-remitentes no bancarios no consumen el límite de 200 ni desplazan a los
-bancarios. Para BHD reconoce solo etiquetas
+Caribe, Promerica, BDI y Alaver, con sus alias y subdominios; BHD solo con su
+dominio exacto `bhd.com.do`) y de dominios con un indicador bancario en el
+nombre registrable, cuyo preview de Finance muestra un bloqueo de destino.
+Primero consulta los bancos conocidos; los candidatos genéricos se validan en
+memoria por dominio registrable y se escanean en lotes acotados (hasta 1000
+filas), así un remitente no bancario con el indicador solo en un subdominio no
+consume el límite de 200 ni desplaza a los bancarios. Para BHD reconoce solo etiquetas
 explícitas de tarjeta y la cuenta propia que indica la clase: `Producto origen`
 en `TRANSFER_OUT` y en `CARD_PAYMENT`, y en `TRANSFER_IN` el `Producto destino`
 o la etiqueta `Producto :` de la transferencia recibida. El número del producto

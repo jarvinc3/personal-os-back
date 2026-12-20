@@ -6,6 +6,7 @@ type KnownProposalBank = {
   readonly name: string;
   readonly domain: string;
   readonly aliases: readonly string[];
+  readonly includesSubdomains: boolean;
 };
 
 type ProposalBankDomainMatch = {
@@ -14,54 +15,91 @@ type ProposalBankDomainMatch = {
   contains?: string;
 };
 
-type ProposalBankDomainFilter = {
+export type ProposalBankDomainFilter = {
   emailMessage: {
     fromDomain: ProposalBankDomainMatch & { mode: 'insensitive' };
   };
 };
 
 const KNOWN_PROPOSAL_BANKS: readonly KnownProposalBank[] = [
-  { name: 'BHD', domain: 'bhd.com.do', aliases: ['bhd.com.do'] },
+  {
+    name: 'BHD',
+    domain: 'bhd.com.do',
+    aliases: ['bhd.com.do'],
+    includesSubdomains: false,
+  },
   {
     name: 'Banco Popular Dominicano',
     domain: 'popularenlinea.com',
     aliases: ['popularenlinea.com', 'popular.com.do'],
+    includesSubdomains: true,
   },
-  { name: 'Qik', domain: 'qik.do', aliases: ['qik.do', 'qik.com.do'] },
-  { name: 'APAP', domain: 'apap.com.do', aliases: ['apap.com.do'] },
+  {
+    name: 'Qik',
+    domain: 'qik.do',
+    aliases: ['qik.do', 'qik.com.do'],
+    includesSubdomains: true,
+  },
+  {
+    name: 'APAP',
+    domain: 'apap.com.do',
+    aliases: ['apap.com.do'],
+    includesSubdomains: true,
+  },
   {
     name: 'Banco Santa Cruz',
     domain: 'bsc.com.do',
     aliases: ['bsc.com.do', 'santacruz.com.do', 'bancosantacruz.com.do'],
+    includesSubdomains: true,
   },
   {
     name: 'Banreservas',
     domain: 'banreservas.com',
     aliases: ['banreservas.com'],
+    includesSubdomains: true,
   },
   {
     name: 'Scotiabank',
     domain: 'scotiabank.com.do',
     aliases: ['scotiabank.com.do'],
+    includesSubdomains: true,
   },
   {
     name: 'López de Haro',
     domain: 'bancolopezdeharo.com',
     aliases: ['bancolopezdeharo.com'],
+    includesSubdomains: true,
   },
-  { name: 'Vimenca', domain: 'vimenca.com', aliases: ['vimenca.com'] },
+  {
+    name: 'Vimenca',
+    domain: 'vimenca.com',
+    aliases: ['vimenca.com'],
+    includesSubdomains: true,
+  },
   {
     name: 'Caribe',
     domain: 'bancocaribe.com.do',
     aliases: ['bancocaribe.com.do'],
+    includesSubdomains: true,
   },
   {
     name: 'Promerica',
     domain: 'promerica.com.do',
     aliases: ['promerica.com.do'],
+    includesSubdomains: true,
   },
-  { name: 'BDI', domain: 'bdi.com.do', aliases: ['bdi.com.do'] },
-  { name: 'Alaver', domain: 'alaver.com.do', aliases: ['alaver.com.do'] },
+  {
+    name: 'BDI',
+    domain: 'bdi.com.do',
+    aliases: ['bdi.com.do'],
+    includesSubdomains: true,
+  },
+  {
+    name: 'Alaver',
+    domain: 'alaver.com.do',
+    aliases: ['alaver.com.do'],
+    includesSubdomains: true,
+  },
 ];
 
 const GENERIC_BANK_DOMAIN_STEMS = [
@@ -88,14 +126,20 @@ const SECOND_LEVEL_DO_SUFFIXES = new Set([
 ]);
 
 export const PROPOSAL_BANK_DOMAINS = KNOWN_PROPOSAL_BANKS.flatMap((bank) =>
-  bank.aliases.map((domain) => ({ domain, includesSubdomains: true })),
+  bank.aliases.map((domain) => ({
+    domain,
+    includesSubdomains: bank.includesSubdomains,
+  })),
 );
 
 export function proposalBankDomainFilters(): ProposalBankDomainFilter[] {
-  return [...knownBankDomainFilters(), ...genericBankDomainFilters()];
+  return [
+    ...proposalKnownBankDomainFilters(),
+    ...proposalGenericBankDomainFilters(),
+  ];
 }
 
-function knownBankDomainFilters(): ProposalBankDomainFilter[] {
+export function proposalKnownBankDomainFilters(): ProposalBankDomainFilter[] {
   return PROPOSAL_BANK_DOMAINS.flatMap((bank) => {
     const equals = bankDomainFilter({ equals: bank.domain });
     if (!bank.includesSubdomains) {
@@ -105,7 +149,7 @@ function knownBankDomainFilters(): ProposalBankDomainFilter[] {
   });
 }
 
-function genericBankDomainFilters(): ProposalBankDomainFilter[] {
+export function proposalGenericBankDomainFilters(): ProposalBankDomainFilter[] {
   return GENERIC_BANK_DOMAIN_STEMS.map((stem) =>
     bankDomainFilter({ contains: stem }),
   );
@@ -139,7 +183,9 @@ function findKnownProposalBank(domain: string): KnownProposalBank | null {
   return (
     KNOWN_PROPOSAL_BANKS.find((bank) =>
       bank.aliases.some(
-        (alias) => domain === alias || domain.endsWith(`.${alias}`),
+        (alias) =>
+          domain === alias ||
+          (bank.includesSubdomains && domain.endsWith(`.${alias}`)),
       ),
     ) ?? null
   );

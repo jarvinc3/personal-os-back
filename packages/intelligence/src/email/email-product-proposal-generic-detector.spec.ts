@@ -1,5 +1,7 @@
+import { resolveProposalBankInstitution } from './email-product-proposal-banks';
 import {
   detectEmailProductProposal,
+  PROPOSAL_BANK_DOMAINS,
   proposalBankDomainFilters,
 } from './email-product-proposal-detection';
 import {
@@ -126,6 +128,7 @@ describe('detectGenericEmailProductProposal', () => {
     expect(proposals).toEqual([
       expect.objectContaining({
         productType: 'CARD',
+        name: 'Crédito titular-Visa Gold Sirena APAP',
         lastFour: '4021',
         currency: 'USD',
         cardType: 'CREDIT',
@@ -203,6 +206,7 @@ describe('detectGenericEmailProductProposal', () => {
     expect(primary).toEqual([
       expect.objectContaining({
         productType: 'CARD',
+        name: 'Crédito Clásica',
         lastFour: '4821',
         cardType: 'CREDIT',
         institution: {
@@ -213,6 +217,7 @@ describe('detectGenericEmailProductProposal', () => {
         },
       }),
     ]);
+    expect(alias[0]?.name).toBe('Crédito Clásica');
     expect(alias[0]?.institution).toEqual(primary[0]?.institution);
     expect(legacy[0]?.institution).toEqual(primary[0]?.institution);
     const keys = [primary, alias, legacy].map(([proposal]) =>
@@ -255,12 +260,57 @@ describe('detectGenericEmailProductProposal', () => {
   it('builds discovery filters with the new bank domains and bank indicators', () => {
     const filters = JSON.stringify(proposalBankDomainFilters());
 
+    expect(PROPOSAL_BANK_DOMAINS).toContainEqual({
+      domain: 'bhd.com.do',
+      includesSubdomains: false,
+    });
+    expect(PROPOSAL_BANK_DOMAINS).toContainEqual({
+      domain: 'bsc.com.do',
+      includesSubdomains: true,
+    });
     expect(filters).toContain('qik.do');
     expect(filters).toContain('apap.com.do');
     expect(filters).toContain('bsc.com.do');
     expect(filters).toContain('santacruz.com.do');
     expect(filters).toContain('banreservas.com');
     expect(filters).toContain('"contains":"banco"');
+    expect(filters).not.toContain('.bhd.com.do');
+  });
+
+  it('keeps BHD limited to its exact sender domain', () => {
+    expect(resolveProposalBankInstitution('bhd.com.do')).toEqual({
+      name: 'BHD',
+      type: 'bank',
+      domain: 'bhd.com.do',
+      country: 'DO',
+    });
+    expect(resolveProposalBankInstitution('alertas.bhd.com.do')).toBeNull();
+    expect(
+      detectEmailProductProposal({
+        ...baseInput,
+        fromDomain: 'alertas.bhd.com.do',
+        subject: 'BHD Notificación de Transacciones',
+        body: 'BHD Notificación de Transacciones Visa Premia # 4821 Detalle de Transacciones',
+        movementClass: 'PURCHASE',
+        last4: '4821',
+      }),
+    ).toEqual([]);
+  });
+
+  it('rejects bank-like indicators that appear only in a subdomain', () => {
+    expect(
+      resolveProposalBankInstitution('noticias.banco.example.com'),
+    ).toBeNull();
+    expect(
+      resolveProposalBankInstitution('financ.correo.example.com.do'),
+    ).toBeNull();
+    expect(
+      detectGenericEmailProductProposal({
+        ...baseInput,
+        fromDomain: 'noticias.banco.example.com',
+        last4: '4455',
+      }),
+    ).toEqual([]);
   });
 
   it('proposes nothing without a reliable last four', () => {

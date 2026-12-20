@@ -129,6 +129,7 @@ function linkableProduct(overrides: Record<string, unknown> = {}) {
 
 function createService(overrides?: {
   signals?: unknown[];
+  findSignalMany?: jest.Mock;
   proposal?: Record<string, unknown>;
   catalog?: Partial<EmailProductProposalCatalogPort>;
 }) {
@@ -142,7 +143,9 @@ function createService(overrides?: {
 
   const prisma = {
     aiSignal: {
-      findMany: jest.fn().mockResolvedValue(overrides?.signals ?? []),
+      findMany:
+        overrides?.findSignalMany ??
+        jest.fn().mockResolvedValue(overrides?.signals ?? []),
     },
     aiEmailProductProposal: {
       upsert: jest.fn(({ where, create }: any) => {
@@ -574,6 +577,56 @@ describe('EmailProductProposalsService', () => {
         country: 'DO',
       },
     });
+  });
+
+  it('does not let subdomain bank-like noise consume the discovery limit', async () => {
+    const noise = Array.from({ length: 200 }, (_, index) =>
+      popularSignal(`noise-${index}`, {
+        fromDomain: `noticias-${index}.banco.example.com`,
+        body: 'Se realizó un consumo con tu tarjeta terminada en 1234.',
+        transaction: {
+          movementClass: 'PURCHASE',
+          last4: '1234',
+          accountNumberLast4: null,
+          currency: 'DOP',
+        },
+      }),
+    );
+    const unlistedBank = popularSignal('unlisted-bank', {
+      fromDomain: 'notificaciones.banco-ejemplo.com.do',
+      subject: 'Notificación de consumo',
+      body: 'Se realizó un consumo con tu tarjeta terminada en 4455.',
+      transaction: {
+        movementClass: 'PURCHASE',
+        last4: '4455',
+        accountNumberLast4: null,
+        currency: 'DOP',
+      },
+    });
+    const findSignalMany = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(noise)
+      .mockResolvedValueOnce([unlistedBank]);
+    const { service, proposals } = createService({ findSignalMany });
+
+    const result = await service.discover({ userId: 'user-1', limit: 1 });
+
+    expect(result.scanned).toBe(1);
+    expect(result.created).toBe(1);
+    expect(result.limitReached).toBe(true);
+    expect(proposals.size).toBe(1);
+    expect([...proposals.values()][0].draft).toMatchObject({
+      productType: 'CARD',
+      lastFour: '4455',
+      institution: {
+        name: 'Banco Ejemplo',
+        type: 'bank',
+        domain: 'banco-ejemplo.com.do',
+        country: 'DO',
+      },
+    });
+    expect(findSignalMany).toHaveBeenCalledTimes(3);
   });
 
   it('keeps new bank discovery idempotent on repeated manual searches', async () => {
