@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.146.1] - 2026-12-19
+
+### Corregido
+
+- `pnpm ai:eval` ejecuta la evaluación del agente con `scripts/ai/evaluate-agent.ts`; el workflow `.github/workflows/ai-evaluation.yml` deja de invocar un script inexistente. Una prueba verifica que el workflow solo invoque scripts definidos en `package.json` raíz (#744).
+- El evaluador del agente compila contra el contrato actual de modelos de IA y vistas previas (#744).
+
 ## [0.146.0] - 2026-12-19
 
 ### Agregado
