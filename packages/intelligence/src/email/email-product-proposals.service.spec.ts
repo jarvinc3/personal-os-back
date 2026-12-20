@@ -391,6 +391,406 @@ describe('EmailProductProposalsService', () => {
     });
   });
 
+  it('proposes Qik, APAP and Banco Santa Cruz cards and ignores statement notices', async () => {
+    const { service, proposals } = createService({
+      signals: [
+        popularSignal('qik-card', {
+          fromDomain: 'qik.do',
+          subject: 'Usaste tu tarjeta de crédito Qik',
+          body: 'Se hizo una transacción de RD$ 150.00 en KASA con tu tarjeta crédito Qik que termina en 53*************9876.',
+          transaction: {
+            movementClass: 'PURCHASE',
+            last4: '9876',
+            accountNumberLast4: null,
+            currency: 'DOP',
+          },
+        }),
+        popularSignal('apap-card', {
+          fromDomain: 'apap.com.do',
+          subject: 'APAP, Notificaciones',
+          body: 'Tu tarjeta de Crédito Visa Gold APAP terminada en 4021 presenta una transacción. Moneda: USD.',
+          transaction: {
+            movementClass: 'PURCHASE',
+            last4: '4021',
+            accountNumberLast4: null,
+            currency: 'USD',
+          },
+        }),
+        popularSignal('bsc-card', {
+          fromDomain: 'bsc.com.do',
+          subject: 'Notificación, Banco Santa Cruz',
+          body: 'Te notificamos que desde tu tarjeta de Crédito Clásica terminada en 4821 fue realizada una transacción.',
+          transaction: {
+            movementClass: 'PURCHASE',
+            last4: '4821',
+            accountNumberLast4: null,
+            currency: 'DOP',
+          },
+        }),
+        popularSignal('bsc-statement', {
+          fromDomain: 'santacruz.com.do',
+          subject: 'Banco Santa Cruz - Estado Tarjeta de Credito (4821)',
+          body: 'Adjunto te remitimos el estado de cuenta de tu Tarjeta de Crédito BSC.',
+          transaction: {
+            movementClass: null,
+            last4: '4821',
+            accountNumberLast4: null,
+            currency: null,
+          },
+        }),
+      ],
+    });
+
+    const result = await service.discover({ userId: 'user-1', limit: 20 });
+
+    expect(result.created).toBe(3);
+    expect(result.ignored).toBe(1);
+    const drafts = [...proposals.values()].map((item) => item.draft);
+    expect(drafts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          productType: 'CARD',
+          lastFour: '9876',
+          institution: {
+            name: 'Qik',
+            type: 'bank',
+            domain: 'qik.do',
+            country: 'DO',
+          },
+        }),
+        expect.objectContaining({
+          productType: 'CARD',
+          lastFour: '4021',
+          currency: 'USD',
+          cardType: 'CREDIT',
+          institution: {
+            name: 'APAP',
+            type: 'bank',
+            domain: 'apap.com.do',
+            country: 'DO',
+          },
+        }),
+        expect.objectContaining({
+          productType: 'CARD',
+          lastFour: '4821',
+          institution: {
+            name: 'Banco Santa Cruz',
+            type: 'bank',
+            domain: 'bsc.com.do',
+            country: 'DO',
+          },
+        }),
+      ]),
+    );
+    expect([...proposals.values()].map((item) => item.key).sort()).toEqual([
+      'user-1:apap.com.do:CARD:4021',
+      'user-1:bsc.com.do:CARD:4821',
+      'user-1:qik.do:CARD:9876',
+    ]);
+  });
+
+  it('proposes Qik destination accounts from ACH and Toke under the same key domain', async () => {
+    const { service, proposals, evidence } = createService({
+      signals: [
+        popularSignal('qik-ach', {
+          fromDomain: 'mail.qik.com.do',
+          subject:
+            'Titular de Prueba, has recibido un depósito a tu cuenta Qik.',
+          body: 'Has recibido un depósito en tu cuenta Qik. XXXXXXX3695 Método de envío ACH.',
+          transaction: {
+            movementClass: 'TRANSFER_IN',
+            last4: null,
+            accountNumberLast4: '3695',
+            currency: null,
+          },
+        }),
+        popularSignal('qik-toke', {
+          fromDomain: 'qik.com.do',
+          subject: 'Te han enviado un Toke',
+          body: 'Has recibido RD$ 100.00 por parte de REMITENTE DE PRUEBA en tu Cuenta en pesos *2581.',
+          transaction: {
+            movementClass: 'TRANSFER_IN',
+            last4: null,
+            accountNumberLast4: '2581',
+            currency: 'DOP',
+          },
+        }),
+      ],
+    });
+
+    const result = await service.discover({ userId: 'user-1', limit: 20 });
+
+    expect(result.created).toBe(2);
+    const drafts = [...proposals.values()].map((item) => item.draft);
+    expect(drafts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          productType: 'ACCOUNT',
+          name: 'Cuenta Qik ****3695',
+          lastFour: '3695',
+          institution: expect.objectContaining({ domain: 'qik.do' }),
+        }),
+        expect.objectContaining({
+          productType: 'ACCOUNT',
+          name: 'Cuenta Qik ****2581',
+          lastFour: '2581',
+          institution: expect.objectContaining({ domain: 'qik.do' }),
+        }),
+      ]),
+    );
+    expect([...evidence.values()].map((item) => item.evidence.side)).toEqual([
+      'DESTINATION',
+      'DESTINATION',
+    ]);
+  });
+
+  it('derives the institution of an unlisted bank during discovery', async () => {
+    const { service, proposals } = createService({
+      signals: [
+        popularSignal('generic-bank', {
+          fromDomain: 'notificaciones.banco-ejemplo.com.do',
+          subject: 'Notificación de consumo',
+          body: 'Se realizó un consumo con tu tarjeta terminada en 4455.',
+          transaction: {
+            movementClass: 'PURCHASE',
+            last4: '4455',
+            accountNumberLast4: null,
+            currency: 'DOP',
+          },
+        }),
+      ],
+    });
+
+    const result = await service.discover({ userId: 'user-1', limit: 20 });
+
+    expect(result.created).toBe(1);
+    expect([...proposals.values()][0].draft).toMatchObject({
+      productType: 'CARD',
+      name: 'Tarjeta Banco Ejemplo ****4455',
+      institution: {
+        name: 'Banco Ejemplo',
+        type: 'bank',
+        domain: 'banco-ejemplo.com.do',
+        country: 'DO',
+      },
+    });
+  });
+
+  it('keeps new bank discovery idempotent on repeated manual searches', async () => {
+    const { service, proposals, evidence } = createService({
+      signals: [
+        popularSignal('qik-card', {
+          fromDomain: 'qik.do',
+          subject: 'Usaste tu tarjeta de crédito Qik',
+          body: 'Se hizo una transacción con tu tarjeta crédito Qik que termina en 53*************9876.',
+          transaction: {
+            movementClass: 'PURCHASE',
+            last4: '9876',
+            accountNumberLast4: null,
+            currency: 'DOP',
+          },
+        }),
+        popularSignal('apap-card', {
+          fromDomain: 'apap.com.do',
+          subject: 'APAP, Notificaciones',
+          body: 'Tu tarjeta de Crédito Visa Gold APAP terminada en 4021 presenta una transacción.',
+          transaction: {
+            movementClass: 'PURCHASE',
+            last4: '4021',
+            accountNumberLast4: null,
+            currency: 'USD',
+          },
+        }),
+        popularSignal('bsc-card', {
+          fromDomain: 'bsc.com.do',
+          subject: 'Notificación, Banco Santa Cruz',
+          body: 'Te notificamos que desde tu tarjeta de Crédito Clásica terminada en 4821 fue realizada una transacción.',
+          transaction: {
+            movementClass: 'PURCHASE',
+            last4: '4821',
+            accountNumberLast4: null,
+            currency: 'DOP',
+          },
+        }),
+      ],
+    });
+
+    const first = await service.discover({ userId: 'user-1', limit: 20 });
+    const second = await service.discover({ userId: 'user-1', limit: 20 });
+
+    expect(first.created).toBe(3);
+    expect(first.evidenceAdded).toBe(3);
+    expect(second.created).toBe(0);
+    expect(second.evidenceAdded).toBe(0);
+    expect(proposals.size).toBe(3);
+    expect(evidence.size).toBe(3);
+  });
+
+  it.each([
+    {
+      bank: 'Qik',
+      id: 'qik-auto',
+      fromDomain: 'qik.do',
+      subject: 'Usaste tu tarjeta de crédito Qik',
+      body: 'Se hizo una transacción con tu tarjeta crédito Qik que termina en 53*************9876.',
+      transaction: {
+        movementClass: 'PURCHASE',
+        last4: '9876',
+        currency: 'DOP',
+      },
+      expectedDomain: 'qik.do',
+      expectedLastFour: '9876',
+    },
+    {
+      bank: 'APAP',
+      id: 'apap-auto',
+      fromDomain: 'apap.com.do',
+      subject: 'APAP, Notificaciones',
+      body: 'Tu tarjeta de Crédito Visa Gold APAP terminada en 4021 presenta una transacción.',
+      transaction: {
+        movementClass: 'PURCHASE',
+        last4: '4021',
+        currency: 'USD',
+      },
+      expectedDomain: 'apap.com.do',
+      expectedLastFour: '4021',
+    },
+    {
+      bank: 'Banco Santa Cruz',
+      id: 'bsc-auto',
+      fromDomain: 'bsc.com.do',
+      subject: 'Notificación, Banco Santa Cruz',
+      body: 'Te notificamos que desde tu tarjeta de Crédito Clásica terminada en 4821 fue realizada una transacción.',
+      transaction: {
+        movementClass: 'PURCHASE',
+        last4: '4821',
+        currency: 'DOP',
+      },
+      expectedDomain: 'bsc.com.do',
+      expectedLastFour: '4821',
+    },
+  ])(
+    'finds $bank through the automatic message trigger and manual search with the same draft',
+    async ({
+      id,
+      fromDomain,
+      subject,
+      body,
+      transaction,
+      expectedDomain,
+      expectedLastFour,
+    }) => {
+      const signal = popularSignal(id, {
+        fromDomain,
+        subject,
+        body,
+        transaction: { ...transaction, accountNumberLast4: null },
+      });
+      const automatic = createService({ signals: [signal] });
+      const manual = createService({ signals: [signal] });
+
+      const automaticResult = await automatic.service.discoverForMessage(
+        'user-1',
+        id,
+      );
+      const manualResult = await manual.service.discover({
+        userId: 'user-1',
+        limit: 20,
+      });
+
+      expect(automaticResult.created).toBe(1);
+      expect(manualResult.created).toBe(1);
+      const automaticDraft = [...automatic.proposals.values()][0].draft;
+      expect(automaticDraft).toEqual([...manual.proposals.values()][0].draft);
+      expect(automaticDraft).toMatchObject({
+        productType: 'CARD',
+        lastFour: expectedLastFour,
+        institution: expect.objectContaining({ domain: expectedDomain }),
+      });
+    },
+  );
+
+  it('does not create a new bank proposal when the product already exists', async () => {
+    const { service, proposals, catalog } = createService({
+      signals: [
+        popularSignal('qik-existing', {
+          fromDomain: 'qik.do',
+          subject: 'Usaste tu tarjeta de crédito Qik',
+          body: 'Se hizo una transacción con tu tarjeta crédito Qik que termina en 53*************9876.',
+          transaction: {
+            movementClass: 'PURCHASE',
+            last4: '9876',
+            accountNumberLast4: null,
+            currency: 'DOP',
+          },
+        }),
+      ],
+      catalog: {
+        findExisting: jest.fn().mockResolvedValue({
+          productId: 'existing-qik-card',
+          ambiguous: false,
+        }),
+      },
+    });
+
+    const result = await service.discover({ userId: 'user-1', limit: 20 });
+
+    expect(result.created).toBe(0);
+    expect(result.alreadyExists).toBe(1);
+    expect(proposals.size).toBe(0);
+    expect(catalog.findExisting).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({
+        productType: 'CARD',
+        lastFour: '9876',
+        institution: expect.objectContaining({
+          name: 'Qik',
+          domain: 'qik.do',
+        }),
+      }),
+    );
+  });
+
+  it('does not recreate an APAP proposal that was discarded', async () => {
+    const row = {
+      id: 'proposal-apap-discarded',
+      userId: 'user-1',
+      productType: 'CARD',
+      status: 'DISCARDED',
+      draft: draft(),
+      approvedProductId: null,
+      createdAt: new Date('2026-11-06T16:00:00.000Z'),
+    };
+    const { service, proposals, evidence } = createService({
+      signals: [
+        popularSignal('apap-discarded', {
+          fromDomain: 'apap.com.do',
+          subject: 'APAP, Notificaciones',
+          body: 'Tu tarjeta de Crédito Visa Gold APAP terminada en 4021 presenta una transacción.',
+          transaction: {
+            movementClass: 'PURCHASE',
+            last4: '4021',
+            accountNumberLast4: null,
+            currency: 'USD',
+          },
+        }),
+      ],
+      proposal: {
+        ...row,
+        key: 'user-1:apap.com.do:CARD:4021',
+      },
+    });
+
+    const result = await service.discover({ userId: 'user-1', limit: 20 });
+
+    expect(result.created).toBe(0);
+    expect(result.evidenceAdded).toBe(0);
+    expect(result.ignored).toBe(1);
+    expect(proposals.size).toBe(1);
+    expect(proposals.get('proposal-apap-discarded')?.status).toBe('DISCARDED');
+    expect(evidence.size).toBe(0);
+  });
+
   it('does not recreate or add evidence to a discarded proposal', async () => {
     const row = {
       id: 'proposal-discarded',

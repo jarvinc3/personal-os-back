@@ -48,7 +48,7 @@ type EmailProductProposalDiscoveryDependencies = {
   catalogs: EmailProductProposalCatalogRegistry;
 };
 
-/** Encuentra productos de bancos soportados en señales de revisión y guarda su propuesta. */
+/** Encuentra productos bancarios en señales de revisión y guarda su propuesta. */
 export class EmailProductProposalDiscovery {
   private readonly prisma: PrismaService;
   private readonly consumers: AiSignalConsumerRegistry;
@@ -121,6 +121,9 @@ export class EmailProductProposalDiscovery {
         sourceType: 'EMAIL_MESSAGE',
         status: 'ROUTED',
         ...(ids ? { sourceId: { in: [...ids] } } : {}),
+        // El filtro por dominio se aplica en la consulta: tabla de bancos
+        // conocidos e indicadores bancarios en el dominio. Así los correos de
+        // otros remitentes no consumen el límite ni desplazan a los bancarios.
         OR: proposalBankDomainFilters(),
         emailMessage: { content: { isNot: null } },
       },

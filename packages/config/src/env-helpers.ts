@@ -117,7 +117,9 @@ export const defaultedStrictBoolean = (
  * defecto de `AI_EMAIL_BANK_SENDER_DOMAINS`; los subdominios se aceptan.
  *
  * Popular envía desde `popularenlinea.com` (no desde `popular.com.do`) y Qik
- * desde `mail.qik.com.do`, que cuelga de `qik.com.do`.
+ * desde `mail.qik.com.do`, que cuelga de `qik.com.do`. APAP y Banco Santa Cruz
+ * usan `apap.com.do`, `bsc.com.do` y `santacruz.com.do`; los subdominios como
+ * `statements.apap.com.do` se aceptan por colgar de su dominio.
  */
 export const DEFAULT_BANK_SENDER_DOMAINS = [
   'bhd.com.do',
@@ -125,6 +127,9 @@ export const DEFAULT_BANK_SENDER_DOMAINS = [
   'popularenlinea.com',
   'qik.do',
   'qik.com.do',
+  'apap.com.do',
+  'bsc.com.do',
+  'santacruz.com.do',
   'banreservas.com',
   'scotiabank.com.do',
   'bancosantacruz.com.do',
