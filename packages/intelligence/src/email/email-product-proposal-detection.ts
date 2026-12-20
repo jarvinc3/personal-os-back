@@ -14,11 +14,13 @@ export type { EmailProductProposalDetectionInput } from './email-product-proposa
 export { PROPOSAL_BANK_DOMAINS } from './email-product-proposal-banks';
 export { proposalBankDomainFilters };
 
+const BHD_DOMAIN = 'bhd.com.do';
+
 export function detectEmailProductProposal(
   input: EmailProductProposalDetectionInput,
 ): DetectedEmailProductProposal[] {
   const fromDomain = input.fromDomain.trim().toLowerCase();
-  if (fromDomain === 'bhd.com.do' || fromDomain.endsWith('.bhd.com.do')) {
+  if (fromDomain === BHD_DOMAIN || fromDomain.endsWith(`.${BHD_DOMAIN}`)) {
     return detectBhdEmailProductProposal(input);
   }
   if (popularInstitutionDomain(fromDomain)) {

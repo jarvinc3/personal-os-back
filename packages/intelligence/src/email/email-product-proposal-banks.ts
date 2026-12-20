@@ -8,6 +8,18 @@ type KnownProposalBank = {
   readonly aliases: readonly string[];
 };
 
+type ProposalBankDomainMatch = {
+  equals?: string;
+  endsWith?: string;
+  contains?: string;
+};
+
+type ProposalBankDomainFilter = {
+  emailMessage: {
+    fromDomain: ProposalBankDomainMatch & { mode: 'insensitive' };
+  };
+};
+
 const KNOWN_PROPOSAL_BANKS: readonly KnownProposalBank[] = [
   { name: 'BHD', domain: 'bhd.com.do', aliases: ['bhd.com.do'] },
   {
@@ -79,34 +91,34 @@ export const PROPOSAL_BANK_DOMAINS = KNOWN_PROPOSAL_BANKS.flatMap((bank) =>
   bank.aliases.map((domain) => ({ domain, includesSubdomains: true })),
 );
 
-export function proposalBankDomainFilters() {
-  const knownFilters = PROPOSAL_BANK_DOMAINS.flatMap((bank) => {
-    const equals = {
-      emailMessage: {
-        fromDomain: { equals: bank.domain, mode: 'insensitive' as const },
-      },
-    };
+export function proposalBankDomainFilters(): ProposalBankDomainFilter[] {
+  return [...knownBankDomainFilters(), ...genericBankDomainFilters()];
+}
+
+function knownBankDomainFilters(): ProposalBankDomainFilter[] {
+  return PROPOSAL_BANK_DOMAINS.flatMap((bank) => {
+    const equals = bankDomainFilter({ equals: bank.domain });
     if (!bank.includesSubdomains) {
       return [equals];
     }
-    return [
-      equals,
-      {
-        emailMessage: {
-          fromDomain: {
-            endsWith: `.${bank.domain}`,
-            mode: 'insensitive' as const,
-          },
-        },
-      },
-    ];
+    return [equals, bankDomainFilter({ endsWith: `.${bank.domain}` })];
   });
-  const genericFilters = GENERIC_BANK_DOMAIN_STEMS.map((stem) => ({
+}
+
+function genericBankDomainFilters(): ProposalBankDomainFilter[] {
+  return GENERIC_BANK_DOMAIN_STEMS.map((stem) =>
+    bankDomainFilter({ contains: stem }),
+  );
+}
+
+function bankDomainFilter(
+  match: ProposalBankDomainMatch,
+): ProposalBankDomainFilter {
+  return {
     emailMessage: {
-      fromDomain: { contains: stem, mode: 'insensitive' as const },
+      fromDomain: { ...match, mode: 'insensitive' },
     },
-  }));
-  return [...knownFilters, ...genericFilters];
+  };
 }
 
 export function resolveProposalBankInstitution(
@@ -116,29 +128,44 @@ export function resolveProposalBankInstitution(
   if (!normalized) {
     return null;
   }
-  const known = KNOWN_PROPOSAL_BANKS.find((bank) =>
-    bank.aliases.some(
-      (alias) => normalized === alias || normalized.endsWith(`.${alias}`),
-    ),
-  );
+  const known = findKnownProposalBank(normalized);
   if (known) {
-    return {
-      name: known.name,
-      type: 'bank',
-      domain: known.domain,
-      country: 'DO',
-    };
+    return toProposalInstitution(known);
   }
-  const domain = registrableDomain(normalized);
-  if (!domain || !isUnlistedBankDomain(domain)) {
+  return deriveUnlistedProposalBankInstitution(normalized);
+}
+
+function findKnownProposalBank(domain: string): KnownProposalBank | null {
+  return (
+    KNOWN_PROPOSAL_BANKS.find((bank) =>
+      bank.aliases.some(
+        (alias) => domain === alias || domain.endsWith(`.${alias}`),
+      ),
+    ) ?? null
+  );
+}
+
+function deriveUnlistedProposalBankInstitution(
+  domain: string,
+): ProposalInstitution | null {
+  const registrable = registrableDomain(domain);
+  if (!registrable || !isUnlistedBankDomain(registrable)) {
     return null;
   }
-  return {
-    name: deriveBankName(domain),
-    type: 'bank',
-    domain,
-    country: 'DO',
-  };
+  return toProposalInstitution({
+    name: deriveBankName(registrable),
+    domain: registrable,
+  });
+}
+
+function toProposalInstitution({
+  name,
+  domain,
+}: {
+  name: string;
+  domain: string;
+}): ProposalInstitution {
+  return { name, type: 'bank', domain, country: 'DO' };
 }
 
 function registrableDomain(domain: string): string | null {

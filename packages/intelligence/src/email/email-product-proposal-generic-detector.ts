@@ -15,20 +15,36 @@ export type EmailProductProposalDetectionInput = {
 type ProposalInstitution = DetectedEmailProductProposal['institution'];
 
 const LAST_FOUR_PATTERN = /^\d{4}$/;
-const CARD_MOVEMENT_CLASSES = new Set(['ATM_WITHDRAWAL', 'PURCHASE', 'REFUND']);
-const ACCOUNT_MOVEMENT_CLASSES = new Set([
-  'TRANSFER_OUT',
-  'TRANSFER_IN',
-  'PAYROLL',
-  'INCOME',
-  'FEE',
-  'OTHER',
-  'CARD_PAYMENT',
+const MOVEMENT_CLASS = {
+  ATM_WITHDRAWAL: 'ATM_WITHDRAWAL',
+  PURCHASE: 'PURCHASE',
+  REFUND: 'REFUND',
+  TRANSFER_OUT: 'TRANSFER_OUT',
+  TRANSFER_IN: 'TRANSFER_IN',
+  PAYROLL: 'PAYROLL',
+  INCOME: 'INCOME',
+  FEE: 'FEE',
+  OTHER: 'OTHER',
+  CARD_PAYMENT: 'CARD_PAYMENT',
+} as const;
+const CARD_MOVEMENT_CLASSES = new Set<string>([
+  MOVEMENT_CLASS.ATM_WITHDRAWAL,
+  MOVEMENT_CLASS.PURCHASE,
+  MOVEMENT_CLASS.REFUND,
 ]);
-const DESTINATION_MOVEMENT_CLASSES = new Set([
-  'TRANSFER_IN',
-  'PAYROLL',
-  'INCOME',
+const ACCOUNT_MOVEMENT_CLASSES = new Set<string>([
+  MOVEMENT_CLASS.TRANSFER_OUT,
+  MOVEMENT_CLASS.TRANSFER_IN,
+  MOVEMENT_CLASS.PAYROLL,
+  MOVEMENT_CLASS.INCOME,
+  MOVEMENT_CLASS.FEE,
+  MOVEMENT_CLASS.OTHER,
+  MOVEMENT_CLASS.CARD_PAYMENT,
+]);
+const DESTINATION_MOVEMENT_CLASSES = new Set<string>([
+  MOVEMENT_CLASS.TRANSFER_IN,
+  MOVEMENT_CLASS.PAYROLL,
+  MOVEMENT_CLASS.INCOME,
 ]);
 
 /**
@@ -65,7 +81,7 @@ export function detectBankEmailProductProposal({
   const detections: DetectedEmailProductProposal[] = [];
   const cardLastFour = input.last4;
   if (
-    (isCardMovement || movementClass === 'CARD_PAYMENT') &&
+    (isCardMovement || movementClass === MOVEMENT_CLASS.CARD_PAYMENT) &&
     isReliableLastFour(cardLastFour)
   ) {
     detections.push(
@@ -197,7 +213,7 @@ function readCardType({
   movementClass: string;
   hasAccount: boolean;
 }): DetectedEmailProductProposal['cardType'] {
-  if (movementClass === 'CARD_PAYMENT') {
+  if (movementClass === MOVEMENT_CLASS.CARD_PAYMENT) {
     return 'CREDIT';
   }
   const normalized = normalizeText(text);
@@ -207,7 +223,7 @@ function readCardType({
   if (/\bdebito\b|\bdebit\b/.test(normalized)) {
     return 'DEBIT';
   }
-  if (movementClass === 'ATM_WITHDRAWAL' || hasAccount) {
+  if (movementClass === MOVEMENT_CLASS.ATM_WITHDRAWAL || hasAccount) {
     return 'DEBIT';
   }
   return null;
