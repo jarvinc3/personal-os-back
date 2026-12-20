@@ -142,4 +142,19 @@ describe('Email classification limits', () => {
       false,
     );
   });
+
+  it('acepta los remitentes de APAP y Banco Santa Cruz del piloto', () => {
+    const pilotDomains = ['apap.com.do', 'bsc.com.do', 'santacruz.com.do'];
+
+    expect(isBankSenderDomain('apap.com.do', pilotDomains)).toBe(true);
+    expect(isBankSenderDomain('statements.apap.com.do', pilotDomains)).toBe(
+      true,
+    );
+    expect(isBankSenderDomain('bsc.com.do', pilotDomains)).toBe(true);
+    expect(isBankSenderDomain('notificaciones.bsc.com.do', pilotDomains)).toBe(
+      true,
+    );
+    expect(isBankSenderDomain('santacruz.com.do', pilotDomains)).toBe(true);
+    expect(isBankSenderDomain('notapap.com.do', pilotDomains)).toBe(false);
+  });
 });

@@ -78,9 +78,13 @@ Los avisos de depósito de nómina de Popular (`popularenlinea.com`, plantillas 
 El proceso de propuestas lee mensajes y señales ya persistidos; no inicia OAuth,
 no sincroniza Gmail, no reclasifica con IA y no escribe productos durante el
 descubrimiento. `POST /api/intelligence/email/product-proposals/discover`
-revisa hasta 200 señales en `ROUTED` de bancos soportados (`bhd.com.do`,
-`popularenlinea.com` y sus subdominios, `popular.com.do`) cuyo preview de
-Finance muestra un bloqueo de destino. Para BHD reconoce solo etiquetas
+revisa hasta 200 señales en `ROUTED` de bancos conocidos (BHD, Popular, Qik,
+APAP, Banco Santa Cruz, Banreservas, Scotiabank, López de Haro, Vimenca,
+Caribe, Promerica, BDI y Alaver, con sus alias y subdominios) y de dominios con
+un indicador bancario en el nombre registrable, cuyo preview de Finance muestra
+un bloqueo de destino. El filtro por dominio se aplica en la consulta, así los
+remitentes no bancarios no consumen el límite de 200 ni desplazan a los
+bancarios. Para BHD reconoce solo etiquetas
 explícitas de tarjeta y la cuenta propia que indica la clase: `Producto origen`
 en `TRANSFER_OUT` y en `CARD_PAYMENT`, y en `TRANSFER_IN` el `Producto destino`
 o la etiqueta `Producto :` de la transferencia recibida. El número del producto
@@ -99,8 +103,18 @@ del dominio y texto del correo. Un retiro o consumo con tarjeta propone la
 `CARD` `DEBIT` con su red si aparece en el texto y, si el correo trae la cuenta
 asociada, también esa `ACCOUNT`; una tarjeta de crédito se propone como `CARD`
 `CREDIT`; una transferencia o nómina propone la `ACCOUNT` del titular. La
-institución lleva nombre, dominio del remitente y país `DO`. Si no hay últimos 4
-confiables de tarjeta ni de cuenta, no hay propuesta ni evidencia.
+institución lleva nombre, dominio canónico y país `DO`: los alias y subdominios
+se normalizan al dominio canónico para que la institución y la clave de
+deduplicación sean estables (Qik: `qik.do` y `qik.com.do`, incluido
+`mail.qik.com.do`; APAP: `apap.com.do`, incluido `statements.apap.com.do`;
+Banco Santa Cruz: `bsc.com.do`, `santacruz.com.do` y `bancosantacruz.com.do`).
+Un dominio no listado con un indicador bancario en el nombre registrable
+(`banco`, `bank`, `banca`, `cooper` o `financ`) propone la institución derivada
+del dominio, por ejemplo `banco-ejemplo.com.do` → «Banco Ejemplo». Los
+remitentes no bancarios, los avisos de estado de cuenta y el marketing no
+generan propuestas. Si no hay últimos 4 confiables de tarjeta ni de cuenta, no
+hay propuesta ni evidencia. Los dominios por defecto de remitentes que llegan a
+la IA incluyen `apap.com.do`, `bsc.com.do` y `santacruz.com.do`, entre otros.
 
 `GET /api/intelligence/email/product-proposals` lista las propuestas con
 asunto, dominio, fecha e indicio mínimo de cada correo de origen. La evidencia
