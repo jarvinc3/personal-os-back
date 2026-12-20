@@ -9,6 +9,37 @@ const WORKFLOW_PATH = join(
   'workflows',
   'ai-evaluation.yml',
 );
+const ROOT_PACKAGE_PATH = join(__dirname, '..', '..', 'package.json');
+const PNPM_BUILTIN_COMMANDS = new Set([
+  'install',
+  'exec',
+  'run',
+  'dlx',
+  'add',
+  'remove',
+  'update',
+]);
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).every((entry) => typeof entry === 'string')
+  );
+}
+
+function readRootScripts(): Readonly<Record<string, string>> {
+  const manifest: unknown = JSON.parse(readFileSync(ROOT_PACKAGE_PATH, 'utf8'));
+  if (
+    typeof manifest !== 'object' ||
+    manifest === null ||
+    !('scripts' in manifest) ||
+    !isStringRecord(manifest.scripts)
+  ) {
+    throw new Error('El package.json raíz no define scripts válidos');
+  }
+  return manifest.scripts;
+}
 
 /**
  * El criterio del issue #632 es explícito: la evaluación no corre en cada PR ni
@@ -37,5 +68,25 @@ describe('Workflow de la evaluación nocturna (#632)', () => {
   it('corre el conjunto y no toca la base de datos', () => {
     expect(workflow).toContain('pnpm ai:eval');
     expect(workflow).not.toMatch(/DATABASE_URL/);
+  });
+
+  it('solo invoca scripts definidos en el package.json raíz', () => {
+    const scripts = readRootScripts();
+    const invokedScripts = [...workflow.matchAll(/\bpnpm\s+([a-z][\w:-]*)/g)]
+      .map((match) => match[1])
+      .filter((command) => !PNPM_BUILTIN_COMMANDS.has(command));
+
+    expect(invokedScripts.length).toBeGreaterThan(0);
+    expect(invokedScripts.filter((command) => !(command in scripts))).toEqual(
+      [],
+    );
+  });
+
+  it('define ai:eval con el evaluador del agente', () => {
+    const scripts = readRootScripts();
+
+    expect(scripts['ai:eval']).toBe(
+      'ts-node -r tsconfig-paths/register scripts/ai/evaluate-agent.ts',
+    );
   });
 });

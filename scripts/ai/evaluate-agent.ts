@@ -13,6 +13,7 @@
 
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { JsonObject } from '@personal-os/contracts';
 import {
   createFinanceEvaluationFacade,
   FinanceAiCapabilities,
@@ -147,6 +148,7 @@ function modelsForRun({
   const fixed = (tasks: Readonly<Record<string, string>>) =>
     Object.fromEntries(Object.keys(tasks).map((task) => [task, model]));
   return {
+    ...configured,
     groq: fixed(configured.groq),
     openRouter: fixed(configured.openRouter),
     default: { groq: model, openRouter: model },
@@ -251,7 +253,7 @@ function previewResults(definitions: ReturnType<typeof capabilityDefinitions>) {
       .filter((definition) => definition.preview)
       .map((definition) => [
         definition.id,
-        (args: Record<string, unknown>) => definition.preview!(ctx, args),
+        (args: JsonObject) => definition.preview!(ctx, args),
       ]),
   );
 }

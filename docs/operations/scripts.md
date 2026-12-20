@@ -40,7 +40,8 @@ Fuente: `package.json`.
 | `pnpm db:dedupe-existing`               | Ejecuta el dedupe de movimientos existentes                                                            |
 | `pnpm smoke:finance`                    | Smoke HTTP de endpoints clave de finanzas contra `SMOKE_BASE_URL` con `SMOKE_ACCESS_TOKEN`             |
 | `pnpm ai:diagnostic`                    | Diagnóstico de inferencia de IA con Infisical (`scripts/ai/inference-diagnostic.ts`)                   |
+| `pnpm ai:eval`                          | Evaluación del agente contra un proveedor real (`scripts/ai/evaluate-agent.ts`)                        |
 | `pnpm ai:eval:banks`                    | Evaluación de correos bancarios anonimizados (`scripts/ai/evaluate-bank-emails.ts`)                    |
 | `pnpm sentry:sourcemaps`                | Sube los source maps de `dist` si existe `SENTRY_AUTH_TOKEN`; sin token no hace nada                   |
 
-El evaluador del agente vive en `scripts/ai/evaluate-agent.ts`, pero `package.json` todavía no define un script `ai:eval`; el workflow `.github/workflows/ai-evaluation.yml` lo invoca y falla hasta que se añada ese alias.
+El evaluador del agente se ejecuta con `pnpm ai:eval`; el workflow `.github/workflows/ai-evaluation.yml` lo invoca en la corrida nocturna.
