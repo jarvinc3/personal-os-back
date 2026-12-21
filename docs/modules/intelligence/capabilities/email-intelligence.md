@@ -110,6 +110,9 @@ se normalizan al dominio canónico para que la institución y la clave de
 deduplicación sean estables (Qik: `qik.do` y `qik.com.do`, incluido
 `mail.qik.com.do`; APAP: `apap.com.do`, incluido `statements.apap.com.do`;
 Banco Santa Cruz: `bsc.com.do`, `santacruz.com.do` y `bancosantacruz.com.do`).
+El nombre de la tarjeta se toma de la etiqueta del correo sin las muletillas de
+la plantilla (`de Crédito`, `titular-`): APAP propone «Visa Gold Sirena APAP» y
+Banco Santa Cruz «Clásica».
 Un dominio no listado con un indicador bancario en el nombre registrable
 (`banco`, `bank`, `banca`, `cooper` o `financ`) propone la institución derivada
 del dominio, por ejemplo `banco-ejemplo.com.do` → «Banco Ejemplo». Los

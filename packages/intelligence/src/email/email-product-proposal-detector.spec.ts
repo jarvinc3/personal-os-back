@@ -124,6 +124,15 @@ describe('detectBhdEmailProductProposal', () => {
     ).toEqual([]);
     expect(
       detectBhdEmailProductProposal({
+        fromDomain: 'alertas.bhd.com.do',
+        subject: 'BHD Notificación de Transacciones',
+        body: 'Tarjeta Visa Premia # 0000 Detalle de Transacciones',
+        movementClass: 'PURCHASE',
+        accountNumberLast4: null,
+      }),
+    ).toEqual([]);
+    expect(
+      detectBhdEmailProductProposal({
         fromDomain: 'bhd.com.do',
         subject: 'Estado de cuenta',
         body: 'Tarjeta Visa Premia # 0000 Detalle de Transacciones',

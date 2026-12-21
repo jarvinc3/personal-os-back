@@ -128,7 +128,7 @@ describe('detectGenericEmailProductProposal', () => {
     expect(proposals).toEqual([
       expect.objectContaining({
         productType: 'CARD',
-        name: 'Crédito titular-Visa Gold Sirena APAP',
+        name: 'Visa Gold Sirena APAP',
         lastFour: '4021',
         currency: 'USD',
         cardType: 'CREDIT',
@@ -206,7 +206,7 @@ describe('detectGenericEmailProductProposal', () => {
     expect(primary).toEqual([
       expect.objectContaining({
         productType: 'CARD',
-        name: 'Crédito Clásica',
+        name: 'Clásica',
         lastFour: '4821',
         cardType: 'CREDIT',
         institution: {
@@ -217,7 +217,8 @@ describe('detectGenericEmailProductProposal', () => {
         },
       }),
     ]);
-    expect(alias[0]?.name).toBe('Crédito Clásica');
+    expect(alias[0]?.name).toBe('Clásica');
+    expect(legacy[0]?.name).toBe('Clásica');
     expect(alias[0]?.institution).toEqual(primary[0]?.institution);
     expect(legacy[0]?.institution).toEqual(primary[0]?.institution);
     const keys = [primary, alias, legacy].map(([proposal]) =>

@@ -196,12 +196,24 @@ function readCardLabel(text: string): string | null {
   ];
   for (const pattern of patterns) {
     const match = pattern.exec(text);
-    const label = match?.[1]?.trim().replace(/\s+/g, ' ');
-    if (label) {
-      return label.replace(/^de\s+/i, '');
+    if (match?.[1]) {
+      return normalizeCardLabel(match[1]);
     }
   }
   return null;
+}
+
+/**
+ * Quita las muletillas de la plantilla («de Crédito», «titular-») para dejar
+ * el nombre comercial de la tarjeta, como «Visa Gold Sirena APAP» o «Clásica».
+ */
+function normalizeCardLabel(rawLabel: string): string {
+  const collapsed = rawLabel.trim().replace(/\s+/g, ' ');
+  const label = collapsed
+    .replace(/^de\s+/i, '')
+    .replace(/^(?:cr[eé]dito|d[eé]bito)\s+(?=\S)/i, '')
+    .replace(/^titular[-\s]+/i, '');
+  return label || collapsed;
 }
 
 function readCardType({
