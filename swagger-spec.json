@@ -16799,7 +16799,8 @@
           "operationType": {
             "type": "string",
             "enum": [
-              "TRANSFER"
+              "TRANSFER",
+              "CARD_PAYMENT"
             ]
           },
           "legs": {

@@ -1,5 +1,6 @@
 import type { ManualTransactionType } from '../../shared/domain/transaction-status';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { OPERATION_LEG_ROLE } from '../../shared/domain/transfer';
 import { clampPageLimit, toCursorPage } from '@personal-os/core';
 import { LogoService } from '@personal-os/logos';
 import { LEDGER_QUERY_REPOSITORY } from '../../shared/application/tokens';
@@ -18,6 +19,37 @@ import {
 } from './ledger-mappers';
 import type { LedgerQueryRepositoryPort } from './ports/ledger-query.repository.port';
 import type { LedgerTransactionRow } from './ports/ledger.repository.port';
+
+function findCounterpart(
+  tx: LedgerTransactionRow,
+  legs: readonly LedgerTransactionRow[],
+): LedgerTransactionRow | null {
+  const others = legs.filter((leg) => leg.id !== tx.id);
+  if (tx.legRole === OPERATION_LEG_ROLE.SOURCE) {
+    return (
+      others.find((leg) => leg.legRole === OPERATION_LEG_ROLE.DESTINATION) ??
+      others[0] ??
+      null
+    );
+  }
+  if (tx.legRole === OPERATION_LEG_ROLE.DESTINATION) {
+    return (
+      others.find((leg) => leg.legRole === OPERATION_LEG_ROLE.SOURCE) ??
+      others[0] ??
+      null
+    );
+  }
+  let oppositeType: string | null = null;
+  if (tx.type === 'DEBIT') {
+    oppositeType = 'CREDIT';
+  } else if (tx.type === 'CREDIT') {
+    oppositeType = 'DEBIT';
+  }
+  if (oppositeType) {
+    return others.find((leg) => leg.type === oppositeType) ?? others[0] ?? null;
+  }
+  return others[0] ?? null;
+}
 
 /**
  * Read-only ledger queries for HTTP and façade consumers.
@@ -95,7 +127,7 @@ export class LedgerQueryService {
       tx.transferGroupId,
       userId,
     );
-    const counterpart = legs.find((leg) => leg.id !== tx.id) ?? null;
+    const counterpart = findCounterpart(tx, legs);
     return mapLogicalTransaction(tx, counterpart, this.logos);
   }
 
@@ -116,17 +148,25 @@ export class LedgerQueryService {
       userId,
       transferGroupIds,
     );
+    const legsByGroup = new Map<string, LedgerTransactionRow[]>();
+    for (const leg of legs) {
+      if (!leg.transferGroupId) {
+        continue;
+      }
+      const groupLegs = legsByGroup.get(leg.transferGroupId) ?? [];
+      groupLegs.push(leg);
+      legsByGroup.set(leg.transferGroupId, groupLegs);
+    }
     return new Map(
       rows.map((row) => [
         row.id,
         mapLogicalTransaction(
           row,
           row.transferGroupId
-            ? (legs.find(
-                (leg) =>
-                  leg.transferGroupId === row.transferGroupId &&
-                  leg.id !== row.id,
-              ) ?? null)
+            ? findCounterpart(
+                row,
+                legsByGroup.get(row.transferGroupId) ?? [row],
+              )
             : undefined,
           this.logos,
         ),
