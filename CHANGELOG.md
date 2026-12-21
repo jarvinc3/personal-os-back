@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.147.1] - 2026-12-21
+
+### Corregido
+
+- Las propuestas de tarjeta de APAP y Banco Santa Cruz usan el nombre comercial del producto en lugar de la etiqueta literal del correo: APAP propone «Visa Gold Sirena APAP» y Banco Santa Cruz «Clásica». El detector genérico quita las muletillas de plantilla (`de Crédito`, `titular-`).
+- El descubrimiento de propuestas consulta primero los bancos conocidos y valida en memoria los dominios con indicador bancario genérico en lotes acotados, así los remitentes no bancarios con el indicador solo en un subdominio no consumen el límite de 200 ni desplazan a los bancarios.
+- BHD queda limitado a su dominio exacto `bhd.com.do` en la tabla de bancos de propuestas, el detector y la documentación; los subdominios como `alertas.bhd.com.do` no generan propuestas.
+
 ## [0.147.0] - 2026-12-19
 
 ### Agregado
