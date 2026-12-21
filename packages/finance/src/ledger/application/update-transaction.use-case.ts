@@ -99,6 +99,16 @@ export class UpdateTransactionUseCase {
             })
           )?.id ?? null)
         : null;
+    } else if (command.type !== undefined && existing.merchant) {
+      data.merchantId =
+        (
+          await this.merchants.resolveTyped({
+            userId,
+            rawName: existing.merchant,
+            categoryId: command.categoryId ?? existing.categoryId,
+            transactionType: command.type,
+          })
+        )?.id ?? null;
     }
     if (command.description !== undefined) {
       data.description = command.description;

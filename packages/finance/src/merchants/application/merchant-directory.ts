@@ -42,6 +42,7 @@ export class MerchantDirectory {
       cursor,
       take: limit + 1,
       search: query.search,
+      kind: query.kind,
     });
     const page = toCursorPage(rows, limit, (row) =>
       row.createdAt.toISOString(),
@@ -64,7 +65,7 @@ export class MerchantDirectory {
         ...toMerchantView(row, spendByMerchant.get(row.id), this.logos),
         possibleDuplicates: countPossibleDuplicates(
           comparableMerchant(row),
-          comparables,
+          comparables.filter((candidate) => candidate.kind === row.kind),
           dismissed.get(row.id) ?? new Set<string>(),
         ),
       })),

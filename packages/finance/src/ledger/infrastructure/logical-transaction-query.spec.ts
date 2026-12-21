@@ -107,4 +107,38 @@ describe('logicalTransactionsWhere', () => {
     expect(where.AND).toEqual(expect.arrayContaining([{ accountId: 'acc-1' }]));
     expect(JSON.stringify(where)).not.toContain('grp-1');
   });
+
+  it('filters by amount minimum only', () => {
+    const where = logicalTransactionsWhere('user-1', { amountMin: 10.5 });
+
+    expect(where.AND).toEqual(
+      expect.arrayContaining([{ amount: { gte: 10.5 } }]),
+    );
+  });
+
+  it('filters by amount maximum only', () => {
+    const where = logicalTransactionsWhere('user-1', { amountMax: 50 });
+
+    expect(where.AND).toEqual(
+      expect.arrayContaining([{ amount: { lte: 50 } }]),
+    );
+  });
+
+  it('combines amount bounds with other filters', () => {
+    const where = logicalTransactionsWhere('user-1', {
+      amountMin: 10,
+      amountMax: 50,
+      type: 'CREDIT',
+      categoryId: 'cat-1',
+      search: 'nomina',
+    });
+
+    expect(where.AND).toEqual(
+      expect.arrayContaining([
+        { amount: { gte: 10, lte: 50 } },
+        { categoryId: 'cat-1' },
+        { type: 'CREDIT', transferGroupId: null },
+      ]),
+    );
+  });
 });

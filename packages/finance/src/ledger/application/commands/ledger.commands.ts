@@ -105,6 +105,8 @@ export type ListTransactionsQuery = {
   dateFrom?: string;
   dateTo?: string;
   search?: string;
+  amountMin?: number;
+  amountMax?: number;
   merchantId?: string;
   includeAdjustments?: boolean;
   groupOperations?: boolean;

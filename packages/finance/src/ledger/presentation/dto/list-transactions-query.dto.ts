@@ -4,9 +4,15 @@ import {
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  Min,
+  Validate,
+  ValidationArguments,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
 } from 'class-validator';
 import { CursorQueryDto } from '@personal-os/core';
 import {
@@ -15,6 +21,26 @@ import {
   type FinTransactionStatusValue,
   type FinTransactionTypeValue,
 } from '../../../shared/domain/transaction-status';
+
+@ValidatorConstraint({ name: 'amountRange', async: false })
+class AmountRangeConstraint implements ValidatorConstraintInterface {
+  validate(_: unknown, args: ValidationArguments) {
+    const query = args.object as { amountMin?: number; amountMax?: number };
+    if (
+      typeof query.amountMin !== 'number' ||
+      typeof query.amountMax !== 'number' ||
+      !Number.isFinite(query.amountMin) ||
+      !Number.isFinite(query.amountMax)
+    ) {
+      return true;
+    }
+    return query.amountMin <= query.amountMax;
+  }
+
+  defaultMessage() {
+    return 'amountMin no puede ser mayor que amountMax';
+  }
+}
 
 export class ListTransactionsQueryDto extends CursorQueryDto {
   @ApiPropertyOptional()
@@ -67,6 +93,23 @@ export class ListTransactionsQueryDto extends CursorQueryDto {
   @Type(() => String)
   @IsString()
   search?: string;
+
+  @ApiPropertyOptional({ minimum: 0, example: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  amountMin?: number;
+
+  @ApiPropertyOptional({ minimum: 0, example: 500 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  amountMax?: number;
+
+  @Validate(AmountRangeConstraint)
+  private readonly _amountRange?: never;
 
   @ApiPropertyOptional({ default: false })
   @IsOptional()

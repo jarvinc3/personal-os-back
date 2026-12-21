@@ -8,6 +8,7 @@ import {
   type MovementClass,
 } from '../ledger/domain/movement-class';
 import { MerchantsService } from '../merchants/application/merchants.service';
+import { merchantKindForTransactionType } from '../merchants/domain/merchant-kind';
 import {
   resolveCategoryIdForImport,
   type CategoryResolveSource,
@@ -59,8 +60,13 @@ export class SignalMovementCategory {
       transactionType: type,
       merchant: candidate.merchant ?? null,
       findMerchantCategoryId: async (merchant) =>
-        (await this.merchants.suggest(signal.userId, merchant))?.categoryId ??
-        null,
+        (
+          await this.merchants.suggest(
+            signal.userId,
+            merchant,
+            merchantKindForTransactionType(type),
+          )
+        )?.categoryId ?? null,
       findCategoryIdByMerchant: (merchant) =>
         this.ledger.findLatestCategoryIdByMerchant(signal.userId, merchant),
     });

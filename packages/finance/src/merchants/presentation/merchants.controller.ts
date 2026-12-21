@@ -63,7 +63,7 @@ export class MerchantsController {
     @CurrentUser('sub') userId: string,
     @Query() query: SuggestMerchantQueryDto,
   ) {
-    return this.merchants.suggest(userId, query.merchant);
+    return this.merchants.suggest(userId, query.merchant, query.kind);
   }
 
   @Post('merchants')

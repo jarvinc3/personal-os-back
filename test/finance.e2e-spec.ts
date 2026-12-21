@@ -1965,6 +1965,28 @@ describe('Finance (e2e)', () => {
       .expect(400);
   });
 
+  it('GET /api/finance/transactions accepts amountMin and amountMax', async () => {
+    prismaMock.finTransaction.findMany.mockResolvedValue([]);
+
+    await request(app.getHttpServer())
+      .get('/api/finance/transactions?amountMin=10&amountMax=20')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    const where = JSON.stringify(
+      prismaMock.finTransaction.findMany.mock.calls[0]?.[0]?.where ?? {},
+    );
+    expect(where).toContain('"gte":10');
+    expect(where).toContain('"lte":20');
+  });
+
+  it('GET /api/finance/transactions rejects an inverted amount range', async () => {
+    await request(app.getHttpServer())
+      .get('/api/finance/transactions?amountMin=30&amountMax=10')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
+  });
+
   it('GET /api/finance/transactions stays cursor paginated and accounts stay cursor paginated', async () => {
     prismaMock.finTransaction.findMany.mockResolvedValue([]);
 
@@ -3517,6 +3539,7 @@ describe('Finance (e2e)', () => {
       userId: 'user-123',
       name: 'Supermercado Nacional',
       normalizedKey: 'SUPERMERCADO NACIONAL',
+      kind: 'MERCHANT',
       aliases: [{ alias: 'Nacional' }],
       categoryId: null,
       logoUrl: null,
@@ -3530,6 +3553,7 @@ describe('Finance (e2e)', () => {
         userId: 'user-123',
         name: 'Supermercado Nacional',
         normalizedKey: 'SUPERMERCADO NACIONAL',
+        kind: 'MERCHANT',
         aliases: [{ alias: 'Nacional' }],
         categoryId: null,
         categorySource: null,
@@ -3546,6 +3570,7 @@ describe('Finance (e2e)', () => {
     expect(response.body.data).toMatchObject({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       name: 'Supermercado Nacional',
+      kind: 'MERCHANT',
       aliases: ['Nacional'],
       categoryId: null,
       logoUrl: null,
@@ -3556,18 +3581,27 @@ describe('Finance (e2e)', () => {
           userId: 'user-123',
           name: 'Supermercado Nacional',
           normalizedKey: 'SUPERMERCADO NACIONAL',
+          kind: 'MERCHANT',
           aliases: {
             create: [
               {
                 userId: 'user-123',
                 alias: 'Nacional',
                 normalizedKey: 'NACIONAL',
+                kind: 'MERCHANT',
               },
             ],
           },
         }),
       }),
     );
+  });
+
+  it('GET /api/finance/merchants rejects an invalid kind', async () => {
+    await request(app.getHttpServer())
+      .get('/api/finance/merchants?kind=OTHER')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
   });
 
   it('POST /api/finance/merchants rejects a name without usable text', async () => {
@@ -3622,6 +3656,7 @@ describe('Finance (e2e)', () => {
       userId: 'user-123',
       name: 'Supermercado Nacional',
       normalizedKey: 'SUPERMERCADO NACIONAL',
+      kind: 'MERCHANT',
       aliases: [{ alias: 'Nacional' }],
       categoryId: 'cat-food',
       categorySource: 'LEARNED',
@@ -3633,6 +3668,7 @@ describe('Finance (e2e)', () => {
       userId: 'user-123',
       name: 'Nacional Express',
       normalizedKey: 'NACIONAL EXPRESS',
+      kind: 'MERCHANT',
       aliases: [],
       categoryId: null,
       categorySource: null,
@@ -3672,12 +3708,14 @@ describe('Finance (e2e)', () => {
           merchantId: targetId,
           alias: 'Supermercado Nacional',
           normalizedKey: 'SUPERMERCADO NACIONAL',
+          kind: 'MERCHANT',
         },
         {
           userId: 'user-123',
           merchantId: targetId,
           alias: 'Nacional',
           normalizedKey: 'NACIONAL',
+          kind: 'MERCHANT',
         },
       ],
       skipDuplicates: true,
@@ -3698,6 +3736,7 @@ describe('Finance (e2e)', () => {
       userId: 'user-123',
       name: 'Supermercado Nacional',
       normalizedKey: 'SUPERMERCADO NACIONAL',
+      kind: 'MERCHANT',
       aliases: [],
       categoryId: null,
       categorySource: null,
@@ -3709,6 +3748,7 @@ describe('Finance (e2e)', () => {
         id: merchantId,
         name: 'Supermercado Nacional',
         normalizedKey: 'SUPERMERCADO NACIONAL',
+        kind: 'MERCHANT',
         logoUrl: null,
         aliases: [],
       },
@@ -3716,6 +3756,7 @@ describe('Finance (e2e)', () => {
         id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
         name: 'Supermercado Nacional 5',
         normalizedKey: 'SUPERMERCADO NACIONAL 5',
+        kind: 'MERCHANT',
         logoUrl: null,
         aliases: [],
       },

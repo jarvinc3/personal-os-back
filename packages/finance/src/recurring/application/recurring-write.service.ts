@@ -128,16 +128,25 @@ export class RecurringWriteService {
     existing: RecurringPatternWithMerchant;
   }): Promise<Prisma.FinRecurringPatternUncheckedUpdateInput> {
     const { userId, dto, existing } = input;
-    if (dto.merchant === undefined) {
+    if (
+      dto.merchant === undefined &&
+      (dto.kind === undefined || !existing.merchant)
+    ) {
       return {};
     }
+    const rawName =
+      dto.merchant === undefined ? existing.merchant : dto.merchant;
     const resolved = await this.merchants.resolve({
       userId,
-      rawName: dto.merchant,
+      rawName,
       categoryId: dto.categoryId ?? existing.categoryId,
-      transactionType: existing.kind === 'INCOME' ? 'CREDIT' : 'DEBIT',
+      transactionType:
+        (dto.kind ?? existing.kind) === 'INCOME' ? 'CREDIT' : 'DEBIT',
       enrich: false,
     });
+    if (dto.merchant === undefined) {
+      return { merchantId: resolved?.id ?? null };
+    }
     return {
       merchant: resolved?.name ?? dto.merchant.trim(),
       merchantId: resolved?.id ?? null,

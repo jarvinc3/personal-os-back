@@ -163,6 +163,53 @@ describe('UpdateTransactionUseCase category type', () => {
     expect(updateTransaction).toHaveBeenCalled();
   });
 
+  it('resolves the edited merchant with the movement type', async () => {
+    findTransactionById.mockResolvedValue(
+      tx({ status: 'CONFIRMED', type: 'CREDIT' }),
+    );
+
+    await useCase.execute('user-1', 'tx-1', { merchant: 'Nomina' });
+
+    expect(merchants.resolveTyped).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rawName: 'Nomina',
+        transactionType: 'CREDIT',
+      }),
+    );
+  });
+
+  it('re-resolves the existing merchant when the type changes', async () => {
+    findTransactionById.mockResolvedValue(
+      tx({
+        status: 'PENDING',
+        type: 'DEBIT',
+        merchant: 'Nomina',
+        merchantId: 'merchant-1',
+      }),
+    );
+    merchants.resolveTyped.mockResolvedValueOnce({
+      id: 'merchant-origin',
+      kind: 'ORIGIN',
+    });
+
+    await useCase.execute('user-1', 'tx-1', { type: 'CREDIT' });
+
+    expect(merchants.resolveTyped).toHaveBeenCalledWith({
+      userId: 'user-1',
+      rawName: 'Nomina',
+      categoryId: 'cat-expense',
+      transactionType: 'CREDIT',
+    });
+    expect(updateTransaction).toHaveBeenCalledWith(
+      'user-1',
+      'tx-1',
+      expect.objectContaining({
+        merchantId: 'merchant-origin',
+        type: 'CREDIT',
+      }),
+    );
+  });
+
   it('keeps a REVERSED movement immutable except notes and category', async () => {
     findTransactionById.mockResolvedValue(tx({ status: 'REVERSED' }));
 

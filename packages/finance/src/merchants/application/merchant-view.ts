@@ -1,12 +1,14 @@
 import type { LogoService } from '@personal-os/logos';
 import { decimalToString } from '../../shared/domain/mappers';
 import type { MerchantCategorySource } from '../domain/merchant-category-source';
+import type { MerchantKind } from '../domain/merchant-kind';
 import type { MerchantSpend } from '../infrastructure/merchant-queries';
 
 export type MerchantRow = {
   id: string;
   name: string;
   normalizedKey: string;
+  kind: MerchantKind;
   aliases: Array<{ alias: string }>;
   categoryId: string | null;
   categorySource?: MerchantCategorySource | null;
@@ -22,6 +24,7 @@ export type MerchantView = {
   id: string;
   name: string;
   normalizedKey: string;
+  kind: MerchantKind;
   aliases: string[];
   categoryId: string | null;
   categorySource: MerchantCategorySource | null;
@@ -46,6 +49,7 @@ export type MerchantComparable = {
   id: string;
   name: string;
   normalizedKey: string;
+  kind: MerchantKind;
   logoUrl: string | null;
   aliases: string[];
 };
@@ -102,6 +106,7 @@ export function toMerchantView(
     id: row.id,
     name: row.name,
     normalizedKey: row.normalizedKey,
+    kind: row.kind,
     aliases: row.aliases.map((entry) => entry.alias),
     categoryId: row.categoryId,
     categorySource: row.categorySource ?? null,
@@ -118,6 +123,7 @@ export function comparableMerchant(row: {
   id: string;
   name: string;
   normalizedKey: string;
+  kind: MerchantKind;
   logoUrl: string | null;
   aliases: Array<{ alias: string }>;
 }): MerchantComparable {
@@ -125,6 +131,7 @@ export function comparableMerchant(row: {
     id: row.id,
     name: row.name,
     normalizedKey: row.normalizedKey,
+    kind: row.kind,
     logoUrl: row.logoUrl,
     aliases: row.aliases.map((entry) => entry.alias),
   };

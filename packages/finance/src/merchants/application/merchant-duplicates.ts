@@ -30,7 +30,12 @@ export class MerchantDuplicates {
     const dismissed = await this.dismissedByMerchant(userId);
     const dismissedForTarget = dismissed.get(id) ?? new Set<string>();
     const others = (await this.repo.listMerchantComparables(userId))
-      .filter((row) => row.id !== id && !dismissedForTarget.has(row.id))
+      .filter(
+        (row) =>
+          row.kind === target.kind &&
+          row.id !== id &&
+          !dismissedForTarget.has(row.id),
+      )
       .map(comparableMerchant);
     const candidates = findDuplicateCandidates(
       comparableMerchant(target),

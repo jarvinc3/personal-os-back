@@ -1,8 +1,20 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsDateString,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { CursorQueryDto } from '@personal-os/core';
+import { MERCHANT_KIND, type MerchantKind } from '../../domain/merchant-kind';
 
 export class ListMerchantsQueryDto extends CursorQueryDto {
+  @ApiPropertyOptional({ enum: Object.values(MERCHANT_KIND) })
+  @IsOptional()
+  @IsEnum(MERCHANT_KIND)
+  kind?: MerchantKind;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

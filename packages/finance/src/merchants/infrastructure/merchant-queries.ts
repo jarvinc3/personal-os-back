@@ -2,11 +2,13 @@ import type { CursorPoint } from '@personal-os/core';
 import type { Prisma } from '@personal-os/database';
 import type { PrismaService } from '@personal-os/database';
 import { toMoney } from '../../shared/domain/money';
+import type { MerchantKind } from '../domain/merchant-kind';
 
 export type MerchantPage = {
   cursor: CursorPoint | null;
   take: number;
   search?: string;
+  kind?: MerchantKind;
 };
 
 export type MerchantSpend = {
@@ -37,6 +39,9 @@ export function merchantListConditions(
         },
       ],
     });
+  }
+  if (page.kind) {
+    conditions.push({ kind: page.kind });
   }
   if (page.cursor) {
     conditions.push({

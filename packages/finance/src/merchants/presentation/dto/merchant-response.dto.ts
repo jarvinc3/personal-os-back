@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { MERCHANT_CATEGORY_SOURCE } from '../../domain/merchant-category-source';
 import { MERCHANT_DUPLICATE_REASON } from '../../domain/merchant-duplicates';
+import { MERCHANT_KIND } from '../../domain/merchant-kind';
 
 export class MerchantResponseDto {
   @ApiProperty()
@@ -11,6 +12,9 @@ export class MerchantResponseDto {
 
   @ApiProperty()
   normalizedKey!: string;
+
+  @ApiProperty({ enum: Object.values(MERCHANT_KIND) })
+  kind!: string;
 
   @ApiProperty({ type: [String] })
   aliases!: string[];
@@ -62,6 +66,9 @@ export class MerchantSuggestResponseDto {
 
   @ApiProperty()
   name!: string;
+
+  @ApiProperty({ enum: Object.values(MERCHANT_KIND) })
+  kind!: string;
 
   @ApiProperty({ nullable: true, type: String })
   categoryId!: string | null;

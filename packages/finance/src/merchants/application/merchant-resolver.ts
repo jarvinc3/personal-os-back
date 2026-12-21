@@ -12,6 +12,10 @@ import {
   canLearnCategory,
   type MerchantCategorySource,
 } from '../domain/merchant-category-source';
+import {
+  merchantKindForTransactionType,
+  type MerchantKind,
+} from '../domain/merchant-kind';
 import type {
   MerchantEnrichmentContext,
   MerchantEnrichmentSuggestion,
@@ -28,6 +32,7 @@ export type ResolvedMerchant = {
   id: string;
   name: string;
   normalizedKey: string;
+  kind: MerchantKind;
   categoryId: string | null;
   categorySource: MerchantCategorySource | null;
 };
@@ -48,6 +53,7 @@ export type ResolveMerchantInput = {
 export type MerchantSuggestion = {
   merchantId: string;
   name: string;
+  kind: MerchantKind;
   categoryId: string | null;
   categorySource: MerchantCategorySource | null;
 };
@@ -129,22 +135,25 @@ export class MerchantResolver {
   async suggest(
     userId: string,
     rawName: string | null | undefined,
+    kind?: MerchantKind,
   ): Promise<MerchantSuggestion | null> {
     const normalizedKey = normalizeMerchant(rawName);
     if (!normalizedKey) {
       return null;
     }
     const exact =
-      (await this.repo.findMerchantByKey(userId, normalizedKey)) ??
-      (await this.repo.findMerchantByAliasKey(userId, normalizedKey));
+      (await this.repo.findMerchantByKey(userId, normalizedKey, kind)) ??
+      (await this.repo.findMerchantByAliasKey(userId, normalizedKey, kind));
     const candidate =
-      exact ?? (await this.repo.findMerchantByKeyPrefix(userId, normalizedKey));
+      exact ??
+      (await this.repo.findMerchantByKeyPrefix(userId, normalizedKey, kind));
     if (!candidate) {
       return null;
     }
     return {
       merchantId: candidate.id,
       name: candidate.name,
+      kind: candidate.kind,
       categoryId: candidate.categoryId,
       categorySource: candidate.categorySource ?? null,
     };
@@ -208,6 +217,7 @@ export class MerchantResolver {
       merchantId: merchant.id,
       alias: rawName,
       normalizedKey,
+      kind: merchant.kind,
     });
   }
 
@@ -215,18 +225,20 @@ export class MerchantResolver {
    * An alias cannot repeat another merchant's key or another merchant's alias:
    * a text must resolve to one merchant only.
    */
-  async assertAliasesFree(
-    userId: string,
-    aliases: readonly string[],
-    ownId?: string,
-  ): Promise<void> {
+  async assertAliasesFree(input: {
+    userId: string;
+    aliases: readonly string[];
+    kind: MerchantKind;
+    ownId?: string;
+  }): Promise<void> {
+    const { userId, aliases, kind, ownId } = input;
     const keys = aliases.flatMap((alias) => {
       const key = aliasNormalizedKey(alias);
       return key ? [key] : [];
     });
     const [byKey, byAlias] = await Promise.all([
-      this.repo.findMerchantByKeys(userId, keys),
-      this.repo.findMerchantByAliasKeys(userId, keys),
+      this.repo.findMerchantByKeys(userId, keys, kind),
+      this.repo.findMerchantByAliasKeys(userId, keys, kind),
     ]);
     const holder = [byKey, byAlias].find(
       (candidate) => candidate !== null && candidate.id !== ownId,
@@ -241,16 +253,22 @@ export class MerchantResolver {
   }
 
   /** 409 with the merchant that already holds the key, so the web can open it. */
-  async throwNameConflict(
-    error: unknown,
-    userId: string,
-    normalizedKey: string,
-  ): Promise<never> {
+  async throwNameConflict(input: {
+    error: unknown;
+    userId: string;
+    normalizedKey: string;
+    kind: MerchantKind;
+  }): Promise<never> {
+    const { error, userId, normalizedKey, kind } = input;
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
-      const existing = await this.repo.findMerchantByKey(userId, normalizedKey);
+      const existing = await this.repo.findMerchantByKey(
+        userId,
+        normalizedKey,
+        kind,
+      );
       throw new ConflictException({
         message: 'Ya existe un comercio con ese nombre',
         existingMerchantId: existing?.id ?? null,
@@ -279,9 +297,10 @@ export class MerchantResolver {
     if (!normalizedKey) {
       return null;
     }
+    const kind = merchantKindForTransactionType(transactionType);
     const existing =
-      (await this.repo.findMerchantByKey(userId, normalizedKey)) ??
-      (await this.repo.findMerchantByAliasKey(userId, normalizedKey));
+      (await this.repo.findMerchantByKey(userId, normalizedKey, kind)) ??
+      (await this.repo.findMerchantByAliasKey(userId, normalizedKey, kind));
     if (existing) {
       await this.appendAlias(userId, existing, rawName);
       const learned = await this.learnCategory(userId, existing, categoryId);
@@ -305,11 +324,13 @@ export class MerchantResolver {
             userId,
             rawName: rawName ?? '',
             transactionType,
+            kind,
             context,
             sourceEmailMessageId,
           });
     const aliasTarget = await this.resolveEnrichmentAlias({
       userId,
+      kind,
       enrichment,
       rawName,
       categoryId,
@@ -322,6 +343,7 @@ export class MerchantResolver {
       userId,
       rawName,
       normalizedKey,
+      kind,
       categoryId,
       transactionType,
       displayName,
@@ -333,6 +355,7 @@ export class MerchantResolver {
     userId,
     rawName,
     normalizedKey,
+    kind,
     categoryId,
     transactionType,
     displayName,
@@ -341,6 +364,7 @@ export class MerchantResolver {
     userId: string;
     rawName: string | null | undefined;
     normalizedKey: string;
+    kind: MerchantKind;
     categoryId?: string | null;
     transactionType?: FinTransactionTypeValue;
     displayName?: string | null;
@@ -362,6 +386,7 @@ export class MerchantResolver {
       const created = await this.repo.createMerchant(userId, {
         name: enrichment?.name ?? name,
         normalizedKey,
+        kind,
         aliases: rawName ? [rawName] : [],
         ...initialCategory,
       });
@@ -370,6 +395,7 @@ export class MerchantResolver {
       return this.reuseOrThrow(error, {
         userId,
         normalizedKey,
+        kind,
         categoryId: categoryId ?? enrichment?.categoryId,
         transactionType,
       });
@@ -408,12 +434,14 @@ export class MerchantResolver {
     userId,
     rawName,
     transactionType,
+    kind,
     context,
     sourceEmailMessageId,
   }: {
     userId: string;
     rawName: string;
     transactionType?: FinTransactionTypeValue;
+    kind: MerchantKind;
     context?: MerchantEnrichmentContext | null;
     sourceEmailMessageId?: string | null;
   }): Promise<MerchantEnrichmentSuggestion | null> {
@@ -422,7 +450,7 @@ export class MerchantResolver {
     }
     const [categories, merchants] = await Promise.all([
       this.repo.listVisibleCategories(userId),
-      this.repo.listMerchantComparables(userId),
+      this.repo.listMerchantComparables(userId, kind),
     ]);
     const existingMerchants = [...merchants]
       .sort((left, right) => left.name.localeCompare(right.name))
@@ -445,12 +473,14 @@ export class MerchantResolver {
 
   private async resolveEnrichmentAlias({
     userId,
+    kind,
     enrichment,
     rawName,
     categoryId,
     transactionType,
   }: {
     userId: string;
+    kind: MerchantKind;
     enrichment: MerchantEnrichmentSuggestion | null;
     rawName: string | null | undefined;
     categoryId?: string | null;
@@ -463,7 +493,11 @@ export class MerchantResolver {
       userId,
       enrichment.aliasOfMerchantId,
     );
-    if (!target || target.aliases.length >= MAX_MERCHANT_ALIASES) {
+    if (
+      !target ||
+      target.kind !== kind ||
+      target.aliases.length >= MAX_MERCHANT_ALIASES
+    ) {
       return null;
     }
     await this.appendAlias(userId, target, rawName);
@@ -517,6 +551,7 @@ export class MerchantResolver {
     input: {
       userId: string;
       normalizedKey: string;
+      kind: MerchantKind;
       categoryId?: string | null;
       transactionType?: FinTransactionTypeValue;
     },
@@ -530,6 +565,7 @@ export class MerchantResolver {
     const existing = await this.repo.findMerchantByKey(
       input.userId,
       input.normalizedKey,
+      input.kind,
     );
     if (!existing) {
       throw error;
@@ -553,6 +589,7 @@ export class MerchantResolver {
     id: string;
     name: string;
     normalizedKey: string;
+    kind: MerchantKind;
     categoryId: string | null;
     categorySource?: MerchantCategorySource | null;
   }): ResolvedMerchant {
@@ -560,6 +597,7 @@ export class MerchantResolver {
       id: row.id,
       name: row.name,
       normalizedKey: row.normalizedKey,
+      kind: row.kind,
       categoryId: row.categoryId,
       categorySource: row.categorySource ?? null,
     };

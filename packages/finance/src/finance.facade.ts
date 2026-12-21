@@ -24,6 +24,7 @@ import type { UpdateTransferDto } from './ledger/presentation/dto/create-transfe
 import type { UpdateCardPaymentDto } from './ledger/presentation/dto/create-card-payment.dto';
 import { UpdateTransferUseCase } from './ledger/application/update-transfer.use-case';
 import { UpdateCardPaymentUseCase } from './ledger/application/update-card-payment.use-case';
+import type { MerchantKind } from './merchants/domain/merchant-kind';
 import type { CreateMerchantDto } from './merchants/presentation/dto/create-merchant.dto';
 import type { ListMerchantsQueryDto } from './merchants/presentation/dto/list-merchants-query.dto';
 import type { UpdateMerchantDto } from './merchants/presentation/dto/update-merchant.dto';
@@ -558,8 +559,12 @@ export class FinanceFacade {
   getMerchant(userId: string, id: string) {
     return this.merchants.get(userId, id);
   }
-  suggestMerchant(userId: string, rawName: string | null | undefined) {
-    return this.merchants.suggest(userId, rawName);
+  suggestMerchant(
+    userId: string,
+    rawName: string | null | undefined,
+    kind?: MerchantKind,
+  ) {
+    return this.merchants.suggest(userId, rawName, kind);
   }
   listMerchantDuplicates(userId: string, id: string) {
     return this.merchants.duplicates(userId, id);
