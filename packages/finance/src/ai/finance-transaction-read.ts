@@ -76,7 +76,9 @@ const LIST_INPUT = z
       .optional(),
     type: z
       .enum(LISTABLE_TYPES)
-      .describe('DEBIT es gasto, CREDIT es ingreso; TRANSFER es una operación.')
+      .describe(
+        'DEBIT es gasto, CREDIT es ingreso; TRANSFER es una transferencia y CARD_PAYMENT un pago de tarjeta.',
+      )
       .optional(),
     status: z.enum(FIN_TRANSACTION_STATUSES).optional(),
     search: z

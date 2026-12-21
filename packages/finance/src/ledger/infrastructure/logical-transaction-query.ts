@@ -8,10 +8,20 @@ const SOURCE_LEG_TYPES = ['DEBIT', 'CARD_PAYMENT'] as const;
  * The list shows one row per operation: the SOURCE leg. The destination and the
  * fee travel inside the operation (or the counterpart lookup).
  */
-const SOURCE_TRANSFER_LEG: Prisma.FinTransactionWhereInput = {
+const SOURCE_OPERATION_LEG: Prisma.FinTransactionWhereInput = {
   transferGroupId: { not: null },
   type: { in: [...SOURCE_LEG_TYPES] },
   OR: [{ legRole: null }, { legRole: 'SOURCE' }],
+};
+
+const SOURCE_TRANSFER_LEG: Prisma.FinTransactionWhereInput = {
+  ...SOURCE_OPERATION_LEG,
+  type: 'DEBIT',
+};
+
+const SOURCE_CARD_PAYMENT_LEG: Prisma.FinTransactionWhereInput = {
+  ...SOURCE_OPERATION_LEG,
+  type: 'CARD_PAYMENT',
 };
 
 export function logicalTransactionsWhere(
@@ -59,13 +69,15 @@ export function logicalTransactionsWhere(
 
   if (query.type === 'TRANSFER') {
     and.push(SOURCE_TRANSFER_LEG);
+  } else if (query.type === 'CARD_PAYMENT') {
+    and.push(SOURCE_CARD_PAYMENT_LEG);
   } else if (query.type === 'DEBIT' || query.type === 'CREDIT') {
     and.push({ type: query.type, transferGroupId: null });
   } else if (query.type === 'ADJUSTMENT') {
     and.push({ type: 'ADJUSTMENT' });
   } else {
     and.push({
-      OR: [{ transferGroupId: null }, SOURCE_TRANSFER_LEG],
+      OR: [{ transferGroupId: null }, SOURCE_OPERATION_LEG],
     });
     if (!query.includeAdjustments) {
       and.push({ type: { not: 'ADJUSTMENT' } });
@@ -89,7 +101,7 @@ export function logicalTransactionsWhere(
       ];
       if (matchingGroupIds.length > 0) {
         or.push({
-          ...SOURCE_TRANSFER_LEG,
+          ...SOURCE_OPERATION_LEG,
           transferGroupId: { in: matchingGroupIds },
         });
       }

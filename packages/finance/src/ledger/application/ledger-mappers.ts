@@ -199,6 +199,34 @@ function mapOperationLeg(
   };
 }
 
+function operationTypeFor(type: string): OperationType {
+  return type === OPERATION_TYPE.CARD_PAYMENT
+    ? OPERATION_TYPE.CARD_PAYMENT
+    : OPERATION_TYPE.TRANSFER;
+}
+
+function resolveLogicalParties(
+  tx: LedgerTransactionRow,
+  counterpart: LedgerTransactionRow | null,
+): { from: LedgerTransactionRow; to: LedgerTransactionRow | null } {
+  const legs = counterpart ? [tx, counterpart] : [tx];
+  const source =
+    legs.find((leg) => leg.legRole === OPERATION_LEG_ROLE.SOURCE) ??
+    legs.find((leg) => leg.type === 'DEBIT') ??
+    null;
+  const destination =
+    legs.find((leg) => leg.legRole === OPERATION_LEG_ROLE.DESTINATION) ??
+    legs.find((leg) => leg.type === 'CREDIT') ??
+    null;
+  if (!source && !destination) {
+    return { from: tx, to: counterpart };
+  }
+  return {
+    from: source ?? tx,
+    to: destination ?? (source ? null : tx),
+  };
+}
+
 /** One row per transfer operation, with every leg inside. */
 export function mapOperation(
   legs: LedgerTransactionRow[],
@@ -212,10 +240,11 @@ export function mapOperation(
     legs.find((leg) => leg.legRole === OPERATION_LEG_ROLE.DESTINATION) ??
     legs.find((leg) => leg.type === 'CREDIT') ??
     null;
+  const mapped = mapLogicalTransaction(source, destination, logos);
   return {
-    ...mapLogicalTransaction(source, destination, logos),
+    ...mapped,
     kind: 'OPERATION',
-    operationType: OPERATION_TYPE.TRANSFER,
+    operationType: operationTypeFor(mapped.type),
     legs: legs.map((leg) => mapOperationLeg(leg, logos)),
   };
 }
@@ -236,8 +265,9 @@ export function mapLogicalTransaction(
     return mapPhysicalTransaction(tx, logos);
   }
 
-  const from = tx.type === 'CREDIT' && counterpart ? counterpart : tx;
-  const to = tx.type === 'DEBIT' ? counterpart : tx;
+  const { from, to } = resolveLogicalParties(tx, counterpart);
+  const isCardPayment =
+    tx.type === 'CARD_PAYMENT' || counterpart?.type === 'CARD_PAYMENT';
   const origin = party(from, logos);
   const destination = party(to, logos);
 
@@ -247,7 +277,7 @@ export function mapLogicalTransaction(
     accountName: origin.accountName,
     cardId: origin.cardId,
     cardName: origin.cardName,
-    type: 'TRANSFER',
+    type: isCardPayment ? OPERATION_TYPE.CARD_PAYMENT : OPERATION_TYPE.TRANSFER,
     amount: decimalToString(from.amount),
     ledgerAmount: decimalToString(from.ledgerAmount),
     amountBaseCurrency: decimalToString(from.amountBaseCurrency),

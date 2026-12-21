@@ -9989,7 +9989,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.143.3",
+    "version": "0.146.2",
     "contact": {}
   },
   "tags": [
@@ -16799,7 +16799,8 @@
           "operationType": {
             "type": "string",
             "enum": [
-              "TRANSFER"
+              "TRANSFER",
+              "CARD_PAYMENT"
             ]
           },
           "legs": {

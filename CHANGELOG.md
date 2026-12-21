@@ -22,6 +22,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [Se
 
 - El detector de Popular comparte las reglas de movimiento, últimos 4, moneda y tarjeta con el detector genérico sin cambios en sus propuestas; el detector de BHD se mantiene intacto.
 
+## [0.146.2] - 2026-12-21
+
+### Corregido
+
+- `GET /api/finance/transactions/:id` y el listado agrupado (`groupOperations=true`) resuelven el origen y el destino de un pago de tarjeta por `legRole`: la cuenta es el origen y la tarjeta el destino (`transferToCardId` y `transferToCardName`), también cuando el detalle se abre desde la pata `DESTINATION`.
+- Los pagos de tarjeta vuelven con `type: 'CARD_PAYMENT'` y `operationType: 'CARD_PAYMENT'` en lugar de `TRANSFER`; el filtro `type=CARD_PAYMENT` lista solo pagos de tarjeta y `type=TRANSFER` deja de incluirlos. `swagger-spec.json` publica el valor nuevo de `operationType` y la documentación HTTP lo refleja. Sin migración.
+
 ## [0.146.1] - 2026-12-19
 
 ### Corregido

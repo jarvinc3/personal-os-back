@@ -2099,8 +2099,22 @@ describe('Finance (e2e)', () => {
     const transferWhere = JSON.stringify(
       prismaMock.finTransaction.findMany.mock.calls[0]?.[0]?.where ?? {},
     );
-    expect(transferWhere).toContain('"CARD_PAYMENT"');
+    expect(transferWhere).toContain('"type":"DEBIT"');
+    expect(transferWhere).not.toContain('"CARD_PAYMENT"');
     expect(transferWhere).toContain('"not":null');
+
+    prismaMock.finTransaction.findMany.mockClear();
+
+    await request(app.getHttpServer())
+      .get('/api/finance/transactions?type=CARD_PAYMENT')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    const cardPaymentWhere = JSON.stringify(
+      prismaMock.finTransaction.findMany.mock.calls[0]?.[0]?.where ?? {},
+    );
+    expect(cardPaymentWhere).toContain('"type":"CARD_PAYMENT"');
+    expect(cardPaymentWhere).toContain('"not":null');
   });
 
   it('GET /api/finance/transactions/:id maps a grouped transfer with origin and destination', async () => {
@@ -2158,6 +2172,162 @@ describe('Finance (e2e)', () => {
           transferToAccountName: 'Ahorros',
           transferToAccountId: toAccountId,
         });
+      });
+  });
+
+  it('GET /api/finance/transactions/:id maps a card payment from its SOURCE and DESTINATION legs', async () => {
+    const at = new Date('2026-08-02T12:00:00.000Z');
+    const accountId = '11111111-1111-4111-8111-111111111111';
+    const cardId = '22222222-2222-4222-8222-222222222222';
+    const groupId = '44444444-4444-4444-8444-444444444444';
+    const sourceId = '55555555-5555-4555-8555-555555555555';
+    const destinationId = '66666666-6666-4666-8666-666666666666';
+    const source = {
+      id: sourceId,
+      userId: 'user-123',
+      accountId,
+      cardId: null,
+      type: 'CARD_PAYMENT',
+      legRole: 'SOURCE',
+      amount: { toString: () => '1500.00' },
+      ledgerAmount: { toString: () => '1500.00' },
+      amountBaseCurrency: { toString: () => '1500.00' },
+      currency: 'DOP',
+      ledgerCurrency: 'DOP',
+      exchangeRate: { toString: () => '1' },
+      merchant: null,
+      description: 'Pago de tarjeta',
+      notes: null,
+      transactionDate: at,
+      status: 'CONFIRMED',
+      source: 'MANUAL',
+      categoryId: null,
+      transferGroupId: groupId,
+      linkedTransactionId: null,
+      aiMetadata: null,
+      createdAt: at,
+      account: { id: accountId, name: 'Cuenta BHD' },
+      card: null,
+    };
+    const destination = {
+      ...source,
+      id: destinationId,
+      accountId: null,
+      cardId,
+      legRole: 'DESTINATION',
+      account: null,
+      card: { id: cardId, name: 'Tarjeta BHD', network: 'VISA' },
+    };
+
+    prismaMock.finTransaction.findFirst.mockResolvedValue(source);
+    prismaMock.finTransaction.findMany.mockResolvedValue([source, destination]);
+
+    await request(app.getHttpServer())
+      .get(`/api/finance/transactions/${sourceId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          id: sourceId,
+          type: 'CARD_PAYMENT',
+          accountId,
+          accountName: 'Cuenta BHD',
+          cardId: null,
+          transferToAccountId: null,
+          transferToCardId: cardId,
+          transferToCardName: 'Tarjeta BHD',
+        });
+      });
+
+    prismaMock.finTransaction.findFirst.mockResolvedValue(destination);
+
+    await request(app.getHttpServer())
+      .get(`/api/finance/transactions/${destinationId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toMatchObject({
+          id: destinationId,
+          type: 'CARD_PAYMENT',
+          accountId,
+          accountName: 'Cuenta BHD',
+          cardId: null,
+          transferToAccountId: null,
+          transferToCardId: cardId,
+          transferToCardName: 'Tarjeta BHD',
+        });
+      });
+  });
+
+  it('GET /api/finance/transactions?groupOperations=true groups a card payment as a CARD_PAYMENT operation', async () => {
+    const at = new Date('2026-08-03T12:00:00.000Z');
+    const accountId = '11111111-1111-4111-8111-111111111111';
+    const cardId = '22222222-2222-4222-8222-222222222222';
+    const groupId = '44444444-4444-4444-8444-444444444444';
+    const sourceId = '55555555-5555-4555-8555-555555555555';
+    const destinationId = '66666666-6666-4666-8666-666666666666';
+    const source = {
+      id: sourceId,
+      userId: 'user-123',
+      accountId,
+      cardId: null,
+      type: 'CARD_PAYMENT',
+      legRole: 'SOURCE',
+      amount: { toString: () => '1500.00' },
+      ledgerAmount: { toString: () => '1500.00' },
+      amountBaseCurrency: { toString: () => '1500.00' },
+      currency: 'DOP',
+      ledgerCurrency: 'DOP',
+      exchangeRate: { toString: () => '1' },
+      merchant: null,
+      description: 'Pago de tarjeta',
+      notes: null,
+      transactionDate: at,
+      status: 'CONFIRMED',
+      source: 'MANUAL',
+      categoryId: null,
+      transferGroupId: groupId,
+      linkedTransactionId: null,
+      aiMetadata: null,
+      createdAt: at,
+      account: { id: accountId, name: 'Cuenta BHD' },
+      card: null,
+    };
+    const destination = {
+      ...source,
+      id: destinationId,
+      accountId: null,
+      cardId,
+      legRole: 'DESTINATION',
+      account: null,
+      card: { id: cardId, name: 'Tarjeta BHD', network: 'VISA' },
+    };
+
+    prismaMock.finTransaction.findMany
+      .mockResolvedValueOnce([source])
+      .mockResolvedValueOnce([destination])
+      .mockResolvedValueOnce([source, destination]);
+
+    await request(app.getHttpServer())
+      .get('/api/finance/transactions?groupOperations=true')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.items).toHaveLength(1);
+        expect(res.body.data.items[0]).toMatchObject({
+          kind: 'OPERATION',
+          operationType: 'CARD_PAYMENT',
+          type: 'CARD_PAYMENT',
+          accountId,
+          accountName: 'Cuenta BHD',
+          transferToCardId: cardId,
+          transferToCardName: 'Tarjeta BHD',
+        });
+        expect(
+          res.body.data.items[0].legs.map(
+            (leg: { legRole: string | null }) => leg.legRole,
+          ),
+        ).toEqual(['SOURCE', 'DESTINATION']);
       });
   });
 
