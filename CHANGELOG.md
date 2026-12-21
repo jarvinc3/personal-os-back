@@ -2,6 +2,26 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.147.1] - 2026-12-21
+
+### Corregido
+
+- Las propuestas de tarjeta de APAP y Banco Santa Cruz usan el nombre comercial del producto en lugar de la etiqueta literal del correo: APAP propone «Visa Gold Sirena APAP» y Banco Santa Cruz «Clásica». El detector genérico quita las muletillas de plantilla (`de Crédito`, `titular-`).
+- El descubrimiento de propuestas consulta primero los bancos conocidos y valida en memoria los dominios con indicador bancario genérico en lotes acotados, así los remitentes no bancarios con el indicador solo en un subdominio no consumen el límite de 200 ni desplazan a los bancarios.
+- BHD queda limitado a su dominio exacto `bhd.com.do` en la tabla de bancos de propuestas, el detector y la documentación; los subdominios como `alertas.bhd.com.do` no generan propuestas.
+
+## [0.147.0] - 2026-12-19
+
+### Agregado
+
+- Las propuestas automáticas de productos detectados en correos amplían su cobertura a Qik, APAP, Banco Santa Cruz y cualquier otro banco reconocido por la IA: un detector genérico comparte las reglas de clasificación de Popular y crea tarjetas y cuentas a partir de los últimos 4 y la clase de movimiento extraídos, sin parsers determinísticos nuevos. Qik (`qik.do`, `qik.com.do` y subdominios), APAP (`apap.com.do` y subdominios) y Banco Santa Cruz (`bsc.com.do`, `santacruz.com.do`, `bancosantacruz.com.do`) normalizan la institución y la clave de deduplicación a un dominio canónico; un banco no listado con indicador bancario en su dominio deriva la institución del dominio registrable.
+- El descubrimiento multibanco mantiene el filtro bancario en la consulta, incluido el disparo automático al enrutar la señal y la búsqueda manual "Buscar en correos", sin que los remitentes no bancarios consuman el límite de 200.
+- Los dominios por defecto de remitentes bancarios que llegan a la IA incluyen `apap.com.do`, `bsc.com.do` y `santacruz.com.do` (y sus subdominios), para que los avisos de APAP y Banco Santa Cruz se clasifiquen y puedan generar propuestas.
+
+### Cambiado
+
+- El detector de Popular comparte las reglas de movimiento, últimos 4, moneda y tarjeta con el detector genérico sin cambios en sus propuestas; el detector de BHD se mantiene intacto.
+
 ## [0.146.2] - 2026-12-21
 
 ### Corregido

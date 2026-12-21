@@ -5,35 +5,22 @@ import type {
   SignalConsumer,
   SignalImportPreview,
 } from '@personal-os/contracts';
-import type { Prisma, PrismaService } from '@personal-os/database';
+import type { PrismaService } from '@personal-os/database';
 import type { AiSignalConsumerRegistry } from '../signals/ai-signal-consumer.registry';
 import type { EmailProductProposalCatalogRegistry } from './email-product-proposal-catalog.registry';
 import type { DetectedEmailProductProposal } from './email-product-proposal-detector';
-import {
-  detectEmailProductProposal,
-  proposalBankDomainFilters,
-} from './email-product-proposal-detection';
+import { detectEmailProductProposal } from './email-product-proposal-detection';
 import { MAX_DISCOVERY_LIMIT } from './email-product-proposals.constants';
+import {
+  EmailProductProposalSignalSearch,
+  type DiscoverySignalRow,
+} from './email-product-proposals.signal-search';
 import {
   isProductTargetReview,
   toRoutedSignal,
 } from './email-product-proposals.signals';
 import { readTransaction } from './email-product-proposals.transaction';
 import type { ProposalDiscoverySummary } from './email-product-proposals.types';
-
-type DiscoverySignalRow = Prisma.AiSignalGetPayload<{
-  include: {
-    emailMessage: {
-      select: {
-        id: true;
-        fromDomain: true;
-        subject: true;
-        receivedAt: true;
-        content: { select: { sanitizedBody: true } };
-      };
-    };
-  };
-}>;
 
 type DiscoveryTally = Omit<
   ProposalDiscoverySummary,
@@ -48,11 +35,12 @@ type EmailProductProposalDiscoveryDependencies = {
   catalogs: EmailProductProposalCatalogRegistry;
 };
 
-/** Encuentra productos de bancos soportados en señales de revisión y guarda su propuesta. */
+/** Encuentra productos bancarios en señales de revisión y guarda su propuesta. */
 export class EmailProductProposalDiscovery {
   private readonly prisma: PrismaService;
   private readonly consumers: AiSignalConsumerRegistry;
   private readonly catalogs: EmailProductProposalCatalogRegistry;
+  private readonly signalSearch: EmailProductProposalSignalSearch;
 
   constructor({
     prisma,
@@ -62,6 +50,7 @@ export class EmailProductProposalDiscovery {
     this.prisma = prisma;
     this.consumers = consumers;
     this.catalogs = catalogs;
+    this.signalSearch = new EmailProductProposalSignalSearch(prisma);
   }
 
   async run({
@@ -84,7 +73,7 @@ export class EmailProductProposalDiscovery {
         `messageIds debe contener entre 1 y ${MAX_DISCOVERY_LIMIT} ids únicos`,
       );
     }
-    const rows = await this.findSignals({ userId, ids, limit });
+    const rows = await this.signalSearch.findCandidates({ userId, ids, limit });
     const finance = this.consumers.get('FINANCE');
     const catalog = this.catalogs.get();
     const tally = emptyTally();
@@ -103,41 +92,6 @@ export class EmailProductProposalDiscovery {
       limitReached: rows.length === limit,
       ...tally,
     };
-  }
-
-  private findSignals({
-    userId,
-    ids,
-    limit,
-  }: {
-    userId: string;
-    ids?: readonly string[];
-    limit: number;
-  }): Promise<DiscoverySignalRow[]> {
-    return this.prisma.aiSignal.findMany({
-      where: {
-        userId,
-        domain: 'FINANCE',
-        sourceType: 'EMAIL_MESSAGE',
-        status: 'ROUTED',
-        ...(ids ? { sourceId: { in: [...ids] } } : {}),
-        OR: proposalBankDomainFilters(),
-        emailMessage: { content: { isNot: null } },
-      },
-      include: {
-        emailMessage: {
-          select: {
-            id: true,
-            fromDomain: true,
-            subject: true,
-            receivedAt: true,
-            content: { select: { sanitizedBody: true } },
-          },
-        },
-      },
-      orderBy: [{ detectedAt: 'asc' }, { id: 'asc' }],
-      take: limit,
-    });
   }
 
   private async proposeFromSignal({
