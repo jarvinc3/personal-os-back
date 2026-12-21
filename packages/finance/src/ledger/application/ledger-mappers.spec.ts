@@ -204,4 +204,117 @@ describe('mapLogicalTransaction', () => {
       'FEE',
     ]);
   });
+
+  it('maps a card payment from its SOURCE leg with account origin and card destination', () => {
+    const source = row({
+      id: 'src-1',
+      type: 'CARD_PAYMENT',
+      legRole: 'SOURCE',
+      accountId: 'acc-1',
+      transferGroupId: 'grp-card',
+      account: { id: 'acc-1', name: 'Cuenta BHD' },
+    });
+    const destination = row({
+      id: 'dst-1',
+      type: 'CARD_PAYMENT',
+      legRole: 'DESTINATION',
+      cardId: 'card-1',
+      transferGroupId: 'grp-card',
+      card: { id: 'card-1', name: 'Tarjeta BHD' },
+    });
+
+    const mapped = mapLogicalTransaction(source, destination);
+
+    expect(mapped.type).toBe('CARD_PAYMENT');
+    expect(mapped.accountId).toBe('acc-1');
+    expect(mapped.accountName).toBe('Cuenta BHD');
+    expect(mapped.cardId).toBeNull();
+    expect(mapped.transferToAccountId).toBeNull();
+    expect(mapped.transferToCardId).toBe('card-1');
+    expect(mapped.transferToCardName).toBe('Tarjeta BHD');
+  });
+
+  it('resolves the SOURCE counterpart when a card payment is opened from its DESTINATION leg', () => {
+    const source = row({
+      id: 'src-1',
+      type: 'CARD_PAYMENT',
+      legRole: 'SOURCE',
+      accountId: 'acc-1',
+      transferGroupId: 'grp-card',
+      account: { id: 'acc-1', name: 'Cuenta BHD' },
+    });
+    const destination = row({
+      id: 'dst-1',
+      type: 'CARD_PAYMENT',
+      legRole: 'DESTINATION',
+      cardId: 'card-1',
+      transferGroupId: 'grp-card',
+      card: { id: 'card-1', name: 'Tarjeta BHD' },
+    });
+
+    const mapped = mapLogicalTransaction(destination, source);
+
+    expect(mapped.id).toBe('dst-1');
+    expect(mapped.type).toBe('CARD_PAYMENT');
+    expect(mapped.accountId).toBe('acc-1');
+    expect(mapped.accountName).toBe('Cuenta BHD');
+    expect(mapped.transferToCardId).toBe('card-1');
+    expect(mapped.transferToCardName).toBe('Tarjeta BHD');
+  });
+
+  it('groups a card payment as a CARD_PAYMENT operation', () => {
+    const operation = mapOperation([
+      row({
+        id: 'src-1',
+        type: 'CARD_PAYMENT',
+        legRole: 'SOURCE',
+        accountId: 'acc-1',
+        transferGroupId: 'grp-card',
+        account: { id: 'acc-1', name: 'Cuenta BHD' },
+      }),
+      row({
+        id: 'dst-1',
+        type: 'CARD_PAYMENT',
+        legRole: 'DESTINATION',
+        cardId: 'card-1',
+        transferGroupId: 'grp-card',
+        card: { id: 'card-1', name: 'Tarjeta BHD' },
+      }),
+    ]);
+
+    expect(operation.kind).toBe('OPERATION');
+    expect(operation.operationType).toBe('CARD_PAYMENT');
+    expect(operation.type).toBe('CARD_PAYMENT');
+    expect(operation.accountName).toBe('Cuenta BHD');
+    expect(operation.transferToCardId).toBe('card-1');
+    expect(operation.transferToCardName).toBe('Tarjeta BHD');
+    expect(operation.legs.map((leg) => leg.legRole)).toEqual([
+      'SOURCE',
+      'DESTINATION',
+    ]);
+  });
+
+  it('keeps resolving a legacy transfer without legRole from the CREDIT leg', () => {
+    const debit = row({
+      id: 'd1',
+      type: 'DEBIT',
+      accountId: 'acc-from',
+      transferGroupId: 'grp-legacy',
+      account: { id: 'acc-from', name: 'Nómina' },
+    });
+    const credit = row({
+      id: 'c1',
+      type: 'CREDIT',
+      accountId: 'acc-to',
+      transferGroupId: 'grp-legacy',
+      account: { id: 'acc-to', name: 'Ahorros' },
+    });
+
+    const mapped = mapLogicalTransaction(credit, debit);
+
+    expect(mapped.type).toBe('TRANSFER');
+    expect(mapped.accountName).toBe('Nómina');
+    expect(mapped.transferToAccountId).toBe('acc-to');
+    expect(mapped.transferToAccountName).toBe('Ahorros');
+  });
 });

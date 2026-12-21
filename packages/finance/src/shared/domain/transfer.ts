@@ -17,6 +17,7 @@ export type OperationLegRole =
 
 export const OPERATION_TYPE = {
   TRANSFER: 'TRANSFER',
+  CARD_PAYMENT: 'CARD_PAYMENT',
 } as const;
 
 export type OperationType =

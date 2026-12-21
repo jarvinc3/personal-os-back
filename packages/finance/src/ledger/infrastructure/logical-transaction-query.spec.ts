@@ -41,13 +41,26 @@ describe('logicalTransactionsWhere', () => {
     expect(where.AND).toEqual(expect.arrayContaining([{ type: 'ADJUSTMENT' }]));
   });
 
-  it('filters TRANSFER as source legs of a group', () => {
+  it('filters TRANSFER as source DEBIT legs of a group', () => {
     const where = logicalTransactionsWhere('user-1', { type: 'TRANSFER' });
     expect(where.AND).toEqual(
       expect.arrayContaining([
         {
           transferGroupId: { not: null },
-          type: { in: ['DEBIT', 'CARD_PAYMENT'] },
+          type: 'DEBIT',
+          OR: [{ legRole: null }, { legRole: 'SOURCE' }],
+        },
+      ]),
+    );
+  });
+
+  it('filters CARD_PAYMENT as source CARD_PAYMENT legs of a group', () => {
+    const where = logicalTransactionsWhere('user-1', { type: 'CARD_PAYMENT' });
+    expect(where.AND).toEqual(
+      expect.arrayContaining([
+        {
+          transferGroupId: { not: null },
+          type: 'CARD_PAYMENT',
           OR: [{ legRole: null }, { legRole: 'SOURCE' }],
         },
       ]),
