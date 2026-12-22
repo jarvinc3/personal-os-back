@@ -249,6 +249,36 @@ describe('RecurringService.create', () => {
       }),
     ).rejects.toThrow('merchant o merchantId es obligatorio');
   });
+
+  it('resolves an INCOME recurring as a CREDIT origin', async () => {
+    const { service, merchants } = build({
+      createPattern: jest
+        .fn()
+        .mockResolvedValue(patternRow({ kind: 'INCOME' })),
+    });
+    merchants.resolve.mockResolvedValue({
+      id: 'merchant-origin',
+      name: 'Nomina',
+      normalizedKey: 'NOMINA',
+      categoryId: null,
+    });
+
+    await service.create('user-1', {
+      merchant: 'Nomina',
+      avgAmount: 100,
+      frequency: 30,
+      nextExpectedDate: '2026-04-01',
+      kind: 'INCOME',
+    });
+
+    expect(merchants.resolve).toHaveBeenCalledWith({
+      userId: 'user-1',
+      rawName: 'Nomina',
+      categoryId: null,
+      transactionType: 'CREDIT',
+      enrich: false,
+    });
+  });
 });
 
 describe('RecurringService.update', () => {
@@ -298,6 +328,39 @@ describe('RecurringService.update', () => {
       'user-1',
       'pattern-1',
       expect.objectContaining({ merchant: 'Renta', merchantId: 'merchant-2' }),
+    );
+  });
+
+  it('re-resolves the existing merchant as an origin when the recurring kind changes', async () => {
+    const { service, repo, merchants } = build({
+      updatePattern: jest
+        .fn()
+        .mockResolvedValue(patternRow({ kind: 'INCOME' })),
+    });
+    merchants.resolve.mockResolvedValue({
+      id: 'merchant-origin',
+      name: 'Netflix',
+      normalizedKey: 'NETFLIX',
+      categoryId: null,
+    });
+
+    await service.update({
+      userId: 'user-1',
+      id: 'pattern-1',
+      dto: { kind: 'INCOME' },
+    });
+
+    expect(merchants.resolve).toHaveBeenCalledWith({
+      userId: 'user-1',
+      rawName: 'Netflix',
+      categoryId: null,
+      transactionType: 'CREDIT',
+      enrich: false,
+    });
+    expect(repo.updatePattern).toHaveBeenCalledWith(
+      'user-1',
+      'pattern-1',
+      expect.objectContaining({ merchantId: 'merchant-origin' }),
     );
   });
 });

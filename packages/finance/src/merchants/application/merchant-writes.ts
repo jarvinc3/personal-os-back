@@ -4,6 +4,10 @@ import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import type { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
 import { normalizeAliasList } from '../domain/merchant-aliases';
 import { MERCHANT_CATEGORY_SOURCE } from '../domain/merchant-category-source';
+import {
+  MERCHANT_KIND,
+  transactionTypeForMerchantKind,
+} from '../domain/merchant-kind';
 import { normalizeMerchant } from '../domain/normalize-merchant';
 import type { MerchantsRepository } from '../infrastructure/merchants.repository';
 import type { CreateMerchantDto } from '../presentation/dto/create-merchant.dto';
@@ -80,19 +84,24 @@ export class MerchantWrites {
     if (dto.categoryId) {
       await this.ownership.assertCategoryVisible(userId, dto.categoryId);
     }
+    const kind = dto.kind ?? MERCHANT_KIND.MERCHANT;
     const initialCategory = dto.categoryId
       ? {
           categoryId: dto.categoryId,
           categorySource: MERCHANT_CATEGORY_SOURCE.MANUAL,
         }
-      : await this.resolver.guessCategory(userId, { name });
+      : await this.resolver.guessCategory(userId, {
+          name,
+          transactionType: transactionTypeForMerchantKind(kind),
+        });
     const aliases = normalizeAliasList(dto.aliases ?? []);
-    await this.resolver.assertAliasesFree(userId, aliases);
+    await this.resolver.assertAliasesFree({ userId, aliases, kind });
     const domain = await this.logos.resolveDomain(dto.domain);
     try {
       const created = await this.repo.createMerchant(userId, {
         name,
         normalizedKey,
+        kind,
         aliases,
         ...initialCategory,
         domain: domain.domain,
@@ -100,7 +109,12 @@ export class MerchantWrites {
       });
       return this.directory.get(userId, created.id, now);
     } catch (error) {
-      return this.resolver.throwNameConflict(error, userId, normalizedKey);
+      return this.resolver.throwNameConflict({
+        error,
+        userId,
+        normalizedKey,
+        kind,
+      });
     }
   }
 
@@ -127,7 +141,12 @@ export class MerchantWrites {
       ? (existing.customLogoPath ?? null)
       : null;
     if (aliases) {
-      await this.resolver.assertAliasesFree(userId, aliases, id);
+      await this.resolver.assertAliasesFree({
+        userId,
+        aliases,
+        kind: existing.kind,
+        ownId: id,
+      });
     }
     await this.persistUpdate({ userId, id, existing, changes });
     await this.applyUpdateSideEffects({
@@ -156,6 +175,11 @@ export class MerchantWrites {
       this.repo.findMerchantById(userId, id),
       this.repo.findMerchantById(userId, targetId),
     ]);
+    if (source && target && source.kind !== target.kind) {
+      throw new BadRequestException(
+        'No se pueden fusionar un comercio con un origen',
+      );
+    }
     const merged = await this.repo.mergeMerchants(userId, id, targetId);
     if (!merged) {
       throw new NotFoundException('Comercio no encontrado');
@@ -225,11 +249,13 @@ export class MerchantWrites {
     try {
       await this.repo.updateMerchant(input.userId, input.id, input.changes);
     } catch (error) {
-      await this.resolver.throwNameConflict(
+      await this.resolver.throwNameConflict({
         error,
-        input.userId,
-        input.changes.normalizedKey ?? input.existing.normalizedKey,
-      );
+        userId: input.userId,
+        normalizedKey:
+          input.changes.normalizedKey ?? input.existing.normalizedKey,
+        kind: input.existing.kind,
+      });
     }
   }
 
@@ -237,7 +263,12 @@ export class MerchantWrites {
     input: UpdateSideEffectsInput,
   ): Promise<void> {
     if (input.aliases) {
-      await this.repo.replaceAliases(input.userId, input.id, input.aliases);
+      await this.repo.replaceAliases({
+        userId: input.userId,
+        merchantId: input.id,
+        aliases: input.aliases,
+        kind: input.existing.kind,
+      });
     }
     if (input.previousCustomLogoPath) {
       await this.logos.removeCustomLogo(input.previousCustomLogoPath);

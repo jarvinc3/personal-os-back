@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   IsArray,
+  IsEnum,
   IsOptional,
   IsString,
   IsUUID,
@@ -12,6 +13,7 @@ import {
   MAX_MERCHANT_ALIASES,
   MAX_MERCHANT_ALIAS_LENGTH,
 } from '../../domain/merchant-aliases';
+import { MERCHANT_KIND, type MerchantKind } from '../../domain/merchant-kind';
 
 export class CreateMerchantDto {
   @ApiProperty({ maxLength: 120, example: 'Supermercado Nacional' })
@@ -24,6 +26,15 @@ export class CreateMerchantDto {
   @IsOptional()
   @IsUUID()
   categoryId?: string | null;
+
+  @ApiPropertyOptional({
+    enum: Object.values(MERCHANT_KIND),
+    default: MERCHANT_KIND.MERCHANT,
+    description: 'Expense merchant or income origin',
+  })
+  @IsOptional()
+  @IsEnum(MERCHANT_KIND)
+  kind?: MerchantKind;
 
   @ApiPropertyOptional({
     nullable: true,

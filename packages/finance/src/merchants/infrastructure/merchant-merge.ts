@@ -97,7 +97,15 @@ export function mergeMerchantsInTransaction(
         return [];
       }
       existing.add(key);
-      return [{ userId, merchantId: targetId, alias, normalizedKey: key }];
+      return [
+        {
+          userId,
+          merchantId: targetId,
+          alias,
+          normalizedKey: key,
+          kind: target.kind,
+        },
+      ];
     });
     if (newAliases.length > 0) {
       await tx.finMerchantAlias.createMany({

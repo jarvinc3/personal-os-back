@@ -43,6 +43,13 @@ describe('CreateTransactionUseCase', () => {
     assertCategoryMatchesTransactionType: jest.fn(),
   };
 
+  const merchants = {
+    resolveTyped: jest.fn().mockResolvedValue({
+      id: 'merchant-origin',
+      kind: 'ORIGIN',
+    }),
+  };
+
   const useCase = new CreateTransactionUseCase(
     repo,
     repo,
@@ -50,6 +57,7 @@ describe('CreateTransactionUseCase', () => {
     baseCurrency,
     relay,
     ownership as never,
+    merchants as never,
   );
 
   beforeEach(() => {
@@ -155,5 +163,29 @@ describe('CreateTransactionUseCase', () => {
       }),
     ).rejects.toThrow(/transaction type/);
     expect(createTransaction).not.toHaveBeenCalled();
+  });
+
+  it('resolves the merchant as an ORIGIN for a CREDIT movement', async () => {
+    await useCase.execute(
+      'user-1',
+      {
+        type: 'CREDIT',
+        amount: 10,
+        transactionDate: '2026-08-01',
+        accountId: 'acc-1',
+        merchant: 'Nomina',
+      },
+      'MANUAL',
+    );
+
+    expect(merchants.resolveTyped).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rawName: 'Nomina',
+        transactionType: 'CREDIT',
+      }),
+    );
+    expect(createTransaction.mock.calls[0]?.[0]?.command).toMatchObject({
+      merchantId: 'merchant-origin',
+    });
   });
 });

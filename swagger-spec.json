@@ -4311,6 +4311,26 @@
             }
           },
           {
+            "name": "amountMin",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "example": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "amountMax",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "example": 500,
+              "type": "number"
+            }
+          },
+          {
             "name": "includeAdjustments",
             "required": false,
             "in": "query",
@@ -5192,6 +5212,18 @@
         "operationId": "MerchantsController_list",
         "parameters": [
           {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MERCHANT",
+                "ORIGIN"
+              ]
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -5287,6 +5319,18 @@
             "description": "Raw merchant text typed by the user",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MERCHANT",
+                "ORIGIN"
+              ]
             }
           }
         ],
@@ -9989,7 +10033,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.146.2",
+    "version": "0.147.2",
     "contact": {}
   },
   "tags": [
@@ -17547,6 +17591,13 @@
           "normalizedKey": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "MERCHANT",
+              "ORIGIN"
+            ]
+          },
           "aliases": {
             "type": "array",
             "items": {
@@ -17593,6 +17644,7 @@
           "id",
           "name",
           "normalizedKey",
+          "kind",
           "aliases",
           "categoryId",
           "categorySource",
@@ -17636,6 +17688,13 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "MERCHANT",
+              "ORIGIN"
+            ]
+          },
           "categoryId": {
             "type": "string",
             "nullable": true
@@ -17653,6 +17712,7 @@
         "required": [
           "merchantId",
           "name",
+          "kind",
           "categoryId",
           "categorySource"
         ]
@@ -17668,6 +17728,15 @@
           "categoryId": {
             "type": "object",
             "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "MERCHANT",
+              "ORIGIN"
+            ],
+            "default": "MERCHANT",
+            "description": "Expense merchant or income origin"
           },
           "domain": {
             "type": "object",
@@ -17698,6 +17767,13 @@
           },
           "normalizedKey": {
             "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "MERCHANT",
+              "ORIGIN"
+            ]
           },
           "aliases": {
             "type": "array",
@@ -17742,6 +17818,7 @@
           "id",
           "name",
           "normalizedKey",
+          "kind",
           "aliases",
           "categoryId",
           "categorySource",

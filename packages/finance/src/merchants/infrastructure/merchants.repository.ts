@@ -6,6 +6,7 @@ import {
   type DeletionOptions,
 } from '../../shared/domain/deletion-snapshot';
 import { DeletionJournalRepository } from '../../shared/infrastructure/deletion-journal.repository';
+import type { MerchantKind } from '../domain/merchant-kind';
 import { normalizeMerchant } from '../domain/normalize-merchant';
 import { merchantDeletionSnapshot } from './merchant-deletion';
 import { mergeMerchantsInTransaction } from './merchant-merge';
@@ -24,6 +25,7 @@ export type MerchantAliasInput = {
   merchantId: string;
   alias: string;
   normalizedKey: string;
+  kind: MerchantKind;
 };
 
 @Injectable()
@@ -51,13 +53,14 @@ export class MerchantsRepository {
   }
 
   /** Name, key and alias of every merchant, for the duplicate detection. */
-  listMerchantComparables(userId: string) {
+  listMerchantComparables(userId: string, kind?: MerchantKind) {
     return this.prisma.finMerchant.findMany({
-      where: { userId },
+      where: { userId, ...(kind ? { kind } : {}) },
       select: {
         id: true,
         name: true,
         normalizedKey: true,
+        kind: true,
         logoUrl: true,
         aliases: { select: { alias: true } },
       },
@@ -71,50 +74,88 @@ export class MerchantsRepository {
     });
   }
 
-  findMerchantByKey(userId: string, normalizedKey: string) {
+  findMerchantByKey(
+    userId: string,
+    normalizedKey: string,
+    kind?: MerchantKind,
+  ) {
     return this.prisma.finMerchant.findFirst({
-      where: { userId, normalizedKey },
+      where: { userId, normalizedKey, ...(kind ? { kind } : {}) },
       include: MERCHANT_INCLUDE,
     });
   }
 
   /** Merchant that already claims this text as an alias. */
-  findMerchantByAliasKey(userId: string, normalizedKey: string) {
+  findMerchantByAliasKey(
+    userId: string,
+    normalizedKey: string,
+    kind?: MerchantKind,
+  ) {
     return this.prisma.finMerchant.findFirst({
-      where: { userId, aliases: { some: { normalizedKey } } },
+      where: {
+        userId,
+        aliases: {
+          some: { normalizedKey, ...(kind ? { kind } : {}) },
+        },
+      },
       include: MERCHANT_INCLUDE,
     });
   }
 
-  findMerchantByKeyPrefix(userId: string, normalizedKey: string) {
+  findMerchantByKeyPrefix(
+    userId: string,
+    normalizedKey: string,
+    kind?: MerchantKind,
+  ) {
     return this.prisma.finMerchant.findFirst({
-      where: { userId, normalizedKey: { startsWith: normalizedKey } },
+      where: {
+        userId,
+        normalizedKey: { startsWith: normalizedKey },
+        ...(kind ? { kind } : {}),
+      },
       include: MERCHANT_INCLUDE,
       orderBy: { createdAt: 'asc' },
     });
   }
 
   /** Merchant holding any of these alias keys, for the 409 of an edit. */
-  findMerchantByAliasKeys(userId: string, normalizedKeys: readonly string[]) {
+  findMerchantByAliasKeys(
+    userId: string,
+    normalizedKeys: readonly string[],
+    kind?: MerchantKind,
+  ) {
     if (normalizedKeys.length === 0) {
       return Promise.resolve(null);
     }
     return this.prisma.finMerchant.findFirst({
       where: {
         userId,
-        aliases: { some: { normalizedKey: { in: [...normalizedKeys] } } },
+        aliases: {
+          some: {
+            normalizedKey: { in: [...normalizedKeys] },
+            ...(kind ? { kind } : {}),
+          },
+        },
       },
       include: MERCHANT_INCLUDE,
     });
   }
 
   /** Merchant whose own key matches any of these alias keys. */
-  findMerchantByKeys(userId: string, normalizedKeys: readonly string[]) {
+  findMerchantByKeys(
+    userId: string,
+    normalizedKeys: readonly string[],
+    kind?: MerchantKind,
+  ) {
     if (normalizedKeys.length === 0) {
       return Promise.resolve(null);
     }
     return this.prisma.finMerchant.findFirst({
-      where: { userId, normalizedKey: { in: [...normalizedKeys] } },
+      where: {
+        userId,
+        normalizedKey: { in: [...normalizedKeys] },
+        ...(kind ? { kind } : {}),
+      },
       include: MERCHANT_INCLUDE,
     });
   }
@@ -124,6 +165,7 @@ export class MerchantsRepository {
     data: {
       name: string;
       normalizedKey: string;
+      kind: MerchantKind;
       aliases: string[];
       categoryId?: string | null;
       categorySource?: FinMerchantCategorySource | null;
@@ -136,6 +178,7 @@ export class MerchantsRepository {
         userId,
         name: data.name,
         normalizedKey: data.normalizedKey,
+        kind: data.kind,
         categoryId: data.categoryId ?? null,
         categorySource: data.categorySource ?? null,
         domain: data.domain ?? null,
@@ -143,7 +186,9 @@ export class MerchantsRepository {
         aliases: {
           create: data.aliases.flatMap((alias) => {
             const normalizedKey = normalizeMerchant(alias);
-            return normalizedKey ? [{ userId, alias, normalizedKey }] : [];
+            return normalizedKey
+              ? [{ userId, alias, normalizedKey, kind: data.kind }]
+              : [];
           }),
         },
       },
@@ -179,15 +224,17 @@ export class MerchantsRepository {
   }
 
   /** Replaces the whole alias list of a merchant. */
-  async replaceAliases(
-    userId: string,
-    merchantId: string,
-    aliases: readonly string[],
-  ) {
+  async replaceAliases(input: {
+    userId: string;
+    merchantId: string;
+    aliases: readonly string[];
+    kind: MerchantKind;
+  }) {
+    const { userId, merchantId, aliases, kind } = input;
     const rows = aliases.flatMap((alias) => {
       const normalizedKey = normalizeMerchant(alias);
       return normalizedKey
-        ? [{ userId, merchantId, alias, normalizedKey }]
+        ? [{ userId, merchantId, alias, normalizedKey, kind }]
         : [];
     });
     await this.prisma.$transaction([

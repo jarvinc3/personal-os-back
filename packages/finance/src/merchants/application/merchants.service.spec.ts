@@ -11,6 +11,7 @@ function merchantRow(overrides: Record<string, unknown> = {}) {
     userId: 'user-1',
     name: 'Uber',
     normalizedKey: 'UBER',
+    kind: 'MERCHANT',
     aliases: [{ alias: 'UBER *TRIP 1234' }],
     categoryId: null,
     logoUrl: null,
@@ -74,6 +75,7 @@ describe('MerchantsService.resolve', () => {
     expect(repo.createMerchant).toHaveBeenCalledWith('user-1', {
       name: 'Uber',
       normalizedKey: 'UBER',
+      kind: 'MERCHANT',
       aliases: ['UBER *TRIP 1234'],
       categoryId: null,
       categorySource: null,
@@ -82,6 +84,7 @@ describe('MerchantsService.resolve', () => {
       id: 'merchant-1',
       name: 'Uber',
       normalizedKey: 'UBER',
+      kind: 'MERCHANT',
       categoryId: null,
       categorySource: null,
     });
@@ -103,6 +106,7 @@ describe('MerchantsService.resolve', () => {
     expect(repo.createMerchant).toHaveBeenCalledWith('user-1', {
       name: 'QA Almuerzo',
       normalizedKey: 'QA ALMUERZO',
+      kind: 'MERCHANT',
       aliases: ['QA Almuerzo'],
       categoryId: null,
       categorySource: null,
@@ -125,6 +129,7 @@ describe('MerchantsService.resolve', () => {
       merchantId: 'merchant-1',
       alias: 'Uber Viaje 9',
       normalizedKey: 'UBER VIAJE 9',
+      kind: 'MERCHANT',
     });
   });
 
@@ -162,6 +167,7 @@ describe('MerchantsService.resolve', () => {
     expect(repo.findMerchantByAliasKey).toHaveBeenCalledWith(
       'user-1',
       'SUPERMERCADO NACIONAL',
+      'MERCHANT',
     );
     expect(resolved?.id).toBe('merchant-1');
     expect(repo.createMerchant).not.toHaveBeenCalled();
@@ -206,6 +212,7 @@ describe('MerchantsService.suggest', () => {
     expect(suggestion).toEqual({
       merchantId: 'merchant-1',
       name: 'Uber',
+      kind: 'MERCHANT',
       categoryId: null,
       categorySource: null,
     });
@@ -239,7 +246,11 @@ describe('MerchantsService.suggest', () => {
 
     const suggestion = await service.suggest('user-1', 'UBER');
 
-    expect(repo.findMerchantByKeyPrefix).toHaveBeenCalledWith('user-1', 'UBER');
+    expect(repo.findMerchantByKeyPrefix).toHaveBeenCalledWith(
+      'user-1',
+      'UBER',
+      undefined,
+    );
     expect(suggestion?.categoryId).toBe('cat-1');
   });
 
@@ -352,6 +363,7 @@ describe('MerchantsService.create', () => {
     expect(repo.createMerchant).toHaveBeenCalledWith('user-1', {
       name: 'Supermercado Nacional',
       normalizedKey: 'SUPERMERCADO NACIONAL',
+      kind: 'MERCHANT',
       aliases: ['Nacional'],
       categoryId: null,
       categorySource: null,
@@ -672,6 +684,7 @@ describe('MerchantsService category learning', () => {
     await expect(service.suggest('user-1', 'Uber')).resolves.toEqual({
       merchantId: 'merchant-1',
       name: 'Uber',
+      kind: 'MERCHANT',
       categoryId: 'cat-food',
       categorySource: 'LEARNED',
     });
@@ -692,10 +705,12 @@ describe('MerchantsService aliases', () => {
       aliases: ['Nacional', 'NACIONAL', '  ', 'Súper'],
     });
 
-    expect(repo.replaceAliases).toHaveBeenCalledWith('user-1', 'merchant-1', [
-      'Nacional',
-      'Súper',
-    ]);
+    expect(repo.replaceAliases).toHaveBeenCalledWith({
+      userId: 'user-1',
+      merchantId: 'merchant-1',
+      aliases: ['Nacional', 'Súper'],
+      kind: 'MERCHANT',
+    });
   });
 
   it('rejects an alias that is another merchant key', async () => {
@@ -757,6 +772,7 @@ describe('MerchantsService aliases', () => {
       merchantId: 'merchant-1',
       alias: 'Supermercado Nacional',
       normalizedKey: 'SUPERMERCADO NACIONAL',
+      kind: 'MERCHANT',
     });
   });
 });
@@ -772,6 +788,7 @@ describe('MerchantsService duplicates', () => {
           id: 'merchant-1',
           name: 'Supermercado Nacional',
           normalizedKey: 'SUPERMERCADO NACIONAL',
+          kind: 'MERCHANT',
           logoUrl: null,
           aliases: [],
         },
@@ -779,6 +796,7 @@ describe('MerchantsService duplicates', () => {
           id: 'merchant-2',
           name: 'Supermercado Nacional 5',
           normalizedKey: 'SUPERMERCADO NACIONAL 5',
+          kind: 'MERCHANT',
           logoUrl: null,
           aliases: [],
         },
@@ -786,6 +804,7 @@ describe('MerchantsService duplicates', () => {
           id: 'merchant-3',
           name: 'Farmacia Carol',
           normalizedKey: 'FARMACIA CAROL',
+          kind: 'MERCHANT',
           logoUrl: null,
           aliases: [],
         },
@@ -820,6 +839,7 @@ describe('MerchantsService duplicates', () => {
           id: 'merchant-1',
           name: 'Uber',
           normalizedKey: 'UBER',
+          kind: 'MERCHANT',
           logoUrl: null,
           aliases: [],
         },
@@ -854,6 +874,7 @@ describe('MerchantsService duplicates', () => {
           id: 'merchant-1',
           name: 'Supermercado Nacional',
           normalizedKey: 'SUPERMERCADO NACIONAL',
+          kind: 'MERCHANT',
           logoUrl: null,
           aliases: [],
         },
@@ -861,6 +882,7 @@ describe('MerchantsService duplicates', () => {
           id: 'merchant-2',
           name: 'Supermercado Nacional 5',
           normalizedKey: 'SUPERMERCADO NACIONAL 5',
+          kind: 'MERCHANT',
           logoUrl: null,
           aliases: [],
         },
@@ -968,6 +990,7 @@ describe('MerchantsService dismissed pairs', () => {
           id: 'merchant-1',
           name: 'Supermercado Nacional',
           normalizedKey: 'SUPERMERCADO NACIONAL',
+          kind: 'MERCHANT',
           logoUrl: null,
           aliases: [],
         },
@@ -975,6 +998,7 @@ describe('MerchantsService dismissed pairs', () => {
           id: 'merchant-2',
           name: 'Supermercado Nacional 5',
           normalizedKey: 'SUPERMERCADO NACIONAL 5',
+          kind: 'MERCHANT',
           logoUrl: null,
           aliases: [],
         },
@@ -1292,6 +1316,7 @@ describe('MerchantsService AI enrichment', () => {
       id: 'merchant-new',
       name: data.name,
       normalizedKey: data.normalizedKey,
+      kind: data.kind ?? 'MERCHANT',
       aliases: [],
       categoryId: data.categoryId ?? null,
       categorySource: data.categorySource ?? null,
@@ -1419,6 +1444,7 @@ describe('MerchantsService AI enrichment', () => {
           id: 'merchant-uber',
           name: 'Uber',
           normalizedKey: 'UBER',
+          kind: 'MERCHANT',
           logoUrl: null,
           aliases: [{ alias: 'Uber Eats' }],
         },
@@ -1441,6 +1467,7 @@ describe('MerchantsService AI enrichment', () => {
       merchantId: 'merchant-uber',
       alias: 'Ubr',
       normalizedKey: 'UBR',
+      kind: 'MERCHANT',
     });
     expect(resolved).toMatchObject({
       id: 'merchant-uber',
@@ -1475,6 +1502,7 @@ describe('MerchantsService AI enrichment', () => {
           id: 'merchant-uber',
           name: 'Uber',
           normalizedKey: 'UBER',
+          kind: 'MERCHANT',
           logoUrl: null,
           aliases: [],
         },
@@ -1596,5 +1624,189 @@ describe('MerchantsService AI enrichment', () => {
 
     expect(inference.infer).not.toHaveBeenCalled();
     expect(repo.createMerchant).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MerchantsService merchant kind', () => {
+  it('creates ORIGIN for CREDIT and does not reuse the MERCHANT of the same name', async () => {
+    const findMerchantByKey = jest
+      .fn()
+      .mockImplementation((_userId: string, _key: string, kind: string) =>
+        Promise.resolve(kind === 'MERCHANT' ? merchantRow() : null),
+      );
+    const createMerchant = jest.fn().mockResolvedValue(
+      merchantRow({
+        id: 'merchant-origin',
+        name: 'Nomina',
+        normalizedKey: 'NOMINA',
+        kind: 'ORIGIN',
+      }),
+    );
+    const { service } = build({ findMerchantByKey, createMerchant });
+
+    const debit = await service.resolve({
+      userId: 'user-1',
+      rawName: 'Nomina',
+      transactionType: 'DEBIT',
+    });
+    const credit = await service.resolve({
+      userId: 'user-1',
+      rawName: 'Nomina',
+      transactionType: 'CREDIT',
+    });
+
+    expect(debit?.kind).toBe('MERCHANT');
+    expect(credit).toMatchObject({
+      id: 'merchant-origin',
+      kind: 'ORIGIN',
+    });
+    expect(findMerchantByKey).toHaveBeenCalledWith(
+      'user-1',
+      'NOMINA',
+      'MERCHANT',
+    );
+    expect(findMerchantByKey).toHaveBeenCalledWith(
+      'user-1',
+      'NOMINA',
+      'ORIGIN',
+    );
+    expect(createMerchant).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ kind: 'ORIGIN', normalizedKey: 'NOMINA' }),
+    );
+  });
+
+  it('creates MERCHANT for a DEBIT movement', async () => {
+    const createMerchant = jest.fn().mockResolvedValue(merchantRow());
+    const { service } = build({
+      findMerchantByKey: jest.fn().mockResolvedValue(null),
+      createMerchant,
+    });
+
+    const resolved = await service.resolve({
+      userId: 'user-1',
+      rawName: 'Uber',
+      transactionType: 'DEBIT',
+    });
+
+    expect(createMerchant).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ kind: 'MERCHANT' }),
+    );
+    expect(resolved?.kind).toBe('MERCHANT');
+  });
+
+  it('passes kind to the list query and returns it', async () => {
+    const listMerchants = jest
+      .fn()
+      .mockResolvedValue([merchantRow({ kind: 'ORIGIN' })]);
+    const { service } = build({
+      listMerchants,
+      sumSpendByMerchant: jest.fn().mockResolvedValue([]),
+      listMerchantComparables: jest.fn().mockResolvedValue([]),
+    });
+
+    const page = await service.list('user-1', {
+      limit: 20,
+      kind: 'ORIGIN',
+    });
+
+    expect(listMerchants).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ kind: 'ORIGIN' }),
+    );
+    expect(page.items[0]).toMatchObject({ kind: 'ORIGIN' });
+  });
+
+  it('creates a manual ORIGIN merchant with the requested kind', async () => {
+    const created = merchantRow({
+      id: 'merchant-origin',
+      name: 'Nomina',
+      normalizedKey: 'NOMINA',
+      kind: 'ORIGIN',
+      aliases: [],
+    });
+    const createMerchant = jest.fn().mockResolvedValue(created);
+    const findMerchantById = jest.fn().mockResolvedValue(created);
+    const { service } = build({
+      createMerchant,
+      findMerchantById,
+      sumSpendByMerchant: jest.fn().mockResolvedValue([]),
+    });
+
+    const merchant = await service.create('user-1', {
+      name: 'Nomina',
+      kind: 'ORIGIN',
+    });
+
+    expect(createMerchant).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ kind: 'ORIGIN' }),
+    );
+    expect(merchant.kind).toBe('ORIGIN');
+  });
+
+  it('rejects merging a merchant with an origin', async () => {
+    const findMerchantById = jest
+      .fn()
+      .mockResolvedValueOnce(merchantRow({ kind: 'MERCHANT' }))
+      .mockResolvedValueOnce(merchantRow({ id: 'merchant-2', kind: 'ORIGIN' }));
+    const mergeMerchants = jest.fn();
+    const { service } = build({ findMerchantById, mergeMerchants });
+
+    await expect(
+      service.merge('user-1', 'merchant-1', 'merchant-2'),
+    ).rejects.toMatchObject({
+      response: {
+        message: 'No se pueden fusionar un comercio con un origen',
+      },
+    });
+    expect(mergeMerchants).not.toHaveBeenCalled();
+  });
+
+  it('merges two merchants of the same kind', async () => {
+    const findMerchantById = jest.fn().mockResolvedValue(merchantRow());
+    const mergeMerchants = jest
+      .fn()
+      .mockResolvedValue(merchantRow({ id: 'merchant-2' }));
+    const { service } = build({
+      findMerchantById,
+      mergeMerchants,
+      sumSpendByMerchant: jest.fn().mockResolvedValue([]),
+    });
+
+    const result = await service.merge('user-1', 'merchant-1', 'merchant-2');
+
+    expect(mergeMerchants).toHaveBeenCalledWith(
+      'user-1',
+      'merchant-1',
+      'merchant-2',
+    );
+    expect(result.kind).toBe('MERCHANT');
+  });
+
+  it('does not suggest an origin as a duplicate of a merchant', async () => {
+    const findMerchantById = jest
+      .fn()
+      .mockResolvedValue(merchantRow({ name: 'Nomina', kind: 'MERCHANT' }));
+    const listMerchantComparables = jest.fn().mockResolvedValue([
+      {
+        id: 'merchant-origin',
+        name: 'Nomina',
+        normalizedKey: 'NOMINA',
+        kind: 'ORIGIN',
+        logoUrl: null,
+        aliases: [],
+      },
+    ]);
+    const { service } = build({
+      findMerchantById,
+      listMerchantComparables,
+      sumSpendByMerchant: jest.fn().mockResolvedValue([]),
+    });
+
+    await expect(service.duplicates('user-1', 'merchant-1')).resolves.toEqual(
+      [],
+    );
   });
 });

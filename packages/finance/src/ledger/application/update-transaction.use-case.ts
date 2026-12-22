@@ -27,6 +27,7 @@ import type {
 import { mapLedgerTransaction } from './ledger-mappers';
 import type { LedgerWriteRepositoryPort } from './ports/ledger-write.repository.port';
 import type { LedgerQueryRepositoryPort } from './ports/ledger-query.repository.port';
+import type { LedgerTransactionRow } from './ports/ledger.repository.port';
 import { resolveLedgerCurrencyForTarget } from './resolve-ledger-currency';
 
 @Injectable()
@@ -87,19 +88,10 @@ export class UpdateTransactionUseCase {
     if (command.cardId !== undefined) {
       data.cardId = command.cardId;
     }
-    if (command.merchant !== undefined) {
-      data.merchant = command.merchant;
-      data.merchantId = command.merchant
-        ? ((
-            await this.merchants.resolveTyped({
-              userId,
-              rawName: command.merchant,
-              categoryId: command.categoryId ?? existing.categoryId,
-              transactionType: command.type ?? (existing.type as FinTxType),
-            })
-          )?.id ?? null)
-        : null;
-    }
+    Object.assign(
+      data,
+      await this.resolveMerchantUpdate({ userId, existing, command }),
+    );
     if (command.description !== undefined) {
       data.description = command.description;
     }
@@ -181,6 +173,38 @@ export class UpdateTransactionUseCase {
     });
     void this.relay.wake();
     return mapLedgerTransaction(updated.transaction);
+  }
+
+  private async resolveMerchantUpdate(input: {
+    userId: string;
+    existing: LedgerTransactionRow;
+    command: UpdateTransactionCommand;
+  }): Promise<Pick<TransactionUpdateFields, 'merchant' | 'merchantId'>> {
+    const { userId, existing, command } = input;
+    if (command.merchant !== undefined) {
+      const resolved = command.merchant
+        ? await this.merchants.resolveTyped({
+            userId,
+            rawName: command.merchant,
+            categoryId: command.categoryId ?? existing.categoryId,
+            transactionType: command.type ?? (existing.type as FinTxType),
+          })
+        : null;
+      return {
+        merchant: command.merchant,
+        merchantId: resolved?.id ?? null,
+      };
+    }
+    if (command.type === undefined || !existing.merchant) {
+      return {};
+    }
+    const resolved = await this.merchants.resolveTyped({
+      userId,
+      rawName: existing.merchant,
+      categoryId: command.categoryId ?? existing.categoryId,
+      transactionType: command.type,
+    });
+    return { merchantId: resolved?.id ?? null };
   }
 
   private async confirmManualCategory({

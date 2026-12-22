@@ -8,6 +8,7 @@ import {
 import { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
 import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import { MERCHANT_CATEGORY_SOURCE } from '../domain/merchant-category-source';
+import type { MerchantKind } from '../domain/merchant-kind';
 import {
   MerchantAiEnricher,
   type MerchantEmailHolderIdentity,
@@ -248,8 +249,9 @@ export class MerchantsService {
   suggest(
     userId: string,
     rawName: string | null | undefined,
+    kind?: MerchantKind,
   ): Promise<MerchantSuggestion | null> {
-    return this.resolver.suggest(userId, rawName);
+    return this.resolver.suggest(userId, rawName, kind);
   }
 
   /** Un movimiento editado por la persona confirma la categoría del comercio. */

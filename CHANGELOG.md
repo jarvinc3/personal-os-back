@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.147.2] - 2026-12-21
+
+### Agregado
+
+- `FinMerchant` suma `kind` (`FinMerchantKind`: `MERCHANT` | `ORIGIN`) con migración que crea el enum, pasa a `ORIGIN` los comercios que solo tienen movimientos `CREDIT` y actualiza las claves únicas de comercios y alias para que el mismo nombre y alias puedan coexistir en ambos tipos. Un comercio con movimientos de ambos tipos queda como `MERCHANT`. `GET /api/finance/merchants` filtra por `kind` y cada respuesta incluye `kind`; `POST /api/finance/merchants` acepta `kind` (por defecto `MERCHANT`). El alta, la edición, la importación y los recurrentes derivan el tipo del movimiento (`CREDIT` → `ORIGIN`; el resto → `MERCHANT`), resuelven el comercio dentro de ese tipo, bloquean fusionar tipos distintos con 400 y solo buscan duplicados dentro del mismo tipo.
+- `GET /api/finance/transactions` acepta `amountMin` y `amountMax` (números ≥ 0 con hasta dos decimales) para filtrar por `amount` original de la pata origen; un rango invertido responde 400. `swagger-spec.json` publica el enum, el campo `kind`, el filtro `kind` y los parámetros de monto.
+
 ## [0.147.1] - 2026-12-21
 
 ### Corregido

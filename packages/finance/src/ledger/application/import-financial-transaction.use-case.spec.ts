@@ -36,6 +36,61 @@ function setup() {
   return { useCase, execute };
 }
 
+describe('ImportFinancialTransactionUseCase merchant kind', () => {
+  it('resolves the merchant with the imported movement type', async () => {
+    const repo = {
+      findAccountById: jest
+        .fn()
+        .mockResolvedValue({ id: 'account-1', currency: 'DOP' }),
+      createImportedTransaction: jest
+        .fn()
+        .mockResolvedValue({ id: 'transaction-1' }),
+    };
+    const resolveAmounts = {
+      execute: jest.fn().mockResolvedValue({
+        amount: 100,
+        currency: 'DOP',
+        ledgerAmount: 100,
+        ledgerCurrency: 'DOP',
+        amountBaseCurrency: 100,
+        exchangeRate: 1,
+      }),
+    };
+    const merchants = {
+      resolve: jest.fn().mockResolvedValue({
+        id: 'merchant-origin',
+        categoryId: null,
+      }),
+    };
+    const useCase = new ImportFinancialTransactionUseCase(
+      repo as never,
+      repo as never,
+      repo as never,
+      resolveAmounts as never,
+      { execute: jest.fn().mockResolvedValue('DOP') } as never,
+      { wake: jest.fn() },
+      merchants as never,
+    );
+
+    await useCase.execute('user-1', {
+      ...movement,
+      type: 'CREDIT',
+      merchant: 'Nomina',
+    });
+
+    expect(merchants.resolve).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rawName: 'Nomina',
+        transactionType: 'CREDIT',
+      }),
+    );
+    expect(repo.createImportedTransaction).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ merchantId: 'merchant-origin' }),
+    );
+  });
+});
+
 describe('ImportFinancialTransactionUseCase unpaired transfers', () => {
   it('marks a transfer out as a source leg with a new group and no category', async () => {
     const { useCase, execute } = setup();

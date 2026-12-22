@@ -62,6 +62,14 @@ export function logicalTransactionsWhere(
       ],
     });
   }
+  if (query.amountMin !== undefined || query.amountMax !== undefined) {
+    and.push({
+      amount: {
+        ...(query.amountMin !== undefined ? { gte: query.amountMin } : {}),
+        ...(query.amountMax !== undefined ? { lte: query.amountMax } : {}),
+      },
+    });
+  }
 
   if (query.possibleDuplicates) {
     and.push({ possibleDuplicateOfId: { not: null } });
