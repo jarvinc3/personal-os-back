@@ -1,3 +1,4 @@
+import { DELETION_MODEL } from '../../shared/domain/deletion-snapshot';
 import { CatalogAccountRepository } from './catalog-account.repository';
 
 function setup() {
@@ -13,6 +14,7 @@ function setup() {
     finLoan: { findMany: jest.fn().mockResolvedValue([]) },
     finReceivablePayment: { findMany: jest.fn().mockResolvedValue([]) },
     finSavingsGoalContribution: { findMany: jest.fn().mockResolvedValue([]) },
+    finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const prisma = {
     $transaction: jest.fn((run: (client: unknown) => Promise<unknown>) =>
@@ -26,6 +28,22 @@ function setup() {
 
 const DELETE_INPUT = { userId: 'user-1', id: 'acc-1', movements: [] };
 
+describe('CatalogAccountRepository.hasSavingsGoalMoney', () => {
+  it('solo cuenta metas con dinero apartado', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const repo = new CatalogAccountRepository(
+      { finSavingsGoal: { findFirst } } as never,
+      {} as never,
+    );
+
+    await expect(repo.hasSavingsGoalMoney('acc-1')).resolves.toBe(false);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { accountId: 'acc-1', currentAmount: { gt: 0 } },
+      select: { id: true },
+    });
+  });
+});
+
 describe('CatalogAccountRepository.deleteAccount', () => {
   it('guarda el snapshot y borra cuando no se pide el borrado definitivo', async () => {
     const { repo, journal, tx } = setup();
@@ -37,6 +55,28 @@ describe('CatalogAccountRepository.deleteAccount', () => {
     expect(tx.finAccount.deleteMany).toHaveBeenCalledWith({
       where: { id: 'acc-1', userId: 'user-1' },
     });
+  });
+
+  it('guarda las metas que apuntaban a la cuenta para volver a enlazarlas al restaurar', async () => {
+    const { repo, journal, tx } = setup();
+    tx.finSavingsGoal.findMany.mockResolvedValueOnce([{ id: 'goal-1' }]);
+
+    await repo.deleteAccount(DELETE_INPUT);
+
+    expect(journal.record).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        snapshot: expect.objectContaining({
+          accountsCleared: expect.arrayContaining([
+            {
+              model: DELETION_MODEL.savingsGoal,
+              rowId: 'goal-1',
+              accountId: 'acc-1',
+            },
+          ]),
+        }),
+      }),
+    );
   });
 
   it('borra sin entrada en el diario cuando se pide permanente', async () => {

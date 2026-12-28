@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
+import { assertNoAccountGoalMoney } from '../../shared/application/assert-no-goal-money';
 import { assertRestored } from '../../shared/application/assert-restored';
 import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
 import { CatalogInstitutionRepository } from '../infrastructure/catalog-institution.repository';
@@ -40,6 +41,9 @@ export class CatalogInstitutionLifecycle {
       throw new NotFoundException('Institución no encontrada');
     }
     assertInstitutionEditable(existing);
+    assertNoAccountGoalMoney(
+      await this.repo.hasSavingsGoalMoneyInInstitution(userId, id),
+    );
     const movements = await this.children.purgeForInstitution(userId, id);
     const removed = await this.repo.deleteInstitution({
       userId,

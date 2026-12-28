@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PurgeInstrumentLedgerUseCase } from '../../ledger/application/purge-instrument-ledger.use-case';
+import { assertNoAccountGoalMoney } from '../../shared/application/assert-no-goal-money';
 import { assertRestored } from '../../shared/application/assert-restored';
 import { CASH_ACCOUNT_TYPE } from '../../shared/domain/cash';
 import type { DeletionOptions } from '../../shared/domain/deletion-snapshot';
@@ -34,6 +35,7 @@ export class CatalogAccountLifecycle {
       throw new NotFoundException('Cuenta no encontrada');
     }
     await this.assertCashAccountDeletable(userId, existing);
+    assertNoAccountGoalMoney(await this.repo.hasSavingsGoalMoney(id));
     const purged = await this.purgeLedger.forAccount(userId, id);
     const removed = await this.repo.deleteAccount({
       userId,

@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.149.3] - 2026-12-28
+
+### Corregido
+
+- Eliminar una cuenta con dinero apartado en una meta de ahorro (`currentAmount > 0`) responde 409 `ACCOUNT_HAS_GOAL_MONEY` y no borra nada, también en el borrado definitivo; eliminar una institución con una cuenta en esa situación responde el mismo conflicto. Si las metas están en 0 el borrado sigue, quedan sin cuenta y al restaurar la cuenta desde la papelera vuelven a enlazarse las que siguen sin cuenta. El mensaje `ACCOUNT_HAS_GOAL_MONEY` ahora habla de archivar o eliminar (#750).
+
 ## [0.149.2] - 2026-12-28
 
 ### Corregido
