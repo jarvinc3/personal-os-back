@@ -777,7 +777,12 @@ describe('Finance (e2e)', () => {
         ]);
       });
     expect(prismaMock.finSavingsGoal.findMany).toHaveBeenCalledWith({
-      where: { userId: 'user-123', accountId: toAccountId, isCompleted: false },
+      where: {
+        userId: 'user-123',
+        accountId: toAccountId,
+        isCompleted: false,
+        mode: 'EARMARK',
+      },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true },
     });
@@ -1870,6 +1875,127 @@ describe('Finance (e2e)', () => {
     expect(lastPage.body.data.items[0].id).toBe('pay-2');
     expect(lastPage.body.data.hasMore).toBe(false);
     expect(lastPage.body.data.nextCursor).toBeNull();
+  });
+
+  it('POST /api/finance/savings-goals rejects dedicated mode on CHECKING accounts', async () => {
+    prismaMock.finAccount.findFirst.mockResolvedValue({
+      id: '11111111-1111-4111-8111-111111111111',
+      userId: 'user-123',
+      type: 'CHECKING',
+      currency: 'DOP',
+      balance: 0,
+    });
+
+    await request(app.getHttpServer())
+      .post('/api/finance/savings-goals')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Alcanza',
+        targetAmount: 1000,
+        accountId: '11111111-1111-4111-8111-111111111111',
+        mode: 'DEDICATED',
+        currency: 'DOP',
+      })
+      .expect(400)
+      .expect((res) => {
+        expect(res.body.code).toBe('DEDICATED_ACCOUNT_TYPE_NOT_ALLOWED');
+      });
+  });
+
+  it('POST /api/finance/savings-goals rejects dedicated mode when the account has EARMARK goals', async () => {
+    prismaMock.finAccount.findFirst.mockResolvedValue({
+      id: '11111111-1111-4111-8111-111111111111',
+      userId: 'user-123',
+      type: 'SAVINGS',
+      currency: 'DOP',
+      balance: 0,
+    });
+    prismaMock.finSavingsGoal.findMany.mockResolvedValue([
+      { id: 'goal-1', mode: 'EARMARK' },
+    ]);
+
+    await request(app.getHttpServer())
+      .post('/api/finance/savings-goals')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Alcanza',
+        targetAmount: 1000,
+        accountId: '11111111-1111-4111-8111-111111111111',
+        mode: 'DEDICATED',
+        currency: 'DOP',
+      })
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.code).toBe('ACCOUNT_HAS_EARMARK_GOALS');
+      });
+  });
+
+  it('POST /api/finance/savings-goals rejects EARMARK goals on a dedicated account', async () => {
+    prismaMock.finAccount.findFirst.mockResolvedValue({
+      id: '11111111-1111-4111-8111-111111111111',
+      userId: 'user-123',
+      type: 'INVESTMENT',
+      currency: 'DOP',
+      balance: 0,
+    });
+    prismaMock.finSavingsGoal.findMany.mockResolvedValue([
+      { id: 'goal-1', mode: 'DEDICATED' },
+    ]);
+
+    await request(app.getHttpServer())
+      .post('/api/finance/savings-goals')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Viaje',
+        targetAmount: 1000,
+        accountId: '11111111-1111-4111-8111-111111111111',
+        currency: 'DOP',
+      })
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.code).toBe('ACCOUNT_HAS_DEDICATED_GOAL');
+      });
+  });
+
+  it('POST /api/finance/savings-goals/:id/allocations rejects manual allocations on a dedicated goal', async () => {
+    prismaMock.finSavingsGoal.findFirst.mockResolvedValue({
+      id: 'goal-1',
+      userId: 'user-123',
+      name: 'Alcanza',
+      accountId: 'acc-1',
+      currency: 'DOP',
+      currentAmount: 500,
+      mode: 'DEDICATED',
+    });
+
+    await request(app.getHttpServer())
+      .post('/api/finance/savings-goals/goal-1/allocations')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ amount: 50 })
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.code).toBe('GOAL_DEDICATED_USES_ACCOUNT_BALANCE');
+      });
+  });
+
+  it('PATCH /api/finance/savings-goals/:id rejects changing the mode', async () => {
+    prismaMock.finSavingsGoal.findFirst.mockResolvedValue({
+      id: 'goal-1',
+      userId: 'user-123',
+      name: 'Viaje',
+      accountId: 'acc-1',
+      currency: 'DOP',
+      mode: 'EARMARK',
+    });
+
+    await request(app.getHttpServer())
+      .patch('/api/finance/savings-goals/goal-1')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mode: 'DEDICATED' })
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.code).toBe('GOAL_MODE_NOT_CHANGEABLE');
+      });
   });
 
   it('GET /api/finance/savings-goals/:id/allocations paginates newest first', async () => {

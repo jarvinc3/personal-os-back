@@ -52,7 +52,7 @@ const CREATE_INPUT = z
     mode: z
       .enum(['EARMARK', 'DEDICATED'])
       .describe(
-        'EARMARK aparta saldo de la cuenta; DEDICATED usa una cuenta dedicada.',
+        'EARMARK aparta saldo de la cuenta compartida; DEDICATED usa el saldo de una cuenta INVESTMENT o SAVINGS sin metas como meta dedicada 1:1.',
       )
       .optional(),
     currency: z
@@ -68,7 +68,9 @@ const CREATE_INPUT = z
     currentAmount: z
       .string()
       .regex(MONEY_PATTERN)
-      .describe('Lo que ya tiene apartado para esta meta, con dos decimales.')
+      .describe(
+        'Lo que ya tiene apartado para esta meta, solo en EARMARK. En DEDICATED se ignora: el progreso es el saldo de la cuenta.',
+      )
       .optional(),
     spendReducesProgress: z
       .boolean()

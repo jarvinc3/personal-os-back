@@ -96,6 +96,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           finTransaction: {
             create: finTransactionCreate,
             findFirst: jest.fn().mockResolvedValue({
@@ -132,6 +133,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     prisma.$transaction = jest.fn(
       async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           name: 'same-tx',
           finAccount: {
             findFirst: jest.fn().mockResolvedValue({
@@ -202,6 +204,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           finAccount: {
             findFirst: jest.fn().mockResolvedValue({
               id: 'acc-1',
@@ -298,6 +301,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           name: 'same-tx',
           finAccount: {
             findFirst: jest
@@ -426,6 +430,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           name: 'same-tx',
           finAccount: {
             findFirst: jest.fn().mockResolvedValue({
@@ -502,6 +507,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           name: 'same-tx',
           finTransaction: {
             findFirst: jest.fn().mockResolvedValue(collectedIncome()),
@@ -555,6 +561,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           name: 'same-tx',
           finTransaction: {
             findFirst: jest.fn().mockResolvedValue(collectedIncome()),
@@ -616,6 +623,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           name: 'same-tx',
           finTransaction: {
             findFirst: jest.fn().mockResolvedValue(collectedIncome()),
@@ -693,6 +701,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           name: 'same-tx',
           finTransaction: {
             findMany: jest.fn().mockResolvedValue(rows),
@@ -746,6 +755,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           finTransaction: {
             findFirst: jest.fn().mockResolvedValue(null),
             deleteMany: jest.fn(),
@@ -791,6 +801,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           finTransaction: {
             findFirst: jest
               .fn()
@@ -844,6 +855,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           finTransaction: {
             findFirst: jest.fn().mockResolvedValue(existing),
             updateMany,
@@ -962,6 +974,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           name: 'same-tx',
           finAccount: {
             findFirst: jest.fn().mockResolvedValue({
@@ -1039,6 +1052,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           finCard: { findMany: jest.fn().mockResolvedValue([]) },
           finTransaction: { findMany, deleteMany },
         };
@@ -1064,6 +1078,7 @@ describe('PrismaLedgerRepository outbox-in-TX', () => {
     const prisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           finTransaction: {
             findMany: jest.fn().mockResolvedValue([]),
             deleteMany,
@@ -1136,6 +1151,7 @@ describe('PrismaLedgerImportRepository transfer legs', () => {
     const prisma = {
       $transaction: jest.fn(async (run: (tx: unknown) => Promise<unknown>) =>
         run({
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           finAccount: {
             findFirst: jest.fn().mockResolvedValue({
               id: 'acc-1',
@@ -1220,6 +1236,7 @@ describe('PrismaLedgerImportRepository partial reversal', () => {
               currency: 'DOP',
             },
           ]),
+          finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
           finAccount: {
             findFirst: jest.fn().mockResolvedValue({
               id: 'acc-1',

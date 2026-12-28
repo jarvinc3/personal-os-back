@@ -95,7 +95,7 @@ export function savingsGoalAllocateDefinition({
     title: 'Apartar o retirar dinero de una meta',
     version: 1,
     description:
-      'Aparta dinero para una meta de ahorro o lo devuelve a una cuenta. No mueve dinero real cuando la cuenta de origen es la misma de la meta: solo marca saldo como apartado. Se deshace eliminando la asignación, que recalcula el saldo de la meta.',
+      'Aparta dinero para una meta de ahorro EARMARK o lo devuelve a una cuenta. No mueve dinero real cuando la cuenta de origen es la misma de la meta: solo marca saldo como apartado. Una meta DEDICATED no acepta asignaciones manuales: su progreso sigue el saldo de la cuenta. Se deshace eliminando la asignación, que recalcula el saldo de la meta.',
     input: financeActionInput(ALLOCATE_INPUT),
     outputSchema: {
       type: 'object',

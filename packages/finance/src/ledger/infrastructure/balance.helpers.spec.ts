@@ -18,6 +18,9 @@ describe('balance.helpers', () => {
       finAccount: {
         update: jest.fn(() => Promise.resolve({})),
       },
+      finSavingsGoal: {
+        findMany: jest.fn(() => Promise.resolve([])),
+      },
       finCardBalance: {
         upsert: jest.fn(() => Promise.resolve({})),
       },
@@ -35,6 +38,10 @@ describe('balance.helpers', () => {
       where: { id: 'acc-1' },
       data: { balance: { increment: -25 } },
     });
+    expect(tx.finSavingsGoal.findMany).toHaveBeenCalledWith({
+      where: { accountId: 'acc-1', mode: 'DEDICATED' },
+      select: { id: true },
+    });
     expect(tx.finCardBalance.upsert).not.toHaveBeenCalled();
   });
 
@@ -42,6 +49,9 @@ describe('balance.helpers', () => {
     const tx = {
       finAccount: {
         update: jest.fn(() => Promise.resolve({})),
+      },
+      finSavingsGoal: {
+        findMany: jest.fn(() => Promise.resolve([])),
       },
       finCardBalance: {
         upsert: jest.fn(() => Promise.resolve({})),
@@ -71,6 +81,9 @@ describe('balance.helpers', () => {
       finAccount: {
         update: jest.fn(() => Promise.resolve({})),
       },
+      finSavingsGoal: {
+        findMany: jest.fn(() => Promise.resolve([])),
+      },
       finCardBalance: {
         upsert: jest.fn(() => Promise.resolve({})),
       },
@@ -97,6 +110,9 @@ describe('balance.helpers', () => {
     const tx = {
       finAccount: {
         update: jest.fn(() => Promise.resolve({})),
+      },
+      finSavingsGoal: {
+        findMany: jest.fn(() => Promise.resolve([])),
       },
       finCardBalance: {
         upsert: jest.fn(() => Promise.resolve({})),
@@ -125,6 +141,9 @@ describe('balance.helpers', () => {
     const tx = {
       finAccount: {
         update: jest.fn(() => Promise.resolve({})),
+      },
+      finSavingsGoal: {
+        findMany: jest.fn(() => Promise.resolve([])),
       },
       finCardBalance: {
         upsert: jest.fn(() => Promise.resolve({})),

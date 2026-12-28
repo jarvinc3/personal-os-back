@@ -239,6 +239,25 @@ describe('AllocateToGoalUseCase', () => {
     ).rejects.toMatchObject({ response: { code: 'GOAL_ACCOUNT_REQUIRED' } });
   });
 
+  it('rejects manual allocations on a dedicated goal', async () => {
+    const { repo, useCase, createTransfer } = setup({
+      found: goal({ mode: 'DEDICATED' }),
+    });
+
+    await expect(
+      useCase.execute({
+        userId: 'user-1',
+        goalId: 'goal-1',
+        dto: { amount: 100 },
+        now: new Date(),
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'GOAL_DEDICATED_USES_ACCOUNT_BALANCE' },
+    });
+    expect(createTransfer.execute).not.toHaveBeenCalled();
+    expect(repo.addSavingsGoalContribution).not.toHaveBeenCalled();
+  });
+
   it('fails when the goal is missing', async () => {
     const { useCase } = setup({ found: null });
 

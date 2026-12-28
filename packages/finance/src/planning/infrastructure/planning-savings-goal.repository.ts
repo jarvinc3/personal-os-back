@@ -57,6 +57,21 @@ export class PlanningSavingsGoalRepository {
     });
   }
 
+  listSavingsGoalsByAccount(
+    userId: string,
+    accountId: string,
+    excludeGoalId?: string,
+  ) {
+    return this.prisma.finSavingsGoal.findMany({
+      where: {
+        userId,
+        accountId,
+        ...(excludeGoalId ? { id: { not: excludeGoalId } } : {}),
+      },
+      select: { id: true, mode: true },
+    });
+  }
+
   createSavingsGoal(
     userId: string,
     input: {
@@ -73,7 +88,7 @@ export class PlanningSavingsGoalRepository {
       const goal = await tx.finSavingsGoal.create({
         data: { ...data, userId },
       });
-      if (openingAmount > 0) {
+      if (openingAmount > 0 && data.mode !== 'DEDICATED') {
         await tx.finSavingsGoalContribution.create({
           data: {
             goalId: goal.id,
@@ -137,6 +152,15 @@ export class PlanningSavingsGoalRepository {
       entityType: DELETION_ENTITY.savingsGoal,
       entityId: id,
       now,
+      afterReplay: async (tx) => {
+        const goal = await tx.finSavingsGoal.findFirst({
+          where: { id, userId },
+          select: { mode: true },
+        });
+        if (goal?.mode === 'DEDICATED') {
+          await applySavingsGoalBalance(tx, id, now);
+        }
+      },
     });
   }
 

@@ -11,6 +11,8 @@ import { roundMoney } from '../../shared/domain/money';
 import {
   GOAL_ACCOUNT_REQUIRED,
   GOAL_ACCOUNT_REQUIRED_MESSAGE,
+  GOAL_DEDICATED_USES_ACCOUNT_BALANCE,
+  GOAL_DEDICATED_USES_ACCOUNT_BALANCE_MESSAGE,
   GOAL_NOT_FOUND,
   GOAL_NOT_FOUND_MESSAGE,
   GOAL_WITHDRAWAL_ACCOUNT_REQUIRED,
@@ -63,6 +65,12 @@ export class AllocateToGoalUseCase {
       throw new NotFoundException({
         code: GOAL_NOT_FOUND,
         message: GOAL_NOT_FOUND_MESSAGE,
+      });
+    }
+    if (goal.mode === 'DEDICATED') {
+      throw new ConflictException({
+        code: GOAL_DEDICATED_USES_ACCOUNT_BALANCE,
+        message: GOAL_DEDICATED_USES_ACCOUNT_BALANCE_MESSAGE,
       });
     }
 
