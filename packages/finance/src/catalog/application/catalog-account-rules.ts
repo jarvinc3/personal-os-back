@@ -5,7 +5,10 @@ import {
 } from '@nestjs/common';
 import { EnsureCashInstitutionUseCase } from './ensure-cash-institution.use-case';
 import { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
-import { CASH_ACCOUNT_TYPE } from '../../shared/domain/cash';
+import {
+  CASH_ACCOUNT_TYPE,
+  CASH_INSTITUTION_TYPE,
+} from '../../shared/domain/cash';
 import { CatalogCashRepository } from '../infrastructure/catalog-cash.repository';
 
 type InstitutionResolution = {
@@ -13,6 +16,11 @@ type InstitutionResolution = {
   type: string;
   requestedInstitutionId: string | undefined;
   fallbackInstitutionId?: string | null;
+};
+
+export type ResolvedInstitution = {
+  id: string;
+  type: string;
 };
 
 /** Institution rules shared by the account reads and mutations. */
@@ -28,12 +36,15 @@ export class CatalogAccountRules {
     return this.ensureCashInstitution.execute(userId);
   }
 
-  async resolveInstitution(params: InstitutionResolution): Promise<string> {
+  async resolveInstitution(
+    params: InstitutionResolution,
+  ): Promise<ResolvedInstitution> {
     if (params.type === CASH_ACCOUNT_TYPE) {
-      return this.resolveCashInstitutionId({
+      const id = await this.resolveCashInstitutionId({
         userId: params.userId,
         requestedInstitutionId: params.requestedInstitutionId,
       });
+      return { id, type: CASH_INSTITUTION_TYPE };
     }
     const institutionId =
       params.requestedInstitutionId ?? params.fallbackInstitutionId;
@@ -42,11 +53,12 @@ export class CatalogAccountRules {
         'CHECKING, SAVINGS, and INVESTMENT accounts require institutionId',
       );
     }
-    await this.ownership.assertInstitutionAcceptsBankProducts(
-      params.userId,
-      institutionId,
-    );
-    return institutionId;
+    const institution =
+      await this.ownership.assertInstitutionAcceptsBankProducts(
+        params.userId,
+        institutionId,
+      );
+    return { id: institutionId, type: institution.type };
   }
 
   assertInstitutionChangeAllowed(input: {

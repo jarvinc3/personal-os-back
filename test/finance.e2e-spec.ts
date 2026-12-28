@@ -339,6 +339,196 @@ describe('Finance (e2e)', () => {
       });
   });
 
+  it('POST /api/finance/accounts creates an INVESTMENT account without number', async () => {
+    const institutionId = '11111111-1111-4111-8111-111111111111';
+    prismaMock.finInstitution.findFirst.mockResolvedValue({
+      id: institutionId,
+      userId: 'user-123',
+      name: 'Banco',
+      type: 'bank',
+    });
+    prismaMock.finAccount.create.mockResolvedValue({
+      id: 'acc-investment',
+      userId: 'user-123',
+      name: 'Fondo Alcanza',
+      type: 'INVESTMENT',
+      institutionId,
+      accountNumberLast4: null,
+      currency: 'DOP',
+      balance: { toString: () => '0.00' },
+      color: null,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      institutionRef: { name: 'Banco' },
+    });
+
+    await request(app.getHttpServer())
+      .post('/api/finance/accounts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Fondo Alcanza',
+        type: 'INVESTMENT',
+        institutionId,
+      })
+      .expect(201)
+      .expect((res) => {
+        expect(res.body.data.type).toBe('INVESTMENT');
+        expect(res.body.data.accountNumberLast4).toBeNull();
+      });
+    expect(prismaMock.finAccount.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          type: 'INVESTMENT',
+          institutionId,
+          accountNumber: null,
+          accountNumberLast4: null,
+          accountNumberHash: null,
+        }),
+      }),
+    );
+  });
+
+  it('POST /api/finance/accounts creates a digital wallet account without number', async () => {
+    const institutionId = '11111111-1111-4111-8111-111111111111';
+    prismaMock.finInstitution.findFirst.mockResolvedValue({
+      id: institutionId,
+      userId: 'user-123',
+      name: 'PayPal',
+      type: 'digital_wallet',
+    });
+    prismaMock.finAccount.create.mockResolvedValue({
+      id: 'acc-wallet',
+      userId: 'user-123',
+      name: 'PayPal',
+      type: 'CHECKING',
+      institutionId,
+      accountNumberLast4: null,
+      currency: 'DOP',
+      balance: { toString: () => '0.00' },
+      color: null,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      institutionRef: { name: 'PayPal' },
+    });
+
+    await request(app.getHttpServer())
+      .post('/api/finance/accounts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'PayPal',
+        type: 'CHECKING',
+        institutionId,
+      })
+      .expect(201);
+    expect(prismaMock.finAccount.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          institutionId,
+          accountNumber: null,
+          accountNumberLast4: null,
+          accountNumberHash: null,
+        }),
+      }),
+    );
+  });
+
+  it('POST /api/finance/accounts rejects SAVINGS without number at a credit union', async () => {
+    const institutionId = '11111111-1111-4111-8111-111111111111';
+    prismaMock.finInstitution.findFirst.mockResolvedValue({
+      id: institutionId,
+      userId: 'user-123',
+      name: 'Cooperativa',
+      type: 'credit_union',
+    });
+
+    await request(app.getHttpServer())
+      .post('/api/finance/accounts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Ahorro cooperativo',
+        type: 'SAVINGS',
+        institutionId,
+      })
+      .expect(400);
+    expect(prismaMock.finAccount.create).not.toHaveBeenCalled();
+  });
+
+  it('POST /api/finance/accounts rejects an invalid number in INVESTMENT', async () => {
+    const institutionId = '11111111-1111-4111-8111-111111111111';
+    prismaMock.finInstitution.findFirst.mockResolvedValue({
+      id: institutionId,
+      userId: 'user-123',
+      name: 'Banco',
+      type: 'bank',
+    });
+
+    await request(app.getHttpServer())
+      .post('/api/finance/accounts')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Fondo Alcanza',
+        type: 'INVESTMENT',
+        institutionId,
+        accountNumber: '123',
+      })
+      .expect(400);
+    expect(prismaMock.finAccount.create).not.toHaveBeenCalled();
+  });
+
+  it('PATCH /api/finance/accounts/:id removes the number of an INVESTMENT account', async () => {
+    const institutionId = '11111111-1111-4111-8111-111111111111';
+    const accountId = '22222222-2222-4222-8222-222222222222';
+    prismaMock.finInstitution.findFirst.mockResolvedValue({
+      id: institutionId,
+      userId: 'user-123',
+      name: 'Banco',
+      type: 'bank',
+    });
+    const existing = {
+      id: accountId,
+      userId: 'user-123',
+      institutionId,
+      name: 'Fondo Alcanza',
+      type: 'INVESTMENT',
+      currency: 'DOP',
+      accountNumber: null,
+      accountNumberLast4: '5678',
+      accountNumberHash: null,
+      balance: { toString: () => '0.00' },
+      color: null,
+      isDefaultForInstitution: false,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      institutionRef: { name: 'Banco' },
+    };
+    prismaMock.finAccount.findFirst
+      .mockResolvedValueOnce(existing)
+      .mockResolvedValueOnce({ ...existing, accountNumberLast4: null });
+    prismaMock.finAccount.updateMany.mockResolvedValue({ count: 1 });
+
+    await request(app.getHttpServer())
+      .patch(`/api/finance/accounts/${accountId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ accountNumberLast4: null })
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.accountNumberLast4).toBeNull();
+      });
+    expect(prismaMock.finAccount.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: accountId, userId: 'user-123' },
+        data: expect.objectContaining({
+          accountNumber: null,
+          accountNumberLast4: null,
+          accountNumberHash: null,
+        }),
+      }),
+    );
+  });
+
   it('POST /api/finance/transactions creates debit', async () => {
     const accountId = '11111111-1111-4111-8111-111111111111';
     prismaMock.finAccount.findFirst.mockResolvedValue({
