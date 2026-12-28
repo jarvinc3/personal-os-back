@@ -10073,7 +10073,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.159.0",
+    "version": "0.159.1",
     "contact": {}
   },
   "tags": [
