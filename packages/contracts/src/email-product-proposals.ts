@@ -38,7 +38,7 @@ export type EmailProductType = 'ACCOUNT' | 'CARD';
 export type EmailProductProposalDraft = {
   productType: EmailProductType;
   name: string;
-  lastFour: string;
+  lastFour: string | null;
   currency: string | null;
   accountType: 'CHECKING' | 'SAVINGS' | 'INVESTMENT' | null;
   cardType: 'CREDIT' | 'DEBIT' | null;
@@ -77,12 +77,13 @@ export type EmailProductProposalInstitutionCandidate = {
   id: string;
   name: string;
   domain: string | null;
+  type?: string;
 };
 
 /** Borrador que se cruza contra el catálogo para ofrecer «Vincular existente». */
 export type EmailProductProposalProductLookup = {
   productType: EmailProductType;
-  lastFour: string;
+  lastFour: string | null;
   institution: { name: string; domain: string | null };
 };
 

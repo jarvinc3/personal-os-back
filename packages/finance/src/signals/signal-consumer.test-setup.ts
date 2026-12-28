@@ -5,6 +5,7 @@ import type { ImportFinancialTransactionUseCase } from '../ledger/application/im
 import type { LedgerQueryService } from '../ledger/application/ledger-query.service';
 import type { ReverseTransactionUseCase } from '../ledger/application/reverse-transaction.use-case';
 import type { MerchantsService } from '../merchants/application/merchants.service';
+import type { CatalogService } from '../catalog/application/catalog.service';
 import { FinanceSignalConsumer } from './finance-signal-consumer';
 import { CardPaymentPlanner } from './signal-card-payment-planner';
 import { SignalCardPaymentApplier } from './signal-card-payment-applier';
@@ -16,6 +17,8 @@ import { SignalImportMovementWriter } from './signal-import-movement-writer';
 import { SignalImportPlanGuard } from './signal-import-plan-guard';
 import { SignalImportPlanner } from './signal-import-planner';
 import { SignalImportPreviewReader } from './signal-import-preview';
+import { SignalFundMatcher } from './signal-fund-matcher.service';
+import { SignalFundTransferPlanner } from './signal-fund-transfer-planner.service';
 import { SignalImportPreviewer } from './signal-import-previewer';
 import { SignalImportReviewReasons } from './signal-import-review-reasons';
 import { SignalImportRunLock } from './signal-import-run-lock';
@@ -41,6 +44,7 @@ type SignalConsumerDoubles = {
   cardPaymentImport: unknown;
   merchants: unknown;
   baseCurrency: unknown;
+  catalog?: unknown;
 };
 
 /**
@@ -94,10 +98,26 @@ export function createFinanceSignalConsumer(
     reversalPlanner,
     cardPaymentPlanner,
   );
-  const planner = new SignalImportPlanner(planGuard, targets, planDispatch);
+  const importTransactionWithDefault =
+    withImportedTransferDefaults(importTransaction);
+  const fundMatcher = new SignalFundMatcher(
+    prisma,
+    doubles.catalog as
+      Pick<CatalogService, 'listInstitutionCatalog'> | undefined,
+  );
+  const fundTransfers = new SignalFundTransferPlanner(
+    fundMatcher,
+    importTransactionWithDefault,
+  );
+  const planner = new SignalImportPlanner(
+    planGuard,
+    targets,
+    planDispatch,
+    fundTransfers,
+  );
   const movementWriter = new SignalImportMovementWriter(
     store,
-    importTransaction,
+    importTransactionWithDefault,
     ledger,
     merchants,
   );
@@ -110,6 +130,7 @@ export function createFinanceSignalConsumer(
     targets,
     cardTargets,
     reversalPlanner,
+    fundTransfers,
   );
   const previewReader = new SignalImportPreviewReader(reviewReasons);
   const pairing = new TransferPairing(
@@ -130,4 +151,32 @@ export function createFinanceSignalConsumer(
   const runner = new SignalImportRunner(lock, planner, executor);
   const previewer = new SignalImportPreviewer(planner, previewReader);
   return new FinanceSignalConsumer(previewer, runner);
+}
+
+/** Completa dobles planos sin perder los métodos del prototipo de una clase real. */
+function withImportedTransferDefaults(
+  importTransaction: ImportFinancialTransactionUseCase,
+): ImportFinancialTransactionUseCase {
+  const methods =
+    importTransaction as Partial<ImportFinancialTransactionUseCase>;
+  if (
+    typeof methods.previewImportedTransfer === 'function' &&
+    typeof methods.executeImportedTransfer === 'function'
+  ) {
+    return importTransaction;
+  }
+  return {
+    ...(importTransaction as object),
+    previewImportedTransfer:
+      methods.previewImportedTransfer ??
+      jest.fn().mockResolvedValue({ kind: 'new' }),
+    executeImportedTransfer:
+      methods.executeImportedTransfer ??
+      jest.fn().mockResolvedValue({
+        kind: 'created',
+        transferGroupId: 'transfer-group-1',
+        sourceTransactionId: 'transaction-transfer-1',
+        destinationTransactionId: 'transaction-transfer-2',
+      }),
+  } as unknown as ImportFinancialTransactionUseCase;
 }

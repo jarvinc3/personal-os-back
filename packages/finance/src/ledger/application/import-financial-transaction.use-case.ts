@@ -15,6 +15,7 @@ import {
   LEDGER_QUERY_REPOSITORY,
   LEDGER_WRITE_REPOSITORY,
 } from '../../shared/application/tokens';
+import { normalizeCurrencyCode } from '../../shared/domain/money';
 import {
   OPERATION_LEG_ROLE,
   type OperationLegRole,
@@ -24,6 +25,7 @@ import {
   type FinTxStatus,
   type TransferStatus,
 } from './commands/ledger.commands';
+import type { ImportedTransferOutcome } from './reconcile-transfer-import';
 import type { LedgerImportRepositoryPort } from './ports/ledger-import.repository.port';
 import type { LedgerQueryRepositoryPort } from './ports/ledger-query.repository.port';
 import type { LedgerWriteRepositoryPort } from './ports/ledger-write.repository.port';
@@ -73,6 +75,22 @@ export type ImportFinancialMovementInput = {
   legRole?: OperationLegRole | null;
   status: FinTxStatus;
   aiMetadata?: unknown;
+};
+
+export type ImportTransferInput = {
+  sourceAccountId: string;
+  sourceAccountCurrency: string;
+  destinationAccountId: string;
+  destinationAccountCurrency: string;
+  amount: number;
+  currency: string;
+  transactionDate: Date;
+  externalReference: string | null;
+  importReference: string;
+  aiMetadata: unknown;
+  description: string;
+  notes: string | null;
+  status: TransferStatus;
 };
 
 @Injectable()
@@ -160,6 +178,90 @@ export class ImportFinancialTransactionUseCase {
       return data.categoryId ?? null;
     }
     return resolvedMerchant?.categoryId ?? data.categoryId ?? null;
+  }
+
+  previewImportedTransfer(
+    userId: string,
+    incoming: Pick<
+      ImportTransferInput,
+      | 'sourceAccountId'
+      | 'destinationAccountId'
+      | 'amount'
+      | 'currency'
+      | 'transactionDate'
+      | 'externalReference'
+    >,
+  ) {
+    return this.write.previewImportedTransfer(userId, {
+      fromAccountId: incoming.sourceAccountId,
+      toAccountId: incoming.destinationAccountId,
+      amount: incoming.amount,
+      currency: normalizeCurrencyCode(incoming.currency),
+      transactionDate: incoming.transactionDate,
+      bankReference: incoming.externalReference,
+    });
+  }
+
+  async executeImportedTransfer(
+    userId: string,
+    transfer: ImportTransferInput,
+  ): Promise<ImportedTransferOutcome> {
+    const baseCurrency = await this.baseCurrency.execute(userId);
+    const currency = normalizeCurrencyCode(transfer.currency);
+    const fromAmounts = await this.resolveAmounts.execute({
+      amount: transfer.amount,
+      currency,
+      ledgerCurrency: transfer.sourceAccountCurrency,
+      baseCurrency,
+      transactionDate: transfer.transactionDate,
+    });
+    const { amounts: toAmounts, estimated } =
+      await this.resolveAmounts.resolveTransferDestination({
+        sourceAmount: transfer.amount,
+        sourceCurrency: currency,
+        destinationCurrency: transfer.destinationAccountCurrency,
+        baseCurrency,
+        transactionDate: transfer.transactionDate,
+      });
+    const outcome = await this.write.createImportedTransfer({
+      userId,
+      incoming: {
+        fromAccountId: transfer.sourceAccountId,
+        toAccountId: transfer.destinationAccountId,
+        amount: transfer.amount,
+        currency,
+        transactionDate: transfer.transactionDate,
+        bankReference: transfer.externalReference,
+      },
+      command: {
+        fromAccountId: transfer.sourceAccountId,
+        toAccountId: transfer.destinationAccountId,
+        amount: transfer.amount,
+        currency,
+        transactionDate: transfer.transactionDate.toISOString(),
+        description: transfer.description,
+        notes: transfer.notes ?? undefined,
+        status: transfer.status,
+        source: 'EMAIL',
+        fromImportReference: transfer.importReference,
+        externalReference: transfer.externalReference,
+        aiMetadata: withRateMetadata({
+          aiMetadata: withRateMetadata({
+            aiMetadata: transfer.aiMetadata,
+            amounts: fromAmounts,
+          }),
+          amounts: toAmounts,
+          scope: 'destination',
+        }),
+      },
+      fromAmounts,
+      toAmounts,
+      estimated,
+    });
+    if (outcome.kind === 'created') {
+      void this.relay.wake();
+    }
+    return outcome;
   }
 
   executeUnpairedTransfer(userId: string, data: ImportFinancialMovementInput) {

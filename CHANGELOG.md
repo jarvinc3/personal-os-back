@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.158.0] - 2026-12-28
+
+### Agregado
+
+- Importación por correo de aportes y retiros de fondos como transferencias de dos patas entre cuentas del usuario. El proveedor, servicio o concepto del correo se cruza con los aliases del catálogo global y con las instituciones de inversión del usuario, sin un parser por fondo: una sola cuenta de inversión compatible registra la transferencia banco → fondo o fondo → banco; sin cuenta deja el movimiento en revisión con `TRANSFER_FUND_ACCOUNT_NOT_FOUND` y una propuesta de institución/cuenta `INVESTMENT` sin número; varias cuentas quedan en revisión para elegir destino. Los avisos fallidos o pendientes no crean movimiento, los pagos recurrentes que no coinciden con un fondo siguen como débito/gasto, y dos avisos del mismo movimiento se deduplican por cuentas, monto, moneda y fecha cercana (#756).
+- La clasificación y la señal conservan `serviceProvider`, `serviceName` y `serviceDescription`; el pago de servicio recurrente de BHD tiene lectura determinista del aviso satisfactorio y del aviso no aplicado, que no crea transacción. `POST /api/intelligence/email/product-proposals/:proposalId/approve` acepta propuestas de cuenta `INVESTMENT` con `lastFour: null` y las crea sin número; el contrato OpenAPI publica `lastFour` nullable. Sin migración ni reprocesamiento de correos antiguos (#756).
+
+### Cambiado
+
+- Regla general de moneda para movimientos importados por correo: si el correo no trae moneda y `accountNumberLast4` identifica una sola cuenta activa, se hereda la moneda de esa cuenta; en aportes y retiros de fondos manda la moneda de la cuenta origen y, si no hay una cuenta origen clara, el movimiento queda en revisión (#756).
+
 ## [0.156.0] - 2026-12-28
 
 ### Agregado

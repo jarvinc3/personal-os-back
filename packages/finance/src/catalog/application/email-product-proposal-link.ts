@@ -63,6 +63,7 @@ export class EmailProductProposalLink {
       id: institution.id,
       name: institution.name,
       domain: institution.domain,
+      type: institution.type,
     }));
   }
 
@@ -74,32 +75,55 @@ export class EmailProductProposalLink {
       return [];
     }
     const institutions = await this.institutions.findInstitutionsByUser(userId);
-    const lastFours = [...new Set(lookups.map((lookup) => lookup.lastFour))];
+    const lastFours = [
+      ...new Set(
+        lookups.flatMap((lookup) => (lookup.lastFour ? [lookup.lastFour] : [])),
+      ),
+    ];
+    const needsInvestmentAccounts = lookups.some(
+      (lookup) => lookup.productType === 'ACCOUNT' && lookup.lastFour === null,
+    );
     const accounts: ProductMatch[] = lookups.some(
       (lookup) => lookup.productType === 'ACCOUNT',
     )
-      ? (
-          await this.accounts.findEmailAccountCandidatesByLastFours(
-            userId,
-            lastFours,
-          )
-        ).map((row) => ({
-          id: row.id,
-          lastFour: row.accountNumberLast4,
-          institutionId: row.institutionId,
-        }))
+      ? [
+          ...(lastFours.length
+            ? (
+                await this.accounts.findEmailAccountCandidatesByLastFours(
+                  userId,
+                  lastFours,
+                )
+              ).map((row) => ({
+                id: row.id,
+                lastFour: row.accountNumberLast4,
+                institutionId: row.institutionId,
+              }))
+            : []),
+          ...(needsInvestmentAccounts
+            ? (
+                await this.accounts.findEmailInvestmentAccountCandidates(userId)
+              ).map((row) => ({
+                id: row.id,
+                lastFour: row.accountNumberLast4,
+                institutionId: row.institutionId,
+              }))
+            : []),
+        ]
       : [];
-    const cards: ProductMatch[] = lookups.some(
-      (lookup) => lookup.productType === 'CARD',
-    )
-      ? (
-          await this.cards.findEmailCardCandidatesByLastFours(userId, lastFours)
-        ).map((row) => ({
-          id: row.id,
-          lastFour: row.lastFour,
-          institutionId: row.institutionId,
-        }))
-      : [];
+    const cards: ProductMatch[] =
+      lastFours.length &&
+      lookups.some((lookup) => lookup.productType === 'CARD')
+        ? (
+            await this.cards.findEmailCardCandidatesByLastFours(
+              userId,
+              lastFours,
+            )
+          ).map((row) => ({
+            id: row.id,
+            lastFour: row.lastFour,
+            institutionId: row.institutionId,
+          }))
+        : [];
     return lookups.map((lookup) => {
       const institutionIds = new Set(
         institutions
@@ -112,7 +136,8 @@ export class EmailProductProposalLink {
       return products
         .filter(
           (product) =>
-            product.lastFour === lookup.lastFour &&
+            (lookup.lastFour === null ||
+              product.lastFour === lookup.lastFour) &&
             product.institutionId !== null &&
             institutionIds.has(product.institutionId),
         )

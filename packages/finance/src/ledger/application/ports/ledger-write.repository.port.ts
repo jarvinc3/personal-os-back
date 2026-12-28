@@ -10,6 +10,11 @@ import type {
   IncomingCardPayment,
 } from '../reconcile-card-payment-import';
 import type {
+  ImportedTransferDecision,
+  ImportedTransferOutcome,
+  IncomingImportedTransfer,
+} from '../reconcile-transfer-import';
+import type {
   CreateTransactionResult,
   CreateTransferResult,
   ImportedCardPaymentOutcome,
@@ -57,6 +62,20 @@ export interface LedgerWriteRepositoryPort {
     feeAmounts?: ResolvedAmounts;
     estimated: boolean;
   }): Promise<CreateTransferResult | null>;
+
+  createImportedTransfer(input: {
+    userId: string;
+    command: CreateTransferCommand;
+    fromAmounts: ResolvedAmounts;
+    toAmounts: ResolvedAmounts;
+    estimated: boolean;
+    incoming: IncomingImportedTransfer;
+  }): Promise<ImportedTransferOutcome>;
+
+  previewImportedTransfer(
+    userId: string,
+    incoming: IncomingImportedTransfer,
+  ): Promise<ImportedTransferDecision>;
 
   /**
    * Un pago de tarjeta son dos patas `CARD_PAYMENT`. Decide y escribe en la

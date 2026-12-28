@@ -24,6 +24,13 @@ import type {
   LedgerTransactionRow,
 } from '../application/ports/ledger.repository.port';
 import {
+  reconcileTransferImport,
+  type ImportedTransferDecision,
+  type ImportedTransferOutcome,
+} from '../application/reconcile-transfer-import';
+import type { IncomingImportedTransfer } from '../application/reconcile-transfer-import';
+import { TransferImportOperations } from './transfer-import-operations';
+import {
   adjustBudgetSpent,
   applyBalanceForTransaction,
   resolveLedgerTarget,
@@ -37,6 +44,7 @@ type TransferWriterDeps = {
   events: DomainEventPublisher;
   thresholds?: BudgetThresholdPort;
   feeLeg: TransferFeeLeg;
+  operations: TransferImportOperations;
 };
 
 type TransferLegContext = {
@@ -59,105 +67,170 @@ type TransferLegInput = {
   importReference?: string;
 };
 
+type TransferCreationInput = {
+  userId: string;
+  command: CreateTransferCommand;
+  fromAmounts: ResolvedAmounts;
+  toAmounts: ResolvedAmounts;
+  feeAmounts?: ResolvedAmounts;
+  estimated: boolean;
+};
+
 export class PrismaLedgerTransferWriter {
   constructor(private readonly deps: TransferWriterDeps) {}
 
-  createTransfer(input: {
-    userId: string;
-    command: CreateTransferCommand;
-    fromAmounts: ResolvedAmounts;
-    toAmounts: ResolvedAmounts;
-    feeAmounts?: ResolvedAmounts;
-    estimated: boolean;
-  }): Promise<CreateTransferResult | null> {
+  createTransfer(
+    input: TransferCreationInput,
+  ): Promise<CreateTransferResult | null> {
+    return this.deps.prisma.$transaction((tx) =>
+      this.createTransferInTransaction(tx, input),
+    );
+  }
+
+  async createImportedTransfer(
+    input: TransferCreationInput & { incoming: IncomingImportedTransfer },
+  ): Promise<ImportedTransferOutcome> {
     return this.deps.prisma.$transaction(async (tx) => {
-      const targets = await resolveTransferTargets({
-        tx,
-        userId: input.userId,
-        command: input.command,
+      await this.deps.operations.lock(input.userId, tx);
+      const decision = reconcileTransferImport({
+        incoming: input.incoming,
+        existing: await this.deps.operations.loadOperations(
+          tx,
+          input.userId,
+          input.incoming.transactionDate,
+        ),
       });
-      if (!targets) {
-        return null;
+      if (decision.kind === 'duplicate') {
+        return {
+          kind: 'duplicate',
+          transferGroupId: decision.transferGroupId,
+          sourceTransactionId: decision.transactionId,
+        };
       }
-      const { fromTarget, toTarget } = targets;
-      const transferGroupId = randomUUID();
-      const status = input.command.status ?? 'CONFIRMED';
-      const context: TransferLegContext = {
-        tx,
-        userId: input.userId,
-        command: input.command,
-        transferGroupId,
-        transactionDate: new Date(input.command.transactionDate),
-        source: input.command.source ?? 'MANUAL',
-        estimated: input.estimated,
+      if (decision.kind === 'review') {
+        return {
+          kind: 'review',
+          reason: decision.reason,
+          candidateTransactionIds: decision.candidateTransactionIds,
+        };
+      }
+      const created = await this.createTransferInTransaction(tx, input);
+      if (!created) {
+        return { kind: 'not_written' };
+      }
+      return {
+        kind: 'created',
+        transferGroupId: created.transferGroupId,
+        sourceTransactionId: created.debit.id,
+        destinationTransactionId: created.credit.id,
       };
-
-      const debitLeg = await this.createLeg(context, {
-        type: 'DEBIT',
-        target: fromTarget,
-        amounts: input.fromAmounts,
-        legRole: OPERATION_LEG_ROLE.SOURCE,
-        legStatus: status,
-        importReference: input.command.fromImportReference,
-      });
-      const creditLeg = await this.createLeg(context, {
-        type: 'CREDIT',
-        target: toTarget,
-        amounts: input.toAmounts,
-        legRole: OPERATION_LEG_ROLE.DESTINATION,
-        legStatus: input.command.destinationPending
-          ? TRANSFER_STATUS.PENDING
-          : status,
-        importReference: input.command.toImportReference,
-      });
-
-      const feeLeg =
-        input.command.fee && input.feeAmounts
-          ? await this.createLeg(context, {
-              type: 'DEBIT',
-              target: fromTarget,
-              amounts: input.feeAmounts,
-              legRole: OPERATION_LEG_ROLE.FEE,
-              legStatus: status,
-              categoryId:
-                input.command.fee.categoryId ??
-                (await this.deps.feeLeg.resolveCategoryId(tx)),
-            })
-          : undefined;
-      const debit = debitLeg.row;
-      const credit = creditLeg.row;
-      const fee = feeLeg?.row;
-      const budgetSnapshots = [
-        ...debitLeg.budgetSnapshots,
-        ...creditLeg.budgetSnapshots,
-        ...(feeLeg?.budgetSnapshots ?? []),
-      ];
-
-      await this.deps.events.enqueue(
-        {
-          eventName: FinanceEvents.TRANSFER_CREATED,
-          aggregateType: 'FinTransfer',
-          aggregateId: transferGroupId,
-          userId: input.userId,
-          payload: {
-            transferGroupId,
-            debitId: debit.id,
-            creditId: credit.id,
-            ...(fee ? { feeId: fee.id } : {}),
-            amount: Number(debit.amount),
-          },
-        },
-        tx,
-      );
-
-      await this.deps.thresholds?.processThresholds(
-        input.userId,
-        budgetSnapshots,
-        tx,
-      );
-
-      return { debit, credit, ...(fee ? { fee } : {}), transferGroupId };
     });
+  }
+
+  async previewImportedTransfer(
+    userId: string,
+    incoming: IncomingImportedTransfer,
+  ): Promise<ImportedTransferDecision> {
+    return reconcileTransferImport({
+      incoming,
+      existing: await this.deps.operations.loadOperations(
+        this.deps.prisma,
+        userId,
+        incoming.transactionDate,
+      ),
+    });
+  }
+
+  private async createTransferInTransaction(
+    tx: Prisma.TransactionClient,
+    input: TransferCreationInput,
+  ): Promise<CreateTransferResult | null> {
+    const targets = await resolveTransferTargets({
+      tx,
+      userId: input.userId,
+      command: input.command,
+    });
+    if (!targets) {
+      return null;
+    }
+    const { fromTarget, toTarget } = targets;
+    const transferGroupId = randomUUID();
+    const status = input.command.status ?? 'CONFIRMED';
+    const context: TransferLegContext = {
+      tx,
+      userId: input.userId,
+      command: input.command,
+      transferGroupId,
+      transactionDate: new Date(input.command.transactionDate),
+      source: input.command.source ?? 'MANUAL',
+      estimated: input.estimated,
+    };
+
+    const debitLeg = await this.createLeg(context, {
+      type: 'DEBIT',
+      target: fromTarget,
+      amounts: input.fromAmounts,
+      legRole: OPERATION_LEG_ROLE.SOURCE,
+      legStatus: status,
+      importReference: input.command.fromImportReference,
+    });
+    const creditLeg = await this.createLeg(context, {
+      type: 'CREDIT',
+      target: toTarget,
+      amounts: input.toAmounts,
+      legRole: OPERATION_LEG_ROLE.DESTINATION,
+      legStatus: input.command.destinationPending
+        ? TRANSFER_STATUS.PENDING
+        : status,
+      importReference: input.command.toImportReference,
+    });
+
+    const feeLeg =
+      input.command.fee && input.feeAmounts
+        ? await this.createLeg(context, {
+            type: 'DEBIT',
+            target: fromTarget,
+            amounts: input.feeAmounts,
+            legRole: OPERATION_LEG_ROLE.FEE,
+            legStatus: status,
+            categoryId:
+              input.command.fee.categoryId ??
+              (await this.deps.feeLeg.resolveCategoryId(tx)),
+          })
+        : undefined;
+    const debit = debitLeg.row;
+    const credit = creditLeg.row;
+    const fee = feeLeg?.row;
+    const budgetSnapshots = [
+      ...debitLeg.budgetSnapshots,
+      ...creditLeg.budgetSnapshots,
+      ...(feeLeg?.budgetSnapshots ?? []),
+    ];
+
+    await this.deps.events.enqueue(
+      {
+        eventName: FinanceEvents.TRANSFER_CREATED,
+        aggregateType: 'FinTransfer',
+        aggregateId: transferGroupId,
+        userId: input.userId,
+        payload: {
+          transferGroupId,
+          debitId: debit.id,
+          creditId: credit.id,
+          ...(fee ? { feeId: fee.id } : {}),
+          amount: Number(debit.amount),
+        },
+      },
+      tx,
+    );
+
+    await this.deps.thresholds?.processThresholds(
+      input.userId,
+      budgetSnapshots,
+      tx,
+    );
+
+    return { debit, credit, ...(fee ? { fee } : {}), transferGroupId };
   }
 
   private async createLeg(
@@ -190,6 +263,9 @@ export class PrismaLedgerTransferWriter {
         rail: command.rail ?? null,
         transferGroupId: context.transferGroupId,
         transactionDate: context.transactionDate,
+        ...(command.externalReference !== undefined
+          ? { externalReference: command.externalReference }
+          : {}),
         ...(leg.importReference
           ? { importReference: leg.importReference }
           : {}),

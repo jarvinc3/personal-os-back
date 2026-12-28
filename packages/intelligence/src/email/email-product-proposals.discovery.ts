@@ -9,6 +9,7 @@ import type { PrismaService } from '@personal-os/database';
 import type { AiSignalConsumerRegistry } from '../signals/ai-signal-consumer.registry';
 import type { EmailProductProposalCatalogRegistry } from './email-product-proposal-catalog.registry';
 import type { DetectedEmailProductProposal } from './email-product-proposal-detector';
+import { detectFundEmailProductProposal } from './email-product-proposal-fund-detector';
 import { detectEmailProductProposal } from './email-product-proposal-detection';
 import { MAX_DISCOVERY_LIMIT } from './email-product-proposals.constants';
 import {
@@ -129,15 +130,24 @@ export class EmailProductProposalDiscovery {
       return tally;
     }
     const transaction = readTransaction(row.payload);
-    const detections = detectEmailProductProposal(
-      {
-        fromDomain: message.fromDomain,
-        subject: message.subject,
-        body,
-        ...transaction,
-      },
-      catalogEntries,
-    );
+    const input = {
+      fromDomain: message.fromDomain,
+      subject: message.subject,
+      body,
+      ...transaction,
+    };
+    const detections = detectEmailProductProposal(input, catalogEntries);
+    if (isFundAccountMissingReview(preview)) {
+      detections.push(
+        ...detectFundEmailProductProposal(
+          {
+            ...input,
+            userInstitutions: await catalog.listInstitutions(userId),
+          },
+          catalogEntries,
+        ),
+      );
+    }
     if (!detections.length) {
       tally.ignored = 1;
       return tally;
@@ -180,11 +190,13 @@ export class EmailProductProposalDiscovery {
       accountNumberCiphertext: null,
       accountNumberHash: null,
     };
-    const deduplicationKey = [
-      detection.institution.domain,
-      detection.productType,
-      detection.lastFour,
-    ].join(':');
+    const deduplicationKey =
+      detection.deduplicationKey ??
+      [
+        detection.institution.domain,
+        detection.productType,
+        detection.lastFour,
+      ].join(':');
     const previousProposal =
       await this.prisma.aiEmailProductProposal.findUnique({
         where: { userId_deduplicationKey: { userId, deduplicationKey } },
@@ -242,6 +254,16 @@ function isProductTargetPreview(
     return false;
   }
   return isProductTargetReview(preview.reviewReasons ?? [preview.reason ?? '']);
+}
+
+function isFundAccountMissingReview(
+  preview: SignalImportPreview | undefined,
+): boolean {
+  if (!preview) {
+    return false;
+  }
+  const reasons = preview.reviewReasons ?? [preview.reason ?? ''];
+  return reasons.includes('TRANSFER_FUND_ACCOUNT_NOT_FOUND');
 }
 
 function emptyTally(): DiscoveryTally {

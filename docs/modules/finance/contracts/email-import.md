@@ -51,6 +51,9 @@ La señal `FINANCE.TRANSACTION_DETECTED` sigue siendo la entrada. El candidato `
 | `accountNumberLast4`             | Sí para transferencia y pago | Cuatro dígitos de la cuenta propia. Es la cuenta de origen en un pago de tarjeta. Campo nuevo.                                                                                                                                                         |
 | `last4`                          | Solo tarjeta                 | Cuatro dígitos de la tarjeta. En una transferencia no se usa como cuenta.                                                                                                                                                                              |
 | `bankReference`                  | No                           | Referencia visible del aviso. Se guarda en `externalReference`. No es única y no se exige para importar.                                                                                                                                               |
+| `serviceProvider`                | No                           | Proveedor del servicio visible en el correo; alimenta el reconocimiento de fondos sin parser por fondo.                                                                                                                                                |
+| `serviceName`                    | No                           | Servicio o concepto visible en el correo; alimenta el reconocimiento de fondos.                                                                                                                                                                        |
+| `serviceDescription`             | No                           | Descripción adicional del servicio cuando el correo la trae.                                                                                                                                                                                           |
 | `bankStatusNormalized`           | Sí para confirmar            | `APPROVED`, `COMPLETED` o `POSTED` confirman; `PENDING`, `IN_PROGRESS` o `AUTHORIZED` se registran como `PENDING`; `DECLINED`, `REJECTED` o `FAILED` como `DECLINED`, sin mover saldo; `REVERSED`, `REFUNDED` o `CHARGEBACK` van a la ruta de reverso. |
 | `suggestedTransactionDate`       | No                           | Fecha que sugiere el correo, por ejemplo la del encabezado. No es la fecha de operación.                                                                                                                                                               |
 | `suggestedTransactionDateSource` | Con la sugerencia            | En esta fase solo `EMAIL_HEADER`; la aporta el parser determinista.                                                                                                                                                                                    |
@@ -157,6 +160,51 @@ Ventana temporal con la referencia presente: 7 días (decisión del owner del 20
 
 Los motivos de transferencia (`TRANSFER_ACCOUNT_MISSING`, `TRANSFER_ACCOUNT_HINT_UNSUPPORTED`, `TRANSFER_ACCOUNT_NOT_FOUND`, `TRANSFER_ACCOUNT_AMBIGUOUS`, `TRANSFER_DIRECTION_AMBIGUOUS`, `TRANSFER_SIDE_MISSING`, `TRANSFER_PAIR_AMBIGUOUS`, `TRANSFER_REFERENCE_CONFLICT` y `REVERSAL_TARGET_NOT_SUPPORTED`) están en la tabla única de la sección 5.3.
 
+### 3.7 Aportes y retiros de fondos (#756)
+
+Un correo de pago de servicio recurrente o de movimiento de fondo se reconoce
+cruzando `serviceProvider`, `serviceName`, `serviceDescription`, `merchant` y el
+asunto contra los aliases del catálogo global de instituciones de inversión y
+contra los nombres de las instituciones de inversión del dueño. No hay un
+parser por fondo; el remitente puede ser el banco aunque el destino sea el
+fondo.
+
+- **Aporte banco → fondo:** si el texto identifica un fondo y una sola cuenta
+  de inversión activa del dueño coincide con la institución, se registra una
+  transferencia de dos patas `EMAIL` desde la cuenta bancaria origen hacia esa
+  cuenta de inversión, sin categoría ni presupuesto. La clase de movimiento es
+  `OTHER` en la clasificación cuando el remitente no es de una plantilla fija.
+- **Retiro fondo → banco:** un retiro, rescate o crédito cuyo origen es el fondo
+  se registra como transferencia de dos patas `EMAIL` desde la cuenta de
+  inversión hacia la cuenta bancaria destino.
+- **Moneda:** si el correo no trae moneda, se hereda la de la cuenta origen
+  identificada (la cuenta bancaria en el aporte, la cuenta de inversión en el
+  retiro). La regla aplica también a cualquier otro movimiento importado por
+  correo cuando el `accountNumberLast4` identifica una única cuenta activa; si
+  no hay cuenta origen clara, la importación sigue en revisión.
+- **Cuenta de inversión faltante:** si no hay una cuenta de inversión activa
+  para el fondo, el import queda en `REVIEW_REQUIRED` con
+  `TRANSFER_FUND_ACCOUNT_NOT_FOUND` y la propuesta de producto crea la
+  institución y una cuenta `INVESTMENT` sin número (`lastFour: null`). Al
+  aprobar la propuesta, la señal se reevalúa y la transferencia se importa una
+  sola vez.
+- **Varias cuentas:** si hay varias cuentas de inversión candidatas, o el
+  destino bancario del retiro es ambiguo, queda en revisión para elegir.
+- **Avisos no aplicados:** un pago recurrente no aplicado o rechazado no crea
+  transacción ni movimiento. Un retiro pendiente queda en revisión con
+  `TRANSFER_NOT_CONFIRMED` y no mueve saldo; un retiro fallido o rechazado no
+  crea movimiento.
+- **Doble aviso:** dos correos del mismo movimiento (aviso del fondo y del
+  banco) se deduplican por cuenta origen, cuenta destino, monto, moneda y fecha
+  cercana (`TRANSFER_FUND_DUPLICATE_AMBIGUOUS` si hay varios candidatos). La
+  referencia bancaria compartida dentro de siete días también deduplica; una
+  referencia con otra operación va a `TRANSFER_REFERENCE_CONFLICT`.
+- **Servicio que no es fondo:** un pago recurrente cuyo proveedor/servicio no
+  coincide con fondos del catálogo ni del usuario sigue el flujo de débito o
+  gasto actual.
+- **Histórico:** este cambio no reprocesa correos antiguos ya importados ni
+  incluye un job de replay masivo.
+
 ## 4. Pagos de tarjeta confirmados
 
 ### 4.1 Alcance y resolución
@@ -252,6 +300,11 @@ Los códigos son estables; el texto visible puede cambiar sin cambiar el código
 | `TRANSFER_SIDE_MISSING`                 | Falta el lado de la transferencia.                                                                                     | Sin movimiento.                                                                      |
 | `TRANSFER_PAIR_AMBIGUOUS`               | Varias patas candidatas al emparejar.                                                                                  | La pata conocida sigue; no se inventa par.                                           |
 | `TRANSFER_REFERENCE_CONFLICT`           | Misma referencia fuera de la contraparte legítima: mismo tipo con otros atributos, o tipo opuesto con la misma cuenta. | Revisión; no se descarta ni se crea en silencio.                                     |
+| `TRANSFER_FUND_ACCOUNT_NOT_FOUND`       | El texto reconoce un fondo, pero no hay cuenta de inversión activa compatible.                                         | Sin movimiento; se propone crear institución y cuenta `INVESTMENT`.                  |
+| `TRANSFER_FUND_ACCOUNT_AMBIGUOUS`       | Varias cuentas de inversión o instituciones de fondo coinciden.                                                        | Sin movimiento; revisión para elegir destino.                                        |
+| `TRANSFER_FUND_DUPLICATE_AMBIGUOUS`     | Varios movimientos importados pueden ser el mismo aviso duplicado.                                                     | Sin movimiento nuevo; revisión.                                                      |
+| `TRANSFER_NOT_CONFIRMED`                | Aviso de fondo o retiro pendiente de confirmación.                                                                     | Sin movimiento.                                                                      |
+| `TRANSACTION_NOT_APPLIED`               | Aviso de fondo rechazado, fallido o no aplicado.                                                                       | Sin movimiento.                                                                      |
 | `CARD_PAYMENT_NOT_CONFIRMED`            | Pago no confirmado.                                                                                                    | Sin movimiento.                                                                      |
 | `CARD_PAYMENT_CARD_NOT_FOUND`           | Tarjeta no encontrada.                                                                                                 | Sin movimiento.                                                                      |
 | `CARD_PAYMENT_CARD_AMBIGUOUS`           | Varias tarjetas coinciden.                                                                                             | Sin movimiento; candidatos.                                                          |
@@ -447,6 +500,7 @@ Un aviso de reverso con monto menor al del original es un reverso parcial (decis
 | PR #345 | Cadena de reversos por referencia, id de correo y candidato único con evidencia; reintento cuando aparece el original; parcial vinculado con límite acumulado decimal; comercio desconocido marcado.                           | Pruebas del consumidor, `resolve-reversal-target.spec.ts`, PostgreSQL, lector de presupuesto y analítica |
 | #369    | Reverso sin comercio por tarjeta y cuenta: tarjeta por `last4` a su cuenta, compra sin `accountId` cuenta como esa cuenta, ventana de 3 días, evidencia `CARD_ACCOUNT` y revisión para cero, varios o tarjeta ausente/ambigua. | Pruebas del consumidor, consulta del repositorio e integración PostgreSQL                                |
 | #383    | Resolución humana de la cola: fecha, destino, reverso original o descarte con motivo, auditados en `fin_signal_import_resolutions`; un import que sigue sin poder aplicarse responde 422 y conserva la revisión.               | Pruebas del consumidor con decisión y del servicio de resolución                                         |
+| #756    | Aportes y retiros de fondos como transferencias de dos patas, herencia de moneda desde la cuenta origen, dedupe de avisos y propuesta de cuenta de inversión sin número.                                                       | Pruebas unitarias del consumidor, reconciliación y propuestas; integración PostgreSQL                    |
 
 Los casos `T-TRA`, `T-TAR`, `T-DAT` y `T-REV` siguen siendo el catálogo propuesto del contrato y no hay una corrida completa de todos ellos. La matriz QA19 cubre 18 escenarios de ese catálogo como prueba de integración versionada (sección 10) y CTR-02 conserva su propia prueba; ninguna de las dos certifica una corrida completa del contrato.
 

@@ -6,14 +6,14 @@ import { readTrailingLast4 } from './bhd-email-format';
 
 export type EmailProductProposalEvidence = {
   label: string;
-  lastFour: string;
+  lastFour: string | null;
   side: 'CARD' | 'SOURCE' | 'DESTINATION';
 };
 
 export type DetectedEmailProductProposal = {
   productType: EmailProductType;
   name: string;
-  lastFour: string;
+  lastFour: string | null;
   currency: string;
   accountType: 'CHECKING' | 'SAVINGS' | 'INVESTMENT' | null;
   cardType: 'CREDIT' | 'DEBIT' | null;
@@ -21,10 +21,11 @@ export type DetectedEmailProductProposal = {
   institution: {
     name: string;
     type: InstitutionCatalogType;
-    domain: string;
+    domain: string | null;
     country: string;
   };
   evidence: EmailProductProposalEvidence;
+  deduplicationKey?: string;
 };
 
 const BHD_DOMAIN = 'bhd.com.do';

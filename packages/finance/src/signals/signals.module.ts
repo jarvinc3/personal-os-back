@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FinanceCatalogModule } from '../catalog/catalog.module';
 import { FinanceFxModule } from '../fx/fx.module';
 import { FinanceLedgerModule } from '../ledger/ledger.module';
 import { FinanceMerchantsModule } from '../merchants/merchants.module';
@@ -16,6 +17,8 @@ import { SignalImportPreviewReader } from './signal-import-preview';
 import { SignalImportPreviewer } from './signal-import-previewer';
 import { SignalImportReviewReasons } from './signal-import-review-reasons';
 import { SignalImportRunLock } from './signal-import-run-lock';
+import { SignalFundMatcher } from './signal-fund-matcher.service';
+import { SignalFundTransferPlanner } from './signal-fund-transfer-planner.service';
 import { SignalImportRunner } from './signal-import-runner';
 import { SignalImportStore } from './signal-import-store';
 import { SignalImportTargets } from './signal-import-targets';
@@ -31,8 +34,15 @@ import { ReversalTargetResolver } from './signal-reversal-target';
 import { TransferPairing } from './signal-transfer-pairing';
 
 @Module({
-  imports: [FinanceLedgerModule, FinanceMerchantsModule, FinanceFxModule],
+  imports: [
+    FinanceLedgerModule,
+    FinanceMerchantsModule,
+    FinanceFxModule,
+    FinanceCatalogModule,
+  ],
   providers: [
+    SignalFundMatcher,
+    SignalFundTransferPlanner,
     SignalImportStore,
     SignalImportTargets,
     CardPaymentTargets,

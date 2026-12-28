@@ -4,6 +4,9 @@ export type ProposalSignalTransaction = {
   readonly last4: string | null;
   readonly currency: string | null;
   readonly merchant: string | null;
+  readonly serviceProvider: string | null;
+  readonly serviceName: string | null;
+  readonly serviceDescription: string | null;
 };
 
 export function readTransaction(payload: unknown): ProposalSignalTransaction {
@@ -17,6 +20,9 @@ export function readTransaction(payload: unknown): ProposalSignalTransaction {
     last4: readString(fields, 'last4'),
     currency: readString(fields, 'currency'),
     merchant: readString(fields, 'merchant'),
+    serviceProvider: readString(fields, 'serviceProvider'),
+    serviceName: readString(fields, 'serviceName'),
+    serviceDescription: readString(fields, 'serviceDescription'),
   };
 }
 
@@ -48,6 +54,9 @@ function emptyTransaction(): ProposalSignalTransaction {
     last4: null,
     currency: null,
     merchant: null,
+    serviceProvider: null,
+    serviceName: null,
+    serviceDescription: null,
   };
 }
 

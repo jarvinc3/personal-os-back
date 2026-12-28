@@ -10,7 +10,10 @@ import {
 import { SignalImportStore } from './signal-import-store';
 
 /** Todo lo que el plan resuelve sin escribir un movimiento nuevo. */
-export type StoredImportPlan = Exclude<ImportPlan, { kind: 'IMPORT' }>;
+export type StoredImportPlan = Exclude<
+  ImportPlan,
+  { kind: 'IMPORT' } | { kind: 'TRANSFER' }
+>;
 
 /** Applies the plans that do not write a movement: state, reversal or card. */
 @Injectable()
