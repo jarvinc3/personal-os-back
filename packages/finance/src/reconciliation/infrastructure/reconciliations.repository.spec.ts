@@ -62,6 +62,7 @@ function build(latestId: string) {
     finReconciliationAdjustment: { deleteMany: deleteAdjustments },
     finTransaction: { deleteMany: deleteTransactions },
     finAccount: { update: updateAccount },
+    finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
     finCard: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const prisma = {

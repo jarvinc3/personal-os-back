@@ -5,6 +5,7 @@ import { IntegrityRepository } from './integrity.repository';
 function transactionClient(overrides: Record<string, unknown> = {}) {
   return {
     finAccount: { update: jest.fn().mockResolvedValue({}) },
+    finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
     finCardBalance: {
       findFirst: jest.fn().mockResolvedValue(null),
       update: jest.fn().mockResolvedValue({}),

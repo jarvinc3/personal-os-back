@@ -11,6 +11,10 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
+import {
+  SAVINGS_GOAL_MODES,
+  type SavingsGoalMode,
+} from '../../../shared/domain/savings-goal';
 import { CurrencyField } from '../../../shared/presentation/validation.decorators';
 
 export class CreateSavingsGoalDto {
@@ -30,14 +34,22 @@ export class CreateSavingsGoalDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   targetAmount!: number;
 
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'Cuenta que respalda la meta. En DEDICATED debe ser INVESTMENT o SAVINGS y no tener otra meta.',
+  })
   @IsUUID()
   accountId!: string;
 
-  @ApiPropertyOptional({ enum: ['EARMARK', 'DEDICATED'], default: 'EARMARK' })
+  @ApiPropertyOptional({
+    enum: SAVINGS_GOAL_MODES,
+    default: 'EARMARK',
+    description:
+      'EARMARK aparta saldo dentro de una cuenta compartida. DEDICATED activa la cuenta INVESTMENT o SAVINGS como meta dedicada 1:1: su progreso es el saldo de la cuenta y no admite aportes manuales.',
+  })
   @IsOptional()
-  @IsEnum(['EARMARK', 'DEDICATED'])
-  mode?: 'EARMARK' | 'DEDICATED';
+  @IsEnum(SAVINGS_GOAL_MODES)
+  mode?: SavingsGoalMode;
 
   @ApiPropertyOptional({ default: 'DOP', example: 'DOP' })
   @CurrencyField()
@@ -48,7 +60,10 @@ export class CreateSavingsGoalDto {
   @IsDateString()
   targetDate?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    description:
+      'Saldo inicial solo para EARMARK. En DEDICATED se ignora: el progreso es el saldo actual de la cuenta.',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })

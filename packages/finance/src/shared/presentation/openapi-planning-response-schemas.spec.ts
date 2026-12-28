@@ -91,9 +91,12 @@ function successSchema({
 function schemaProperties(
   document: OpenApiDocument,
   name: string,
-): Record<string, { type?: string }> | undefined {
+): Record<string, { type?: string; description?: string }> | undefined {
   const schema = document.components?.schemas?.[name] as
-    { properties?: Record<string, { type?: string }> } | undefined;
+    | {
+        properties?: Record<string, { type?: string; description?: string }>;
+      }
+    | undefined;
   return schema?.properties;
 }
 
@@ -221,6 +224,15 @@ describe('OpenAPI response schemas of the finance planning', () => {
       'monthlyEquivalent',
       'annualEquivalent',
     ]);
+  });
+
+  it('documents dedicated savings goals and currentAmount meaning', () => {
+    const response = schemaProperties(document, 'SavingsGoalResponseDto');
+    const create = schemaProperties(document, 'CreateSavingsGoalDto');
+
+    expect(response?.currentAmount?.description).toContain('DEDICATED');
+    expect(create?.mode?.description).toContain('DEDICATED');
+    expect(create?.currentAmount?.description).toContain('DEDICATED');
   });
 
   it('publishes the savings goal description as nullable text', () => {
