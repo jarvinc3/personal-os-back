@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.149.2] - 2026-12-28
+
+### Corregido
+
+- Crear una meta de ahorro `EARMARK` con un saldo inicial mayor que el saldo libre de la cuenta, o cambiar su cuenta a una con saldo libre insuficiente, responde 409 `EARMARK_EXCEEDS_BALANCE` y no guarda cambios; la regla también aplica al crear y editar por el agente (#749). Las metas `DEDICATED` no usan esta validación de apartado.
+
 ## [0.149.1] - 2026-12-28
 
 ### Seguridad
