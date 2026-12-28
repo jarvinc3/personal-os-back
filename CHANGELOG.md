@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.150.0] - 2026-12-28
+
+### Agregado
+
+- `POST /api/finance/transfers` devuelve `suggestGoalIds` con las metas de ahorro incompletas de la cuenta destino, ordenadas por `createdAt` y `id` ascendentes, cuando hay más de una; el campo queda documentado en OpenAPI (`TransferResponseDto`).
+
+### Corregido
+
+- La sugerencia de aporte tras una transferencia solo considera metas incompletas y devuelve `suggestGoalId` únicamente cuando hay exactamente una, sin elegir una meta al azar cuando la cuenta tiene varias.
+
 ## [0.147.2] - 2026-12-21
 
 ### Agregado
