@@ -4,6 +4,7 @@ import {
   ApiPropertyOptional,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { INVESTMENT_ADJUSTMENT_KINDS } from '../../../shared/domain/investment-adjustment';
 import {
   FIN_TRANSACTION_STATUSES,
   FIN_TRANSACTION_TYPES,
@@ -47,6 +48,14 @@ export class TransactionResponseDto {
 
   @ApiProperty({ enum: FIN_TRANSACTION_TYPES })
   type!: string;
+
+  @ApiPropertyOptional({
+    enum: INVESTMENT_ADJUSTMENT_KINDS,
+    nullable: true,
+    description:
+      'En un ADJUSTMENT de cuenta INVESTMENT, RETURN es rendimiento y LOSS es pérdida; null en correcciones.',
+  })
+  adjustmentKind?: string | null;
 
   @ApiProperty({ example: '1500.00' })
   amount!: string;

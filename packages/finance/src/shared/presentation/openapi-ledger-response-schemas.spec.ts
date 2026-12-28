@@ -169,6 +169,23 @@ describe('OpenAPI response schemas of the ledger and reconciliations', () => {
     expect(missing).toEqual([]);
   });
 
+  it('documents the investment adjustment kind in the request and transaction', () => {
+    const input = document.components?.schemas?.AdjustBalanceDto as {
+      properties?: Record<string, { enum?: string[] }>;
+    };
+    const transaction = document.components?.schemas
+      ?.TransactionResponseDto as {
+      properties?: Record<string, { enum?: string[] }>;
+    };
+
+    expect(input.properties?.kind?.enum).toEqual(
+      expect.arrayContaining(['RETURN', 'LOSS']),
+    );
+    expect(transaction.properties?.adjustmentKind?.enum).toEqual(
+      expect.arrayContaining(['RETURN', 'LOSS']),
+    );
+  });
+
   it('declares the money of a transaction as decimal text', () => {
     const schema = document.components?.schemas?.TransactionResponseDto as {
       properties?: Record<string, { type?: string; example?: string }>;

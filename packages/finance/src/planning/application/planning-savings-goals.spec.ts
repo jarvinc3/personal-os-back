@@ -17,6 +17,7 @@ function existingGoal(overrides: Record<string, unknown> = {}) {
 
 type GoalRow = {
   id: string;
+  userId: string;
   name: string;
   description: string | null;
   targetAmount: string;
@@ -35,6 +36,7 @@ type GoalRow = {
 function goalRow(overrides: Partial<GoalRow> = {}): GoalRow {
   return {
     id: 'goal-1',
+    userId: 'user-1',
     name: 'Alcanza',
     description: null,
     targetAmount: '1000.00',
@@ -363,6 +365,8 @@ function setupDedicated(
     updateSavingsGoal: jest.fn().mockResolvedValue(undefined),
     deleteSavingsGoal: jest.fn().mockResolvedValue({ count: 1 }),
     restoreSavingsGoal: jest.fn().mockResolvedValue({ count: 1 }),
+    listSavingsGoalContributions: jest.fn().mockResolvedValue([]),
+    listDedicatedGoalAdjustments: jest.fn().mockResolvedValue([]),
   };
   const ownership = {
     assertAccountOwned:
@@ -611,5 +615,145 @@ describe('PlanningSavingsGoals dedicated mode', () => {
       service.deleteSavingsGoal('user-1', 'goal-1'),
     ).resolves.toEqual({ success: true });
     expect(repo.deleteSavingsGoal).toHaveBeenCalledWith('user-1', 'goal-1');
+  });
+});
+
+describe('PlanningSavingsGoals dedicated history', () => {
+  it('lists rendimiento and pérdida adjustments from the linked account', async () => {
+    const { repo, service } = setupDedicated({
+      existing: { mode: 'DEDICATED', accountId: 'acc-1' },
+    });
+    const returnAt = new Date('2026-12-28T14:00:00.000Z');
+    const lossAt = new Date('2026-12-28T15:00:00.000Z');
+    repo.listDedicatedGoalAdjustments.mockResolvedValue([
+      {
+        id: 'tx-loss',
+        accountId: 'acc-1',
+        amount: '100',
+        adjustmentKind: 'LOSS',
+        transactionDate: lossAt,
+        createdAt: lossAt,
+      },
+      {
+        id: 'tx-return',
+        accountId: 'acc-1',
+        amount: '200',
+        adjustmentKind: 'RETURN',
+        transactionDate: returnAt,
+        createdAt: returnAt,
+      },
+    ]);
+
+    const page = await service.listSavingsGoalContributions(
+      'user-1',
+      'goal-1',
+      { limit: 10 },
+    );
+
+    expect(repo.listDedicatedGoalAdjustments).toHaveBeenCalledWith(
+      'user-1',
+      'acc-1',
+      { limit: 10 },
+    );
+    expect(repo.listSavingsGoalContributions).not.toHaveBeenCalled();
+    expect(page.hasMore).toBe(false);
+    expect(page.items).toEqual([
+      expect.objectContaining({
+        id: 'tx-loss',
+        goalId: 'goal-1',
+        amount: '100',
+        kind: 'LOSS',
+        accountId: 'acc-1',
+        destinationAccountId: null,
+        transactionId: 'tx-loss',
+        transferGroupId: null,
+        notes: null,
+        contributedAt: lossAt,
+        createdAt: lossAt,
+      }),
+      expect.objectContaining({
+        id: 'tx-return',
+        goalId: 'goal-1',
+        amount: '200',
+        kind: 'RETURN',
+        transactionId: 'tx-return',
+        contributedAt: returnAt,
+      }),
+    ]);
+  });
+
+  it('keeps contributions history for EARMARK goals', async () => {
+    const { repo, service } = setupDedicated({
+      existing: { mode: 'EARMARK', accountId: 'acc-1' },
+    });
+    repo.listSavingsGoalContributions.mockResolvedValue([
+      {
+        id: 'con-1',
+        goalId: 'goal-1',
+        amount: '50',
+        kind: 'CONTRIBUTION',
+        contributedAt: new Date('2026-12-01T00:00:00.000Z'),
+      },
+    ]);
+
+    const page = await service.listSavingsGoalContributions(
+      'user-1',
+      'goal-1',
+      { limit: 10 },
+    );
+
+    expect(repo.listDedicatedGoalAdjustments).not.toHaveBeenCalled();
+    expect(page.items[0]).toMatchObject({
+      id: 'con-1',
+      amount: '50',
+      kind: 'CONTRIBUTION',
+    });
+  });
+
+  it('returns an empty history for a dedicated goal without account', async () => {
+    const { repo, service } = setupDedicated({
+      existing: { mode: 'DEDICATED', accountId: null },
+    });
+
+    await expect(
+      service.listSavingsGoalContributions('user-1', 'goal-1', { limit: 10 }),
+    ).resolves.toEqual({ items: [], nextCursor: null, hasMore: false });
+    expect(repo.listDedicatedGoalAdjustments).not.toHaveBeenCalled();
+  });
+
+  it('paginates dedicated history with a cursor keyed by transaction date', async () => {
+    const { repo, service } = setupDedicated({
+      existing: { mode: 'DEDICATED', accountId: 'acc-1' },
+    });
+    const firstAt = new Date('2026-12-28T15:00:00.000Z');
+    repo.listDedicatedGoalAdjustments.mockResolvedValue([
+      {
+        id: 'tx-2',
+        accountId: 'acc-1',
+        amount: '10',
+        adjustmentKind: 'RETURN',
+        transactionDate: firstAt,
+        createdAt: firstAt,
+      },
+      {
+        id: 'tx-1',
+        accountId: 'acc-1',
+        amount: '5',
+        adjustmentKind: 'RETURN',
+        transactionDate: new Date('2026-12-27T15:00:00.000Z'),
+        createdAt: new Date('2026-12-27T15:00:00.000Z'),
+      },
+    ]);
+
+    const page = await service.listSavingsGoalContributions(
+      'user-1',
+      'goal-1',
+      { limit: 1 },
+    );
+
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]?.id).toBe('tx-2');
+    expect(page.hasMore).toBe(true);
+    expect(page.nextCursor).toEqual(expect.any(String));
   });
 });

@@ -191,4 +191,204 @@ describe('AdjustBalanceUseCase', () => {
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it('records an investment gain as Rendimiento with RETURN kind', async () => {
+    const harness = build();
+    harness.findBalanceAdjustmentTarget.mockResolvedValue({
+      accountId: 'acc-1',
+      cardId: null,
+      accountType: 'INVESTMENT',
+      currency: 'DOP',
+      currentBalance: 10000,
+    });
+    harness.createBalanceAdjustment.mockResolvedValue(
+      adjustmentResult({
+        adjustmentKind: 'RETURN',
+        description: 'Rendimiento',
+      }),
+    );
+
+    const result = await harness.useCase.execute('user-1', {
+      accountId: 'acc-1',
+      balance: 10200,
+      kind: 'RETURN',
+    });
+
+    expect(harness.resolveAmountsExecute).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 200, currency: 'DOP' }),
+    );
+    expect(harness.createBalanceAdjustment).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({
+        accountId: 'acc-1',
+        description: 'Rendimiento',
+        adjustmentKind: 'RETURN',
+        amounts: expect.objectContaining({ ledgerAmount: 200 }),
+      }),
+    );
+    expect(result).toMatchObject({ adjusted: true, balance: 10200 });
+    expect(result.transaction).toMatchObject({
+      adjustmentKind: 'RETURN',
+      description: 'Rendimiento',
+    });
+  });
+
+  it('records an investment drop as Pérdida with LOSS kind', async () => {
+    const harness = build();
+    harness.findBalanceAdjustmentTarget.mockResolvedValue({
+      accountId: 'acc-1',
+      cardId: null,
+      accountType: 'INVESTMENT',
+      currency: 'DOP',
+      currentBalance: 10000,
+    });
+    harness.createBalanceAdjustment.mockResolvedValue(
+      adjustmentResult({ adjustmentKind: 'LOSS', description: 'Pérdida' }),
+    );
+
+    await harness.useCase.execute('user-1', {
+      accountId: 'acc-1',
+      balance: 9800,
+      kind: 'LOSS',
+    });
+
+    expect(harness.createBalanceAdjustment).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({
+        description: 'Pérdida',
+        adjustmentKind: 'LOSS',
+        amounts: expect.objectContaining({ ledgerAmount: -200 }),
+      }),
+    );
+  });
+
+  it('keeps an investment correction when kind is omitted', async () => {
+    const harness = build();
+    harness.findBalanceAdjustmentTarget.mockResolvedValue({
+      accountId: 'acc-1',
+      cardId: null,
+      accountType: 'INVESTMENT',
+      currency: 'DOP',
+      currentBalance: 100,
+    });
+    harness.createBalanceAdjustment.mockResolvedValue(adjustmentResult());
+
+    await harness.useCase.execute('user-1', {
+      accountId: 'acc-1',
+      balance: 150,
+      description: 'Corrección manual',
+    });
+
+    const input = harness.createBalanceAdjustment.mock.calls[0]?.[1] as
+      Record<string, unknown> | undefined;
+    expect(input).toMatchObject({ description: 'Corrección manual' });
+    expect(input).not.toHaveProperty('adjustmentKind');
+  });
+
+  it('rejects kind on bank accounts and cards', async () => {
+    const harness = build();
+    harness.findBalanceAdjustmentTarget.mockResolvedValueOnce({
+      accountId: 'acc-1',
+      cardId: null,
+      accountType: 'SAVINGS',
+      currency: 'DOP',
+      currentBalance: 100,
+    });
+
+    await expect(
+      harness.useCase.execute('user-1', {
+        accountId: 'acc-1',
+        balance: 150,
+        kind: 'RETURN',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ADJUSTMENT_RETURN_NOT_ALLOWED' },
+    });
+
+    harness.findBalanceAdjustmentTarget.mockResolvedValueOnce({
+      accountId: null,
+      cardId: 'card-1',
+      accountType: null,
+      currency: 'DOP',
+      currentBalance: 100,
+    });
+
+    await expect(
+      harness.useCase.execute('user-1', {
+        cardId: 'card-1',
+        currency: 'DOP',
+        balance: 150,
+        kind: 'RETURN',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ADJUSTMENT_RETURN_NOT_ALLOWED' },
+    });
+    expect(harness.createBalanceAdjustment).not.toHaveBeenCalled();
+  });
+
+  it('rejects a kind that does not match the balance direction', async () => {
+    const harness = build();
+    harness.findBalanceAdjustmentTarget.mockResolvedValue({
+      accountId: 'acc-1',
+      cardId: null,
+      accountType: 'INVESTMENT',
+      currency: 'DOP',
+      currentBalance: 1000,
+    });
+
+    await expect(
+      harness.useCase.execute('user-1', {
+        accountId: 'acc-1',
+        balance: 900,
+        kind: 'RETURN',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ADJUSTMENT_RETURN_SIGN_MISMATCH' },
+    });
+    await expect(
+      harness.useCase.execute('user-1', {
+        accountId: 'acc-1',
+        balance: 1100,
+        kind: 'LOSS',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ADJUSTMENT_RETURN_SIGN_MISMATCH' },
+    });
+    expect(harness.createBalanceAdjustment).not.toHaveBeenCalled();
+  });
 });
+
+function adjustmentResult(
+  overrides: {
+    adjustmentKind?: 'RETURN' | 'LOSS';
+    description?: string;
+  } = {},
+) {
+  return {
+    transaction: {
+      id: 'tx-adjustment',
+      userId: 'user-1',
+      accountId: 'acc-1',
+      cardId: null,
+      type: 'ADJUSTMENT',
+      adjustmentKind: overrides.adjustmentKind ?? null,
+      amount: 200,
+      ledgerAmount: 200,
+      amountBaseCurrency: 200,
+      currency: 'DOP',
+      ledgerCurrency: 'DOP',
+      exchangeRate: 1,
+      merchant: null,
+      description: overrides.description ?? 'Reajuste de saldo',
+      notes: null,
+      categoryId: null,
+      status: 'CONFIRMED',
+      source: 'MANUAL',
+      transferGroupId: null,
+      linkedTransactionId: null,
+      transactionDate: new Date(),
+      createdAt: new Date(),
+    },
+    budgetSnapshots: [],
+  };
+}

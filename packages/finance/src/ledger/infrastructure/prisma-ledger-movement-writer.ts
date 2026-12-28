@@ -10,6 +10,7 @@ import type {
   CreateTransactionCommand,
   FinTxStatus,
 } from '../application/commands/ledger.commands';
+import type { InvestmentAdjustmentKind } from '../../shared/domain/investment-adjustment';
 import type { CreateTransactionInput } from '../application/ports/ledger-write.repository.port';
 import type { CreateTransactionResult } from '../application/ports/ledger.repository.port';
 import {
@@ -113,6 +114,7 @@ export class PrismaLedgerMovementWriter {
       amounts: ResolvedAmounts;
       description?: string;
       transactionDate?: Date;
+      adjustmentKind?: InvestmentAdjustmentKind;
     },
   ): Promise<CreateTransactionResult | null> {
     return this.deps.prisma.$transaction(async (tx) => {
@@ -256,6 +258,7 @@ function buildAdjustmentData({
     amounts: ResolvedAmounts;
     description?: string;
     transactionDate?: Date;
+    adjustmentKind?: InvestmentAdjustmentKind;
   };
 }): Prisma.FinTransactionUncheckedCreateInput {
   return {
@@ -263,6 +266,7 @@ function buildAdjustmentData({
     accountId: target.accountId,
     cardId: target.cardId,
     type: 'ADJUSTMENT',
+    ...(input.adjustmentKind ? { adjustmentKind: input.adjustmentKind } : {}),
     amount: input.amounts.amount,
     ledgerAmount: input.amounts.ledgerAmount,
     amountBaseCurrency: input.amounts.amountBaseCurrency,

@@ -73,7 +73,7 @@ export class PrismaLedgerTargetReadRepository {
   ): Promise<BalanceAdjustmentTarget | null> {
     const account = await this.prisma.finAccount.findFirst({
       where: { id: accountId, userId },
-      select: { id: true, currency: true, balance: true },
+      select: { id: true, type: true, currency: true, balance: true },
     });
     if (!account) {
       return null;
@@ -81,6 +81,7 @@ export class PrismaLedgerTargetReadRepository {
     return {
       accountId: account.id,
       cardId: null,
+      accountType: account.type,
       currency: account.currency,
       currentBalance: Number(account.balance),
     };
@@ -112,6 +113,7 @@ export class PrismaLedgerTargetReadRepository {
     return {
       accountId: null,
       cardId: card.id,
+      accountType: null,
       currency,
       currentBalance: balanceRow ? Number(balanceRow.balance) : 0,
     };

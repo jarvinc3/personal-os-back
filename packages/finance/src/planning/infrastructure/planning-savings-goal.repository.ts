@@ -7,6 +7,7 @@ import {
   DELETION_MODEL,
   toDeletionValues,
 } from '../../shared/domain/deletion-snapshot';
+import { INVESTMENT_ADJUSTMENT_KINDS } from '../../shared/domain/investment-adjustment';
 import { decodeCursorPosition } from '../../shared/infrastructure/cursor-window';
 import { DeletionJournalRepository } from '../../shared/infrastructure/deletion-journal.repository';
 import { OPENING_BALANCE_NOTE } from './planning-opening-balance';
@@ -180,6 +181,42 @@ export class PlanningSavingsGoalRepository {
           : {}),
       },
       orderBy: [{ contributedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    });
+  }
+
+  listDedicatedGoalAdjustments(
+    userId: string,
+    accountId: string,
+    query: CursorQueryDto,
+  ) {
+    const limit = clampPageLimit(query.limit);
+    const after = decodeCursorPosition(query.cursor);
+    return this.prisma.finTransaction.findMany({
+      where: {
+        userId,
+        accountId,
+        type: 'ADJUSTMENT',
+        status: 'CONFIRMED',
+        adjustmentKind: { in: [...INVESTMENT_ADJUSTMENT_KINDS] },
+        ...(after
+          ? {
+              OR: [
+                { transactionDate: { lt: after.date } },
+                { transactionDate: after.date, id: { lt: after.id } },
+              ],
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        accountId: true,
+        amount: true,
+        adjustmentKind: true,
+        transactionDate: true,
+        createdAt: true,
+      },
+      orderBy: [{ transactionDate: 'desc' }, { id: 'desc' }],
       take: limit + 1,
     });
   }

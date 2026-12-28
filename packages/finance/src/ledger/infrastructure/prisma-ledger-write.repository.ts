@@ -8,6 +8,7 @@ import {
   BUDGET_THRESHOLD_PORT,
   SUBSCRIPTION_MATCHER,
 } from '../../shared/application/tokens';
+import type { InvestmentAdjustmentKind } from '../../shared/domain/investment-adjustment';
 import type { ResolvedAmounts } from '../../shared/domain/money';
 import type {
   CreateCardPaymentCommand,
@@ -109,6 +110,7 @@ export class PrismaLedgerWriteRepository implements LedgerWriteRepositoryPort {
       amounts: ResolvedAmounts;
       description?: string;
       transactionDate?: Date;
+      adjustmentKind?: InvestmentAdjustmentKind;
     },
   ): Promise<CreateTransactionResult | null> {
     return this.movements.createBalanceAdjustment(userId, input);
