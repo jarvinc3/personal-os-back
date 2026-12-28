@@ -11,6 +11,9 @@ export type EmailProductProposalDetectionInput = {
   last4: string | null;
   currency: string | null;
   merchant: string | null;
+  serviceProvider?: string | null;
+  serviceName?: string | null;
+  serviceDescription?: string | null;
 };
 
 type ProposalInstitution = DetectedEmailProductProposal['institution'];

@@ -158,7 +158,9 @@ export class EmailProductProposalApproval {
     userId: string;
     productId: string;
     draft: EmailProductProposalDraft;
-  }): Promise<EmailProductProposalLinkableProduct & { lastFour: string }> {
+  }): Promise<
+    EmailProductProposalLinkableProduct & { lastFour: string | null }
+  > {
     const product = await this.catalogs
       .get()
       .findProductForLink(userId, productId);
@@ -170,7 +172,11 @@ export class EmailProductProposalApproval {
         'El producto está archivado; desarchívalo o elige otro',
       );
     }
-    if (!product.lastFour) {
+    const allowsUnnumberedInvestment =
+      draft.productType === 'ACCOUNT' &&
+      draft.accountType === 'INVESTMENT' &&
+      draft.lastFour === null;
+    if (!product.lastFour && !allowsUnnumberedInvestment) {
       throw new BadRequestException(
         'El producto no tiene últimos 4 dígitos; no se puede verificar la propuesta',
       );

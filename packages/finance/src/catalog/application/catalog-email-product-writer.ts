@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import type { EmailProductProposalDraft } from '@personal-os/contracts';
 import { CatalogAccountsService } from './catalog-accounts.service';
 import { CatalogCardsService } from './catalog-cards.service';
@@ -41,7 +41,7 @@ export class CatalogEmailProductWriter {
       institutionId,
       name: draft.name,
       type: product.cardType,
-      lastFour: draft.lastFour,
+      lastFour: requireLastFour(draft),
       network: draft.network ?? undefined,
       accountId:
         product.cardType === 'DEBIT'
@@ -50,4 +50,11 @@ export class CatalogEmailProductWriter {
     });
     return { productId: card.id, duplicate: false };
   }
+}
+
+function requireLastFour(draft: EmailProductProposalDraft): string {
+  if (!draft.lastFour) {
+    throw new BadRequestException('La tarjeta requiere últimos 4 dígitos');
+  }
+  return draft.lastFour;
 }

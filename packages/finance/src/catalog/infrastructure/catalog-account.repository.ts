@@ -89,6 +89,18 @@ export class CatalogAccountRepository {
     });
   }
 
+  /** Cuentas de inversión sin número para propuestas de fondos. */
+  findEmailInvestmentAccountCandidates(userId: string) {
+    return this.prisma.finAccount.findMany({
+      where: { userId, type: 'INVESTMENT', isActive: true },
+      select: {
+        id: true,
+        accountNumberLast4: true,
+        institutionId: true,
+      },
+    });
+  }
+
   /** Una consulta para los sufijos de todas las propuestas del listado. */
   findEmailAccountCandidatesByLastFours(
     userId: string,

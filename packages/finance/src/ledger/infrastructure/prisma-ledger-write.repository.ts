@@ -21,7 +21,12 @@ import type {
   ManualCardPaymentOutcome,
 } from '../application/ports/ledger.repository.port';
 import type { IncomingCardPayment } from '../application/reconcile-card-payment-import';
+import type {
+  ImportedTransferOutcome,
+  IncomingImportedTransfer,
+} from '../application/reconcile-transfer-import';
 import { CardPaymentOperations } from './card-payment-operations';
+import { TransferImportOperations } from './transfer-import-operations';
 import { PrismaLedgerCardPaymentWriter } from './prisma-ledger-card-payment-writer';
 import type { CreateTransactionInput } from '../application/ports/ledger-write.repository.port';
 import { PrismaLedgerMovementWriter } from './prisma-ledger-movement-writer';
@@ -40,6 +45,7 @@ export class PrismaLedgerWriteRepository implements LedgerWriteRepositoryPort {
   private readonly transfers: PrismaLedgerTransferWriter;
   private readonly cardPayments: PrismaLedgerCardPaymentWriter;
   private readonly cardPaymentOperations: CardPaymentOperations;
+  private readonly transferImportOperations: TransferImportOperations;
   private readonly updater: PrismaLedgerTransactionUpdater;
   private readonly feeLeg = new TransferFeeLeg();
 
@@ -60,11 +66,13 @@ export class PrismaLedgerWriteRepository implements LedgerWriteRepositoryPort {
       thresholds,
       subscriptionMatcher,
     });
+    this.transferImportOperations = new TransferImportOperations(prisma);
     this.transfers = new PrismaLedgerTransferWriter({
       prisma,
       events,
       thresholds,
       feeLeg: this.feeLeg,
+      operations: this.transferImportOperations,
     });
     this.cardPaymentOperations = new CardPaymentOperations(prisma);
     this.cardPayments = new PrismaLedgerCardPaymentWriter({
@@ -115,6 +123,21 @@ export class PrismaLedgerWriteRepository implements LedgerWriteRepositoryPort {
     estimated: boolean;
   }): Promise<CreateTransferResult | null> {
     return this.transfers.createTransfer(input);
+  }
+
+  createImportedTransfer(input: {
+    userId: string;
+    command: CreateTransferCommand;
+    fromAmounts: ResolvedAmounts;
+    toAmounts: ResolvedAmounts;
+    estimated: boolean;
+    incoming: IncomingImportedTransfer;
+  }): Promise<ImportedTransferOutcome> {
+    return this.transfers.createImportedTransfer(input);
+  }
+
+  previewImportedTransfer(userId: string, incoming: IncomingImportedTransfer) {
+    return this.transfers.previewImportedTransfer(userId, incoming);
   }
 
   createCardPayment(input: {

@@ -25,6 +25,8 @@ import {
   type SignalCandidate,
   type SignalPayload,
 } from './signal-import-payload';
+import { inheritCurrencyFromAccountHint } from './signal-currency';
+import { SignalFundTransferPlanner } from './signal-fund-transfer-planner.service';
 import { SignalImportTargets } from './signal-import-targets';
 import { SignalPlanDispatch } from './signal-plan-dispatch';
 
@@ -48,8 +50,6 @@ export type PreparedMovement = {
   transactionDate: Date;
 };
 
-type PreparedImport = PreparedMovement | { kind: 'plan'; plan: ImportPlan };
-
 /** Decide qué pasará con la señal antes de escribir nada en el ledger. */
 @Injectable()
 export class SignalImportPlanner {
@@ -57,6 +57,7 @@ export class SignalImportPlanner {
     private readonly guard: SignalImportPlanGuard,
     private readonly targets: SignalImportTargets,
     private readonly dispatch: SignalPlanDispatch,
+    private readonly fundTransfers: SignalFundTransferPlanner,
   ) {}
 
   async build({ signal, override }: ImportRequest): Promise<ImportPlan> {
@@ -73,49 +74,46 @@ export class SignalImportPlanner {
       return blockedPlan;
     }
 
-    const prepared = this.prepare({ signal, override });
-    if (prepared.kind === 'plan') {
-      return prepared.plan;
-    }
-    const accounts = await this.targets.findActiveAccounts(signal.userId);
-    const cards = await this.targets.findActiveCards(signal.userId);
-    return this.dispatch.decide({
-      prepared,
-      signal,
-      accounts,
-      cards,
-      override,
-    });
-  }
-
-  private prepare({ signal, override }: ImportRequest): PreparedImport {
     const payload = parseSignalPayload(signal.payload);
     if (!payload) {
-      return { kind: 'plan', plan: failedPlan('INVALID_SIGNAL_PAYLOAD') };
+      return failedPlan('INVALID_SIGNAL_PAYLOAD');
     }
-    const candidate = withResolvedTransactionDate({
+    const baseCandidate = withResolvedTransactionDate({
       candidate: payload.transaction,
       transactionDate: override?.transactionDate,
     });
-    if (!candidate || candidate.kind === 'NOT_TRANSACTION') {
-      return { kind: 'plan', plan: failedPlan('NO_TRANSACTION_CANDIDATE') };
+    if (!baseCandidate || baseCandidate.kind === 'NOT_TRANSACTION') {
+      return failedPlan('NO_TRANSACTION_CANDIDATE');
     }
     if (isLowConfidence(payload)) {
-      return {
-        kind: 'plan',
-        plan: reviewPlan('LOW_CONFIDENCE_OR_NOT_FINANCE'),
-      };
+      return reviewPlan('LOW_CONFIDENCE_OR_NOT_FINANCE');
+    }
+    const accounts = await this.targets.findActiveAccounts(signal.userId);
+    const candidate = inheritCurrencyFromAccountHint({
+      candidate: baseCandidate,
+      accounts,
+    });
+    const fundPlan = await this.fundTransfers.plan({
+      signal,
+      payload,
+      candidate,
+      accounts,
+      explicitCurrency: baseCandidate.currency,
+    });
+    if (fundPlan) {
+      return fundPlan;
     }
     const validationPlan = this.validationPlan(candidate);
     if (validationPlan) {
-      return { kind: 'plan', plan: validationPlan };
+      return validationPlan;
     }
     const movementClass = resolveMovementClass(candidate);
     const directionPlan = transferDirectionPlan(candidate, movementClass);
     if (directionPlan) {
-      return { kind: 'plan', plan: directionPlan };
+      return directionPlan;
     }
-    return {
+    const cards = await this.targets.findActiveCards(signal.userId);
+    const prepared: PreparedMovement = {
       kind: 'movement',
       payload,
       candidate,
@@ -126,6 +124,13 @@ export class SignalImportPlanner {
       currency: candidate.currency!,
       transactionDate: new Date(candidate.transactionDate!),
     };
+    return this.dispatch.decide({
+      prepared,
+      signal,
+      accounts,
+      cards,
+      override,
+    });
   }
 
   private validationPlan(candidate: SignalCandidate): ImportPlan | null {

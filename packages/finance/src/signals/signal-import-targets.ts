@@ -100,7 +100,9 @@ export class SignalImportTargets {
     return resolveLedgerTargetFromHints({
       instrumentHint: null,
       lastFourHint: candidate.last4 ?? null,
-      accountNumberHint: null,
+      accountNumberHint: candidate.last4
+        ? null
+        : (candidate.accountNumberLast4 ?? null),
       accounts: [...accounts],
       cards: [...cards],
       allowDefaultAccount: !isAtmMovementClass(movementClass),

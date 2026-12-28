@@ -18,6 +18,8 @@ import {
 } from './signal-import-payload';
 import type { ImportResolutionOverride } from './signal-import-plan';
 import { CardPaymentTargets } from './signal-card-payment-targets';
+import { inheritCurrencyFromAccountHint } from './signal-currency';
+import { SignalFundTransferPlanner } from './signal-fund-transfer-planner.service';
 import { SignalImportTargets } from './signal-import-targets';
 import { SignalReversalPlanner } from './signal-reversal-planner';
 
@@ -31,6 +33,7 @@ export class SignalImportReviewReasons {
     private readonly targets: SignalImportTargets,
     private readonly cardPaymentTargets: CardPaymentTargets,
     private readonly reversalPlanner: SignalReversalPlanner,
+    private readonly fundTransfers: SignalFundTransferPlanner,
   ) {}
 
   async collect({
@@ -44,10 +47,19 @@ export class SignalImportReviewReasons {
   }): Promise<string[]> {
     const reasons = primaryReason ? [primaryReason] : ['REVIEW_REQUIRED'];
     const payload = parseSignalPayload(signal.payload);
-    const candidate = payload?.transaction ?? null;
-    if (!payload || !candidate || candidate.kind === 'NOT_TRANSACTION') {
+    const baseCandidate = payload?.transaction ?? null;
+    if (
+      !payload ||
+      !baseCandidate ||
+      baseCandidate.kind === 'NOT_TRANSACTION'
+    ) {
       return orderFinanceReviewReasons(reasons);
     }
+    const accounts = await this.targets.findActiveAccounts(signal.userId);
+    const candidate = inheritCurrencyFromAccountHint({
+      candidate: baseCandidate,
+      accounts,
+    });
     reasons.push(...financeValidationReviewReasons(candidate));
 
     const movementClass = resolveMovementClass(candidate);
@@ -56,9 +68,25 @@ export class SignalImportReviewReasons {
       reasons.push(...(await this.reversalReasons({ signal, candidate })));
       return orderFinanceReviewReasons(reasons);
     }
-    reasons.push(...transferDirectionReasons({ candidate, movementClass }));
-
-    const accounts = await this.targets.findActiveAccounts(signal.userId);
+    const fundPlan = await this.fundTransfers.plan({
+      signal,
+      payload,
+      candidate,
+      accounts,
+      explicitCurrency: baseCandidate.currency,
+    });
+    if (!fundPlan) {
+      reasons.push(...transferDirectionReasons({ candidate, movementClass }));
+    } else if (
+      fundPlan.kind === 'RECORD' &&
+      fundPlan.status === 'REVIEW_REQUIRED' &&
+      fundPlan.reason
+    ) {
+      reasons.push(fundPlan.reason);
+      return orderFinanceReviewReasons(reasons);
+    } else {
+      return orderFinanceReviewReasons(reasons);
+    }
     if (isCardPaymentMovementClass(movementClass)) {
       reasons.push(
         ...(await this.cardPaymentReasons({

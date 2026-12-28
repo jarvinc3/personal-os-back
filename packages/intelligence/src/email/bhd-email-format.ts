@@ -93,6 +93,7 @@ export function parseBhdFixedFormat({
     readCardAlert({ text, receivedAt, holderNames }) ??
     readOwnProductsTransfer({ text, receivedAt, productHints }) ??
     readIncomingTransfer({ text, receivedAt, holderNames }) ??
+    readRecurringPayment({ text, receivedAt, holderNames }) ??
     readStatementNotice({ text })
   );
 }
@@ -240,6 +241,91 @@ function readIncomingTransfer({
       ...(merchant ? { merchant } : {}),
     },
   });
+}
+
+const RECURRING_PAYMENT_FAILED_PATTERN =
+  /pago de servicio recurrente no aplicado|pago de servicio recurrente rechazado|el pago de servicio no pudo ser aplicado|notificaci[oó]n de recurrencia rechazada|recurrencia rechazada/i;
+const RECURRING_PAYMENT_SUCCESS_PATTERN =
+  /pago de servicio recurrente satisfactorio|el pago de servicio recurrente fue realizado|pago de servicio recurrente (?:fue )?(?:aplicado|confirmado|exitoso)/i;
+
+/**
+ * Aviso de pago de servicio recurrente de BHD. El fallido no crea movimiento;
+ * el exitoso conserva proveedor y servicio para que Finance reconozca si es un
+ * aporte a un fondo sin un parser por fondo.
+ */
+function readRecurringPayment({
+  text,
+  receivedAt,
+  holderNames,
+}: {
+  text: string;
+  receivedAt: Date;
+  holderNames: readonly string[];
+}): EmailClassification | null {
+  if (RECURRING_PAYMENT_FAILED_PATTERN.test(text)) {
+    return validateEmailClassification({
+      relevance: true,
+      semanticType: 'FIN_ACCOUNT_NOTICE',
+      routes: [FINANCE_ROUTE],
+      confidence: BHD_FORMAT_CONFIDENCE,
+    });
+  }
+  if (!RECURRING_PAYMENT_SUCCESS_PATTERN.test(text)) {
+    return null;
+  }
+  const originLast4 = readTrailingLast4(OWN_PRODUCTS_ORIGIN_PATTERN, text);
+  const amount = readAmount(text);
+  if (!originLast4 || amount === null) {
+    return null;
+  }
+  const provider = readLabeledValue(text, 'Proveedor del servicio');
+  const service = readLabeledValue(text, 'Servicio');
+  const description = readLabeledValue(text, 'Descripción');
+  const reference = readRecurringReference(text);
+  const merchant =
+    provider && !isAccountHolderName(provider, holderNames) ? provider : null;
+  return financeClassification({
+    transaction: {
+      kind: 'TRANSACTION',
+      amount,
+      ...readVerifiedDateAndCurrency({ text, amount, receivedAt }),
+      direction: 'DEBIT',
+      movementClass: 'OTHER',
+      accountNumberLast4: originLast4,
+      bankStatusNormalized: 'COMPLETED',
+      statusConfidence: BHD_FORMAT_CONFIDENCE,
+      statusEvidence: 'Pago de servicio recurrente realizado',
+      ...(merchant ? { merchant } : {}),
+      ...(provider ? { serviceProvider: provider } : {}),
+      ...(service ? { serviceName: service } : {}),
+      ...(description ? { serviceDescription: description } : {}),
+      ...(reference ? { bankReference: reference } : {}),
+    },
+  });
+}
+
+function readLabeledValue(text: string, label: string): string | null {
+  const pattern = new RegExp(
+    `(?:^|[\\r\\n])\\s*${escapeRegExp(label)}\\s*:\\s*(?:\\r?\\n\\s*)*([^\\r\\n]+)`,
+    'i',
+  );
+  const value = pattern.exec(text)?.[1]?.trim();
+  if (!value || /^[^:]{1,80}:$/.test(value)) {
+    return null;
+  }
+  return value;
+}
+
+function readRecurringReference(text: string): string | null {
+  const value = readLabeledValue(text, 'Número de confirmación');
+  if (!value || !/^[A-Z0-9][A-Z0-9-]{3,60}$/i.test(value)) {
+    return null;
+  }
+  return value;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function readStatementNotice({

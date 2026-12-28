@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { RoutedSignal } from '@personal-os/contracts';
 import { buildFinancialImportNotes } from '../ledger/application/build-import-notes';
-import { ImportFinancialTransactionUseCase } from '../ledger/application/import-financial-transaction.use-case';
+import {
+  ImportFinancialTransactionUseCase,
+  type ImportTransferInput,
+} from '../ledger/application/import-financial-transaction.use-case';
 import { LedgerQueryService } from '../ledger/application/ledger-query.service';
 import {
   PartialReversalAlreadyAppliedError,
@@ -81,6 +84,47 @@ export class SignalImportMovementWriter {
       }
       throw error;
     }
+  }
+
+  async applyTransfer(
+    signal: RoutedSignal,
+    transfer: ImportTransferInput,
+  ): Promise<SignalConsumeResult> {
+    const outcome = await this.importTransaction.executeImportedTransfer(
+      signal.userId,
+      transfer,
+    );
+    if (outcome.kind === 'review') {
+      return this.store.persistReview({
+        signal,
+        reason: outcome.reason,
+        evidence: {
+          externalReference: transfer.externalReference,
+          candidateTransactionIds: outcome.candidateTransactionIds,
+        },
+      });
+    }
+    if (outcome.kind === 'duplicate') {
+      await this.store.persist({
+        signal,
+        status: 'DUPLICATE',
+        transactionId: null,
+        duplicateOfTransactionId: outcome.sourceTransactionId,
+      });
+      return buildConsumeResult('ALREADY_APPLIED', outcome.sourceTransactionId);
+    }
+    if (outcome.kind === 'not_written') {
+      return this.store.persistReview({
+        signal,
+        reason: 'TRANSFER_NOT_IMPORTED',
+      });
+    }
+    await this.store.persist({
+      signal,
+      status: 'IMPORTED',
+      transactionId: outcome.sourceTransactionId,
+    });
+    return buildConsumeResult('APPLIED', outcome.sourceTransactionId);
   }
 
   /**

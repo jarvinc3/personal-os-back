@@ -88,6 +88,7 @@ export type SamplePrediction = {
   reason?: string;
   reviewReasons?: SignalImportPreview['reviewReasons'];
   cardPayment?: SignalImportPreview['cardPayment'];
+  transfer?: SignalImportPreview['transfer'];
   movement?: SignalImportPreview['movement'];
 };
 
@@ -717,6 +718,7 @@ export class EmailSampleImportService {
       reason: preview.reason,
       reviewReasons: preview.reviewReasons,
       cardPayment: preview.cardPayment,
+      transfer: preview.transfer,
       movement: preview.movement,
     };
   }

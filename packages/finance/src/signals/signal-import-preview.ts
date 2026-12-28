@@ -48,6 +48,21 @@ export class SignalImportPreviewReader {
           reason: REVERSAL_WOULD_APPLY,
           domainReferences: [{ type: 'FinTransaction', id: plan.originalId }],
         };
+      case 'TRANSFER':
+        return {
+          outcome: 'APPLIED',
+          transfer: {
+            sourceAccountId: plan.transfer.sourceAccountId,
+            destinationAccountId: plan.transfer.destinationAccountId,
+            amount: plan.transfer.amount,
+            currency: plan.transfer.currency,
+            status: plan.transfer.status,
+            transactionDate: plan.transfer.transactionDate.toISOString(),
+            description: plan.transfer.description,
+            externalReference: plan.transfer.externalReference,
+            importReference: plan.transfer.importReference,
+          },
+        };
       case 'CARD_PAYMENT':
         return {
           outcome: 'APPLIED',

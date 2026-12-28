@@ -24,6 +24,9 @@ const transactionSchema = z
     direction: z.enum(['DEBIT', 'CREDIT', 'TRANSFER']).optional(),
     merchant: z.string().trim().min(1).max(160).optional(),
     bankReference: z.string().trim().min(1).max(120).optional(),
+    serviceProvider: z.string().trim().min(1).max(160).optional(),
+    serviceName: z.string().trim().min(1).max(160).optional(),
+    serviceDescription: z.string().trim().min(1).max(240).optional(),
     last4: z
       .string()
       .regex(/^\d{4}$/)

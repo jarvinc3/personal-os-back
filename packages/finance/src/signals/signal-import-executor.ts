@@ -43,6 +43,9 @@ export class SignalImportExecutor {
     if (plan.kind === 'IMPORT') {
       return this.importMovement({ signal, draft: plan.draft, lockHeld });
     }
+    if (plan.kind === 'TRANSFER') {
+      return this.movementWriter.applyTransfer(signal, plan.transfer);
+    }
     return this.applier.apply(signal, plan);
   }
 

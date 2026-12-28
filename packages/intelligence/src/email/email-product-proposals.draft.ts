@@ -11,12 +11,24 @@ export function parseDraft(value: unknown): EmailProductProposalDraft {
   const draft = value as EmailProductProposalDraft;
   if (
     (draft.productType !== 'ACCOUNT' && draft.productType !== 'CARD') ||
-    typeof draft.lastFour !== 'string' ||
-    !LAST_FOUR_PATTERN.test(draft.lastFour)
+    !validLastFour(draft)
   ) {
     throw new BadRequestException('El borrador de propuesta no es válido');
   }
   return draft;
+}
+
+function validLastFour(draft: EmailProductProposalDraft): boolean {
+  if (draft.lastFour === null) {
+    return (
+      draft.productType === 'ACCOUNT' &&
+      (draft.accountType === 'INVESTMENT' ||
+        draft.institution.type === 'digital_wallet')
+    );
+  }
+  return (
+    typeof draft.lastFour === 'string' && LAST_FOUR_PATTERN.test(draft.lastFour)
+  );
 }
 
 export function assertPatchAllowed({
@@ -167,16 +179,16 @@ export function lastFourHintForNumber({
     return { lastFour: patch.lastFour };
   }
   if (patch.accountNumber === null) {
-    return { lastFour: draft.lastFour };
+    return draft.lastFour ? { lastFour: draft.lastFour } : {};
   }
   return {};
 }
 
 export function withFinalLastFour(
   draft: EmailProductProposalDraft,
-  lastFour: string,
+  lastFour: string | null,
 ): EmailProductProposalDraft {
-  if (lastFour === draft.lastFour) {
+  if (lastFour === null || lastFour === draft.lastFour) {
     return draft;
   }
   return { ...draft, lastFour };

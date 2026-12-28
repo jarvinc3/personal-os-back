@@ -18,6 +18,9 @@ export class SignalReversalRetryWriter {
   ) {}
 
   async write({ signal, plan }: RetryWrite): Promise<void> {
+    if (plan.kind === 'TRANSFER') {
+      return;
+    }
     if (plan.kind !== 'IMPORT') {
       await this.applier.apply(signal, plan);
       return;
