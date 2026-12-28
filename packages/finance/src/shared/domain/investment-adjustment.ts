@@ -13,12 +13,14 @@ export const INVESTMENT_ADJUSTMENT_LABELS: Record<
 };
 
 export function isInvestmentAdjustmentKind(
-  value: string | null | undefined,
-): value is InvestmentAdjustmentKind {
-  return value === 'RETURN' || value === 'LOSS';
+  kind: string | null | undefined,
+): kind is InvestmentAdjustmentKind {
+  return INVESTMENT_ADJUSTMENT_KINDS.some((candidate) => candidate === kind);
 }
 
-export function isInvestmentAccountType(type: string | null | undefined) {
+export function isInvestmentAccountType(
+  type: string | null | undefined,
+): boolean {
   return type === INVESTMENT_ACCOUNT_TYPE;
 }
 

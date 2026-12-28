@@ -279,10 +279,13 @@ describe('AdjustBalanceUseCase', () => {
       description: 'Corrección manual',
     });
 
-    const input = harness.createBalanceAdjustment.mock.calls[0]?.[1] as
-      Record<string, unknown> | undefined;
-    expect(input).toMatchObject({ description: 'Corrección manual' });
-    expect(input).not.toHaveProperty('adjustmentKind');
+    expect(harness.createBalanceAdjustment).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ description: 'Corrección manual' }),
+    );
+    expect(
+      harness.createBalanceAdjustment.mock.calls[0]?.[1],
+    ).not.toHaveProperty('adjustmentKind');
   });
 
   it('rejects kind on bank accounts and cards', async () => {

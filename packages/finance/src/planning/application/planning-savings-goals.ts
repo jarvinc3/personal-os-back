@@ -250,21 +250,7 @@ export class PlanningSavingsGoals {
     );
     return {
       ...page,
-      items: page.items.map((row) =>
-        mapSavingsGoalContribution({
-          id: row.id,
-          goalId: goal.id,
-          amount: row.amount,
-          contributedAt: row.transactionDate,
-          accountId: row.accountId,
-          destinationAccountId: null,
-          transactionId: row.id,
-          kind: dedicatedAdjustmentKind(row.adjustmentKind),
-          transferGroupId: null,
-          notes: null,
-          createdAt: row.createdAt,
-        }),
-      ),
+      items: page.items.map((row) => mapDedicatedGoalHistoryItem(goal.id, row)),
     };
   }
 
@@ -386,6 +372,29 @@ export class PlanningSavingsGoals {
     }
     return goal;
   }
+}
+
+type DedicatedGoalAdjustmentRow = Awaited<
+  ReturnType<PlanningSavingsGoalRepository['listDedicatedGoalAdjustments']>
+>[number];
+
+function mapDedicatedGoalHistoryItem(
+  goalId: string,
+  row: DedicatedGoalAdjustmentRow,
+) {
+  return mapSavingsGoalContribution({
+    id: row.id,
+    goalId,
+    amount: row.amount,
+    contributedAt: row.transactionDate,
+    accountId: row.accountId,
+    destinationAccountId: null,
+    transactionId: row.id,
+    kind: dedicatedAdjustmentKind(row.adjustmentKind),
+    transferGroupId: null,
+    notes: null,
+    createdAt: row.createdAt,
+  });
 }
 
 function dedicatedAdjustmentKind(
