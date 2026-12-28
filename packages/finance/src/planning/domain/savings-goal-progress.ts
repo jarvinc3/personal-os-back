@@ -11,6 +11,18 @@ export type SavingsGoalAllocation = {
   transactionId?: string | null;
 };
 
+/** A dedicated goal follows the balance of its linked account. */
+export function resolveDedicatedSavingsGoalProgress(input: {
+  targetAmount: number;
+  accountBalance: number;
+}): SavingsGoalProgress {
+  const currentAmount = roundMoney(input.accountBalance);
+  return {
+    currentAmount,
+    isCompleted: currentAmount >= input.targetAmount,
+  };
+}
+
 /**
  * The recorded allocations are the only source of a goal balance. Drawings
  * return money and always subtract; a drawing tied to an expense subtracts only

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, PrismaService } from '@personal-os/database';
+import { syncDedicatedGoalsForAccount } from '../../planning/infrastructure/savings-goal-balance';
 import { normalizeCurrencyCode } from '../../shared/domain/money';
 import type {
   IntegrityAccountRow,
@@ -229,6 +230,7 @@ export class IntegrityRepository {
           where: { id: target.accountId },
           data: { balance: centsToDecimal(expectedCents) },
         });
+        await syncDedicatedGoalsForAccount(tx, target.accountId, now);
       } else if ('cardId' in target && target.cardId) {
         const currency = normalizeCurrencyCode(
           input.currency ?? target.currency ?? '',

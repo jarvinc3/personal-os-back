@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { SAVINGS_GOAL_MODES } from '../../../shared/domain/savings-goal';
 
-const GOAL_MODES = ['EARMARK', 'DEDICATED'] as const;
 const ALLOCATION_KINDS = ['CONTRIBUTION', 'WITHDRAWAL'] as const;
 
 export class SavingsGoalResponseDto {
@@ -19,7 +19,11 @@ export class SavingsGoalResponseDto {
   @ApiProperty({ example: '1500.00' })
   targetAmount!: string;
 
-  @ApiProperty({ example: '1500.00' })
+  @ApiProperty({
+    example: '1500.00',
+    description:
+      'En EARMARK es la suma de las asignaciones. En DEDICATED es el saldo actual de la cuenta vinculada.',
+  })
   currentAmount!: string;
 
   @ApiProperty({ example: 'DOP' })
@@ -37,7 +41,7 @@ export class SavingsGoalResponseDto {
   @ApiProperty({ nullable: true, type: String })
   accountId!: string | null;
 
-  @ApiProperty({ enum: GOAL_MODES })
+  @ApiProperty({ enum: SAVINGS_GOAL_MODES })
   mode!: string;
 
   @ApiProperty()

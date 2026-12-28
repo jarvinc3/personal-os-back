@@ -42,6 +42,7 @@ function setup(cards: CardRow[] = [], budgets: BudgetRow[] = []) {
   const tx = {
     finCard: { findMany: jest.fn(() => Promise.resolve(cards)) },
     finAccount: { update: jest.fn(() => Promise.resolve({})) },
+    finSavingsGoal: { findMany: jest.fn(() => Promise.resolve([])) },
     finCardBalance: { upsert: jest.fn(() => Promise.resolve({})) },
     finBudget: {
       findMany: jest.fn(() => Promise.resolve(budgets)),

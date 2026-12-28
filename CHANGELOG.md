@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.156.0] - 2026-12-28
+
+### Agregado
+
+- Modo `DEDICATED` real en metas de ahorro: una cuenta `INVESTMENT` o `SAVINGS` sin otras metas se activa como meta dedicada 1:1 con `POST /api/finance/savings-goals` y `mode: DEDICATED`; `currentAmount` refleja el saldo de la cuenta y se actualiza con cada transferencia, movimiento confirmado, ajuste de saldo o recálculo de integridad, sin aportes EARMARK. Se rechaza en `CHECKING`/`CASH` (400 `DEDICATED_ACCOUNT_TYPE_NOT_ALLOWED`), sobre cuentas con metas EARMARK (`409 ACCOUNT_HAS_EARMARK_GOALS`), con asignaciones manuales (`409 GOAL_DEDICATED_USES_ACCOUNT_BALANCE`) y al cambiar el modo por `PATCH` (`409 GOAL_MODE_NOT_CHANGEABLE`); una cuenta con meta dedicada no admite otras metas (`409 ACCOUNT_HAS_DEDICATED_GOAL`). Eliminar la meta conserva la cuenta y su saldo. La migración agrega el índice único parcial cuenta↔meta dedicada y alinea las metas dedicadas existentes al saldo de su cuenta. `swagger-spec.json` y la documentación HTTP documentan activar/desactivar dedicado y el significado de `currentAmount` en `DEDICATED`.
+
+### Cambiado
+
+- La sugerencia de aporte tras una transferencia (`suggestGoalId` y `suggestGoalIds`) solo apunta a metas EARMARK incompletas de la cuenta destino; una cuenta dedicada no sugiere un aporte manual porque su progreso ya sigue el saldo.
+
 ## [0.154.0] - 2026-12-28
 
 ### Agregado

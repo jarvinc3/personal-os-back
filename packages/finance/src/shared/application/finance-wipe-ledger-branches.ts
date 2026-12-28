@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import type { FinanceWipeBranches, FinanceWipeTx } from './finance-wipe-branch';
+import { syncDedicatedGoalsForUser } from '../../planning/infrastructure/savings-goal-balance';
 import { resetCardBalances } from './finance-wipe-balance-helpers';
 
 async function resetBalances(
@@ -21,6 +22,7 @@ async function resetBalances(
     data: { balance: 0 },
   });
   const cardBalances = await resetCardBalances(tx, userId, institutionId);
+  await syncDedicatedGoalsForUser(tx, userId, new Date());
   return accounts.count + cardBalances;
 }
 
@@ -55,6 +57,7 @@ export function ledgerWipeBranches(): FinanceWipeBranches {
           where: { userId },
           data: { balance: 0 },
         });
+        await syncDedicatedGoalsForUser(tx, userId, new Date());
         await resetCardBalances(tx, userId);
         await tx.finBudget.updateMany({
           where: { userId },

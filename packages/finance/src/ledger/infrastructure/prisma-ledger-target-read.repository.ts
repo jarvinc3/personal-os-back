@@ -37,7 +37,12 @@ export class PrismaLedgerTargetReadRepository {
     accountId: string,
   ): Promise<string[]> {
     const goals = await this.prisma.finSavingsGoal.findMany({
-      where: { userId, accountId, isCompleted: false },
+      where: {
+        userId,
+        accountId,
+        isCompleted: false,
+        mode: 'EARMARK',
+      },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true },
     });

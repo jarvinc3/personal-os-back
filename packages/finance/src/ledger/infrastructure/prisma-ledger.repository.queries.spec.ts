@@ -106,7 +106,12 @@ describe('PrismaLedgerRepository lookups', () => {
       repository.findIncompleteSavingsGoalIdsByAccount('user-1', 'acc-1'),
     ).resolves.toEqual(['goal-older', 'goal-newer']);
     expect(prisma.finSavingsGoal.findMany).toHaveBeenCalledWith({
-      where: { userId: 'user-1', accountId: 'acc-1', isCompleted: false },
+      where: {
+        userId: 'user-1',
+        accountId: 'acc-1',
+        isCompleted: false,
+        mode: 'EARMARK',
+      },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true },
     });

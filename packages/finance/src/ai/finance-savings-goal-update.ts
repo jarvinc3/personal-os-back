@@ -117,7 +117,7 @@ export function savingsGoalUpdateDefinition({
     title: 'Editar una meta de ahorro',
     version: 1,
     description:
-      'Cambia el nombre, la descripción, el objetivo, la fecha, la cuenta, el modo o la moneda de una meta propia. El saldo apartado no se toca: solo cambia con aportes y retiros. Se deshace devolviendo los valores anteriores, si nadie los cambió después.',
+      'Cambia el nombre, la descripción, el objetivo, la fecha, la cuenta o la moneda de una meta propia. En EARMARK el saldo apartado no se toca: solo cambia con aportes y retiros; en DEDICATED el progreso sigue el saldo de la cuenta. El modo no se cambia. Se deshace devolviendo los valores anteriores, si nadie los cambió después.',
     input: financeActionInput(UPDATE_INPUT),
     outputSchema: {
       type: 'object',

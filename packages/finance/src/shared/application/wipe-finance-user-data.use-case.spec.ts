@@ -27,7 +27,7 @@ function buildMocks() {
     finMerchant: { deleteMany: jest.fn() },
     finStatementImport: { deleteMany: jest.fn() },
     finCardStatement: { deleteMany: jest.fn() },
-    finSavingsGoal: { deleteMany: jest.fn() },
+    finSavingsGoal: { deleteMany: jest.fn(), findMany: jest.fn() },
     finReceivable: { deleteMany: jest.fn() },
     finBudget: { updateMany: jest.fn(), deleteMany: jest.fn() },
     finCategory: { deleteMany: jest.fn() },
@@ -42,6 +42,7 @@ function buildMocks() {
     }
   }
   tx.finInstitution.findMany.mockResolvedValue([{ id: 'inst-1' }]);
+  tx.finSavingsGoal.findMany.mockResolvedValue([]);
 
   const prisma = {
     finTransaction: { count: jest.fn().mockResolvedValue(4) },
