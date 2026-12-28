@@ -5,11 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@personal-os/database';
+import { assertNoAccountGoalMoney } from '../../shared/application/assert-no-goal-money';
 import { CASH_ACCOUNT_TYPE } from '../../shared/domain/cash';
-import {
-  ACCOUNT_HAS_GOAL_MONEY,
-  ACCOUNT_HAS_GOAL_MONEY_MESSAGE,
-} from '../../shared/domain/savings-goal';
 import { CatalogAccountRepository } from '../infrastructure/catalog-account.repository';
 import type { CreateAccountDto } from '../presentation/dto/create-account.dto';
 import type { UpdateAccountDto } from '../presentation/dto/update-account.dto';
@@ -73,11 +70,8 @@ export class CatalogAccountMutations {
     if (!existing) {
       throw new NotFoundException('Cuenta no encontrada');
     }
-    if (dto.isActive === false && (await this.repo.hasSavingsGoalMoney(id))) {
-      throw new ConflictException({
-        code: ACCOUNT_HAS_GOAL_MONEY,
-        message: ACCOUNT_HAS_GOAL_MONEY_MESSAGE,
-      });
+    if (dto.isActive === false) {
+      assertNoAccountGoalMoney(await this.repo.hasSavingsGoalMoney(id));
     }
 
     const nextType = dto.type ?? existing.type;

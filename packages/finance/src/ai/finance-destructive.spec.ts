@@ -1,9 +1,10 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { AiExecutionContext } from '@personal-os/contracts';
 import { FinanceAiCapabilities } from './finance-ai-capabilities';
 import {
   ACCOUNT_ID,
   CARD_ID,
+  INSTITUTION_UUID,
   LOAN_ID,
   MERCHANT_ID,
   OTHER_MERCHANT_ID,
@@ -145,6 +146,42 @@ describe('acciones masivas o destructivas del agente', () => {
     expect(facade.restoreEntity).toHaveBeenCalledWith('user-1', {
       kind: 'account',
       id: ACCOUNT_ID,
+    });
+  });
+
+  it('propaga el bloqueo de metas con dinero al borrar cuenta o institución', async () => {
+    const { provider, facade } = createProvider();
+    const conflict = () =>
+      new ConflictException({
+        code: 'ACCOUNT_HAS_GOAL_MONEY',
+        message:
+          'La cuenta tiene dinero apartado en una meta de ahorro. Retíralo antes de archivarla o eliminarla.',
+      });
+    facade.deleteEntity
+      .mockRejectedValueOnce(conflict())
+      .mockRejectedValueOnce(conflict());
+
+    await expect(
+      definitionOf(provider, 'finance_account_delete').handler?.(CONTEXT, {
+        accountId: ACCOUNT_ID,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ACCOUNT_HAS_GOAL_MONEY' },
+    });
+    await expect(
+      definitionOf(provider, 'finance_institution_delete').handler?.(CONTEXT, {
+        institutionId: INSTITUTION_UUID,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'ACCOUNT_HAS_GOAL_MONEY' },
+    });
+    expect(facade.deleteEntity).toHaveBeenNthCalledWith(1, 'user-1', {
+      kind: 'account',
+      id: ACCOUNT_ID,
+    });
+    expect(facade.deleteEntity).toHaveBeenNthCalledWith(2, 'user-1', {
+      kind: 'institution',
+      id: INSTITUTION_UUID,
     });
   });
 

@@ -286,6 +286,62 @@ describe('DeletionJournalRepository', () => {
     });
   });
 
+  it('vuelve a enlazar las metas sin cuenta al restaurar la cuenta', async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      id: 'j1',
+      operationGroupId: null,
+      snapshot: {
+        rows: [
+          {
+            model: DELETION_MODEL.account,
+            values: { id: 'account-1', name: 'Ahorro' },
+          },
+        ],
+        accountsCleared: [
+          {
+            model: DELETION_MODEL.savingsGoal,
+            rowId: 'goal-1',
+            accountId: 'account-1',
+          },
+          {
+            model: DELETION_MODEL.savingsGoal,
+            rowId: 'goal-2',
+            accountId: 'account-1',
+          },
+        ],
+      },
+    });
+    const createAccount = jest.fn().mockResolvedValue({ count: 1 });
+    const updateGoal = jest.fn().mockResolvedValue({ count: 2 });
+    const transaction = jest
+      .fn()
+      .mockImplementation((run: (tx: unknown) => unknown) =>
+        Promise.resolve(
+          run({
+            FinAccount: { createMany: createAccount },
+            finAccount: { createMany: createAccount },
+            FinSavingsGoal: { updateMany: updateGoal },
+            finSavingsGoal: { updateMany: updateGoal },
+            finDeletionJournal: { updateMany: jest.fn() },
+          }),
+        ),
+      );
+    const { repo } = build({ findFirst, transaction });
+
+    const outcome = await repo.restore({
+      userId: 'user-1',
+      entityType: 'account',
+      entityId: 'account-1',
+      now,
+    });
+
+    expect(outcome).toEqual({ count: 1, alreadyRestored: false });
+    expect(updateGoal).toHaveBeenCalledWith({
+      where: { id: { in: ['goal-1', 'goal-2'] }, accountId: null },
+      data: { accountId: 'account-1' },
+    });
+  });
+
   it('reinserta quinientas filas del mismo modelo en un solo lote', async () => {
     const findFirst = jest.fn().mockResolvedValue({
       id: 'j1',

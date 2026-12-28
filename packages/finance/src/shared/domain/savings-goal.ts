@@ -21,4 +21,4 @@ export const GOAL_WITHDRAWAL_ACCOUNT_REQUIRED_MESSAGE =
 
 export const ACCOUNT_HAS_GOAL_MONEY = 'ACCOUNT_HAS_GOAL_MONEY';
 export const ACCOUNT_HAS_GOAL_MONEY_MESSAGE =
-  'La cuenta tiene dinero apartado en una meta de ahorro. Retíralo antes de archivarla.';
+  'La cuenta tiene dinero apartado en una meta de ahorro. Retíralo antes de archivarla o eliminarla.';

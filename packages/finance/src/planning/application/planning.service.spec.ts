@@ -586,4 +586,40 @@ describe('PlanningService savings goal updates', () => {
       now,
     });
   });
+
+  it('links a goal without account to another account in the same currency', async () => {
+    const assertAccountOwned = jest
+      .fn()
+      .mockResolvedValue({ id: 'acc-2', currency: 'DOP' });
+    const local = new PlanningService(
+      planningRepositoryWith({
+        updateSavingsGoal,
+        findSavingsGoal: jest.fn().mockResolvedValue({
+          id: 'goal-1',
+          targetAmount: '5000',
+          currentAmount: '0',
+          currency: 'DOP',
+          accountId: null,
+        }),
+      }),
+      { assertAccountOwned } as unknown as FinanceOwnershipService,
+      {} as unknown as SyncLoanInstallmentsUseCase,
+      {} as unknown as LedgerQueryService,
+      {} as unknown as AdjustBalanceUseCase,
+      {} as unknown as DeleteTransactionUseCase,
+    );
+
+    await local.updateSavingsGoal(
+      'user-1',
+      'goal-1',
+      { accountId: 'acc-2' },
+      now,
+    );
+
+    expect(assertAccountOwned).toHaveBeenCalledWith('user-1', 'acc-2');
+    expect(updateSavingsGoal).toHaveBeenCalledWith('user-1', 'goal-1', {
+      data: { accountId: 'acc-2' },
+      now,
+    });
+  });
 });

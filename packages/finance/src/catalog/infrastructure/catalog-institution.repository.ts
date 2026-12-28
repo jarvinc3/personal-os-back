@@ -97,6 +97,21 @@ export class CatalogInstitutionRepository {
     return this.prisma.finInstitution.findFirst({ where: { id, userId } });
   }
 
+  async hasSavingsGoalMoneyInInstitution(
+    userId: string,
+    institutionId: string,
+  ): Promise<boolean> {
+    const goal = await this.prisma.finSavingsGoal.findFirst({
+      where: {
+        userId,
+        currentAmount: { gt: 0 },
+        account: { institutionId },
+      },
+      select: { id: true },
+    });
+    return goal !== null;
+  }
+
   updateInstitution(
     userId: string,
     id: string,
