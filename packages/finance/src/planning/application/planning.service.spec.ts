@@ -601,6 +601,7 @@ describe('PlanningService savings goal updates', () => {
           currency: 'DOP',
           accountId: null,
         }),
+        listSavingsGoalsByAccount: jest.fn().mockResolvedValue([]),
       }),
       { assertAccountOwned } as unknown as FinanceOwnershipService,
       {} as unknown as SyncLoanInstallmentsUseCase,
