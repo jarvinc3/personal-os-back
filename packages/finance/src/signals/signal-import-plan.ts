@@ -19,6 +19,8 @@ export type ImportStatus =
 export type ImportOutcome =
   'APPLIED' | 'ALREADY_APPLIED' | 'REVIEW_REQUIRED' | 'REJECTED';
 
+export const TRANSACTION_NOT_APPLIED_REASON = 'TRANSACTION_NOT_APPLIED';
+
 export type ImportReviewEvidence = Record<
   string,
   string | string[] | number | null

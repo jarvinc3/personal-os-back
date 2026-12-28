@@ -12,11 +12,17 @@ import type {
   ImportPlan,
   ImportResolutionOverride,
 } from './signal-import-plan';
-import { failedPlan, returnPlan, reviewPlan } from './signal-import-plan';
+import {
+  failedPlan,
+  returnPlan,
+  reviewPlan,
+  TRANSACTION_NOT_APPLIED_REASON,
+} from './signal-import-plan';
 import { SignalImportPlanGuard } from './signal-import-plan-guard';
 import {
   FINANCE_TRANSACTION_SIGNAL,
   firstValidationReviewReason,
+  isRejectedBankStatus,
   parseSignalPayload,
   resolveImportStatus,
   resolveMovementClass,
@@ -84,6 +90,9 @@ export class SignalImportPlanner {
     });
     if (!baseCandidate || baseCandidate.kind === 'NOT_TRANSACTION') {
       return failedPlan('NO_TRANSACTION_CANDIDATE');
+    }
+    if (isRejectedBankStatus(baseCandidate.bankStatusNormalized)) {
+      return failedPlan(TRANSACTION_NOT_APPLIED_REASON);
     }
     if (isLowConfidence(payload)) {
       return reviewPlan('LOW_CONFIDENCE_OR_NOT_FINANCE');

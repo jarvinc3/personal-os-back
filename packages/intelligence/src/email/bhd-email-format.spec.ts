@@ -211,6 +211,124 @@ describe('parseBhdFixedFormat', () => {
     },
   );
 
+  it.each([
+    {
+      destinationLabel: 'credit card',
+      destination: 'XXXXXXXXXXXX6506',
+      productHints: { creditCardLast4: ['6506'], ownProductLast4: [] },
+    },
+    {
+      destinationLabel: 'account',
+      destination: 'XXXXXXX0024',
+      productHints: { creditCardLast4: [], ownProductLast4: ['0016', '0024'] },
+    },
+  ])(
+    'turns a rejected own products transfer to a $destinationLabel into a notice without movement',
+    ({ destination, productHints }) => {
+      const parsed = parse({
+        body: [
+          'A continuación la información relacionada a tu transacción:',
+          'La transacción realizada no pudo ser aplicada.',
+          'Motivo de rechazo: Monto a transferir supera el disponible de la Cuenta desde. EC:MQ00030',
+          'Producto origen: XXXXXXX0016',
+          `Producto destino: ${destination}`,
+          'Descripción: Pago de saldo al corte',
+          'Monto: RD$ 12,345.67',
+          'Número de confirmación: M01-1111-2222-3333-4',
+          'Fecha y hora de la transacción: 06/11/2026 - 10:14 AM',
+        ].join(' '),
+        subject: 'Transacciones entre mis productos',
+        productHints,
+        receivedAt: new Date('2026-11-06T14:14:36Z'),
+      });
+
+      expect(parsed).toMatchObject({
+        relevance: true,
+        semanticType: 'FIN_ACCOUNT_NOTICE',
+        routes: ['FINANCE'],
+        confidence: 0.99,
+      });
+      expect(parsed?.transaction).toBeUndefined();
+    },
+  );
+
+  it('turns an own products rejection with another wording into a notice without movement', () => {
+    const parsed = parse({
+      body: [
+        'Producto origen: XXXXXXX0016',
+        'Producto destino: XXXXXXXXXXXX6506',
+        'No pudo ser aplicada la transferencia solicitada.',
+        'Monto: RD$ 100.00',
+        'Número de confirmación: M01-1111-2222-3333-4',
+        'Fecha y hora de la transacción: 06/11/2026 - 10:14 AM',
+      ].join(' '),
+      subject: 'Transacciones entre mis productos',
+      productHints: { creditCardLast4: ['6506'], ownProductLast4: [] },
+      receivedAt: new Date('2026-11-06T14:14:36Z'),
+    });
+
+    expect(parsed).toMatchObject({
+      relevance: true,
+      semanticType: 'FIN_ACCOUNT_NOTICE',
+      routes: ['FINANCE'],
+      confidence: 0.99,
+    });
+    expect(parsed?.transaction).toBeUndefined();
+  });
+
+  it('turns a rejected other-banks transfer into a notice without movement', () => {
+    const parsed = parse({
+      body: [
+        'A continuación la información relacionada a tu transacción:',
+        'La transacción realizada no pudo ser aplicada.',
+        'Motivo de rechazo: Monto a transferir supera el disponible de la Cuenta desde. EC:MQ00030',
+        'Producto origen: XXXXXXX0016',
+        'Producto destino: XXXXXXXXXXXX0014',
+        'Descripción: Pago compras del hogar',
+        'Monto: RD$ 1,500.00',
+        'Número de confirmación: M02-2222-3333-4444-5',
+        'Fecha y hora de la transacción: 10/10/2026 - 7:05 PM',
+      ].join(' '),
+      subject: 'Transacciones entre productos BHD y a otros Bancos',
+      productHints: noProducts,
+      receivedAt: new Date('2026-10-10T23:05:08Z'),
+    });
+
+    expect(parsed).toMatchObject({
+      relevance: true,
+      semanticType: 'FIN_ACCOUNT_NOTICE',
+      routes: ['FINANCE'],
+      confidence: 0.99,
+    });
+    expect(parsed?.transaction).toBeUndefined();
+  });
+
+  it('does not create a movement from a rejected incoming transfer notice', () => {
+    const parsed = parse({
+      subject: 'Notificaciones',
+      body: [
+        'Has recibido una transferencia de Pago al Instante.',
+        'La transacción realizada no pudo ser aplicada.',
+        'Motivo de rechazo: Monto a transferir supera el disponible de la Cuenta desde. EC:MQ00030',
+        'Producto : DO26BCBHXXXXXXXXXXXXXXXX0016',
+        'Tipo de producto: CUENTA DE AHORRO',
+        'Banco Origen: BANCO POPULAR DOMINICANO, C. POR A.',
+        'Ordenante: CONTRAPARTE DE PRUEBA',
+        'Monto: RD$500.00',
+        'Fecha y hora de la transacción: 06/11/2026 12:47 PM',
+      ].join(' '),
+      receivedAt: new Date('2026-11-06T16:47:29Z'),
+    });
+
+    expect(parsed).toMatchObject({
+      relevance: true,
+      semanticType: 'FIN_ACCOUNT_NOTICE',
+      routes: ['FINANCE'],
+      confidence: 0.99,
+    });
+    expect(parsed?.transaction).toBeUndefined();
+  });
+
   it('reads a transfer when the destination is a debit card', () => {
     const parsed = parse({
       body: [

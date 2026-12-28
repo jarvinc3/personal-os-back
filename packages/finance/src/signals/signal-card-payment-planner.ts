@@ -8,10 +8,16 @@ import type { FinTransactionStatusValue } from '../shared/domain/transaction-sta
 import {
   buildSignalImportMetadata,
   duplicatePlan,
+  failedPlan,
   reviewPlan,
+  TRANSACTION_NOT_APPLIED_REASON,
   type ImportPlan,
 } from './signal-import-plan';
-import type { SignalCandidate, SignalPayload } from './signal-import-payload';
+import {
+  isRejectedBankStatus,
+  type SignalCandidate,
+  type SignalPayload,
+} from './signal-import-payload';
 import {
   CardPaymentTargets,
   type CardPaymentAccountCandidate,
@@ -43,6 +49,9 @@ export class CardPaymentPlanner {
   ) {}
 
   async build(input: CardPaymentPlanInput): Promise<ImportPlan> {
+    if (isRejectedBankStatus(input.candidate.bankStatusNormalized)) {
+      return failedPlan(TRANSACTION_NOT_APPLIED_REASON);
+    }
     if (input.status !== 'CONFIRMED' && !input.confirmedByUser) {
       return reviewPlan('CARD_PAYMENT_NOT_CONFIRMED');
     }

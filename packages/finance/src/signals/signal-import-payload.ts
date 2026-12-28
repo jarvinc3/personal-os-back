@@ -81,6 +81,16 @@ export const FINANCE_TRANSACTION_SIGNAL = 'FINANCE.TRANSACTION_DETECTED';
 export type SignalCandidate = z.infer<typeof transactionSchema>;
 export type SignalPayload = z.infer<typeof payloadSchema>;
 
+const REJECTED_BANK_STATUSES: ReadonlySet<
+  NonNullable<SignalCandidate['bankStatusNormalized']>
+> = new Set(['DECLINED', 'REJECTED', 'FAILED']);
+
+export function isRejectedBankStatus(
+  bankStatus: SignalCandidate['bankStatusNormalized'],
+): boolean {
+  return bankStatus !== undefined && REJECTED_BANK_STATUSES.has(bankStatus);
+}
+
 export function parseSignalPayload(payload: unknown): SignalPayload | null {
   const parsed = payloadSchema.safeParse(payload);
   return parsed.success ? parsed.data : null;

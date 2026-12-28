@@ -11,6 +11,7 @@ import {
   failedPlan,
   duplicatePlan,
   reviewPlan,
+  TRANSACTION_NOT_APPLIED_REASON,
   type ImportPlan,
   type ImportReviewEvidence,
 } from './signal-import-plan';
@@ -75,7 +76,7 @@ export class SignalFundTransferPlanner {
       return null;
     }
     if (status === 'DECLINED' || status === 'CANCELLED') {
-      return failedPlan('TRANSACTION_NOT_APPLIED');
+      return failedPlan(TRANSACTION_NOT_APPLIED_REASON);
     }
     if (status !== 'CONFIRMED') {
       return reviewPlan('TRANSFER_NOT_CONFIRMED', fundEvidence(resolved.match));

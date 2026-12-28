@@ -4,6 +4,7 @@ import {
   collapseWhitespace,
   extractBhdTransactionDate,
   isBhdEmail,
+  NOT_APPLIED_PATTERN,
   readBhdCardAlertRow,
 } from './bhd-email-grounding';
 import { extractCurrencyFromText } from './email-currency-grounding';
@@ -31,6 +32,8 @@ const INCOMING_PRODUCT_PATTERN = /producto\s*:\s*(\S{4,40})/i;
 const INCOMING_TRANSFER_PATTERN = /has recibido una transferencia/i;
 const INCOMING_SENDER_PATTERN = /ordenante:\s*(.{1,160}?)monto:/i;
 const OWN_PRODUCTS_PATTERN = /producto origen:[\s\S]*producto destino:/i;
+const REJECTED_TRANSACTION_NOTICE_PATTERN =
+  /la\s+transacci[oó]n\s+realizada\s+no\s+pudo\s+ser\s+aplicada|motivo\s+de\s+rechazo/i;
 const STATEMENT_NOTICE_PATTERN =
   /ya est[aá]n disponibles los estados de cuenta/i;
 const CARD_LAST4_PATTERN = /#\s*(\d{4})\b/;
@@ -91,11 +94,23 @@ export function parseBhdFixedFormat({
   const text = decodeHtmlEntities(`${subject}\n${body}`);
   return (
     readCardAlert({ text, receivedAt, holderNames }) ??
+    readRejectedTransactionNotice({ text }) ??
     readOwnProductsTransfer({ text, receivedAt, productHints }) ??
     readIncomingTransfer({ text, receivedAt, holderNames }) ??
     readRecurringPayment({ text, receivedAt, holderNames }) ??
     readStatementNotice({ text })
   );
+}
+
+function readRejectedTransactionNotice({
+  text,
+}: {
+  text: string;
+}): EmailClassification | null {
+  if (!REJECTED_TRANSACTION_NOTICE_PATTERN.test(text)) {
+    return null;
+  }
+  return accountNoticeClassification();
 }
 
 function readCardAlert({
@@ -150,7 +165,13 @@ function readOwnProductsTransfer({
   receivedAt: Date;
   productHints: EmailProductHints | null;
 }): EmailClassification | null {
-  if (!OWN_PRODUCTS_PATTERN.test(text) || !productHints) {
+  if (!OWN_PRODUCTS_PATTERN.test(text)) {
+    return null;
+  }
+  if (NOT_APPLIED_PATTERN.test(text)) {
+    return accountNoticeClassification();
+  }
+  if (!productHints) {
     return null;
   }
   const originLast4 = readTrailingLast4(OWN_PRODUCTS_ORIGIN_PATTERN, text);
@@ -222,6 +243,9 @@ function readIncomingTransfer({
   if (!INCOMING_TRANSFER_PATTERN.test(text)) {
     return null;
   }
+  if (NOT_APPLIED_PATTERN.test(text)) {
+    return accountNoticeClassification();
+  }
   const accountNumberLast4 = readTrailingLast4(INCOMING_PRODUCT_PATTERN, text);
   const amount = readAmount(text);
   if (!accountNumberLast4 || amount === null) {
@@ -263,12 +287,7 @@ function readRecurringPayment({
   holderNames: readonly string[];
 }): EmailClassification | null {
   if (RECURRING_PAYMENT_FAILED_PATTERN.test(text)) {
-    return validateEmailClassification({
-      relevance: true,
-      semanticType: 'FIN_ACCOUNT_NOTICE',
-      routes: [FINANCE_ROUTE],
-      confidence: BHD_FORMAT_CONFIDENCE,
-    });
+    return accountNoticeClassification();
   }
   if (!RECURRING_PAYMENT_SUCCESS_PATTERN.test(text)) {
     return null;
@@ -339,6 +358,15 @@ function readStatementNotice({
   return validateEmailClassification({
     relevance: true,
     semanticType: 'FIN_STATEMENT_NOTICE',
+    routes: [FINANCE_ROUTE],
+    confidence: BHD_FORMAT_CONFIDENCE,
+  });
+}
+
+function accountNoticeClassification(): EmailClassification {
+  return validateEmailClassification({
+    relevance: true,
+    semanticType: 'FIN_ACCOUNT_NOTICE',
     routes: [FINANCE_ROUTE],
     confidence: BHD_FORMAT_CONFIDENCE,
   });
