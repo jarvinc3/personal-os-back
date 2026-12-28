@@ -9,8 +9,6 @@ import { FinanceOwnershipService } from '../../shared/application/finance-owners
 import { resolveLocalMoment } from '../../shared/domain/local-day';
 import { roundMoney } from '../../shared/domain/money';
 import {
-  EARMARK_EXCEEDS_BALANCE,
-  EARMARK_EXCEEDS_BALANCE_MESSAGE,
   GOAL_ACCOUNT_REQUIRED,
   GOAL_ACCOUNT_REQUIRED_MESSAGE,
   GOAL_NOT_FOUND,
@@ -23,6 +21,7 @@ import {
 import { PlanningRepository } from '../infrastructure/planning.repository';
 import type { CreateSavingsGoalAllocationDto } from '../presentation/dto/create-savings-goal-allocation.dto';
 import { mapSavingsGoalContribution } from './planning-mappers';
+import { assertGoalFreeBalance } from './savings-goal-free-balance';
 
 type GoalAllocation = {
   name: string;
@@ -237,27 +236,14 @@ export class AllocateToGoalUseCase {
   }
 
   /** An account only lends the balance no other goal has already claimed. */
-  private async assertFreeBalance(input: {
+  private assertFreeBalance(input: {
     userId: string;
     accountId: string;
     amount: number;
   }) {
-    const account = await this.ownership.assertAccountOwned(
-      input.userId,
-      input.accountId,
+    return assertGoalFreeBalance(
+      { ownership: this.ownership, repo: this.repo },
+      input,
     );
-    const earmarked = await this.repo.sumEarmarkedByAccount(
-      input.userId,
-      input.accountId,
-    );
-    if (
-      roundMoney(earmarked + input.amount) >
-      Number(account.balance) + 0.005
-    ) {
-      throw new ConflictException({
-        code: EARMARK_EXCEEDS_BALANCE,
-        message: EARMARK_EXCEEDS_BALANCE_MESSAGE,
-      });
-    }
   }
 }
