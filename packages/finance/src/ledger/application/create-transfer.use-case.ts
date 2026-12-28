@@ -110,15 +110,36 @@ export class CreateTransferUseCase {
     }
 
     void this.relay.wake();
-    const suggestGoalId = command.toAccountId
-      ? await this.query.findSavingsGoalIdByAccount(userId, command.toAccountId)
-      : null;
+    const goalSuggestion = await this.resolveGoalSuggestion(
+      userId,
+      command.toAccountId,
+    );
     return {
       transferGroupId: created.transferGroupId,
       debit: mapLedgerTransaction(created.debit),
       credit: mapLedgerTransaction(created.credit),
-      ...(suggestGoalId ? { suggestGoalId } : {}),
+      ...goalSuggestion,
     };
+  }
+
+  private async resolveGoalSuggestion(
+    userId: string,
+    toAccountId: string | undefined,
+  ): Promise<{ suggestGoalId?: string; suggestGoalIds?: string[] }> {
+    if (!toAccountId) {
+      return {};
+    }
+    const goalIds = await this.query.findIncompleteSavingsGoalIdsByAccount(
+      userId,
+      toAccountId,
+    );
+    if (goalIds.length === 1) {
+      return { suggestGoalId: goalIds[0] };
+    }
+    if (goalIds.length > 1) {
+      return { suggestGoalIds: goalIds };
+    }
+    return {};
   }
 
   private async resolveTargetLedgerCurrency(

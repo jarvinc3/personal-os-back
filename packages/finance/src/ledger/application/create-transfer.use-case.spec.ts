@@ -13,10 +13,11 @@ describe('CreateTransferUseCase', () => {
       Promise.resolve({ id, currency: 'DOP' }),
     );
 
+  const findIncompleteSavingsGoalIdsByAccount = jest.fn().mockResolvedValue([]);
   const repo = {
     createTransfer,
     findAccountById,
-    findSavingsGoalIdByAccount: jest.fn().mockResolvedValue(null),
+    findIncompleteSavingsGoalIdsByAccount,
   } as unknown as LedgerWriteRepositoryPort & LedgerQueryRepositoryPort;
 
   const execute = jest.fn().mockResolvedValue({
@@ -60,6 +61,7 @@ describe('CreateTransferUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    findIncompleteSavingsGoalIdsByAccount.mockResolvedValue([]);
     createTransfer.mockResolvedValue({
       transferGroupId: 'grp-1',
       debit: {
@@ -127,33 +129,30 @@ describe('CreateTransferUseCase', () => {
     expect(wake).toHaveBeenCalled();
   });
 
-  it('suggests the goal that earmarks the destination account', async () => {
-    const findSavingsGoalIdByAccount = jest.fn().mockResolvedValue('goal-9');
-    const goalRepo = {
-      createTransfer,
-      findAccountById,
-      findSavingsGoalIdByAccount,
-    } as unknown as LedgerWriteRepositoryPort & LedgerQueryRepositoryPort;
-    const goalUseCase = new CreateTransferUseCase(
-      goalRepo,
-      goalRepo,
-      resolveAmounts,
-      baseCurrency,
-      relay,
-    );
+  it('suggests the only incomplete goal linked to the destination account', async () => {
+    findIncompleteSavingsGoalIdsByAccount.mockResolvedValue(['goal-9']);
 
-    const createdTransfer = await goalUseCase.execute('user-1', {
+    const createdTransfer = await useCase.execute('user-1', {
       fromAccountId: 'a1',
       toAccountId: 'a2',
       amount: 50,
       transactionDate: '2026-08-01',
     });
 
-    expect(findSavingsGoalIdByAccount).toHaveBeenCalledWith('user-1', 'a2');
+    expect(findIncompleteSavingsGoalIdsByAccount).toHaveBeenCalledWith(
+      'user-1',
+      'a2',
+    );
     expect(createdTransfer.suggestGoalId).toBe('goal-9');
+    expect(createdTransfer.suggestGoalIds).toBeUndefined();
   });
 
-  it('omits suggestGoalId when the destination is not a goal account', async () => {
+  it('returns every incomplete goal in order when the destination account has several', async () => {
+    findIncompleteSavingsGoalIdsByAccount.mockResolvedValue([
+      'goal-older',
+      'goal-newer',
+    ]);
+
     const createdTransfer = await useCase.execute('user-1', {
       fromAccountId: 'a1',
       toAccountId: 'a2',
@@ -162,6 +161,22 @@ describe('CreateTransferUseCase', () => {
     });
 
     expect(createdTransfer.suggestGoalId).toBeUndefined();
+    expect(createdTransfer.suggestGoalIds).toEqual([
+      'goal-older',
+      'goal-newer',
+    ]);
+  });
+
+  it('omits goal suggestions when the destination account has no incomplete goals', async () => {
+    const createdTransfer = await useCase.execute('user-1', {
+      fromAccountId: 'a1',
+      toAccountId: 'a2',
+      amount: 50,
+      transactionDate: '2026-08-01',
+    });
+
+    expect(createdTransfer.suggestGoalId).toBeUndefined();
+    expect(createdTransfer.suggestGoalIds).toBeUndefined();
   });
 
   it('resolves a third amount for the fee', async () => {

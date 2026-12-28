@@ -223,6 +223,18 @@ describe('OpenAPI response schemas of the ledger and reconciliations', () => {
     }
   });
 
+  it('documents the post-transfer goal suggestions', () => {
+    const schema = document.components?.schemas?.TransferResponseDto as {
+      properties?: Record<string, unknown>;
+    };
+
+    expect(schema.properties?.suggestGoalId).toMatchObject({ type: 'string' });
+    expect(schema.properties?.suggestGoalIds).toMatchObject({
+      type: 'array',
+      items: { type: 'string' },
+    });
+  });
+
   it('publishes the transfer operation as a variant of the transaction', () => {
     const page = document.components?.schemas?.TransactionPageResponseDto as {
       properties?: {

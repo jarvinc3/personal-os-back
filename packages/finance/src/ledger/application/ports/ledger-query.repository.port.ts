@@ -39,11 +39,11 @@ export interface LedgerQueryRepositoryPort {
     userId: string,
   ): Promise<CardLedgerContext | null>;
 
-  /** Savings goal that earmarks this account, if any. */
-  findSavingsGoalIdByAccount(
+  /** Incomplete savings goals linked to this account, oldest first. */
+  findIncompleteSavingsGoalIdsByAccount(
     userId: string,
     accountId: string,
-  ): Promise<string | null>;
+  ): Promise<string[]>;
 
   findTransactionByImportReference(
     importReference: string,
