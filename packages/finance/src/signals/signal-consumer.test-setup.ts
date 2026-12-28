@@ -98,22 +98,8 @@ export function createFinanceSignalConsumer(
     reversalPlanner,
     cardPaymentPlanner,
   );
-  const importTransactionWithDefault = {
-    ...(importTransaction as object),
-    previewImportedTransfer:
-      (importTransaction as { previewImportedTransfer?: unknown })
-        .previewImportedTransfer ??
-      jest.fn().mockResolvedValue({ kind: 'new' }),
-    executeImportedTransfer:
-      (importTransaction as { executeImportedTransfer?: unknown })
-        .executeImportedTransfer ??
-      jest.fn().mockResolvedValue({
-        kind: 'created',
-        transferGroupId: 'transfer-group-1',
-        sourceTransactionId: 'transaction-transfer-1',
-        destinationTransactionId: 'transaction-transfer-2',
-      }),
-  } as unknown as ImportFinancialTransactionUseCase;
+  const importTransactionWithDefault =
+    withImportedTransferDefaults(importTransaction);
   const fundMatcher = new SignalFundMatcher(
     prisma,
     doubles.catalog as
@@ -165,4 +151,32 @@ export function createFinanceSignalConsumer(
   const runner = new SignalImportRunner(lock, planner, executor);
   const previewer = new SignalImportPreviewer(planner, previewReader);
   return new FinanceSignalConsumer(previewer, runner);
+}
+
+/** Completa dobles planos sin perder los métodos del prototipo de una clase real. */
+function withImportedTransferDefaults(
+  importTransaction: ImportFinancialTransactionUseCase,
+): ImportFinancialTransactionUseCase {
+  const methods =
+    importTransaction as Partial<ImportFinancialTransactionUseCase>;
+  if (
+    typeof methods.previewImportedTransfer === 'function' &&
+    typeof methods.executeImportedTransfer === 'function'
+  ) {
+    return importTransaction;
+  }
+  return {
+    ...(importTransaction as object),
+    previewImportedTransfer:
+      methods.previewImportedTransfer ??
+      jest.fn().mockResolvedValue({ kind: 'new' }),
+    executeImportedTransfer:
+      methods.executeImportedTransfer ??
+      jest.fn().mockResolvedValue({
+        kind: 'created',
+        transferGroupId: 'transfer-group-1',
+        sourceTransactionId: 'transaction-transfer-1',
+        destinationTransactionId: 'transaction-transfer-2',
+      }),
+  } as unknown as ImportFinancialTransactionUseCase;
 }
