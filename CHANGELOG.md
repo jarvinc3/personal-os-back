@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.157.0] - 2026-12-28
+
+### Agregado
+
+- El ajuste de saldo (`POST /api/finance/balance-adjustments`) acepta `kind: 'RETURN' | 'LOSS'` solo en cuentas `INVESTMENT`: registra un movimiento `ADJUSTMENT` con descripción «Rendimiento» o «Pérdida», expone `adjustmentKind` en la respuesta y actualiza el saldo y la meta dedicada vinculada sin contar como ingreso ni gasto del resumen ni crear categoría. `RETURN` exige subir el saldo y `LOSS` bajarlo; otro tipo de cuenta o tarjeta responde 400 `ADJUSTMENT_RETURN_NOT_ALLOWED` y una dirección opuesta 400 `ADJUSTMENT_RETURN_SIGN_MISMATCH`. Sin `kind` el ajuste sigue siendo una corrección (`Reajuste de saldo`); en cuentas bancarias y tarjetas no se admite marcar rendimiento.
+- Las metas dedicadas exponen en su historial (`GET /api/finance/savings-goals/:id/allocations` y `/contributions`) los ajustes de rendimiento y pérdida de la cuenta vinculada con `kind` `RETURN` o `LOSS`, distintos de un aporte EARMARK.
+- La migración `20261228130000_fin_transaction_adjustment_kind` agrega el enum `fin_transaction_adjustment_kind` y la columna nullable `fin_transactions.adjustment_kind`; las filas existentes quedan como correcciones. `swagger-spec.json` publica `kind`, `adjustmentKind` y los valores `RETURN`/`LOSS` del historial.
+
 ## [0.156.0] - 2026-12-28
 
 ### Agregado
