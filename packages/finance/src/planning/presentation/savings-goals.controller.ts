@@ -77,6 +77,8 @@ export class SavingsGoalsController {
   @Get('savings-goals/:id/allocations')
   @ApiOperation({
     summary: 'Asignaciones de una meta de ahorro, más recientes primero',
+    description:
+      'En una meta EARMARK devuelve aportes y retiros. En una meta DEDICATED devuelve el historial de rendimientos y pérdidas de la cuenta vinculada.',
   })
   @ApiOkResponse({ type: SavingsGoalContributionPageResponseDto })
   listAllocations(

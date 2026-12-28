@@ -1,6 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, IsUUID } from 'class-validator';
+import { IsIn, IsNumber, IsOptional, IsUUID } from 'class-validator';
+import {
+  INVESTMENT_ADJUSTMENT_KINDS,
+  type InvestmentAdjustmentKind,
+} from '../../../shared/domain/investment-adjustment';
 import { CurrencyField } from '../../../shared/presentation/validation.decorators';
 
 export class AdjustBalanceDto {
@@ -22,4 +26,13 @@ export class AdjustBalanceDto {
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   balance!: number;
+
+  @ApiPropertyOptional({
+    enum: INVESTMENT_ADJUSTMENT_KINDS,
+    description:
+      'Marca la diferencia como rendimiento (RETURN) o pérdida (LOSS). Solo en cuentas INVESTMENT; sin este campo es una corrección.',
+  })
+  @IsOptional()
+  @IsIn(INVESTMENT_ADJUSTMENT_KINDS)
+  kind?: InvestmentAdjustmentKind;
 }

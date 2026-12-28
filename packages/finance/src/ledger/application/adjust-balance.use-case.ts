@@ -12,6 +12,15 @@ import {
   LEDGER_WRITE_REPOSITORY,
   LEDGER_QUERY_REPOSITORY,
 } from '../../shared/application/tokens';
+import {
+  ADJUSTMENT_RETURN_NOT_ALLOWED,
+  ADJUSTMENT_RETURN_NOT_ALLOWED_MESSAGE,
+  ADJUSTMENT_RETURN_SIGN_MISMATCH,
+  ADJUSTMENT_RETURN_SIGN_MISMATCH_MESSAGE,
+  INVESTMENT_ADJUSTMENT_LABELS,
+  isInvestmentAccountType,
+  type InvestmentAdjustmentKind,
+} from '../../shared/domain/investment-adjustment';
 import { roundMoney } from '../../shared/domain/money';
 import { mapLedgerTransaction } from './ledger-mappers';
 import type { LedgerWriteRepositoryPort } from './ports/ledger-write.repository.port';
@@ -24,6 +33,7 @@ export type AdjustBalanceCommand = {
   balance: number;
   description?: string;
   transactionDate?: Date;
+  kind?: InvestmentAdjustmentKind;
 };
 
 @Injectable()
@@ -62,6 +72,10 @@ export class AdjustBalanceUseCase {
       throw new NotFoundException('Cuenta o tarjeta no encontrada');
     }
 
+    const adjustmentKind = resolveAdjustmentKind(
+      target.accountType,
+      command.kind,
+    );
     const delta = roundMoney(command.balance - target.currentBalance);
     if (delta === 0) {
       return {
@@ -70,7 +84,11 @@ export class AdjustBalanceUseCase {
         transaction: null,
       };
     }
+    assertAdjustmentKindMatchesDelta(adjustmentKind, delta);
 
+    const description = adjustmentKind
+      ? INVESTMENT_ADJUSTMENT_LABELS[adjustmentKind]
+      : command.description;
     const transactionDate = command.transactionDate ?? new Date();
     const userBaseCurrency = await this.baseCurrency.execute(userId);
     const amounts = await this.resolveAmounts.execute({
@@ -88,7 +106,8 @@ export class AdjustBalanceUseCase {
         ...amounts,
         ledgerAmount: delta,
       },
-      ...(command.description ? { description: command.description } : {}),
+      ...(description ? { description } : {}),
+      ...(adjustmentKind ? { adjustmentKind } : {}),
       transactionDate,
     });
     if (!created) {
@@ -101,5 +120,37 @@ export class AdjustBalanceUseCase {
       balance: command.balance,
       transaction: mapLedgerTransaction(created.transaction),
     };
+  }
+}
+
+function resolveAdjustmentKind(
+  accountType: string | null,
+  kind: InvestmentAdjustmentKind | undefined,
+): InvestmentAdjustmentKind | undefined {
+  if (!kind) {
+    return undefined;
+  }
+  if (!isInvestmentAccountType(accountType)) {
+    throw new BadRequestException({
+      code: ADJUSTMENT_RETURN_NOT_ALLOWED,
+      message: ADJUSTMENT_RETURN_NOT_ALLOWED_MESSAGE,
+    });
+  }
+  return kind;
+}
+
+function assertAdjustmentKindMatchesDelta(
+  kind: InvestmentAdjustmentKind | undefined,
+  delta: number,
+): void {
+  if (!kind) {
+    return;
+  }
+  const valid = kind === 'RETURN' ? delta > 0 : delta < 0;
+  if (!valid) {
+    throw new BadRequestException({
+      code: ADJUSTMENT_RETURN_SIGN_MISMATCH,
+      message: ADJUSTMENT_RETURN_SIGN_MISMATCH_MESSAGE,
+    });
   }
 }

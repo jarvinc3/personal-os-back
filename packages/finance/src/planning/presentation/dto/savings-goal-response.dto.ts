@@ -1,7 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { INVESTMENT_ADJUSTMENT_KINDS } from '../../../shared/domain/investment-adjustment';
 import { SAVINGS_GOAL_MODES } from '../../../shared/domain/savings-goal';
 
-const ALLOCATION_KINDS = ['CONTRIBUTION', 'WITHDRAWAL'] as const;
+const ALLOCATION_KINDS = [
+  'CONTRIBUTION',
+  'WITHDRAWAL',
+  ...INVESTMENT_ADJUSTMENT_KINDS,
+] as const;
 
 export class SavingsGoalResponseDto {
   @ApiProperty()
@@ -93,7 +98,11 @@ export class SavingsGoalContributionResponseDto {
   @ApiProperty({ nullable: true, type: String })
   transactionId!: string | null;
 
-  @ApiProperty({ enum: ALLOCATION_KINDS })
+  @ApiProperty({
+    enum: ALLOCATION_KINDS,
+    description:
+      'En una meta EARMARK es CONTRIBUTION o WITHDRAWAL. En una meta DEDICATED, RETURN es rendimiento y LOSS es pérdida.',
+  })
   kind!: string;
 
   @ApiProperty({ nullable: true, type: String })

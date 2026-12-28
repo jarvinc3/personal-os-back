@@ -39,6 +39,7 @@ export type LedgerTransactionRow = {
   accountId: string | null;
   cardId: string | null;
   type: string;
+  adjustmentKind?: string | null;
   amount: { toString(): string } | number;
   ledgerAmount?: { toString(): string } | number | null;
   amountBaseCurrency?: { toString(): string } | number | null;
@@ -117,6 +118,7 @@ export type CreateTransferResult = {
 export type BalanceAdjustmentTarget = {
   accountId: string | null;
   cardId: string | null;
+  accountType: string | null;
   currency: string;
   currentBalance: number;
 };
