@@ -1662,6 +1662,42 @@ describe('FinanceSignalConsumer reversal chain', () => {
     );
   });
 
+  it.each(['DECLINED', 'REJECTED', 'FAILED'] as const)(
+    'discards a movement signal marked %s without writing or reviewing it',
+    async (bankStatusNormalized) => {
+      const { consumer, prisma, importEmail } = setup();
+
+      await expect(
+        consumer.consume({
+          ...signal,
+          payload: {
+            ...signal.payload,
+            confidence: 0.4,
+            transaction: {
+              ...(signal.payload.transaction as Record<string, unknown>),
+              bankStatusNormalized,
+              statusConfidence: 0.4,
+            },
+          },
+        }),
+      ).resolves.toMatchObject({
+        outcome: 'REJECTED',
+        reason: 'TRANSACTION_NOT_APPLIED',
+      });
+      expect(importEmail.execute).not.toHaveBeenCalled();
+      expect(importEmail.executeUnpairedTransfer).not.toHaveBeenCalled();
+      expect(prisma.finSignalImport.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({
+            status: 'FAILED',
+            reviewReason: 'TRANSACTION_NOT_APPLIED',
+            transactionId: null,
+          }),
+        }),
+      );
+    },
+  );
+
   it('registers an email without merchant as pending merchant', async () => {
     const { consumer, importEmail } = setup({});
 

@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.159.1] - 2026-12-28
+
+### Corregido
+
+- Los correos de `Transacciones entre mis productos` de BHD que informan una transacción rechazada o no aplicada («La transacción realizada no pudo ser aplicada», «Motivo de rechazo») quedan como aviso sin movimiento (`FIN_ACCOUNT_NOTICE`) en lugar de importarse como pago de tarjeta confirmado o transferencia; cubre destino tarjeta de crédito, cuenta y la variante a otros bancos, y conserva los pagos de tarjeta exitosos con su número de confirmación.
+- La ingesta de Finance descarta directamente cualquier señal con `bankStatusNormalized` `DECLINED`, `REJECTED` o `FAILED`, incluidos los pagos de tarjeta, sin crear movimientos en el libro ni enviarla a revisión, sin importar el banco ni si vino por parser fijo o IA (#766).
+
 ## [0.159.0] - 2026-12-28
 
 ### Agregado

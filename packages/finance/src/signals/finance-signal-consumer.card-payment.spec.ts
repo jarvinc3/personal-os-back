@@ -126,6 +126,41 @@ describe('FinanceSignalConsumer card payments', () => {
     );
   });
 
+  it.each(['DECLINED', 'REJECTED', 'FAILED'] as const)(
+    'discards a card payment marked %s without creating a movement or a review item',
+    async (bankStatusNormalized) => {
+      const { consumer, prisma, cardPaymentImport } = setup();
+      const rejected: RoutedSignal = {
+        ...signal,
+        payload: {
+          ...signal.payload,
+          confidence: 0.4,
+          transaction: {
+            ...(signal.payload.transaction as Record<string, unknown>),
+            bankStatusNormalized,
+            statusConfidence: 0.4,
+          },
+        },
+      };
+
+      await expect(consumer.consume(rejected)).resolves.toMatchObject({
+        outcome: 'REJECTED',
+        reason: 'TRANSACTION_NOT_APPLIED',
+      });
+      expect(cardPaymentImport.preview).not.toHaveBeenCalled();
+      expect(cardPaymentImport.execute).not.toHaveBeenCalled();
+      expect(prisma.finSignalImport.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({
+            status: 'FAILED',
+            reviewReason: 'TRANSACTION_NOT_APPLIED',
+            transactionId: null,
+          }),
+        }),
+      );
+    },
+  );
+
   it('previews both payment legs without writing', async () => {
     const { consumer, cardPaymentImport, prisma } = setup();
 

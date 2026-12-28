@@ -55,8 +55,8 @@ const REVERSAL_PATTERNS = [
   pattern: RegExp;
 }[];
 
-const NOT_APPLIED_PATTERN =
-  /\b(?:no\s+(?:pudo|se\s+pudo|fue\s+posible)|no\s+aplicad[oa]s?|rechazad[oa]s?|fondos\s+insuficientes|balance\s+de\s+la\s+cuenta\s+no\s+es\s+suficiente|declinad[oa]s?)\b/i;
+export const NOT_APPLIED_PATTERN =
+  /\b(?:no\s+(?:pudo|se\s+pudo|fue\s+posible)|no\s+aplicad[oa]s?|rechazad[oa]s?|fondos\s+insuficientes|balance\s+de\s+la\s+cuenta\s+no\s+es\s+suficiente|declinad[oa]s?|motivo\s+de\s+rechazo)\b/i;
 
 /**
  * La alerta de tarjeta trae una sola fila: fecha, moneda, monto, comercio,
