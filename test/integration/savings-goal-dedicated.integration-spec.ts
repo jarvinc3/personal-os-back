@@ -142,7 +142,7 @@ describe('Dedicated savings goals integration', () => {
     const goalId = readResourceId(created);
     expect(dataOf<GoalBody>(created)).toMatchObject({
       mode: 'DEDICATED',
-      currentAmount: '400.00',
+      currentAmount: '400',
       accountId: investmentId,
     });
 
@@ -158,7 +158,7 @@ describe('Dedicated savings goals integration', () => {
       },
     });
     expect(transfer.status).toBe(201);
-    expect((await readGoal(goalId)).currentAmount).toBe('700.00');
+    expect((await readGoal(goalId)).currentAmount).toBe('700');
 
     const adjustment = await isolation.post({
       token: aliceToken,
@@ -166,10 +166,10 @@ describe('Dedicated savings goals integration', () => {
       body: { accountId: investmentId, balance: 200 },
     });
     expect(adjustment.status).toBe(201);
-    expect((await readGoal(goalId)).currentAmount).toBe('200.00');
+    expect((await readGoal(goalId)).currentAmount).toBe('200');
 
     await addMovement({ accountId: investmentId, type: 'DEBIT', amount: 50 });
-    expect((await readGoal(goalId)).currentAmount).toBe('150.00');
+    expect((await readGoal(goalId)).currentAmount).toBe('150');
 
     const allocations = await isolation.get({
       token: aliceToken,
@@ -269,7 +269,7 @@ describe('Dedicated savings goals integration', () => {
       path: `${FINANCE}/savings-goals/${goalId}`,
     });
     expect(missingGoal.status).toBe(404);
-    expect((await readAccount(investmentId)).balance).toBe('350.00');
+    expect((await readAccount(investmentId)).balance).toBe('350');
 
     const replacement = await createGoal({
       name: 'Fondo nuevo',
@@ -278,7 +278,7 @@ describe('Dedicated savings goals integration', () => {
       mode: 'DEDICATED',
     });
     expect(replacement.status).toBe(201);
-    expect(dataOf<GoalBody>(replacement).currentAmount).toBe('350.00');
+    expect(dataOf<GoalBody>(replacement).currentAmount).toBe('350');
   }, 60_000);
 
   it('accepts a SAVINGS account as dedicated', async () => {
@@ -293,7 +293,7 @@ describe('Dedicated savings goals integration', () => {
     expect(created.status).toBe(201);
     expect(dataOf<GoalBody>(created)).toMatchObject({
       mode: 'DEDICATED',
-      currentAmount: '250.00',
+      currentAmount: '250',
     });
   }, 60_000);
 });
