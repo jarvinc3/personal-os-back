@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.148.0] - 2026-12-28
+
+### Cambiado
+
+- El número de cuenta es opcional en cuentas `INVESTMENT` y en cualquier cuenta de una institución `digital_wallet`: se crean y editan sin `accountNumber` ni `accountNumberLast4`. `CHECKING` y `SAVINGS` de banco (incluido Qik) y de cooperativa siguen exigiendo uno de los dos; si se envía un número se conserva la regla de 4 a 34 dígitos. Varias cuentas sin número en la misma institución son válidas. En edición, `accountNumberLast4: null` quita el número en cuentas que lo permiten, y cambiar de tipo o institución a un caso que lo exige lo rechaza. La importación por correo tolera cuentas sin número. `swagger-spec.json` y la documentación publican la condición; el agente aplica la misma regla (#752).
+
 ## [0.147.2] - 2026-12-21
 
 ### Agregado
