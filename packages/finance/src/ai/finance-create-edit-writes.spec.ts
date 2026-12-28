@@ -951,6 +951,92 @@ describe('tanda 2 del agente: crear y editar el catálogo y la planificación', 
     );
   });
 
+  it('crea una cuenta de inversión sin últimos cuatro y quita el número al editar', async () => {
+    const harness = createHarness({ confirmBeforeActions: false });
+    harness.facade.createAccount.mockResolvedValue(
+      fakeAccount({ type: 'INVESTMENT', accountNumberLast4: null }),
+    );
+
+    const created = await harness.definition('finance_account_create').handler!(
+      CONTEXT,
+      {
+        name: 'Fondo Alcanza',
+        type: 'INVESTMENT',
+        institutionId: INSTITUTION_UUID,
+      },
+    );
+
+    expect(harness.facade.createAccount).toHaveBeenCalledWith(USER_ID, {
+      name: 'Fondo Alcanza',
+      type: 'INVESTMENT',
+      institutionId: INSTITUTION_UUID,
+    });
+    expect(created.accountNumberLast4).toBeNull();
+
+    prepareFacadeFor(harness, 'finance_account_update');
+    harness.facade.getAccount.mockResolvedValue(
+      fakeAccount({ type: 'INVESTMENT', accountNumberLast4: '1234' }),
+    );
+    harness.facade.updateAccount.mockResolvedValue(
+      fakeAccount({ type: 'INVESTMENT', accountNumberLast4: null }),
+    );
+    const clearedArgs = {
+      accountId: ACCOUNT_ID,
+      accountNumberLast4: null,
+    };
+    const cleared = await harness.definition('finance_account_update').handler!(
+      CONTEXT,
+      clearedArgs,
+    );
+
+    expect(harness.facade.updateAccount).toHaveBeenLastCalledWith(
+      USER_ID,
+      ACCOUNT_ID,
+      { accountNumberLast4: null },
+    );
+    expect(cleared).toMatchObject({
+      accountNumberLast4: null,
+      changed: ['accountNumberLast4'],
+      previous: { accountNumberLast4: '1234' },
+    });
+    await harness.definition('finance_account_update').undo!(CONTEXT, {
+      payload: clearedArgs,
+      appliedResult: cleared as JsonObject,
+      executedAt: new Date(),
+    });
+    expect(harness.facade.updateAccount).toHaveBeenLastCalledWith(
+      USER_ID,
+      ACCOUNT_ID,
+      { accountNumberLast4: '1234' },
+    );
+
+    harness.facade.getAccount.mockResolvedValue(
+      fakeAccount({ type: 'INVESTMENT', accountNumberLast4: null }),
+    );
+    harness.facade.updateAccount.mockResolvedValue(
+      fakeAccount({ type: 'INVESTMENT', accountNumberLast4: '5678' }),
+    );
+    const addedArgs = { accountId: ACCOUNT_ID, accountNumberLast4: '5678' };
+    const added = await harness.definition('finance_account_update').handler!(
+      CONTEXT,
+      addedArgs,
+    );
+    expect(added).toMatchObject({
+      accountNumberLast4: '5678',
+      previous: { accountNumberLast4: null },
+    });
+    await harness.definition('finance_account_update').undo!(CONTEXT, {
+      payload: addedArgs,
+      appliedResult: added as JsonObject,
+      executedAt: new Date(),
+    });
+    expect(harness.facade.updateAccount).toHaveBeenLastCalledWith(
+      USER_ID,
+      ACCOUNT_ID,
+      { accountNumberLast4: null },
+    );
+  });
+
   it('editar un presupuesto cambia campos distintos del tope y se deshace', async () => {
     const harness = createHarness({ confirmBeforeActions: false });
     prepareFacadeFor(harness, 'finance_budget_update');

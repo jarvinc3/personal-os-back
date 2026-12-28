@@ -164,6 +164,26 @@ describe('resolveTransferAccount', () => {
       reason: TRANSFER_REVIEW_REASON.ACCOUNT_NOT_FOUND,
     });
   });
+
+  it('ignores an account without a number when matching a hint', () => {
+    expect(
+      resolveTransferAccount({
+        accountNumberHint: '5678',
+        hasCardLast4Hint: false,
+        accounts: [
+          {
+            id: 'account-investment',
+            accountNumberLast4: null,
+            type: 'INVESTMENT',
+            isDefaultForInstitution: true,
+          },
+        ],
+      }),
+    ).toEqual({
+      kind: 'not_found',
+      reason: TRANSFER_REVIEW_REASON.ACCOUNT_NOT_FOUND,
+    });
+  });
 });
 
 describe('transferLegIdentity', () => {

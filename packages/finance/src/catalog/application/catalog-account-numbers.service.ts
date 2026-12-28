@@ -18,6 +18,8 @@ import type { AccountNumberColumns } from '../infrastructure/catalog-account.rep
 
 const LAST_FOUR_PATTERN = /^\d{4}$/;
 const PROPOSAL_ACCOUNT_NUMBER_PATTERN = /^[0-9\s-]{4,48}$/;
+const REQUIRED_NUMBER_MESSAGE =
+  'CHECKING and SAVINGS accounts in this institution require accountNumberLast4 or a full account number';
 
 export type ProposalAccountNumberInput = {
   accountNumber?: string | null;
@@ -34,10 +36,18 @@ export type NumberColumnsResolution = {
   type: string;
   clearAccountNumber: boolean;
   requested: string | null | undefined;
-  requestedLastFour: string | undefined;
+  requestedLastFour: string | null | undefined;
   existingAccountNumber: string | null;
   existingLastFour: string | null;
   existingType: string;
+  numberRequired: boolean;
+};
+
+type BuildColumnsInput = {
+  type: string;
+  raw: string | null | undefined;
+  requestedLastFour: string | null | undefined;
+  numberRequired: boolean;
 };
 
 /**
@@ -97,45 +107,89 @@ export class CatalogAccountNumbersService {
           'CASH accounts must not set accountNumberLast4',
         );
       }
-      return this.buildColumns(params.type, params.requested, null);
+      return this.buildColumns({
+        type: params.type,
+        raw: params.requested,
+        requestedLastFour: null,
+        numberRequired: false,
+      });
     }
     if (params.requested !== undefined) {
-      return this.buildColumns(
-        params.type,
-        params.requested,
-        params.requested === null
-          ? (params.requestedLastFour ?? params.existingLastFour)
-          : params.requestedLastFour,
-      );
+      return this.buildColumns({
+        type: params.type,
+        raw: params.requested,
+        requestedLastFour: this.resolveRequestedLastFour(params),
+        numberRequired: params.numberRequired,
+      });
     }
     if (params.requestedLastFour !== undefined) {
+      if (params.requestedLastFour === null) {
+        return this.buildColumns({
+          type: params.type,
+          raw: null,
+          requestedLastFour: null,
+          numberRequired: params.numberRequired,
+        });
+      }
       const currentFullNumber = params.existingAccountNumber
         ? decryptAccountNumber(
             params.existingAccountNumber,
             this.dataEncryptionKey,
           )
         : null;
-      return this.buildColumns(
-        params.type,
-        currentFullNumber,
-        params.requestedLastFour,
-      );
+      return this.buildColumns({
+        type: params.type,
+        raw: currentFullNumber,
+        requestedLastFour: params.requestedLastFour,
+        numberRequired: params.numberRequired,
+      });
     }
     if (
       params.existingType === CASH_ACCOUNT_TYPE &&
       params.type !== CASH_ACCOUNT_TYPE
     ) {
-      return this.buildColumns(params.type, null, params.existingLastFour);
+      return this.buildColumns({
+        type: params.type,
+        raw: null,
+        requestedLastFour: params.existingLastFour,
+        numberRequired: params.numberRequired,
+      });
+    }
+    if (
+      params.numberRequired &&
+      !params.existingLastFour &&
+      !params.existingAccountNumber
+    ) {
+      throw new BadRequestException(REQUIRED_NUMBER_MESSAGE);
     }
     return {};
   }
 
-  buildColumns(
-    type: string,
-    raw: string | null | undefined,
-    requestedLastFour: string | null | undefined,
-  ): AccountNumberColumns {
+  private resolveRequestedLastFour(
+    params: NumberColumnsResolution,
+  ): string | null | undefined {
+    if (params.requested !== null) {
+      return params.requestedLastFour;
+    }
+    if (params.requestedLastFour === null) {
+      return null;
+    }
+    return params.requestedLastFour ?? params.existingLastFour;
+  }
+
+  buildColumns({
+    type,
+    raw,
+    requestedLastFour,
+    numberRequired,
+  }: BuildColumnsInput): AccountNumberColumns {
+    const hasRawAccountNumber = raw != null && raw.trim() !== '';
     const accountNumber = normalizeAccountNumber(raw);
+    if (hasRawAccountNumber && !accountNumber) {
+      throw new BadRequestException(
+        'accountNumber must contain at least one digit',
+      );
+    }
     if (!isBankAccountType(type)) {
       if (accountNumber || requestedLastFour) {
         throw new BadRequestException(
@@ -149,7 +203,11 @@ export class CatalogAccountNumbersService {
       };
     }
     this.assertAccountNumberRange(accountNumber);
-    const lastFour = this.resolveLastFour(accountNumber, requestedLastFour);
+    const lastFour = this.resolveLastFour(
+      accountNumber,
+      requestedLastFour,
+      numberRequired,
+    );
     return {
       accountNumber: accountNumber
         ? encryptAccountNumber(accountNumber, this.dataEncryptionKey)
@@ -205,18 +263,20 @@ export class CatalogAccountNumbersService {
       (accountNumber.length < ACCOUNT_NUMBER_MIN_DIGITS ||
         accountNumber.length > ACCOUNT_NUMBER_MAX_DIGITS)
     ) {
-      throw new BadRequestException(
-        'CHECKING, SAVINGS, and INVESTMENT accounts require an account number of 4 to 34 digits',
-      );
+      throw new BadRequestException('accountNumber must be 4 to 34 digits');
     }
   }
 
   private resolveLastFour(
     accountNumber: string | null,
     requestedLastFour: string | null | undefined,
-  ): string {
+    numberRequired: boolean,
+  ): string | null {
     const derivedLastFour = accountNumber ? accountNumber.slice(-4) : null;
-    if (requestedLastFour && !LAST_FOUR_PATTERN.test(requestedLastFour)) {
+    if (
+      requestedLastFour != null &&
+      !LAST_FOUR_PATTERN.test(requestedLastFour)
+    ) {
       throw new BadRequestException('accountNumberLast4 debe tener 4 dígitos');
     }
     if (
@@ -229,10 +289,8 @@ export class CatalogAccountNumbersService {
       );
     }
     const lastFour = derivedLastFour ?? requestedLastFour ?? null;
-    if (!lastFour) {
-      throw new BadRequestException(
-        'CHECKING, SAVINGS, and INVESTMENT accounts require accountNumberLast4 or a full account number',
-      );
+    if (!lastFour && numberRequired) {
+      throw new BadRequestException(REQUIRED_NUMBER_MESSAGE);
     }
     return lastFour;
   }

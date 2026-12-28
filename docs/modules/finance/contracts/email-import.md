@@ -81,7 +81,7 @@ Decisiones de nombre y forma:
   - sin pista: `TRANSFER_ACCOUNT_MISSING`, revisión;
   - solo `last4` de tarjeta: `TRANSFER_ACCOUNT_HINT_UNSUPPORTED`, revisión.
 
-La cuenta debe ser inequívoca. Una pista parcial que coincide con varias cuentas no se resuelve por semejanza.
+La cuenta debe ser inequívoca. Una pista parcial que coincide con varias cuentas no se resuelve por semejanza. Las cuentas sin `accountNumberLast4` (inversión o billeteras digitales) nunca coinciden con una pista y no rompen la resolución.
 
 Las propuestas #368 pueden completar el catálogo a partir de una señal revisable,
 pero solo después de aprobación explícita del usuario. Una cuenta bancaria

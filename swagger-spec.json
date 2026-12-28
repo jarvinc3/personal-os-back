@@ -10063,7 +10063,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.151.0",
+    "version": "0.152.0",
     "contact": {}
   },
   "tags": [
@@ -15620,12 +15620,14 @@
           },
           "accountNumber": {
             "type": "string",
-            "description": "Optional full account number for CHECKING, SAVINGS, and INVESTMENT; when supplied it is encrypted at rest.",
+            "nullable": true,
+            "description": "Full account number (4 to 34 digits) encrypted at rest. Optional for INVESTMENT accounts and for accounts in digital_wallet institutions; CHECKING and SAVINGS in other institutions require accountNumber or accountNumberLast4. Send null to clear the stored full number; accountNumberLast4 is kept unless also cleared.",
             "example": "001122335678"
           },
           "accountNumberLast4": {
             "type": "string",
-            "description": "Last four digits for CHECKING, SAVINGS, and INVESTMENT accounts when the full number is unavailable. Must match accountNumber when both are supplied.",
+            "nullable": true,
+            "description": "Last four digits used when the full number is unavailable. Optional for INVESTMENT accounts and for accounts in digital_wallet institutions; CHECKING and SAVINGS in other institutions require accountNumber or accountNumberLast4. Must match accountNumber when both are supplied. Send null on update to clear the account number (also clears the full number).",
             "example": "5678"
           },
           "currency": {
@@ -15727,12 +15729,14 @@
           },
           "accountNumber": {
             "type": "string",
-            "description": "Optional full account number for CHECKING, SAVINGS, and INVESTMENT; when supplied it is encrypted at rest.",
+            "nullable": true,
+            "description": "Full account number (4 to 34 digits) encrypted at rest. Optional for INVESTMENT accounts and for accounts in digital_wallet institutions; CHECKING and SAVINGS in other institutions require accountNumber or accountNumberLast4. Send null to clear the stored full number; accountNumberLast4 is kept unless also cleared.",
             "example": "001122335678"
           },
           "accountNumberLast4": {
             "type": "string",
-            "description": "Last four digits for CHECKING, SAVINGS, and INVESTMENT accounts when the full number is unavailable. Must match accountNumber when both are supplied.",
+            "nullable": true,
+            "description": "Last four digits used when the full number is unavailable. Optional for INVESTMENT accounts and for accounts in digital_wallet institutions; CHECKING and SAVINGS in other institutions require accountNumber or accountNumberLast4. Must match accountNumber when both are supplied. Send null on update to clear the account number (also clears the full number).",
             "example": "5678"
           },
           "currency": {

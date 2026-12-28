@@ -44,18 +44,15 @@ class AccountInstitutionByTypeConstraint implements ValidatorConstraintInterface
 class AccountNumberByTypeConstraint implements ValidatorConstraintInterface {
   validate(_: unknown, args: ValidationArguments) {
     const obj = args.object as CreateAccountDto;
-    if (!obj.type) {
-      return true;
-    }
     if (obj.type === 'CASH') {
       return !obj.accountNumber && !obj.accountNumberLast4;
     }
     const full = obj.accountNumber;
     const last4 = obj.accountNumberLast4;
-    if (full && last4) {
-      return full.endsWith(last4);
+    if (!full || !last4) {
+      return true;
     }
-    return Boolean(full || last4);
+    return full.endsWith(last4);
   }
 
   defaultMessage(args: ValidationArguments) {
@@ -63,7 +60,7 @@ class AccountNumberByTypeConstraint implements ValidatorConstraintInterface {
     if (obj.type === 'CASH') {
       return 'CASH accounts must not set accountNumber or accountNumberLast4';
     }
-    return 'CHECKING, SAVINGS, and INVESTMENT accounts require accountNumberLast4 or accountNumber';
+    return 'accountNumberLast4 must match the end of accountNumber';
   }
 }
 
@@ -89,22 +86,26 @@ export class CreateAccountDto {
   private readonly _institutionByType?: never;
 
   @ApiPropertyOptional({
+    nullable: true,
+    type: String,
     description:
-      'Optional full account number for CHECKING, SAVINGS, and INVESTMENT; when supplied it is encrypted at rest.',
+      'Full account number (4 to 34 digits) encrypted at rest. Optional for INVESTMENT accounts and for accounts in digital_wallet institutions; CHECKING and SAVINGS in other institutions require accountNumber or accountNumberLast4. Send null to clear the stored full number; accountNumberLast4 is kept unless also cleared.',
     example: '001122335678',
   })
   @OptionalAccountNumberField()
-  accountNumber?: string;
+  accountNumber?: string | null;
 
   @ApiPropertyOptional({
+    nullable: true,
+    type: String,
     description:
-      'Last four digits for CHECKING, SAVINGS, and INVESTMENT accounts when the full number is unavailable. Must match accountNumber when both are supplied.',
+      'Last four digits used when the full number is unavailable. Optional for INVESTMENT accounts and for accounts in digital_wallet institutions; CHECKING and SAVINGS in other institutions require accountNumber or accountNumberLast4. Must match accountNumber when both are supplied. Send null on update to clear the account number (also clears the full number).',
     example: '5678',
   })
   @IsOptional()
   @IsString()
   @Matches(/^\d{4}$/, { message: 'accountNumberLast4 must be 4 digits' })
-  accountNumberLast4?: string;
+  accountNumberLast4?: string | null;
 
   @Validate(AccountNumberByTypeConstraint)
   private readonly _accountNumberByType?: never;
