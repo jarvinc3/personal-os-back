@@ -1,5 +1,33 @@
-import { detectEmailProductProposal } from './email-product-proposal-detection';
-import { detectPopularEmailProductProposal } from './email-product-proposal-popular-detector';
+import { proposalInstitutionFromCatalogEntry } from './email-product-proposal-banks';
+import {
+  detectEmailProductProposal as detectEmailWithCatalog,
+  type EmailProductProposalDetectionInput,
+} from './email-product-proposal-detection';
+import { detectPopularEmailProductProposal as detectPopularWithInstitution } from './email-product-proposal-popular-detector';
+import {
+  INSTITUTION_CATALOG_FIXTURE,
+  institutionCatalogEntry,
+} from '../../../../test/helpers/institution-catalog.fixture';
+
+function popularInstitution() {
+  const institution = proposalInstitutionFromCatalogEntry(
+    institutionCatalogEntry('popular'),
+  );
+  if (!institution) {
+    throw new Error('Missing Popular institution in catalog fixture');
+  }
+  return institution;
+}
+
+function detectPopularEmailProductProposal(
+  input: EmailProductProposalDetectionInput,
+) {
+  return detectPopularWithInstitution(input, popularInstitution());
+}
+
+function detectEmailProductProposal(input: EmailProductProposalDetectionInput) {
+  return detectEmailWithCatalog(input, INSTITUTION_CATALOG_FIXTURE);
+}
 
 const popularBase = {
   fromDomain: 'popularenlinea.com',
@@ -30,7 +58,7 @@ describe('detectPopularEmailProductProposal', () => {
         cardType: 'DEBIT',
         network: 'VISA',
         institution: {
-          name: 'Banco Popular Dominicano',
+          name: 'Popular',
           type: 'bank',
           domain: 'popularenlinea.com',
           country: 'DO',
@@ -91,8 +119,8 @@ describe('detectPopularEmailProductProposal', () => {
         lastFour: '0011',
         currency: 'DOP',
         institution: expect.objectContaining({
-          name: 'Banco Popular Dominicano',
-          domain: 'popular.com.do',
+          name: 'Popular',
+          domain: 'popularenlinea.com',
           country: 'DO',
         }),
         evidence: { label: 'Cuenta', lastFour: '0011', side: 'SOURCE' },

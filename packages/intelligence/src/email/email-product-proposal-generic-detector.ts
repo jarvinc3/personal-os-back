@@ -1,5 +1,6 @@
+import type { InstitutionCatalogEntry } from '@personal-os/contracts';
 import type { DetectedEmailProductProposal } from './email-product-proposal-detector';
-import { resolveProposalBankInstitution } from './email-product-proposal-banks';
+import { resolveProposalInstitution } from './email-product-proposal-banks';
 
 export type EmailProductProposalDetectionInput = {
   fromDomain: string;
@@ -53,8 +54,9 @@ const DESTINATION_MOVEMENT_CLASSES = new Set<string>([
  */
 export function detectGenericEmailProductProposal(
   input: EmailProductProposalDetectionInput,
+  catalog: readonly InstitutionCatalogEntry[],
 ): DetectedEmailProductProposal[] {
-  const institution = resolveProposalBankInstitution(input.fromDomain);
+  const institution = resolveProposalInstitution(catalog, input.fromDomain);
   if (!institution) {
     return [];
   }

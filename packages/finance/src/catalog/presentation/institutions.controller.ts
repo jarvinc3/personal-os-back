@@ -28,6 +28,7 @@ import {
 import type { LogoUploadFile } from '@personal-os/logos';
 import { CatalogService } from '../application/catalog.service';
 import { CreateInstitutionDto } from './dto/create-institution.dto';
+import { InstitutionCatalogEntryResponseDto } from './dto/institution-catalog-response.dto';
 import {
   InstitutionPageResponseDto,
   InstitutionResponseDto,
@@ -49,6 +50,15 @@ export class InstitutionsController {
   @ApiOkResponse({ type: InstitutionPageResponseDto })
   list(@CurrentUser('sub') userId: string, @Query() query: CursorQueryDto) {
     return this.catalog.listInstitutionsPage(userId, query);
+  }
+
+  @Get('institution-catalog')
+  @ApiOperation({
+    summary: 'Lista el catálogo global de instituciones financieras',
+  })
+  @ApiOkResponse({ type: [InstitutionCatalogEntryResponseDto] })
+  listInstitutionCatalog() {
+    return this.catalog.listInstitutionCatalog();
   }
 
   @Post('institutions')

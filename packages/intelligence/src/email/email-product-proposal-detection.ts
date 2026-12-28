@@ -1,30 +1,39 @@
 import {
+  findInstitutionCatalogByDomain,
+  type InstitutionCatalogEntry,
+} from '@personal-os/contracts';
+import {
   detectBhdEmailProductProposal,
   type DetectedEmailProductProposal,
 } from './email-product-proposal-detector';
-import { proposalBankDomainFilters } from './email-product-proposal-banks';
-import { detectGenericEmailProductProposal } from './email-product-proposal-generic-detector';
+import { proposalInstitutionFromCatalogEntry } from './email-product-proposal-banks';
 import {
   detectPopularEmailProductProposal,
-  popularInstitutionDomain,
   type EmailProductProposalDetectionInput,
 } from './email-product-proposal-popular-detector';
+import { detectGenericEmailProductProposal } from './email-product-proposal-generic-detector';
 
 export type { EmailProductProposalDetectionInput } from './email-product-proposal-popular-detector';
-export { PROPOSAL_BANK_DOMAINS } from './email-product-proposal-banks';
-export { proposalBankDomainFilters };
 
-const BHD_DOMAIN = 'bhd.com.do';
+const BHD_CATALOG_ID = 'bhd';
+const POPULAR_CATALOG_ID = 'popular';
 
 export function detectEmailProductProposal(
   input: EmailProductProposalDetectionInput,
+  catalog: readonly InstitutionCatalogEntry[],
 ): DetectedEmailProductProposal[] {
-  const fromDomain = input.fromDomain.trim().toLowerCase();
-  if (fromDomain === BHD_DOMAIN) {
-    return detectBhdEmailProductProposal(input);
+  const entry = findInstitutionCatalogByDomain(catalog, input.fromDomain);
+  if (entry?.id === BHD_CATALOG_ID) {
+    const institution = proposalInstitutionFromCatalogEntry(entry);
+    if (institution) {
+      return detectBhdEmailProductProposal(input, institution);
+    }
   }
-  if (popularInstitutionDomain(fromDomain)) {
-    return detectPopularEmailProductProposal(input);
+  if (entry?.id === POPULAR_CATALOG_ID) {
+    const institution = proposalInstitutionFromCatalogEntry(entry);
+    if (institution) {
+      return detectPopularEmailProductProposal(input, institution);
+    }
   }
-  return detectGenericEmailProductProposal(input);
+  return detectGenericEmailProductProposal(input, catalog);
 }

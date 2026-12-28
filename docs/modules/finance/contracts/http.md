@@ -34,10 +34,32 @@ Envelope `{ data, meta }`.
 | GET transactions, budgets, budgets/:id/transactions, cards/:id/statements, accounts/:id/history, cards/:id/history, loans/:id/installments, receivables/:id/payments, savings-goals/:id/allocations y /contributions | `{ items, nextCursor, hasMore }`; query `cursor` + `limit` default 20 max 100                                |
 | GET recycle-bin                                                                                                                                                                                                      | `{ archived, items, nextCursor, hasMore }`: `archived` completo; `items` (borrados) paginado por `deletedAt` |
 | GET accounts, cards, institutions, savings-goals, loans, receivables                                                                                                                                                 | `{ items, nextCursor, hasMore }`; query `cursor` + `limit` default 20 max 100                                |
-| GET categories, loans/:id/schedule, receivable-shares                                                                                                                                                                | array                                                                                                        |
+| GET categories, institution-catalog, loans/:id/schedule, receivable-shares                                                                                                                                           | array                                                                                                        |
 | GET analytics/*, balance-sheet                                                                                                                                                                                       | object                                                                                                       |
 
 El cursor es opaco: codifica la fecha de orden y el id de la última fila. Las cuotas de préstamo van de más antigua a más nueva (`dueDate`); el resto, de más reciente a más antigua (`paidAt`, `contributedAt`, `createdAt`, `cycleEnd`, `deletedAt`). Cuentas ordenan por `name` y el cursor de instituciones codifica `sortOrder` + `name`; el resto de las listas nuevas usa `createdAt` o `nextDueDate`.
+
+## Catálogo global de instituciones (#755)
+
+`GET /api/finance/institution-catalog` devuelve en `data` un array con las entradas de `fin_institution_catalog` en el orden de la semilla. Requiere Bearer y `@RequiresEnabledModule('finance')`; es de solo lectura y no tiene UI de administración. Cada entrada trae:
+
+| Campo              | Tipo           | Regla                                                                                                                                                                           |
+| ------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | string         | Slug estable de la institución (por ejemplo `banreservas`, `qik`, `alcanza`).                                                                                                   |
+| `name`             | string         | Nombre completo de la institución.                                                                                                                                              |
+| `shortName`        | string         | Nombre corto para mostrar y para la institución que crea una propuesta de correo.                                                                                               |
+| `type`             | string         | Tipo de API listo para `POST /api/finance/institutions`: `bank`, `credit_union`, `digital_wallet` o `broker`.                                                                   |
+| `subtype`          | string         | Subtipo detallado: `banco`, `neobanco`, `microfinanza`, `asociacion_ahorro`, `cooperativa`, `fintech`, `billetera_digital`, `broker`, `broker_internacional`, `safi` o `fondo`. |
+| `country`          | string         | País ISO (`DO`, `US`, `PA`).                                                                                                                                                    |
+| `domain`           | string \| null | Dominio del sitio para el logo (logo.dev).                                                                                                                                      |
+| `emailDomains`     | string[]       | Dominios de correo remitentes reconocidos; pueden ser varios por institución.                                                                                                   |
+| `emailSubdomains`  | boolean        | Si `emailDomains` también reconoce subdominios; `false` solo para BHD (`bhd.com.do` exacto).                                                                                    |
+| `matchAliases`     | string[]       | Frases para reconocer la institución o un fondo en el texto del correo; la más larga gana.                                                                                      |
+| `color`            | string \| null | Color de marca; si falta, la UI usa color neutro e iniciales.                                                                                                                   |
+| `simvRegistration` | string \| null | Registro SIMV cuando aplica (por ejemplo BHD Fondos `SIVAF-006`).                                                                                                               |
+| `notes`            | string \| null | Notas operativas de la entrada, sin `notificaEmail`.                                                                                                                            |
+
+El catálogo lo consume también Intelligence para resolver la institución candidata de un correo por `emailDomains`, normalizar todos sus dominios al `domain` canónico y reconocer fondos por `matchAliases`.
 
 ## Prefijo de rutas
 

@@ -3460,6 +3460,36 @@
         ]
       }
     },
+    "/api/finance/institution-catalog": {
+      "get": {
+        "operationId": "InstitutionsController_listInstitutionCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstitutionCatalogEntryResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Lista el catálogo global de instituciones financieras",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/institutions/{id}/logo": {
       "post": {
         "operationId": "InstitutionsController_uploadLogo",
@@ -10033,7 +10063,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.149.3",
+    "version": "0.151.0",
     "contact": {}
   },
   "tags": [
@@ -15814,6 +15844,115 @@
           "items",
           "nextCursor",
           "hasMore"
+        ]
+      },
+      "InstitutionCatalogEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "banreservas"
+          },
+          "name": {
+            "type": "string",
+            "example": "Banco de Reservas de la República Dominicana"
+          },
+          "shortName": {
+            "type": "string",
+            "example": "Banreservas"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "bank",
+              "credit_union",
+              "digital_wallet",
+              "broker"
+            ],
+            "example": "bank",
+            "description": "Tipo de institución de la API (bank | credit_union | digital_wallet | broker)."
+          },
+          "subtype": {
+            "type": "string",
+            "enum": [
+              "banco",
+              "neobanco",
+              "microfinanza",
+              "asociacion_ahorro",
+              "cooperativa",
+              "fintech",
+              "billetera_digital",
+              "broker",
+              "broker_internacional",
+              "safi",
+              "fondo"
+            ],
+            "example": "banco",
+            "description": "Subtipo detallado del catálogo."
+          },
+          "country": {
+            "type": "string",
+            "example": "DO"
+          },
+          "domain": {
+            "type": "string",
+            "nullable": true,
+            "example": "banreservas.com"
+          },
+          "emailDomains": {
+            "example": [
+              "banreservas.com",
+              "banreservas.com.do"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "matchAliases": {
+            "example": [
+              "banreservas",
+              "banco de reservas"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "emailSubdomains": {
+            "type": "boolean",
+            "example": true,
+            "description": "Si emailDomains también reconoce subdominios. BHD solo acepta bhd.com.do exacto."
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "example": "#C8102E"
+          },
+          "simvRegistration": {
+            "type": "string",
+            "nullable": true,
+            "example": "SIVAF-006"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shortName",
+          "type",
+          "subtype",
+          "country",
+          "domain",
+          "emailDomains",
+          "matchAliases",
+          "emailSubdomains",
+          "color",
+          "simvRegistration",
+          "notes"
         ]
       },
       "CreateInstitutionDto": {

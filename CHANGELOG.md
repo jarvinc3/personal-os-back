@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.151.0] - 2026-12-28
+
+### Agregado
+
+- Catálogo global de instituciones financieras en la tabla `fin_institution_catalog` (separada de `FinInstitution` y no por usuario), creada y sembrada con las 39 entradas aprobadas en la migración `20261228100000_fin_institution_catalog`. Conserva el `subtype` detallado y deriva el tipo de API (`banco`, `neobanco`, `microfinanza` y `asociacion_ahorro` → `bank`; `cooperativa` → `credit_union`; `fintech` y `billetera_digital` → `digital_wallet`; `broker`, `broker_internacional`, `safi` y `fondo` → `broker`), con dominio de sitio, `emailDomains` (BHD solo acepta `bhd.com.do` exacto), `matchAliases`, color opcional, `registroSIMV` y notas. Sin subtype `publico`, sin `bhd-fondos-i` y sin flag `notificaEmail`; incluye Qik como `neobanco`/`bank` y suma López de Haro, Vimenca, Promerica, BDI y Alaver.
+- `GET /api/finance/institution-catalog` de solo lectura (Bearer y módulo Finance) devuelve el catálogo en el orden de la semilla; `swagger-spec.json` publica la ruta y `InstitutionCatalogEntryResponseDto`. La búsqueda de aliases del catálogo reconoce fondos en el texto (por ejemplo «Aporte Alcanza» → Alcanza).
+
+### Cambiado
+
+- La detección de propuestas de productos en correos resuelve la institución candidata con `fin_institution_catalog` (`emailDomains`, `emailSubdomains`, dominio de sitio canónico y nombre corto) en lugar de la lista hardcodeada de bancos conocidos, conservando los detectores de BHD y Popular y la derivación genérica de dominios con indicador bancario.
+
 ## [0.149.3] - 2026-12-28
 
 ### Corregido

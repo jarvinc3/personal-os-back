@@ -1,13 +1,10 @@
+import {
+  findInstitutionCatalogByDomain,
+  type InstitutionCatalogEntry,
+} from '@personal-os/contracts';
 import type { DetectedEmailProductProposal } from './email-product-proposal-detector';
 
 type ProposalInstitution = DetectedEmailProductProposal['institution'];
-
-type KnownProposalBank = {
-  readonly name: string;
-  readonly domain: string;
-  readonly aliases: readonly string[];
-  readonly includesSubdomains: boolean;
-};
 
 type ProposalBankDomainMatch = {
   equals?: string;
@@ -20,87 +17,6 @@ export type ProposalBankDomainFilter = {
     fromDomain: ProposalBankDomainMatch & { mode: 'insensitive' };
   };
 };
-
-const KNOWN_PROPOSAL_BANKS: readonly KnownProposalBank[] = [
-  {
-    name: 'BHD',
-    domain: 'bhd.com.do',
-    aliases: ['bhd.com.do'],
-    includesSubdomains: false,
-  },
-  {
-    name: 'Banco Popular Dominicano',
-    domain: 'popularenlinea.com',
-    aliases: ['popularenlinea.com', 'popular.com.do'],
-    includesSubdomains: true,
-  },
-  {
-    name: 'Qik',
-    domain: 'qik.do',
-    aliases: ['qik.do', 'qik.com.do'],
-    includesSubdomains: true,
-  },
-  {
-    name: 'APAP',
-    domain: 'apap.com.do',
-    aliases: ['apap.com.do'],
-    includesSubdomains: true,
-  },
-  {
-    name: 'Banco Santa Cruz',
-    domain: 'bsc.com.do',
-    aliases: ['bsc.com.do', 'santacruz.com.do', 'bancosantacruz.com.do'],
-    includesSubdomains: true,
-  },
-  {
-    name: 'Banreservas',
-    domain: 'banreservas.com',
-    aliases: ['banreservas.com'],
-    includesSubdomains: true,
-  },
-  {
-    name: 'Scotiabank',
-    domain: 'scotiabank.com.do',
-    aliases: ['scotiabank.com.do'],
-    includesSubdomains: true,
-  },
-  {
-    name: 'López de Haro',
-    domain: 'bancolopezdeharo.com',
-    aliases: ['bancolopezdeharo.com'],
-    includesSubdomains: true,
-  },
-  {
-    name: 'Vimenca',
-    domain: 'vimenca.com',
-    aliases: ['vimenca.com'],
-    includesSubdomains: true,
-  },
-  {
-    name: 'Caribe',
-    domain: 'bancocaribe.com.do',
-    aliases: ['bancocaribe.com.do'],
-    includesSubdomains: true,
-  },
-  {
-    name: 'Promerica',
-    domain: 'promerica.com.do',
-    aliases: ['promerica.com.do'],
-    includesSubdomains: true,
-  },
-  {
-    name: 'BDI',
-    domain: 'bdi.com.do',
-    aliases: ['bdi.com.do'],
-    includesSubdomains: true,
-  },
-  {
-    name: 'Alaver',
-    domain: 'alaver.com.do',
-    aliases: ['alaver.com.do'],
-    includesSubdomains: true,
-  },
-];
 
 const GENERIC_BANK_DOMAIN_STEMS = [
   'banco',
@@ -125,28 +41,27 @@ const SECOND_LEVEL_DO_SUFFIXES = new Set([
   'web.do',
 ]);
 
-export const PROPOSAL_BANK_DOMAINS = KNOWN_PROPOSAL_BANKS.flatMap((bank) =>
-  bank.aliases.map((domain) => ({
-    domain,
-    includesSubdomains: bank.includesSubdomains,
-  })),
-);
-
-export function proposalBankDomainFilters(): ProposalBankDomainFilter[] {
+export function proposalBankDomainFilters(
+  catalog: readonly InstitutionCatalogEntry[],
+): ProposalBankDomainFilter[] {
   return [
-    ...proposalKnownBankDomainFilters(),
+    ...proposalKnownBankDomainFilters(catalog),
     ...proposalGenericBankDomainFilters(),
   ];
 }
 
-export function proposalKnownBankDomainFilters(): ProposalBankDomainFilter[] {
-  return PROPOSAL_BANK_DOMAINS.flatMap((bank) => {
-    const equals = bankDomainFilter({ equals: bank.domain });
-    if (!bank.includesSubdomains) {
-      return [equals];
-    }
-    return [equals, bankDomainFilter({ endsWith: `.${bank.domain}` })];
-  });
+export function proposalKnownBankDomainFilters(
+  catalog: readonly InstitutionCatalogEntry[],
+): ProposalBankDomainFilter[] {
+  return catalog.flatMap((entry) =>
+    entry.emailDomains.flatMap((domain) => {
+      const equals = bankDomainFilter({ equals: domain });
+      if (!entry.emailSubdomains) {
+        return [equals];
+      }
+      return [equals, bankDomainFilter({ endsWith: `.${domain}` })];
+    }),
+  );
 }
 
 export function proposalGenericBankDomainFilters(): ProposalBankDomainFilter[] {
@@ -165,30 +80,37 @@ function bankDomainFilter(
   };
 }
 
-export function resolveProposalBankInstitution(
+export function proposalInstitutionFromCatalogEntry(
+  entry: InstitutionCatalogEntry,
+): ProposalInstitution | null {
+  const domain = entry.domain ?? entry.emailDomains[0];
+  if (!domain) {
+    return null;
+  }
+  return {
+    name: entry.shortName,
+    type: entry.type,
+    domain,
+    country: entry.country,
+  };
+}
+
+export function resolveProposalInstitution(
+  catalog: readonly InstitutionCatalogEntry[],
   fromDomain: string,
 ): ProposalInstitution | null {
   const normalized = fromDomain.trim().toLowerCase();
   if (!normalized) {
     return null;
   }
-  const known = findKnownProposalBank(normalized);
-  if (known) {
-    return toProposalInstitution(known);
+  const entry = findInstitutionCatalogByDomain(catalog, normalized);
+  if (entry) {
+    const institution = proposalInstitutionFromCatalogEntry(entry);
+    if (institution) {
+      return institution;
+    }
   }
   return deriveUnlistedProposalBankInstitution(normalized);
-}
-
-function findKnownProposalBank(domain: string): KnownProposalBank | null {
-  return (
-    KNOWN_PROPOSAL_BANKS.find((bank) =>
-      bank.aliases.some(
-        (alias) =>
-          domain === alias ||
-          (bank.includesSubdomains && domain.endsWith(`.${alias}`)),
-      ),
-    ) ?? null
-  );
 }
 
 function deriveUnlistedProposalBankInstitution(
@@ -198,20 +120,12 @@ function deriveUnlistedProposalBankInstitution(
   if (!registrable || !isUnlistedBankDomain(registrable)) {
     return null;
   }
-  return toProposalInstitution({
+  return {
     name: deriveBankName(registrable),
+    type: 'bank',
     domain: registrable,
-  });
-}
-
-function toProposalInstitution({
-  name,
-  domain,
-}: {
-  name: string;
-  domain: string;
-}): ProposalInstitution {
-  return { name, type: 'bank', domain, country: 'DO' };
+    country: 'DO',
+  };
 }
 
 function registrableDomain(domain: string): string | null {

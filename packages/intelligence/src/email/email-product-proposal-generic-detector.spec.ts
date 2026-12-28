@@ -1,13 +1,24 @@
-import { resolveProposalBankInstitution } from './email-product-proposal-banks';
 import {
-  detectEmailProductProposal,
-  PROPOSAL_BANK_DOMAINS,
   proposalBankDomainFilters,
-} from './email-product-proposal-detection';
+  proposalKnownBankDomainFilters,
+  resolveProposalInstitution,
+} from './email-product-proposal-banks';
+import { detectEmailProductProposal as detectEmailWithCatalog } from './email-product-proposal-detection';
 import {
-  detectGenericEmailProductProposal,
+  detectGenericEmailProductProposal as detectGenericWithCatalog,
   type EmailProductProposalDetectionInput,
 } from './email-product-proposal-generic-detector';
+import { INSTITUTION_CATALOG_FIXTURE } from '../../../../test/helpers/institution-catalog.fixture';
+
+function detectEmailProductProposal(input: EmailProductProposalDetectionInput) {
+  return detectEmailWithCatalog(input, INSTITUTION_CATALOG_FIXTURE);
+}
+
+function detectGenericEmailProductProposal(
+  input: EmailProductProposalDetectionInput,
+) {
+  return detectGenericWithCatalog(input, INSTITUTION_CATALOG_FIXTURE);
+}
 
 const baseInput: EmailProductProposalDetectionInput = {
   fromDomain: 'qik.do',
@@ -210,7 +221,7 @@ describe('detectGenericEmailProductProposal', () => {
         lastFour: '4821',
         cardType: 'CREDIT',
         institution: {
-          name: 'Banco Santa Cruz',
+          name: 'Santa Cruz',
           type: 'bank',
           domain: 'bsc.com.do',
           country: 'DO',
@@ -258,34 +269,40 @@ describe('detectGenericEmailProductProposal', () => {
     ]);
   });
 
-  it('builds discovery filters with the new bank domains and bank indicators', () => {
-    const filters = JSON.stringify(proposalBankDomainFilters());
+  it('builds discovery filters from the catalog domains and bank indicators', () => {
+    const filters = JSON.stringify(
+      proposalBankDomainFilters(INSTITUTION_CATALOG_FIXTURE),
+    );
+    const known = JSON.stringify(
+      proposalKnownBankDomainFilters(INSTITUTION_CATALOG_FIXTURE),
+    );
 
-    expect(PROPOSAL_BANK_DOMAINS).toContainEqual({
-      domain: 'bhd.com.do',
-      includesSubdomains: false,
-    });
-    expect(PROPOSAL_BANK_DOMAINS).toContainEqual({
-      domain: 'bsc.com.do',
-      includesSubdomains: true,
-    });
+    expect(known).toContain('"equals":"bhd.com.do"');
+    expect(known).not.toContain('.bhd.com.do');
+    expect(known).toContain('"endsWith":".bsc.com.do"');
     expect(filters).toContain('qik.do');
     expect(filters).toContain('apap.com.do');
     expect(filters).toContain('bsc.com.do');
     expect(filters).toContain('santacruz.com.do');
     expect(filters).toContain('banreservas.com');
     expect(filters).toContain('"contains":"banco"');
-    expect(filters).not.toContain('.bhd.com.do');
   });
 
   it('keeps BHD limited to its exact sender domain', () => {
-    expect(resolveProposalBankInstitution('bhd.com.do')).toEqual({
+    expect(
+      resolveProposalInstitution(INSTITUTION_CATALOG_FIXTURE, 'bhd.com.do'),
+    ).toEqual({
       name: 'BHD',
       type: 'bank',
       domain: 'bhd.com.do',
       country: 'DO',
     });
-    expect(resolveProposalBankInstitution('alertas.bhd.com.do')).toBeNull();
+    expect(
+      resolveProposalInstitution(
+        INSTITUTION_CATALOG_FIXTURE,
+        'alertas.bhd.com.do',
+      ),
+    ).toBeNull();
     expect(
       detectEmailProductProposal({
         ...baseInput,
@@ -300,10 +317,16 @@ describe('detectGenericEmailProductProposal', () => {
 
   it('rejects bank-like indicators that appear only in a subdomain', () => {
     expect(
-      resolveProposalBankInstitution('noticias.banco.example.com'),
+      resolveProposalInstitution(
+        INSTITUTION_CATALOG_FIXTURE,
+        'noticias.banco.example.com',
+      ),
     ).toBeNull();
     expect(
-      resolveProposalBankInstitution('financ.correo.example.com.do'),
+      resolveProposalInstitution(
+        INSTITUTION_CATALOG_FIXTURE,
+        'financ.correo.example.com.do',
+      ),
     ).toBeNull();
     expect(
       detectGenericEmailProductProposal({

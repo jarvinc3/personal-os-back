@@ -1,8 +1,9 @@
+import type { InstitutionCatalogEntry } from '@personal-os/contracts';
 import type { Prisma, PrismaService } from '@personal-os/database';
 import {
   proposalGenericBankDomainFilters,
   proposalKnownBankDomainFilters,
-  resolveProposalBankInstitution,
+  resolveProposalInstitution,
   type ProposalBankDomainFilter,
 } from './email-product-proposal-banks';
 
@@ -31,10 +32,12 @@ export class EmailProductProposalSignalSearch {
     userId,
     ids,
     limit,
+    catalog,
   }: {
     userId: string;
     ids?: readonly string[];
     limit: number;
+    catalog: readonly InstitutionCatalogEntry[];
   }): Promise<DiscoverySignalRow[]> {
     // Los bancos conocidos se consultan primero para que ningún otro
     // remitente les quite cupo; los genéricos se validan en memoria.
@@ -42,7 +45,7 @@ export class EmailProductProposalSignalSearch {
       where: this.signalWhere({
         userId,
         ids,
-        domainFilters: proposalKnownBankDomainFilters(),
+        domainFilters: proposalKnownBankDomainFilters(catalog),
       }),
       take: limit,
     });
@@ -54,6 +57,7 @@ export class EmailProductProposalSignalSearch {
       ids,
       limit: limit - knownRows.length,
       excludeIds: new Set(knownRows.map((row) => row.id)),
+      catalog,
     });
     return [...knownRows, ...genericRows];
   }
@@ -111,11 +115,13 @@ export class EmailProductProposalSignalSearch {
     ids,
     limit,
     excludeIds,
+    catalog,
   }: {
     userId: string;
     ids?: readonly string[];
     limit: number;
     excludeIds: ReadonlySet<string>;
+    catalog: readonly InstitutionCatalogEntry[];
   }): Promise<DiscoverySignalRow[]> {
     const selected: DiscoverySignalRow[] = [];
     const seenIds = new Set(excludeIds);
@@ -145,7 +151,7 @@ export class EmailProductProposalSignalSearch {
         }
         seenIds.add(row.id);
         freshRows += 1;
-        if (resolveProposalBankInstitution(row.emailMessage.fromDomain)) {
+        if (resolveProposalInstitution(catalog, row.emailMessage.fromDomain)) {
           selected.push(row);
         }
       }

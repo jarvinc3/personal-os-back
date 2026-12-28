@@ -16,6 +16,11 @@ _Avoid_: "Nest module" para esta idea; eso es la estructura de código en `packa
 Banco, cooperativa, billetera digital, bróker o efectivo que el usuario registra. Agrupa sus
 cuentas y tarjetas y es la etiqueta detrás de la importación de correos.
 
+**Institution catalog** (catálogo global de instituciones):
+Lista única de instituciones financieras con su tipo detallado, dominio de sitio, dominios de
+correo y aliases de texto; vive en la base de datos, no es por usuario y alimenta web, mobile
+y el reconocimiento de correos. _Avoid_: confundirlo con las instituciones propias del usuario.
+
 **Account** (cuenta):
 Lugar donde el usuario guarda dinero (cheques, ahorro, efectivo, inversión). Un movimiento
 toca exactamente una cuenta o una tarjeta, nunca ambas.
