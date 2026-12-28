@@ -317,6 +317,142 @@ describe('CatalogService createAccount', () => {
     expect(createAccount).not.toHaveBeenCalled();
   });
 
+  it('requires a number for CHECKING and SAVINGS at a neobank bank like Qik', async () => {
+    const qikOwnership = ownershipMock({
+      assertInstitutionAcceptsBankProducts: jest
+        .fn()
+        .mockResolvedValue({ id: 'inst-qik', name: 'Qik', type: 'bank' }),
+    });
+    const local = createService(repo, qikOwnership, purgeMock());
+
+    await expect(
+      local.createAccount('user-1', {
+        name: 'Corriente Qik',
+        type: 'CHECKING',
+        institutionId: 'inst-qik',
+      }),
+    ).rejects.toThrow(/accountNumberLast4/i);
+    expect(createAccount).not.toHaveBeenCalled();
+  });
+
+  it('requires a number for CHECKING and SAVINGS at a credit union', async () => {
+    const creditUnionOwnership = ownershipMock({
+      assertInstitutionAcceptsBankProducts: jest.fn().mockResolvedValue({
+        id: 'inst-coop',
+        name: 'Cooperativa',
+        type: 'credit_union',
+      }),
+    });
+    const local = createService(repo, creditUnionOwnership, purgeMock());
+
+    await expect(
+      local.createAccount('user-1', {
+        name: 'Ahorro cooperativo',
+        type: 'SAVINGS',
+        institutionId: 'inst-coop',
+      }),
+    ).rejects.toThrow(/accountNumberLast4/i);
+    expect(createAccount).not.toHaveBeenCalled();
+  });
+
+  it('creates an INVESTMENT account without a number in a bank', async () => {
+    createAccount.mockResolvedValue({
+      ...created,
+      type: 'INVESTMENT',
+      accountNumberLast4: null,
+    });
+
+    const result = await service.createAccount('user-1', {
+      name: 'Fondo Alcanza',
+      type: 'INVESTMENT',
+      institutionId: 'inst-1',
+    });
+
+    expect(createAccount).toHaveBeenCalledWith('user-1', {
+      name: 'Fondo Alcanza',
+      type: 'INVESTMENT',
+      institutionId: 'inst-1',
+      accountNumber: null,
+      accountNumberLast4: null,
+      accountNumberHash: null,
+    });
+    expect(result.accountNumberLast4).toBeNull();
+  });
+
+  it('creates an INVESTMENT account without a number in any institution type', async () => {
+    const brokerOwnership = ownershipMock({
+      assertInstitutionAcceptsBankProducts: jest.fn().mockResolvedValue({
+        id: 'inst-broker',
+        name: 'Alcanza',
+        type: 'broker',
+      }),
+    });
+    const local = createService(repo, brokerOwnership, purgeMock());
+    createAccount.mockResolvedValue({
+      ...created,
+      type: 'INVESTMENT',
+      accountNumberLast4: null,
+    });
+
+    await local.createAccount('user-1', {
+      name: 'Fondo Alcanza',
+      type: 'INVESTMENT',
+      institutionId: 'inst-broker',
+    });
+
+    expect(createAccount).toHaveBeenCalledWith('user-1', {
+      name: 'Fondo Alcanza',
+      type: 'INVESTMENT',
+      institutionId: 'inst-broker',
+      accountNumber: null,
+      accountNumberLast4: null,
+      accountNumberHash: null,
+    });
+  });
+
+  it('creates a CHECKING account without a number in a digital wallet', async () => {
+    const walletOwnership = ownershipMock({
+      assertInstitutionAcceptsBankProducts: jest.fn().mockResolvedValue({
+        id: 'inst-wallet',
+        name: 'PayPal',
+        type: 'digital_wallet',
+      }),
+    });
+    const local = createService(repo, walletOwnership, purgeMock());
+    createAccount.mockResolvedValue({
+      ...created,
+      institutionId: 'inst-wallet',
+      accountNumberLast4: null,
+    });
+
+    await local.createAccount('user-1', {
+      name: 'PayPal',
+      type: 'CHECKING',
+      institutionId: 'inst-wallet',
+    });
+
+    expect(createAccount).toHaveBeenCalledWith('user-1', {
+      name: 'PayPal',
+      type: 'CHECKING',
+      institutionId: 'inst-wallet',
+      accountNumber: null,
+      accountNumberLast4: null,
+      accountNumberHash: null,
+    });
+  });
+
+  it('rejects an invalid number in an INVESTMENT account even though it is optional', async () => {
+    await expect(
+      service.createAccount('user-1', {
+        name: 'Fondo Alcanza',
+        type: 'INVESTMENT',
+        institutionId: 'inst-1',
+        accountNumber: '123',
+      }),
+    ).rejects.toThrow(/4 to 34/i);
+    expect(createAccount).not.toHaveBeenCalled();
+  });
+
   it('creates a bank account with only its last four digits', async () => {
     await service.createAccount('user-1', {
       name: 'Ahorros',
@@ -554,6 +690,146 @@ describe('CatalogService updateAccount number', () => {
         accountNumberLast4: '5678',
       }),
     );
+  });
+
+  it('removes the number of an INVESTMENT account when last four is null', async () => {
+    findAccountById.mockResolvedValue({
+      ...existing,
+      type: 'INVESTMENT',
+      accountNumberLast4: '5678',
+    });
+    updateAccount.mockResolvedValue({
+      ...existing,
+      type: 'INVESTMENT',
+      accountNumberLast4: null,
+    });
+
+    await service.updateAccount('user-1', 'acc-1', {
+      accountNumberLast4: null,
+    });
+
+    expect(updateAccount).toHaveBeenCalledWith(
+      'acc-1',
+      'user-1',
+      expect.objectContaining({
+        accountNumber: null,
+        accountNumberLast4: null,
+        accountNumberHash: null,
+      }),
+    );
+  });
+
+  it('removes the full number and suffix of a digital wallet account', async () => {
+    const walletOwnership = ownershipMock({
+      assertInstitutionAcceptsBankProducts: jest.fn().mockResolvedValue({
+        id: 'inst-wallet',
+        name: 'PayPal',
+        type: 'digital_wallet',
+      }),
+    });
+    const local = createService(repo, walletOwnership, purgeMock());
+    findAccountById.mockResolvedValue({
+      ...existing,
+      type: 'CHECKING',
+      institutionId: 'inst-wallet',
+      accountNumberLast4: '5678',
+    });
+    updateAccount.mockResolvedValue({
+      ...existing,
+      type: 'CHECKING',
+      institutionId: 'inst-wallet',
+      accountNumberLast4: null,
+    });
+
+    await local.updateAccount('user-1', 'acc-1', {
+      accountNumber: null,
+      accountNumberLast4: null,
+    });
+
+    expect(updateAccount).toHaveBeenCalledWith(
+      'acc-1',
+      'user-1',
+      expect.objectContaining({
+        accountNumber: null,
+        accountNumberLast4: null,
+        accountNumberHash: null,
+      }),
+    );
+  });
+
+  it('edits a numberless CHECKING account in a digital wallet', async () => {
+    const walletOwnership = ownershipMock({
+      assertInstitutionAcceptsBankProducts: jest.fn().mockResolvedValue({
+        id: 'inst-wallet',
+        name: 'PayPal',
+        type: 'digital_wallet',
+      }),
+    });
+    const local = createService(repo, walletOwnership, purgeMock());
+    findAccountById.mockResolvedValue({
+      ...existing,
+      type: 'CHECKING',
+      institutionId: 'inst-wallet',
+      accountNumberLast4: null,
+    });
+    updateAccount.mockResolvedValue({
+      ...existing,
+      name: 'PayPal principal',
+      institutionId: 'inst-wallet',
+      accountNumberLast4: null,
+    });
+
+    await local.updateAccount('user-1', 'acc-1', {
+      name: 'PayPal principal',
+    });
+
+    expect(updateAccount).toHaveBeenCalledWith(
+      'acc-1',
+      'user-1',
+      expect.objectContaining({ name: 'PayPal principal' }),
+    );
+  });
+
+  it('rejects clearing the number of a CHECKING account in a bank', async () => {
+    findAccountById.mockResolvedValue({
+      ...existing,
+      accountNumberLast4: '5678',
+    });
+
+    await expect(
+      service.updateAccount('user-1', 'acc-1', {
+        accountNumberLast4: null,
+      }),
+    ).rejects.toThrow(/accountNumberLast4/i);
+    expect(updateAccount).not.toHaveBeenCalled();
+  });
+
+  it('rejects moving a numberless account into an institution that requires a number', async () => {
+    const ownership = ownershipMock({
+      assertInstitutionAcceptsBankProducts: jest
+        .fn()
+        .mockImplementation((_userId: string, id: string) =>
+          Promise.resolve(
+            id === 'inst-bank'
+              ? { id, name: 'Banco', type: 'bank' }
+              : { id, name: 'PayPal', type: 'digital_wallet' },
+          ),
+        ),
+    });
+    const local = createService(repo, ownership, purgeMock());
+    findAccountById.mockResolvedValue({
+      ...existing,
+      type: 'CHECKING',
+      institutionId: 'inst-wallet',
+      accountNumberLast4: null,
+    });
+
+    await expect(
+      local.updateAccount('user-1', 'acc-1', {
+        institutionId: 'inst-bank',
+      }),
+    ).rejects.toThrow(/accountNumberLast4/i);
+    expect(updateAccount).not.toHaveBeenCalled();
   });
 });
 

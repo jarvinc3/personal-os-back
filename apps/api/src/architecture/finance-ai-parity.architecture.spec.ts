@@ -2493,6 +2493,30 @@ describe('paridad de las capacidades de Finanzas entre el agente y la API', () =
     }
   });
 
+  it('publica en OpenAPI el número de cuenta opcional para inversión y billeteras digitales', () => {
+    const spec = JSON.parse(
+      readFileSync(join(process.cwd(), 'swagger-spec.json'), 'utf8'),
+    ) as {
+      components?: {
+        schemas?: Record<
+          string,
+          { properties?: Record<string, Record<string, unknown>> }
+        >;
+      };
+    };
+
+    for (const schemaName of ['CreateAccountDto', 'UpdateAccountDto']) {
+      const properties = spec.components?.schemas?.[schemaName]?.properties;
+      for (const field of ['accountNumber', 'accountNumberLast4']) {
+        const property = properties?.[field];
+        expect(property).toMatchObject({ nullable: true });
+        expect(String(property?.description)).toContain('INVESTMENT');
+        expect(String(property?.description)).toContain('digital_wallet');
+        expect(String(property?.description)).toContain('CHECKING and SAVINGS');
+      }
+    }
+  });
+
   it('declara título, reversibilidad y nivel de confirmación en cada capacidad', () => {
     const harness = createHarness();
 

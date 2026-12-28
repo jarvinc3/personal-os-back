@@ -157,6 +157,18 @@ describe('resolveLedgerTargetFromHints', () => {
     ).toEqual({ kind: 'unique', accountId: 'acc-only' });
   });
 
+  it('never matches an account without a number against an account hint', () => {
+    expect(
+      resolveLedgerTargetFromHints({
+        instrumentHint: 'ACCOUNT',
+        lastFourHint: null,
+        accountNumberHint: '5678',
+        accounts: [{ id: 'acc-investment', accountNumberLast4: null }],
+        cards: [],
+      }),
+    ).toEqual({ kind: 'none' });
+  });
+
   it('uses the institution default account only when there are no digits', () => {
     const many = [
       {

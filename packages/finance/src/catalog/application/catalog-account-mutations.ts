@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@personal-os/database';
+import { isAccountNumberRequired } from '../../shared/domain/account-number';
 import { CASH_ACCOUNT_TYPE } from '../../shared/domain/cash';
 import {
   ACCOUNT_HAS_GOAL_MONEY,
@@ -38,16 +39,20 @@ export class CatalogAccountMutations {
   ) {}
 
   async createAccount(userId: string, dto: CreateAccountDto) {
-    const institutionId = await this.rules.resolveInstitution({
+    const institution = await this.rules.resolveInstitution({
       userId,
       type: dto.type,
       requestedInstitutionId: dto.institutionId,
     });
-    const accountNumberColumns = this.numbers.buildColumns(
-      dto.type,
-      dto.accountNumber,
-      dto.accountNumberLast4,
-    );
+    const accountNumberColumns = this.numbers.buildColumns({
+      type: dto.type,
+      raw: dto.accountNumber,
+      requestedLastFour: dto.accountNumberLast4,
+      numberRequired: isAccountNumberRequired({
+        accountType: dto.type,
+        institutionType: institution.type,
+      }),
+    });
     if (dto.type === CASH_ACCOUNT_TYPE && dto.isDefaultForInstitution) {
       throw new BadRequestException(
         'CASH accounts cannot be the default for an institution',
@@ -56,11 +61,11 @@ export class CatalogAccountMutations {
     const rest = omitAccountNumber(dto);
     try {
       if (dto.isDefaultForInstitution) {
-        await this.repo.clearDefaultAccount(userId, institutionId);
+        await this.repo.clearDefaultAccount(userId, institution.id);
       }
       return this.repo.createAccount(userId, {
         ...rest,
-        institutionId,
+        institutionId: institution.id,
         ...accountNumberColumns,
       });
     } catch (error) {
@@ -81,7 +86,7 @@ export class CatalogAccountMutations {
     }
 
     const nextType = dto.type ?? existing.type;
-    const nextInstitutionId = await this.rules.resolveInstitution({
+    const nextInstitution = await this.rules.resolveInstitution({
       userId,
       type: nextType,
       requestedInstitutionId: dto.institutionId,
@@ -101,27 +106,31 @@ export class CatalogAccountMutations {
       existingAccountNumber: existing.accountNumber,
       existingLastFour: existing.accountNumberLast4,
       existingType: existing.type,
+      numberRequired: isAccountNumberRequired({
+        accountType: nextType,
+        institutionType: nextInstitution.type,
+      }),
     });
 
     if (
       dto.institutionId !== undefined &&
-      nextInstitutionId !== existing.institutionId
+      nextInstitution.id !== existing.institutionId
     ) {
       await this.rules.assertInstitutionChangeAllowed({
         userId,
         accountId: id,
-        nextInstitutionId,
+        nextInstitutionId: nextInstitution.id,
       });
     }
 
     const rest = omitAccountNumber(dto);
     try {
       if (dto.isDefaultForInstitution) {
-        await this.repo.clearDefaultAccount(userId, nextInstitutionId, id);
+        await this.repo.clearDefaultAccount(userId, nextInstitution.id, id);
       }
       const account = await this.repo.updateAccount(id, userId, {
         ...rest,
-        institutionId: nextInstitutionId,
+        institutionId: nextInstitution.id,
         ...accountNumberColumns,
       });
       if (!account) {

@@ -44,15 +44,15 @@ type AccountField = (typeof ACCOUNT_FIELDS)[number];
 
 type AccountView = Awaited<ReturnType<FinanceFacade['getAccount']>>;
 
+const ACCOUNT_NUMBER_LAST4 = z.string().regex(LAST_FOUR_PATTERN);
+
 const ACCOUNT_INPUT_FIELDS = {
   name: z.string().max(NAME_MAX_CHARS).optional(),
   type: z.enum(ACCOUNT_TYPES).optional(),
   institutionId: z.string().uuid().optional(),
-  accountNumberLast4: z
-    .string()
-    .regex(LAST_FOUR_PATTERN)
-    .describe('Últimos cuatro dígitos de la cuenta.')
-    .optional(),
+  accountNumberLast4: ACCOUNT_NUMBER_LAST4.describe(
+    'Últimos cuatro dígitos de la cuenta.',
+  ).optional(),
   currency: z.string().regex(CURRENCY_PATTERN).optional(),
   color: z.string().max(COLOR_MAX_CHARS).optional(),
   isDefaultForInstitution: z.boolean().optional(),
@@ -88,11 +88,6 @@ const CREATE_INPUT = z
   )
   .refine(
     (value) =>
-      value.type === CASH_TYPE || typeof value.accountNumberLast4 === 'string',
-    'CHECKING, SAVINGS e INVESTMENT requieren accountNumberLast4',
-  )
-  .refine(
-    (value) =>
       value.type !== CASH_TYPE || value.accountNumberLast4 === undefined,
     'Una cuenta CASH no lleva accountNumberLast4',
   );
@@ -104,6 +99,11 @@ const UPDATE_INPUT = z
       .uuid()
       .describe('Cuenta a editar, de finance_account_list.'),
     ...ACCOUNT_INPUT_FIELDS,
+    accountNumberLast4: ACCOUNT_NUMBER_LAST4.describe(
+      'Últimos cuatro dígitos de la cuenta. Enviar null quita el número cuando la cuenta lo permite.',
+    )
+      .nullable()
+      .optional(),
     isActive: z.boolean().optional(),
   })
   .strict()
@@ -164,7 +164,7 @@ export function accountCreateDefinition({
     title: 'Crear una cuenta',
     version: 1,
     description:
-      'Crea una cuenta propia en una institución existente. Las cuentas que no son CASH piden institutionId y accountNumberLast4; elige la institución con finance_institution_list y no inventes ids. Se deshace mandándola a la papelera.',
+      'Crea una cuenta propia en una institución existente. Las cuentas que no son CASH piden institutionId; accountNumberLast4 es opcional en inversión y en instituciones billetera digital, y obligatorio en corriente o ahorros de otras instituciones. Elige la institución con finance_institution_list y no inventes ids. Se deshace mandándola a la papelera.',
     input: financeActionInput(CREATE_INPUT),
     outputSchema: {
       type: 'object',
@@ -201,7 +201,7 @@ export function accountUpdateDefinition({
     title: 'Editar una cuenta',
     version: 1,
     description:
-      'Cambia el nombre, el tipo, la institución, la moneda, el color, los últimos cuatro dígitos o el estado de una cuenta propia. Se deshace devolviendo los valores anteriores, si nadie los cambió después.',
+      'Cambia el nombre, el tipo, la institución, la moneda, el color, los últimos cuatro dígitos o el estado de una cuenta propia. accountNumberLast4: null quita el número cuando la cuenta o su institución lo permiten. Se deshace devolviendo los valores anteriores, si nadie los cambió después.',
     input: financeActionInput(UPDATE_INPUT),
     outputSchema: {
       type: 'object',
@@ -607,11 +607,7 @@ function restoreAccountCommand(
 ): UpdateAccountDto {
   const command: UpdateAccountDto = {};
   for (const field of changed) {
-    const value = previous[field];
-    if (field === 'accountNumberLast4' && value === null) {
-      continue;
-    }
-    command[field] = value as never;
+    command[field] = previous[field] as never;
   }
   return command;
 }
