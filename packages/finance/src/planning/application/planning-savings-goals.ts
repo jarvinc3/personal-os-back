@@ -11,6 +11,7 @@ import type { CreateSavingsGoalDto } from '../presentation/dto/create-savings-go
 import type { UpdateSavingsGoalDto } from '../presentation/dto/update-savings-goal.dto';
 import { mapSavingsGoal, mapSavingsGoalContribution } from './planning-mappers';
 import { savingsGoalUpdateFields } from './planning-savings-goal-changes';
+import { assertGoalFreeBalance } from './savings-goal-free-balance';
 
 /** Savings goals of a user and the contributions that feed their balance. */
 export class PlanningSavingsGoals {
@@ -51,7 +52,16 @@ export class PlanningSavingsGoals {
     now: Date,
   ) {
     const currency = dto.currency ?? 'DOP';
+    const mode = dto.mode ?? 'EARMARK';
+    const openingAmount = dto.currentAmount ?? 0;
     await this.assertGoalAccount(userId, dto.accountId, currency);
+    if (mode === 'EARMARK' && openingAmount > 0) {
+      await this.assertFreeBalance({
+        userId,
+        accountId: dto.accountId,
+        amount: openingAmount,
+      });
+    }
     const created = await this.repo.createSavingsGoal(userId, {
       data: {
         name: dto.name.trim(),
@@ -60,10 +70,10 @@ export class PlanningSavingsGoals {
         currency,
         targetDate: dto.targetDate ? new Date(dto.targetDate) : null,
         accountId: dto.accountId,
-        mode: dto.mode ?? 'EARMARK',
+        mode,
         spendReducesProgress: dto.spendReducesProgress ?? true,
       },
-      openingAmount: dto.currentAmount ?? 0,
+      openingAmount,
       now,
     });
     return mapSavingsGoal(created);
@@ -86,6 +96,22 @@ export class PlanningSavingsGoals {
     const nextAccountId = dto.accountId ?? existing.accountId;
     if (nextAccountId) {
       await this.assertGoalAccount(userId, nextAccountId, nextCurrency);
+    }
+    const nextMode = dto.mode ?? existing.mode;
+    const accountChanged =
+      dto.accountId !== undefined && nextAccountId !== existing.accountId;
+    const earmarked = Number(existing.currentAmount);
+    if (
+      accountChanged &&
+      nextAccountId &&
+      nextMode === 'EARMARK' &&
+      earmarked > 0
+    ) {
+      await this.assertFreeBalance({
+        userId,
+        accountId: nextAccountId,
+        amount: earmarked,
+      });
     }
     await this.repo.updateSavingsGoal(userId, id, {
       data: savingsGoalUpdateFields(dto),
@@ -153,6 +179,17 @@ export class PlanningSavingsGoals {
         'La cuenta de la meta debe estar en la moneda de la meta',
       );
     }
+  }
+
+  private assertFreeBalance(input: {
+    userId: string;
+    accountId: string;
+    amount: number;
+  }): Promise<void> {
+    return assertGoalFreeBalance(
+      { ownership: this.ownership, repo: this.repo },
+      input,
+    );
   }
 
   private async assertSavingsGoalOwned(
