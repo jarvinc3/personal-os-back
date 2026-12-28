@@ -133,6 +133,7 @@ describe('OpenAPI response schemas of the finance products', () => {
       ['/api/finance/cards/{id}/statements/{statementId}', 'patch'],
       ['/api/finance/cards/{id}/statements/import', 'post'],
       ['/api/finance/institutions', 'get'],
+      ['/api/finance/institution-catalog', 'get'],
       ['/api/finance/institutions', 'post'],
       ['/api/finance/institutions/{id}', 'patch'],
       ['/api/finance/institutions/{id}', 'delete'],

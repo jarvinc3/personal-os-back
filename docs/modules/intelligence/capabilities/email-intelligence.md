@@ -78,15 +78,17 @@ Los avisos de depósito de nómina de Popular (`popularenlinea.com`, plantillas 
 El proceso de propuestas lee mensajes y señales ya persistidos; no inicia OAuth,
 no sincroniza Gmail, no reclasifica con IA y no escribe productos durante el
 descubrimiento. `POST /api/intelligence/email/product-proposals/discover`
-revisa hasta 200 señales en `ROUTED` de bancos conocidos (Popular, Qik,
-APAP, Banco Santa Cruz, Banreservas, Scotiabank, López de Haro, Vimenca,
-Caribe, Promerica, BDI y Alaver, con sus alias y subdominios; BHD solo con su
-dominio exacto `bhd.com.do`) y de dominios con un indicador bancario en el
-nombre registrable, cuyo preview de Finance muestra un bloqueo de destino.
-Primero consulta los bancos conocidos; los candidatos genéricos se validan en
+revisa hasta 200 señales en `ROUTED` de remitentes cuyo dominio coincide con el
+`emailDomains` del catálogo global de instituciones (`fin_institution_catalog`,
+#755; los subdominios se aceptan donde la entrada lo permite y BHD solo acepta
+`bhd.com.do` exacto) y de dominios con un indicador bancario en el nombre
+registrable, cuyo preview de Finance muestra un bloqueo de destino. Primero
+consulta los dominios del catálogo; los candidatos genéricos se validan en
 memoria por dominio registrable y se escanean en lotes acotados (hasta 1000
 filas), así un remitente no bancario con el indicador solo en un subdominio no
-consume el límite de 200 ni desplaza a los bancarios. Para BHD reconoce solo etiquetas
+consume el límite de 200 ni desplaza a los bancarios. La institución candidata
+sale de la entrada del catálogo (nombre corto, tipo de API, dominio de sitio y
+país); ya no hay una lista de bancos conocidos en el código. Para BHD reconoce solo etiquetas
 explícitas de tarjeta y la cuenta propia que indica la clase: `Producto origen`
 en `TRANSFER_OUT` y en `CARD_PAYMENT`, y en `TRANSFER_IN` el `Producto destino`
 o la etiqueta `Producto :` de la transferencia recibida. El número del producto
@@ -105,11 +107,12 @@ del dominio y texto del correo. Un retiro o consumo con tarjeta propone la
 `CARD` `DEBIT` con su red si aparece en el texto y, si el correo trae la cuenta
 asociada, también esa `ACCOUNT`; una tarjeta de crédito se propone como `CARD`
 `CREDIT`; una transferencia o nómina propone la `ACCOUNT` del titular. La
-institución lleva nombre, dominio canónico y país `DO`: los alias y subdominios
-se normalizan al dominio canónico para que la institución y la clave de
-deduplicación sean estables (Qik: `qik.do` y `qik.com.do`, incluido
-`mail.qik.com.do`; APAP: `apap.com.do`, incluido `statements.apap.com.do`;
-Banco Santa Cruz: `bsc.com.do`, `santacruz.com.do` y `bancosantacruz.com.do`).
+institución lleva el nombre corto, el dominio de sitio del catálogo y el país
+de su entrada. Los alias y subdominios se normalizan al dominio canónico del
+catálogo para que la institución y la clave de deduplicación sean estables
+(Qik: `qik.do` desde `qik.do` y `qik.com.do`, incluido `mail.qik.com.do`; APAP:
+`apap.com.do`, incluido `statements.apap.com.do`; Banco Santa Cruz: `bsc.com.do`
+desde `bsc.com.do`, `santacruz.com.do` y `bancosantacruz.com.do`).
 El nombre de la tarjeta se toma de la etiqueta del correo sin las muletillas de
 la plantilla (`de Crédito`, `titular-`): APAP propone «Visa Gold Sirena APAP» y
 Banco Santa Cruz «Clásica».

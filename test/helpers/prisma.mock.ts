@@ -160,6 +160,9 @@ export type PrismaMock = {
     deleteMany: MockFn;
     count: MockFn;
   };
+  finInstitutionCatalog: {
+    findMany: MockFn;
+  };
   finExchangeRate: {
     findMany: MockFn;
     findUnique: MockFn;
@@ -1024,6 +1027,9 @@ export function createPrismaMock(): PrismaMock {
       create: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    finInstitutionCatalog: {
+      findMany: jest.fn().mockResolvedValue([]),
     },
     finExchangeRate: {
       findMany: jest.fn().mockResolvedValue([]),

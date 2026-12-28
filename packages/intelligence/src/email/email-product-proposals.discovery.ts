@@ -73,9 +73,15 @@ export class EmailProductProposalDiscovery {
         `messageIds debe contener entre 1 y ${MAX_DISCOVERY_LIMIT} ids únicos`,
       );
     }
-    const rows = await this.signalSearch.findCandidates({ userId, ids, limit });
     const finance = this.consumers.get('FINANCE');
     const catalog = this.catalogs.get();
+    const catalogEntries = await catalog.listInstitutionCatalog();
+    const rows = await this.signalSearch.findCandidates({
+      userId,
+      ids,
+      limit,
+      catalog: catalogEntries,
+    });
     const tally = emptyTally();
     for (const row of rows) {
       const rowTally = await this.proposeFromSignal({
@@ -83,6 +89,7 @@ export class EmailProductProposalDiscovery {
         userId,
         finance,
         catalog,
+        catalogEntries,
       });
       addTally(tally, rowTally);
     }
@@ -99,11 +106,15 @@ export class EmailProductProposalDiscovery {
     userId,
     finance,
     catalog,
+    catalogEntries,
   }: {
     row: DiscoverySignalRow;
     userId: string;
     finance: SignalConsumer;
     catalog: EmailProductProposalCatalogPort;
+    catalogEntries: Awaited<
+      ReturnType<EmailProductProposalCatalogPort['listInstitutionCatalog']>
+    >;
   }): Promise<DiscoveryTally> {
     const tally = emptyTally();
     const message = row.emailMessage;
@@ -118,12 +129,15 @@ export class EmailProductProposalDiscovery {
       return tally;
     }
     const transaction = readTransaction(row.payload);
-    const detections = detectEmailProductProposal({
-      fromDomain: message.fromDomain,
-      subject: message.subject,
-      body,
-      ...transaction,
-    });
+    const detections = detectEmailProductProposal(
+      {
+        fromDomain: message.fromDomain,
+        subject: message.subject,
+        body,
+        ...transaction,
+      },
+      catalogEntries,
+    );
     if (!detections.length) {
       tally.ignored = 1;
       return tally;

@@ -1470,6 +1470,30 @@ model FinInstitution {
   @@map("fin_institutions")
 }
 
+/// Global catalog of financial institutions (not per user).
+model FinInstitutionCatalog {
+  id               String   @id
+  name             String
+  shortName        String   @map("short_name")
+  /// banco | neobanco | microfinanza | asociacion_ahorro | cooperativa | fintech | billetera_digital | broker | broker_internacional | safi | fondo
+  subtype          String
+  country          String   @default("DO")
+  /// Brand site domain for logos (logo.dev).
+  domain           String?
+  emailDomains     String[] @default([]) @map("email_domains")
+  matchAliases     String[] @default([]) @map("match_aliases")
+  color            String?
+  simvRegistration String?  @map("simv_registration")
+  notes            String?
+  /// BHD only accepts its exact sender domain; the rest accept subdomains.
+  emailSubdomains  Boolean  @default(true) @map("email_subdomains")
+  sortOrder        Int      @map("sort_order")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("fin_institution_catalog")
+}
+
 model FinCard {
   id                  String               @id @default(dbgenerated("(extensions.uuid_generate_v4())::text"))
   userId              String               @map("user_id")

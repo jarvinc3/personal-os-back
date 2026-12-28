@@ -17,6 +17,10 @@ export class FinanceEmailProductProposalCatalog implements EmailProductProposalC
     private readonly link: EmailProductProposalLink,
   ) {}
 
+  listInstitutionCatalog() {
+    return this.catalog.listInstitutionCatalog();
+  }
+
   prepareAccountNumber(input: {
     accountNumber?: string | null;
     lastFour?: string;

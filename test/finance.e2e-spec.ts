@@ -67,6 +67,49 @@ describe('Finance (e2e)', () => {
     }
   });
 
+  it('GET /api/finance/institution-catalog returns the seeded catalog', async () => {
+    prismaMock.finInstitutionCatalog.findMany.mockResolvedValue([
+      {
+        id: 'qik',
+        name: 'Qik Banco Digital Dominicano, S.A. – Banco Múltiple',
+        shortName: 'Qik',
+        subtype: 'neobanco',
+        country: 'DO',
+        domain: 'qik.do',
+        emailDomains: ['qik.do', 'qik.com.do'],
+        matchAliases: ['qik'],
+        color: '#F26A1B',
+        simvRegistration: null,
+        notes: null,
+        emailSubdomains: true,
+      },
+    ]);
+
+    await request(app.getHttpServer())
+      .get('/api/finance/institution-catalog')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data).toEqual([
+          {
+            id: 'qik',
+            name: 'Qik Banco Digital Dominicano, S.A. – Banco Múltiple',
+            shortName: 'Qik',
+            type: 'bank',
+            subtype: 'neobanco',
+            country: 'DO',
+            domain: 'qik.do',
+            emailDomains: ['qik.do', 'qik.com.do'],
+            matchAliases: ['qik'],
+            emailSubdomains: true,
+            color: '#F26A1B',
+            simvRegistration: null,
+            notes: null,
+          },
+        ]);
+      });
+  });
+
   it('GET /api/finance/accounts returns accounts', async () => {
     prismaMock.finAccount.findMany.mockResolvedValue([
       {

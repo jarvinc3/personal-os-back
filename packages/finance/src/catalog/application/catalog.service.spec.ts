@@ -13,6 +13,7 @@ import { CatalogEmailProductLookup } from './catalog-email-product-lookup';
 import { CatalogEmailProductWriter } from './catalog-email-product-writer';
 import { CatalogEmailProposal } from './catalog-email-proposal';
 import { CatalogInstitutionBranding } from './catalog-institution-branding';
+import { CatalogInstitutionCatalogService } from './catalog-institution-catalog.service';
 import { CatalogInstitutionLedgerPurge } from './catalog-institution-ledger-purge';
 import { CatalogInstitutionLifecycle } from './catalog-institution-lifecycle';
 import { CatalogInstitutionMutations } from './catalog-institution-mutations';
@@ -180,6 +181,9 @@ function createService(
       repository as unknown as CatalogCategoryRepository,
       ownership,
     ),
+    new CatalogInstitutionCatalogService({
+      listEntries: jest.fn().mockResolvedValue([]),
+    } as never),
   );
 }
 

@@ -8,6 +8,7 @@ import { AiSignalConsumerRegistry } from '../signals/ai-signal-consumer.registry
 import { AiSignalsService } from '../signals/ai-signals.service';
 import { EmailProductProposalCatalogRegistry } from './email-product-proposal-catalog.registry';
 import { EmailProductProposalsService } from './email-product-proposals.service';
+import { INSTITUTION_CATALOG_FIXTURE } from '../../../../test/helpers/institution-catalog.fixture';
 
 function draft(): EmailProductProposalDraft {
   return {
@@ -267,6 +268,9 @@ function createService(overrides?: {
     recordConsumerOutcome: jest.fn().mockResolvedValue(undefined),
   };
   const catalog: Partial<EmailProductProposalCatalogPort> = {
+    listInstitutionCatalog: jest
+      .fn()
+      .mockResolvedValue(INSTITUTION_CATALOG_FIXTURE),
     prepareAccountNumber: jest.fn().mockResolvedValue({
       ciphertext: 'encrypted-account-number',
       hash: 'blind-index',
@@ -348,7 +352,7 @@ describe('EmailProductProposalsService', () => {
           cardType: 'DEBIT',
           network: 'VISA',
           institution: {
-            name: 'Banco Popular Dominicano',
+            name: 'Popular',
             type: 'bank',
             domain: 'popularenlinea.com',
             country: 'DO',
@@ -477,7 +481,7 @@ describe('EmailProductProposalsService', () => {
           productType: 'CARD',
           lastFour: '4821',
           institution: {
-            name: 'Banco Santa Cruz',
+            name: 'Santa Cruz',
             type: 'bank',
             domain: 'bsc.com.do',
             country: 'DO',

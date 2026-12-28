@@ -17,6 +17,7 @@ import { CatalogEmailProductLookup } from './application/catalog-email-product-l
 import { CatalogEmailProductWriter } from './application/catalog-email-product-writer';
 import { CatalogEmailProposal } from './application/catalog-email-proposal';
 import { CatalogInstitutionBranding } from './application/catalog-institution-branding';
+import { CatalogInstitutionCatalogService } from './application/catalog-institution-catalog.service';
 import { CatalogInstitutionLedgerPurge } from './application/catalog-institution-ledger-purge';
 import { CatalogInstitutionLifecycle } from './application/catalog-institution-lifecycle';
 import { CatalogInstitutionMutations } from './application/catalog-institution-mutations';
@@ -36,6 +37,7 @@ import { CatalogCardBalanceRepository } from './infrastructure/catalog-card-bala
 import { CatalogCardRepository } from './infrastructure/catalog-card.repository';
 import { CatalogCashRepository } from './infrastructure/catalog-cash.repository';
 import { CatalogCategoryRepository } from './infrastructure/catalog-category.repository';
+import { CatalogInstitutionCatalogRepository } from './infrastructure/catalog-institution-catalog.repository';
 import { CatalogInstitutionRepository } from './infrastructure/catalog-institution.repository';
 import { CatalogInstrumentHistoryRepository } from './infrastructure/catalog-instrument-history.repository';
 import { AccountsController } from './presentation/accounts.controller';
@@ -63,6 +65,7 @@ import { InstitutionsController } from './presentation/institutions.controller';
     CatalogCardRepository,
     CatalogCashRepository,
     CatalogCategoryRepository,
+    CatalogInstitutionCatalogRepository,
     CatalogInstitutionRepository,
     CatalogInstrumentHistoryRepository,
     CatalogViews,
@@ -73,6 +76,7 @@ import { InstitutionsController } from './presentation/institutions.controller';
     CatalogAccountLifecycle,
     CatalogAccountsService,
     CatalogInstitutionBranding,
+    CatalogInstitutionCatalogService,
     CatalogInstitutionLedgerPurge,
     CatalogInstitutionReads,
     CatalogInstitutionMutations,

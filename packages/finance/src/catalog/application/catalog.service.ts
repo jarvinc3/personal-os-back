@@ -9,6 +9,7 @@ import { CatalogCardBalancesService } from './catalog-card-balances.service';
 import { CatalogCardsService } from './catalog-cards.service';
 import { CatalogCategoriesService } from './catalog-categories.service';
 import { CatalogEmailProductsService } from './catalog-email-products.service';
+import { CatalogInstitutionCatalogService } from './catalog-institution-catalog.service';
 import { CatalogInstitutionsService } from './catalog-institutions.service';
 import type { CreateAccountDto } from '../presentation/dto/create-account.dto';
 import type { CreateCardDto } from '../presentation/dto/create-card.dto';
@@ -36,6 +37,7 @@ export class CatalogService {
     private readonly cardBalances: CatalogCardBalancesService,
     private readonly emailProducts: CatalogEmailProductsService,
     private readonly categories: CatalogCategoriesService,
+    private readonly institutionCatalog: CatalogInstitutionCatalogService,
   ) {}
 
   prepareEmailProposalAccountNumber(input: ProposalAccountNumberInput) {
@@ -91,6 +93,14 @@ export class CatalogService {
 
   listInstitutionsPage(userId: string, query: CursorQueryDto) {
     return this.institutions.listInstitutionsPage(userId, query);
+  }
+
+  listInstitutionCatalog() {
+    return this.institutionCatalog.listInstitutionCatalog();
+  }
+
+  findInstitutionCatalogByText(text: string) {
+    return this.institutionCatalog.findInstitutionCatalogByText(text);
   }
 
   getInstitution(userId: string, id: string) {

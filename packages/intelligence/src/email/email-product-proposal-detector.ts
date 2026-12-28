@@ -1,4 +1,7 @@
-import type { EmailProductType } from '@personal-os/contracts';
+import type {
+  EmailProductType,
+  InstitutionCatalogType,
+} from '@personal-os/contracts';
 import { readTrailingLast4 } from './bhd-email-format';
 
 export type EmailProductProposalEvidence = {
@@ -17,30 +20,28 @@ export type DetectedEmailProductProposal = {
   network: 'VISA' | 'MASTERCARD' | 'AMEX' | 'DISCOVER' | 'OTHER' | null;
   institution: {
     name: string;
-    type: 'bank';
+    type: InstitutionCatalogType;
     domain: string;
-    country: 'DO';
+    country: string;
   };
   evidence: EmailProductProposalEvidence;
 };
 
-const BHD_INSTITUTION = {
-  name: 'BHD',
-  type: 'bank' as const,
-  domain: 'bhd.com.do',
-  country: 'DO' as const,
-};
+const BHD_DOMAIN = 'bhd.com.do';
 
 /** Parses only explicit BHD product labels and the classified own transfer side. */
-export function detectBhdEmailProductProposal(input: {
-  fromDomain: string;
-  subject: string;
-  body: string;
-  movementClass: string | null;
-  /** La cuenta que ya resolvió el clasificador; confirma qué etiqueta es del dueño. */
-  accountNumberLast4: string | null;
-}): DetectedEmailProductProposal[] {
-  if (input.fromDomain.trim().toLowerCase() !== BHD_INSTITUTION.domain) {
+export function detectBhdEmailProductProposal(
+  input: {
+    fromDomain: string;
+    subject: string;
+    body: string;
+    movementClass: string | null;
+    /** La cuenta que ya resolvió el clasificador; confirma qué etiqueta es del dueño. */
+    accountNumberLast4: string | null;
+  },
+  institution: DetectedEmailProductProposal['institution'],
+): DetectedEmailProductProposal[] {
+  if (input.fromDomain.trim().toLowerCase() !== BHD_DOMAIN) {
     return [];
   }
 
@@ -70,7 +71,7 @@ export function detectBhdEmailProductProposal(input: {
           accountType: null,
           cardType: null,
           network,
-          institution: BHD_INSTITUTION,
+          institution,
           evidence: { label: 'Tarjeta', lastFour: match[2], side: 'CARD' },
         },
       ];
@@ -94,7 +95,7 @@ export function detectBhdEmailProductProposal(input: {
       accountType: null,
       cardType: null,
       network: null,
-      institution: BHD_INSTITUTION,
+      institution,
       evidence: {
         label: account.label,
         lastFour: account.lastFour,

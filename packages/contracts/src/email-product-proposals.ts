@@ -1,3 +1,5 @@
+import type { InstitutionCatalogEntry } from './institution-catalog';
+
 /**
  * Regla única para reconocer una institución existente a partir de la que trae
  * un correo: mismo dominio, o nombre normalizado. La usan Finanzas al crear un
@@ -95,6 +97,8 @@ export interface EmailProductProposalDraftSourcePort {
 }
 
 export interface EmailProductProposalCatalogPort {
+  /** Catálogo global de instituciones para reconocer remitentes y aliases. */
+  listInstitutionCatalog(): Promise<readonly InstitutionCatalogEntry[]>;
   prepareAccountNumber(input: {
     accountNumber?: string | null;
     lastFour?: string;

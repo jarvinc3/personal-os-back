@@ -1,4 +1,22 @@
-import { detectBhdEmailProductProposal } from './email-product-proposal-detector';
+import { detectBhdEmailProductProposal as detectBhdWithInstitution } from './email-product-proposal-detector';
+import { proposalInstitutionFromCatalogEntry } from './email-product-proposal-banks';
+import { institutionCatalogEntry } from '../../../../test/helpers/institution-catalog.fixture';
+
+function bhdInstitution() {
+  const institution = proposalInstitutionFromCatalogEntry(
+    institutionCatalogEntry('bhd'),
+  );
+  if (!institution) {
+    throw new Error('Missing BHD institution in catalog fixture');
+  }
+  return institution;
+}
+
+function detectBhdEmailProductProposal(
+  input: Parameters<typeof detectBhdWithInstitution>[0],
+) {
+  return detectBhdWithInstitution(input, bhdInstitution());
+}
 
 const maskedIbanBody = [
   'Producto origen: DO26BCBH000000000XXXXXXX0016',
