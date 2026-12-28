@@ -7179,6 +7179,7 @@
         ]
       },
       "post": {
+        "description": "Con mode DEDICATED activa una cuenta INVESTMENT o SAVINGS sin metas como meta dedicada 1:1; su progreso es el saldo de la cuenta y currentAmount se toma de ese saldo. Rechaza cuentas CHECKING o CASH (400) y cuentas con metas EARMARK u otra dedicada (409).",
         "operationId": "SavingsGoalsController_create",
         "parameters": [],
         "requestBody": {
@@ -7208,6 +7209,7 @@
             "access-token": []
           }
         ],
+        "summary": "Crea una meta de ahorro",
         "tags": [
           "finance"
         ]
@@ -7215,6 +7217,7 @@
     },
     "/api/finance/savings-goals/{id}": {
       "get": {
+        "description": "En mode DEDICATED, currentAmount es el saldo de la cuenta vinculada.",
         "operationId": "SavingsGoalsController_get",
         "parameters": [
           {
@@ -7249,6 +7252,7 @@
         ]
       },
       "patch": {
+        "description": "El modo no se puede cambiar (409 GOAL_MODE_NOT_CHANGEABLE). En una meta DEDICATED el progreso se recalcula con el saldo de la cuenta; al cambiar de cuenta la nueva debe ser INVESTMENT o SAVINGS y no tener otras metas.",
         "operationId": "SavingsGoalsController_update",
         "parameters": [
           {
@@ -7287,11 +7291,13 @@
             "access-token": []
           }
         ],
+        "summary": "Edita una meta de ahorro",
         "tags": [
           "finance"
         ]
       },
       "delete": {
+        "description": "Si la meta es DEDICATED, desactiva el vínculo: la cuenta y su saldo permanecen. La meta y su historial se guardan en la papelera para restaurar.",
         "operationId": "SavingsGoalsController_remove",
         "parameters": [
           {
@@ -7320,6 +7326,7 @@
             "access-token": []
           }
         ],
+        "summary": "Elimina una meta de ahorro",
         "tags": [
           "finance"
         ]
@@ -7361,6 +7368,7 @@
         ]
       },
       "post": {
+        "description": "Una meta DEDICATED no acepta aportes ni retiros manuales (409): su progreso sigue el saldo de la cuenta y el dinero se mueve con transferencias o movimientos.",
         "operationId": "SavingsGoalsController_addAllocation",
         "parameters": [
           {
@@ -7399,7 +7407,7 @@
             "access-token": []
           }
         ],
-        "summary": "Reserva dinero para una meta; no mueve dinero",
+        "summary": "Reserva dinero para una meta EARMARK; no mueve dinero",
         "tags": [
           "finance"
         ]
@@ -10063,7 +10071,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.154.0",
+    "version": "0.156.0",
     "contact": {}
   },
   "tags": [
@@ -20074,7 +20082,8 @@
           },
           "currentAmount": {
             "type": "string",
-            "example": "1500.00"
+            "example": "1500.00",
+            "description": "En EARMARK es la suma de las asignaciones. En DEDICATED es el saldo actual de la cuenta vinculada."
           },
           "currency": {
             "type": "string",
@@ -20181,7 +20190,8 @@
             "type": "number"
           },
           "accountId": {
-            "type": "string"
+            "type": "string",
+            "description": "Cuenta que respalda la meta. En DEDICATED debe ser INVESTMENT o SAVINGS y no tener otra meta."
           },
           "mode": {
             "type": "string",
@@ -20189,7 +20199,8 @@
               "EARMARK",
               "DEDICATED"
             ],
-            "default": "EARMARK"
+            "default": "EARMARK",
+            "description": "EARMARK aparta saldo dentro de una cuenta compartida. DEDICATED activa la cuenta INVESTMENT o SAVINGS como meta dedicada 1:1: su progreso es el saldo de la cuenta y no admite aportes manuales."
           },
           "currency": {
             "type": "string",
@@ -20201,7 +20212,8 @@
             "nullable": true
           },
           "currentAmount": {
-            "type": "number"
+            "type": "number",
+            "description": "Saldo inicial solo para EARMARK. En DEDICATED se ignora: el progreso es el saldo actual de la cuenta."
           },
           "spendReducesProgress": {
             "type": "boolean",
@@ -20354,7 +20366,8 @@
             "type": "number"
           },
           "accountId": {
-            "type": "string"
+            "type": "string",
+            "description": "Cuenta que respalda la meta. En DEDICATED debe ser INVESTMENT o SAVINGS y no tener otra meta."
           },
           "mode": {
             "type": "string",
@@ -20362,7 +20375,8 @@
               "EARMARK",
               "DEDICATED"
             ],
-            "default": "EARMARK"
+            "default": "EARMARK",
+            "description": "Debe coincidir con el modo actual. El modo no se cambia: para dedicar una cuenta crea una meta DEDICATED y para desactivarla elimínala."
           },
           "currency": {
             "type": "string",
