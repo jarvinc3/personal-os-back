@@ -4448,6 +4448,7 @@
     },
     "/api/finance/balance-adjustments": {
       "post": {
+        "description": "En una cuenta INVESTMENT, kind RETURN marca la diferencia como Rendimiento y LOSS como Pérdida; sin kind es una corrección. El movimiento es ADJUSTMENT y no cuenta como ingreso ni gasto.",
         "operationId": "TransactionsController_adjust",
         "parameters": [],
         "requestBody": {
@@ -7334,6 +7335,7 @@
     },
     "/api/finance/savings-goals/{id}/allocations": {
       "get": {
+        "description": "En una meta EARMARK devuelve aportes y retiros. En una meta DEDICATED devuelve el historial de rendimientos y pérdidas de la cuenta vinculada.",
         "operationId": "SavingsGoalsController_listAllocations",
         "parameters": [
           {
@@ -10071,7 +10073,7 @@
   "info": {
     "title": "Personal OS API",
     "description": "Personal OS backend endpoints, including auth, core modules, and AI.",
-    "version": "0.158.0",
+    "version": "0.159.0",
     "contact": {}
   },
   "tags": [
@@ -16573,6 +16575,15 @@
               "CARD_PAYMENT"
             ]
           },
+          "adjustmentKind": {
+            "type": "string",
+            "enum": [
+              "RETURN",
+              "LOSS"
+            ],
+            "nullable": true,
+            "description": "En un ADJUSTMENT de cuenta INVESTMENT, RETURN es rendimiento y LOSS es pérdida; null en correcciones."
+          },
           "amount": {
             "type": "string",
             "example": "1500.00"
@@ -16819,6 +16830,15 @@
               "ADJUSTMENT",
               "CARD_PAYMENT"
             ]
+          },
+          "adjustmentKind": {
+            "type": "string",
+            "enum": [
+              "RETURN",
+              "LOSS"
+            ],
+            "nullable": true,
+            "description": "En un ADJUSTMENT de cuenta INVESTMENT, RETURN es rendimiento y LOSS es pérdida; null en correcciones."
           },
           "amount": {
             "type": "string",
@@ -17083,6 +17103,15 @@
               "CARD_PAYMENT"
             ]
           },
+          "adjustmentKind": {
+            "type": "string",
+            "enum": [
+              "RETURN",
+              "LOSS"
+            ],
+            "nullable": true,
+            "description": "En un ADJUSTMENT de cuenta INVESTMENT, RETURN es rendimiento y LOSS es pérdida; null en correcciones."
+          },
           "amount": {
             "type": "string",
             "example": "1500.00"
@@ -17338,6 +17367,14 @@
           "balance": {
             "type": "number",
             "description": "Target balance after the adjustment"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "RETURN",
+              "LOSS"
+            ],
+            "description": "Marca la diferencia como rendimiento (RETURN) o pérdida (LOSS). Solo en cuentas INVESTMENT; sin este campo es una corrección."
           }
         },
         "required": [
@@ -20260,8 +20297,11 @@
             "type": "string",
             "enum": [
               "CONTRIBUTION",
-              "WITHDRAWAL"
-            ]
+              "WITHDRAWAL",
+              "RETURN",
+              "LOSS"
+            ],
+            "description": "En una meta EARMARK es CONTRIBUTION o WITHDRAWAL. En una meta DEDICATED, RETURN es rendimiento y LOSS es pérdida."
           },
           "transferGroupId": {
             "type": "string",
