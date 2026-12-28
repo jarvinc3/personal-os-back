@@ -22,7 +22,7 @@ minimumReleaseAgeExclude:
   - '@sentry/server-runtime-injection@11.8.0'
   - '@sentry/server-utils@11.8.0'
 overrides:
-  axios: 1.20.0
+  axios: 1.23.0
   js-yaml@5: 5.4.1
   fast-uri: 3.1.9
   fast-xml-parser: 5.12.1

@@ -1,6 +1,6 @@
 {
   "name": "personal-os-back",
-  "version": "0.147.2",
+  "version": "0.149.1",
   "description": "Personal OS es un backend para la aplicación Personal OS que permite gestionar cada área de la vida cotidiana.",
   "author": "jarvinc3",
   "private": true,
@@ -87,7 +87,7 @@
     "@prisma/client": "^7.10.1",
     "@sentry/nestjs": "11.8.0",
     "@supabase/supabase-js": "^2.118.0",
-    "axios": "1.20.0",
+    "axios": "1.23.0",
     "bullmq": "^5.81.5",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",

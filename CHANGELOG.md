@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.149.1] - 2026-12-28
+
+### Seguridad
+
+- `axios` sube de `1.20.0` a `1.23.0` en la dependencia directa y en el override de `pnpm-workspace.yaml` para cerrar GHSA-6746-99mh-37fc, que afectaba a `>=1.7.6 <1.21.0` y hacía fallar `pnpm audit --prod --audit-level=high` en el job `checks`. El lockfile resuelve `axios` 1.23.0 también bajo `@nestjs/axios`; sin cambios en el código de la aplicación. Quedan siete avisos moderados fuera del gate.
+
 ## [0.147.2] - 2026-12-21
 
 ### Agregado
