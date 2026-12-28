@@ -125,13 +125,19 @@ function createService(
   logos?: LogoService,
   users?: UsersService,
 ) {
-  const accountsRepo = repo as unknown as CatalogAccountRepository;
-  const cardsRepo = repo as unknown as CatalogCardRepository;
-  const institutionsRepo = repo as unknown as CatalogInstitutionRepository;
+  const repository: RepositoryMock = {
+    hasSavingsGoalMoney: jest.fn().mockResolvedValue(false),
+    hasSavingsGoalMoneyInInstitution: jest.fn().mockResolvedValue(false),
+    ...repo,
+  };
+  const accountsRepo = repository as unknown as CatalogAccountRepository;
+  const cardsRepo = repository as unknown as CatalogCardRepository;
+  const institutionsRepo =
+    repository as unknown as CatalogInstitutionRepository;
   const views = new CatalogViews(logos, users);
   const numbers = new CatalogAccountNumbersService(configMock());
   const rules = new CatalogAccountRules(
-    repo as unknown as CatalogCashRepository,
+    repository as unknown as CatalogCashRepository,
     ownership,
     ensureMock(),
   );
@@ -162,7 +168,7 @@ function createService(
     ),
     cards,
     new CatalogCardBalancesService(
-      repo as unknown as CatalogCardBalanceRepository,
+      repository as unknown as CatalogCardBalanceRepository,
       cardsRepo,
     ),
     new CatalogEmailProductsService(
@@ -171,7 +177,7 @@ function createService(
       new CatalogEmailProductWriter(accounts, cards),
     ),
     new CatalogCategoriesService(
-      repo as unknown as CatalogCategoryRepository,
+      repository as unknown as CatalogCategoryRepository,
       ownership,
     ),
   );
@@ -1014,6 +1020,41 @@ describe('CatalogService hard delete', () => {
     });
   });
 
+  it('refuses to delete an account with money set aside in a goal, normal or permanent', async () => {
+    const forAccount = jest.fn().mockResolvedValue({ count: 1, rows: [] });
+    const deleteAccount = jest.fn().mockResolvedValue({ count: 1 });
+    const hasSavingsGoalMoney = jest.fn().mockResolvedValue(true);
+    const service = createService(
+      {
+        findAccountById: jest.fn().mockResolvedValue({ id: 'acc-1' }),
+        hasSavingsGoalMoney,
+        deleteAccount,
+      },
+      ownershipMock(),
+      {
+        forAccount,
+        forCard: jest.fn(),
+      } as unknown as PurgeInstrumentLedgerUseCase,
+    );
+
+    await expect(
+      service.deleteAccount('user-1', 'acc-1'),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'ACCOUNT_HAS_GOAL_MONEY',
+        message: expect.stringContaining('eliminarla'),
+      },
+    });
+    await expect(
+      service.deleteAccount('user-1', 'acc-1', { permanent: true }),
+    ).rejects.toMatchObject({
+      response: { code: 'ACCOUNT_HAS_GOAL_MONEY' },
+    });
+    expect(hasSavingsGoalMoney).toHaveBeenCalledWith('acc-1');
+    expect(forAccount).not.toHaveBeenCalled();
+    expect(deleteAccount).not.toHaveBeenCalled();
+  });
+
   it('passes the permanent flag down to the account repository', async () => {
     const deleteAccount = jest.fn().mockResolvedValue({ count: 1 });
     const service = createService(
@@ -1186,6 +1227,45 @@ describe('CatalogService hard delete', () => {
       id: 'card-1',
       movements: [],
     });
+  });
+
+  it('refuses to delete an institution whose account has goal money, normal or permanent', async () => {
+    const forAccount = jest.fn().mockResolvedValue({ count: 1, rows: [] });
+    const deleteInstitution = jest.fn().mockResolvedValue({ count: 1 });
+    const hasSavingsGoalMoneyInInstitution = jest.fn().mockResolvedValue(true);
+    const service = createService(
+      {
+        findInstitution: jest.fn().mockResolvedValue({ id: 'inst-1' }),
+        listAccountsByInstitution: jest
+          .fn()
+          .mockResolvedValue([{ id: 'acc-1' }]),
+        listCardsByInstitution: jest.fn().mockResolvedValue([]),
+        hasSavingsGoalMoneyInInstitution,
+        deleteInstitution,
+      },
+      ownershipMock(),
+      {
+        forAccount,
+        forCard: jest.fn(),
+      } as unknown as PurgeInstrumentLedgerUseCase,
+    );
+
+    await expect(
+      service.deleteInstitution('user-1', 'inst-1'),
+    ).rejects.toMatchObject({
+      response: { code: 'ACCOUNT_HAS_GOAL_MONEY' },
+    });
+    await expect(
+      service.deleteInstitution('user-1', 'inst-1', { permanent: true }),
+    ).rejects.toMatchObject({
+      response: { code: 'ACCOUNT_HAS_GOAL_MONEY' },
+    });
+    expect(hasSavingsGoalMoneyInInstitution).toHaveBeenCalledWith(
+      'user-1',
+      'inst-1',
+    );
+    expect(forAccount).not.toHaveBeenCalled();
+    expect(deleteInstitution).not.toHaveBeenCalled();
   });
 
   it('cascades institution delete through accounts, remaining cards, sources, and loans', async () => {

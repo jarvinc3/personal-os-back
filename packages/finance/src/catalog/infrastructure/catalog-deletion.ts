@@ -44,6 +44,10 @@ export async function listClearedAccountLinks(
     where: { accountId },
     select: { id: true },
   });
+  const goals = await tx.finSavingsGoal.findMany({
+    where: { accountId },
+    select: { id: true },
+  });
   return [
     ...payments.map((row) => ({
       model: DELETION_MODEL.receivablePayment,
@@ -52,6 +56,11 @@ export async function listClearedAccountLinks(
     })),
     ...contributions.map((row) => ({
       model: DELETION_MODEL.savingsGoalContribution,
+      rowId: row.id,
+      accountId,
+    })),
+    ...goals.map((row) => ({
+      model: DELETION_MODEL.savingsGoal,
       rowId: row.id,
       accountId,
     })),
