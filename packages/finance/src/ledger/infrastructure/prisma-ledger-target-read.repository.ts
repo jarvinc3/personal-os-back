@@ -32,15 +32,16 @@ export class PrismaLedgerTargetReadRepository {
     };
   }
 
-  async findSavingsGoalIdByAccount(
+  async findIncompleteSavingsGoalIdsByAccount(
     userId: string,
     accountId: string,
-  ): Promise<string | null> {
-    const goal = await this.prisma.finSavingsGoal.findFirst({
-      where: { userId, accountId },
+  ): Promise<string[]> {
+    const goals = await this.prisma.finSavingsGoal.findMany({
+      where: { userId, accountId, isCompleted: false },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true },
     });
-    return goal?.id ?? null;
+    return goals.map((goal) => goal.id);
   }
 
   async findBalanceAdjustmentTarget(

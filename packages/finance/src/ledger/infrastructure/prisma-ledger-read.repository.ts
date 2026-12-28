@@ -168,12 +168,12 @@ export class PrismaLedgerReadRepository implements LedgerQueryRepositoryPort {
     return this.targets.findCardLedgerContext(...args);
   }
 
-  findSavingsGoalIdByAccount(
+  findIncompleteSavingsGoalIdsByAccount(
     ...args: Parameters<
-      PrismaLedgerTargetReadRepository['findSavingsGoalIdByAccount']
+      PrismaLedgerTargetReadRepository['findIncompleteSavingsGoalIdsByAccount']
     >
   ) {
-    return this.targets.findSavingsGoalIdByAccount(...args);
+    return this.targets.findIncompleteSavingsGoalIdsByAccount(...args);
   }
 
   findBalanceAdjustmentTarget(

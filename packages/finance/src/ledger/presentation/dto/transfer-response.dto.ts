@@ -13,4 +13,7 @@ export class TransferResponseDto {
 
   @ApiPropertyOptional({ type: String })
   suggestGoalId?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  suggestGoalIds?: string[];
 }
