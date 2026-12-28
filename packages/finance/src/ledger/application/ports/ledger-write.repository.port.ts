@@ -1,3 +1,4 @@
+import type { InvestmentAdjustmentKind } from '../../../shared/domain/investment-adjustment';
 import type { ResolvedAmounts } from '../../../shared/domain/money';
 import type {
   CreateCardPaymentCommand,
@@ -47,6 +48,7 @@ export interface LedgerWriteRepositoryPort {
       amounts: ResolvedAmounts;
       description?: string;
       transactionDate?: Date;
+      adjustmentKind?: InvestmentAdjustmentKind;
     },
   ): Promise<CreateTransactionResult | null>;
 

@@ -12,6 +12,10 @@ import {
 import { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
 import { assertRestored } from '../../shared/application/assert-restored';
 import {
+  isInvestmentAdjustmentKind,
+  type InvestmentAdjustmentKind,
+} from '../../shared/domain/investment-adjustment';
+import {
   ACCOUNT_HAS_DEDICATED_GOAL,
   ACCOUNT_HAS_DEDICATED_GOAL_MESSAGE,
   ACCOUNT_HAS_EARMARK_GOALS,
@@ -197,7 +201,10 @@ export class PlanningSavingsGoals {
     id: string,
     query: CursorQueryDto,
   ) {
-    await this.assertSavingsGoalOwned(userId, id);
+    const goal = await this.assertSavingsGoalOwned(userId, id);
+    if (goal.mode === 'DEDICATED') {
+      return this.listDedicatedGoalHistory(goal, query);
+    }
     const rows = await this.repo.listSavingsGoalContributions(id, query);
     const page = toCursorPage(rows, clampPageLimit(query.limit), (row) =>
       row.contributedAt.toISOString(),
@@ -220,6 +227,31 @@ export class PlanningSavingsGoals {
       throw new NotFoundException('Aporte no encontrado');
     }
     return mapSavingsGoalContribution(row);
+  }
+
+  private async listDedicatedGoalHistory(
+    goal: {
+      id: string;
+      userId: string;
+      accountId: string | null;
+    },
+    query: CursorQueryDto,
+  ) {
+    if (!goal.accountId) {
+      return { items: [], nextCursor: null, hasMore: false };
+    }
+    const rows = await this.repo.listDedicatedGoalAdjustments(
+      goal.userId,
+      goal.accountId,
+      query,
+    );
+    const page = toCursorPage(rows, clampPageLimit(query.limit), (row) =>
+      row.transactionDate.toISOString(),
+    );
+    return {
+      ...page,
+      items: page.items.map((row) => mapDedicatedGoalHistoryItem(goal.id, row)),
+    };
   }
 
   private async createGoalWithConflictMapping(input: {
@@ -333,13 +365,43 @@ export class PlanningSavingsGoals {
     );
   }
 
-  private async assertSavingsGoalOwned(
-    userId: string,
-    id: string,
-  ): Promise<void> {
+  private async assertSavingsGoalOwned(userId: string, id: string) {
     const goal = await this.repo.findSavingsGoal(userId, id);
     if (!goal) {
       throw new NotFoundException('Meta de ahorro no encontrada');
     }
+    return goal;
   }
+}
+
+type DedicatedGoalAdjustmentRow = Awaited<
+  ReturnType<PlanningSavingsGoalRepository['listDedicatedGoalAdjustments']>
+>[number];
+
+function mapDedicatedGoalHistoryItem(
+  goalId: string,
+  row: DedicatedGoalAdjustmentRow,
+) {
+  return mapSavingsGoalContribution({
+    id: row.id,
+    goalId,
+    amount: row.amount,
+    contributedAt: row.transactionDate,
+    accountId: row.accountId,
+    destinationAccountId: null,
+    transactionId: row.id,
+    kind: dedicatedAdjustmentKind(row.adjustmentKind),
+    transferGroupId: null,
+    notes: null,
+    createdAt: row.createdAt,
+  });
+}
+
+function dedicatedAdjustmentKind(
+  value: string | null,
+): InvestmentAdjustmentKind {
+  if (!isInvestmentAdjustmentKind(value)) {
+    throw new Error(`Unexpected dedicated goal adjustment kind: ${value}`);
+  }
+  return value;
 }

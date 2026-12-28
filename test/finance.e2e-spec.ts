@@ -1998,6 +1998,105 @@ describe('Finance (e2e)', () => {
       });
   });
 
+  it('POST /api/finance/balance-adjustments validates the investment adjustment kind', async () => {
+    await request(app.getHttpServer())
+      .post('/api/finance/balance-adjustments')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        accountId: '11111111-1111-4111-8111-111111111111',
+        balance: 200,
+        kind: 'TOTAL',
+      })
+      .expect(400);
+  });
+
+  it('POST /api/finance/balance-adjustments rejects kind on a non-investment account', async () => {
+    prismaMock.finAccount.findFirst.mockResolvedValue({
+      id: '11111111-1111-4111-8111-111111111111',
+      type: 'CHECKING',
+      currency: 'DOP',
+      balance: new Prisma.Decimal(1000),
+    });
+
+    await request(app.getHttpServer())
+      .post('/api/finance/balance-adjustments')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        accountId: '11111111-1111-4111-8111-111111111111',
+        balance: 1200,
+        kind: 'RETURN',
+      })
+      .expect(400)
+      .expect((res) => {
+        expect(res.body.code).toBe('ADJUSTMENT_RETURN_NOT_ALLOWED');
+      });
+  });
+
+  it('GET /api/finance/savings-goals/:id/allocations returns the dedicated goal return history', async () => {
+    prismaMock.finSavingsGoal.findFirst.mockResolvedValue({
+      id: 'goal-1',
+      userId: 'user-123',
+      mode: 'DEDICATED',
+      accountId: 'acc-1',
+    });
+    prismaMock.finTransaction.findMany.mockResolvedValue([
+      {
+        id: 'tx-2',
+        accountId: 'acc-1',
+        amount: new Prisma.Decimal(100),
+        adjustmentKind: 'LOSS',
+        transactionDate: new Date('2026-12-28T15:00:00.000Z'),
+        createdAt: new Date('2026-12-28T15:00:00.000Z'),
+      },
+      {
+        id: 'tx-1',
+        accountId: 'acc-1',
+        amount: new Prisma.Decimal(200),
+        adjustmentKind: 'RETURN',
+        transactionDate: new Date('2026-12-28T14:00:00.000Z'),
+        createdAt: new Date('2026-12-28T14:00:00.000Z'),
+      },
+    ]);
+
+    await request(app.getHttpServer())
+      .get('/api/finance/savings-goals/goal-1/allocations')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.data.items).toEqual([
+          expect.objectContaining({
+            id: 'tx-2',
+            goalId: 'goal-1',
+            kind: 'LOSS',
+            amount: '100',
+            accountId: 'acc-1',
+            destinationAccountId: null,
+            transactionId: 'tx-2',
+            transferGroupId: null,
+            notes: null,
+          }),
+          expect.objectContaining({
+            id: 'tx-1',
+            goalId: 'goal-1',
+            kind: 'RETURN',
+            amount: '200',
+            transactionId: 'tx-1',
+          }),
+        ]);
+        expect(res.body.data.hasMore).toBe(false);
+      });
+    expect(prismaMock.finTransaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userId: 'user-123',
+          accountId: 'acc-1',
+          type: 'ADJUSTMENT',
+          adjustmentKind: { in: ['RETURN', 'LOSS'] },
+        }),
+      }),
+    );
+  });
+
   it('GET /api/finance/savings-goals/:id/allocations paginates newest first', async () => {
     prismaMock.finSavingsGoal.findFirst.mockResolvedValue({
       id: 'goal-1',

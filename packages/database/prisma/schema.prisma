@@ -1044,6 +1044,8 @@ model FinTransaction {
   institutionId            String?                      @map("institution_id")
   possibleDuplicateOfId    String?                      @map("possible_duplicate_of_id")
   type                     FinTransactionType
+  /// Marks an investment balance adjustment as a return or a loss.
+  adjustmentKind           FinTransactionAdjustmentKind? @map("adjustment_kind")
   /// Original amount in source currency (e.g. as shown on bank email).
   amount                   Decimal                      @db.Decimal(15, 2)
   /// Amount applied to ledger target balance (account currency / card balance currency).
@@ -1908,6 +1910,13 @@ enum FinTransactionType {
   TRANSFER
   ADJUSTMENT
   CARD_PAYMENT
+}
+
+enum FinTransactionAdjustmentKind {
+  RETURN
+  LOSS
+
+  @@map("fin_transaction_adjustment_kind")
 }
 
 enum FinCategoryType {

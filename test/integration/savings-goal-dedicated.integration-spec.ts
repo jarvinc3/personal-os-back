@@ -206,6 +206,149 @@ describe('Dedicated savings goals integration', () => {
     expect(errorCode(secondDedicated)).toBe('ACCOUNT_HAS_DEDICATED_GOAL');
   }, 60_000);
 
+  it('records investment returns and losses in the dedicated goal history', async () => {
+    const investmentId = await createAccount(
+      'Inversión rendimiento',
+      'INVESTMENT',
+    );
+    const bankSavingsId = await createAccount('Ahorros banco', 'SAVINGS');
+    await addMovement({
+      accountId: investmentId,
+      type: 'CREDIT',
+      amount: 10000,
+    });
+    const created = await createGoal({
+      name: 'Alcanza rendimiento',
+      targetAmount: 20000,
+      accountId: investmentId,
+      mode: 'DEDICATED',
+    });
+    expect(created.status).toBe(201);
+    const goalId = readResourceId(created);
+    const summaryBefore = dataOf<{
+      totals: { income: string; expenses: string };
+    }>(
+      await isolation.get({
+        token: aliceToken,
+        path: `${FINANCE}/analytics/summary`,
+      }),
+    );
+
+    const gain = await isolation.post({
+      token: aliceToken,
+      path: `${FINANCE}/balance-adjustments`,
+      body: { accountId: investmentId, balance: 10200, kind: 'RETURN' },
+    });
+    expect(gain.status).toBe(201);
+    const gainData = dataOf<{
+      balance: number;
+      transaction: {
+        type: string;
+        description: string;
+        adjustmentKind: string;
+        ledgerAmount: string;
+      };
+    }>(gain);
+    expect(gainData).toMatchObject({
+      balance: 10200,
+      transaction: {
+        type: 'ADJUSTMENT',
+        description: 'Rendimiento',
+        adjustmentKind: 'RETURN',
+      },
+    });
+    expect(Number(gainData.transaction.ledgerAmount)).toBe(200);
+    expect((await readAccount(investmentId)).balance).toBe('10200');
+    expect((await readGoal(goalId)).currentAmount).toBe('10200');
+
+    const historyAfterGain = dataOf<{
+      items: Array<{
+        id: string;
+        kind: string;
+        amount: string;
+        transactionId: string | null;
+      }>;
+    }>(
+      await isolation.get({
+        token: aliceToken,
+        path: `${FINANCE}/savings-goals/${goalId}/allocations`,
+      }),
+    );
+    expect(historyAfterGain.items).toHaveLength(1);
+    expect(historyAfterGain.items[0]).toMatchObject({
+      kind: 'RETURN',
+      amount: '200',
+    });
+    expect(typeof historyAfterGain.items[0]?.transactionId).toBe('string');
+    expect(historyAfterGain.items[0]?.kind).not.toBe('CONTRIBUTION');
+
+    const summaryAfter = dataOf<{
+      totals: { income: string; expenses: string };
+    }>(
+      await isolation.get({
+        token: aliceToken,
+        path: `${FINANCE}/analytics/summary`,
+      }),
+    );
+    expect(summaryAfter.totals.income).toBe(summaryBefore.totals.income);
+    expect(summaryAfter.totals.expenses).toBe(summaryBefore.totals.expenses);
+
+    const loss = await isolation.post({
+      token: aliceToken,
+      path: `${FINANCE}/balance-adjustments`,
+      body: { accountId: investmentId, balance: 10000, kind: 'LOSS' },
+    });
+    expect(loss.status).toBe(201);
+    const lossData = dataOf<{
+      balance: number;
+      transaction: {
+        description: string;
+        adjustmentKind: string;
+        ledgerAmount: string;
+      };
+    }>(loss);
+    expect(lossData).toMatchObject({
+      balance: 10000,
+      transaction: { description: 'Pérdida', adjustmentKind: 'LOSS' },
+    });
+    expect(Number(lossData.transaction.ledgerAmount)).toBe(-200);
+    expect((await readGoal(goalId)).currentAmount).toBe('10000');
+
+    const historyAfterLoss = dataOf<{
+      items: Array<{ kind: string; amount: string }>;
+    }>(
+      await isolation.get({
+        token: aliceToken,
+        path: `${FINANCE}/savings-goals/${goalId}/allocations`,
+      }),
+    );
+    expect(historyAfterLoss.items.map((item) => item.kind)).toEqual([
+      'LOSS',
+      'RETURN',
+    ]);
+
+    const correction = await isolation.post({
+      token: aliceToken,
+      path: `${FINANCE}/balance-adjustments`,
+      body: { accountId: investmentId, balance: 10050 },
+    });
+    expect(correction.status).toBe(201);
+    expect(
+      dataOf<{
+        transaction: { description: string; adjustmentKind: string | null };
+      }>(correction).transaction,
+    ).toMatchObject({ description: 'Reajuste de saldo', adjustmentKind: null });
+    expect((await readGoal(goalId)).currentAmount).toBe('10050');
+
+    const rejectedOnSavings = await isolation.post({
+      token: aliceToken,
+      path: `${FINANCE}/balance-adjustments`,
+      body: { accountId: bankSavingsId, balance: 50, kind: 'RETURN' },
+    });
+    expect(rejectedOnSavings.status).toBe(400);
+    expect(errorCode(rejectedOnSavings)).toBe('ADJUSTMENT_RETURN_NOT_ALLOWED');
+  }, 60_000);
+
   it('rejects dedicated mode on CHECKING and on accounts with EARMARK goals', async () => {
     const checkingId = await createAccount('Corriente', 'CHECKING');
     const checkingGoal = await createGoal({

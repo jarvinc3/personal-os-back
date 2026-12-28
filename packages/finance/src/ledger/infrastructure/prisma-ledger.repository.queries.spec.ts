@@ -145,6 +145,7 @@ describe('PrismaLedgerRepository lookups', () => {
     const { repository, prisma } = createRepository();
     prisma.finAccount.findFirst.mockResolvedValue({
       id: 'acc-1',
+      type: 'INVESTMENT',
       currency: 'DOP',
       balance: { toString: () => '125.50' },
     });
@@ -154,6 +155,7 @@ describe('PrismaLedgerRepository lookups', () => {
     ).resolves.toEqual({
       accountId: 'acc-1',
       cardId: null,
+      accountType: 'INVESTMENT',
       currency: 'DOP',
       currentBalance: 125.5,
     });
@@ -212,6 +214,7 @@ describe('PrismaLedgerRepository lookups', () => {
     ).resolves.toEqual({
       accountId: null,
       cardId: 'card-1',
+      accountType: null,
       currency: 'USD',
       currentBalance: 40,
     });

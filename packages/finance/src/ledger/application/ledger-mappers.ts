@@ -63,6 +63,7 @@ export type MappedTransaction = {
   cardId: string | null;
   cardName: string | null;
   type: string;
+  adjustmentKind: string | null;
   amount: string;
   ledgerAmount: string;
   amountBaseCurrency: string;
@@ -139,6 +140,7 @@ function mapPhysicalTransaction(
     cardId: origin.cardId,
     cardName: origin.cardName,
     type: tx.type,
+    adjustmentKind: tx.adjustmentKind ?? null,
     amount: decimalToString(tx.amount),
     ledgerAmount: decimalToString(tx.ledgerAmount),
     amountBaseCurrency: decimalToString(tx.amountBaseCurrency),
@@ -278,6 +280,7 @@ export function mapLogicalTransaction(
     cardId: origin.cardId,
     cardName: origin.cardName,
     type: isCardPayment ? OPERATION_TYPE.CARD_PAYMENT : OPERATION_TYPE.TRANSFER,
+    adjustmentKind: tx.adjustmentKind ?? null,
     amount: decimalToString(from.amount),
     ledgerAmount: decimalToString(from.ledgerAmount),
     amountBaseCurrency: decimalToString(from.amountBaseCurrency),

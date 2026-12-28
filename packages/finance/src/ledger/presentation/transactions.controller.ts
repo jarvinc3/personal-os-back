@@ -76,6 +76,8 @@ export class TransactionsController {
   @Post('balance-adjustments')
   @ApiOperation({
     summary: 'Fija el saldo de una cuenta o tarjeta con un ajuste',
+    description:
+      'En una cuenta INVESTMENT, kind RETURN marca la diferencia como Rendimiento y LOSS como Pérdida; sin kind es una corrección. El movimiento es ADJUSTMENT y no cuenta como ingreso ni gasto.',
   })
   @ApiCreatedResponse({ type: AdjustBalanceResponseDto })
   adjust(@CurrentUser('sub') userId: string, @Body() dto: AdjustBalanceDto) {

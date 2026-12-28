@@ -235,6 +235,17 @@ describe('OpenAPI response schemas of the finance planning', () => {
     expect(create?.currentAmount?.description).toContain('DEDICATED');
   });
 
+  it('documents the dedicated goal history kinds in allocations', () => {
+    const response = schemaProperties(
+      document,
+      'SavingsGoalContributionResponseDto',
+    ) as { kind?: { enum?: string[] } } | undefined;
+
+    expect(response?.kind?.enum).toEqual(
+      expect.arrayContaining(['CONTRIBUTION', 'WITHDRAWAL', 'RETURN', 'LOSS']),
+    );
+  });
+
   it('publishes the savings goal description as nullable text', () => {
     for (const name of ['CreateSavingsGoalDto', 'UpdateSavingsGoalDto']) {
       expect(schemaProperties(document, name)?.description).toMatchObject({
