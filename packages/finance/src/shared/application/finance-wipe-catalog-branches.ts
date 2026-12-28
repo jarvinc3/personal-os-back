@@ -1,3 +1,4 @@
+import { syncDedicatedGoalsForUser } from '../../planning/infrastructure/savings-goal-balance';
 import type { FinanceWipeBranches, FinanceWipeTx } from './finance-wipe-branch';
 
 /**
@@ -20,6 +21,7 @@ async function wipeInstitutions(
   const deleted = await tx.finInstitution.deleteMany({
     where: { userId, isSystem: false },
   });
+  await syncDedicatedGoalsForUser(tx, userId, new Date());
   return deleted.count;
 }
 
@@ -49,6 +51,7 @@ export function catalogWipeBranches(): FinanceWipeBranches {
     'finance.accounts': {
       apply: async (tx, { userId }) => {
         const accounts = await tx.finAccount.deleteMany({ where: { userId } });
+        await syncDedicatedGoalsForUser(tx, userId, new Date());
         return accounts.count;
       },
       count: (prisma, userId) => prisma.finAccount.count({ where: { userId } }),

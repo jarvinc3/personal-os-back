@@ -65,11 +65,13 @@ de aviso.
 
 **Savings goal** (meta de ahorro):
 Monto que el usuario aparta hacia un objetivo. En modo `EARMARK` el dinero queda reservado
-dentro de su cuenta; en `DEDICATED` se compromete a una cuenta propia de la meta.
+dentro de una cuenta compartida y su saldo es la suma de sus aportes. En modo `DEDICATED`
+la meta se vincula 1:1 con una cuenta `INVESTMENT` o `SAVINGS` propia y su progreso es el
+saldo de esa cuenta.
 
 **Savings goal contribution** (aporte):
-Uno de los montos apartados para una meta, opcionalmente ligado al movimiento que lo
-financió. El saldo de la meta es la suma de sus aportes.
+Uno de los montos apartados para una meta `EARMARK`, opcionalmente ligado al movimiento
+que lo financió. El saldo de la meta `EARMARK` es la suma de sus aportes.
 
 **Loan** (préstamo):
 Dinero que el usuario debe, con cronograma de cuotas, tasa y tipo de tasa. Puede ligarse a

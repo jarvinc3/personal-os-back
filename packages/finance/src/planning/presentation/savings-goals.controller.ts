@@ -50,6 +50,11 @@ export class SavingsGoalsController {
   }
 
   @Post('savings-goals')
+  @ApiOperation({
+    summary: 'Crea una meta de ahorro',
+    description:
+      'Con mode DEDICATED activa una cuenta INVESTMENT o SAVINGS sin metas como meta dedicada 1:1; su progreso es el saldo de la cuenta y currentAmount se toma de ese saldo. Rechaza cuentas CHECKING o CASH (400) y cuentas con metas EARMARK u otra dedicada (409).',
+  })
   @ApiCreatedResponse({ type: SavingsGoalResponseDto })
   create(
     @CurrentUser('sub') userId: string,
@@ -59,7 +64,11 @@ export class SavingsGoalsController {
   }
 
   @Get('savings-goals/:id')
-  @ApiOperation({ summary: 'Obtiene una meta de ahorro por id' })
+  @ApiOperation({
+    summary: 'Obtiene una meta de ahorro por id',
+    description:
+      'En mode DEDICATED, currentAmount es el saldo de la cuenta vinculada.',
+  })
   @ApiOkResponse({ type: SavingsGoalResponseDto })
   get(@CurrentUser('sub') userId: string, @Param('id') id: string) {
     return this.planning.getSavingsGoal(userId, id);
@@ -80,7 +89,9 @@ export class SavingsGoalsController {
 
   @Post('savings-goals/:id/allocations')
   @ApiOperation({
-    summary: 'Reserva dinero para una meta; no mueve dinero',
+    summary: 'Reserva dinero para una meta EARMARK; no mueve dinero',
+    description:
+      'Una meta DEDICATED no acepta aportes ni retiros manuales (409): su progreso sigue el saldo de la cuenta y el dinero se mueve con transferencias o movimientos.',
   })
   @ApiCreatedResponse({ type: SavingsGoalContributionResponseDto })
   addAllocation(
@@ -165,6 +176,11 @@ export class SavingsGoalsController {
   }
 
   @Patch('savings-goals/:id')
+  @ApiOperation({
+    summary: 'Edita una meta de ahorro',
+    description:
+      'El modo no se puede cambiar (409 GOAL_MODE_NOT_CHANGEABLE). En una meta DEDICATED el progreso se recalcula con el saldo de la cuenta; al cambiar de cuenta la nueva debe ser INVESTMENT o SAVINGS y no tener otras metas.',
+  })
   @ApiOkResponse({ type: SavingsGoalResponseDto })
   update(
     @CurrentUser('sub') userId: string,
@@ -175,6 +191,11 @@ export class SavingsGoalsController {
   }
 
   @Delete('savings-goals/:id')
+  @ApiOperation({
+    summary: 'Elimina una meta de ahorro',
+    description:
+      'Si la meta es DEDICATED, desactiva el vínculo: la cuenta y su saldo permanecen. La meta y su historial se guardan en la papelera para restaurar.',
+  })
   @ApiOkResponse({ type: SuccessResponseDto })
   remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
     return this.planning.deleteSavingsGoal(userId, id);

@@ -102,6 +102,10 @@ describe('PrismaLedgerRepository lookups', () => {
     await expect(
       repository.findSavingsGoalIdByAccount('user-1', 'acc-1'),
     ).resolves.toBe('goal-1');
+    expect(prisma.finSavingsGoal.findFirst).toHaveBeenCalledWith({
+      where: { userId: 'user-1', accountId: 'acc-1', mode: 'EARMARK' },
+      select: { id: true },
+    });
   });
 
   it('returns null when the account has no savings goal', async () => {

@@ -1,4 +1,7 @@
-import { resolveSavingsGoalProgress } from './savings-goal-progress';
+import {
+  resolveDedicatedSavingsGoalProgress,
+  resolveSavingsGoalProgress,
+} from './savings-goal-progress';
 
 describe('resolveSavingsGoalProgress', () => {
   it('uses the sum of contributions as the balance', () => {
@@ -83,5 +86,34 @@ describe('resolveSavingsGoalProgress', () => {
         spendReducesProgress: false,
       }).currentAmount,
     ).toBe(150);
+  });
+});
+
+describe('resolveDedicatedSavingsGoalProgress', () => {
+  it('uses the account balance as the goal progress', () => {
+    expect(
+      resolveDedicatedSavingsGoalProgress({
+        targetAmount: 1000,
+        accountBalance: 650,
+      }),
+    ).toEqual({ currentAmount: 650, isCompleted: false });
+  });
+
+  it('completes the goal when the account balance reaches the target', () => {
+    expect(
+      resolveDedicatedSavingsGoalProgress({
+        targetAmount: 1000,
+        accountBalance: 1000,
+      }),
+    ).toEqual({ currentAmount: 1000, isCompleted: true });
+  });
+
+  it('rounds the account balance to cents', () => {
+    expect(
+      resolveDedicatedSavingsGoalProgress({
+        targetAmount: 1000,
+        accountBalance: 0.1 + 0.2,
+      }).currentAmount,
+    ).toBe(0.3);
   });
 });

@@ -1,6 +1,7 @@
 import { Prisma } from '@personal-os/database';
 import type { FinCardType, FinTransactionType } from '@personal-os/database';
 import type { LedgerTarget } from '../../shared/domain/ledger-rules';
+import { syncDedicatedGoalsForAccount } from '../../planning/infrastructure/savings-goal-balance';
 import {
   cardPaymentDelta,
   signedAmount,
@@ -31,6 +32,7 @@ export async function applyAccountBalanceDelta(
     where: { id: accountId },
     data: { balance: { increment: delta } },
   });
+  await syncDedicatedGoalsForAccount(tx, accountId, new Date());
 }
 
 export async function applyCardBalanceDelta(

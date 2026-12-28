@@ -37,7 +37,7 @@ export class PrismaLedgerTargetReadRepository {
     accountId: string,
   ): Promise<string | null> {
     const goal = await this.prisma.finSavingsGoal.findFirst({
-      where: { userId, accountId },
+      where: { userId, accountId, mode: 'EARMARK' },
       select: { id: true },
     });
     return goal?.id ?? null;

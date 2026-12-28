@@ -1,4 +1,9 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@personal-os/database';
 import {
   clampPageLimit,
   toCursorPage,
@@ -6,11 +11,25 @@ import {
 } from '@personal-os/core';
 import { FinanceOwnershipService } from '../../shared/application/finance-ownership.service';
 import { assertRestored } from '../../shared/application/assert-restored';
+import {
+  ACCOUNT_HAS_DEDICATED_GOAL,
+  ACCOUNT_HAS_DEDICATED_GOAL_MESSAGE,
+  ACCOUNT_HAS_EARMARK_GOALS,
+  ACCOUNT_HAS_EARMARK_GOALS_MESSAGE,
+  DEDICATED_ACCOUNT_TYPE_NOT_ALLOWED,
+  DEDICATED_ACCOUNT_TYPE_NOT_ALLOWED_MESSAGE,
+  GOAL_MODE_NOT_CHANGEABLE,
+  GOAL_MODE_NOT_CHANGEABLE_MESSAGE,
+  isDedicatedGoalAccountType,
+  type SavingsGoalMode,
+} from '../../shared/domain/savings-goal';
 import { PlanningSavingsGoalRepository } from '../infrastructure/planning-savings-goal.repository';
 import type { CreateSavingsGoalDto } from '../presentation/dto/create-savings-goal.dto';
 import type { UpdateSavingsGoalDto } from '../presentation/dto/update-savings-goal.dto';
 import { mapSavingsGoal, mapSavingsGoalContribution } from './planning-mappers';
 import { savingsGoalUpdateFields } from './planning-savings-goal-changes';
+
+type GoalAccount = { id: string; type: string; currency: string };
 
 /** Savings goals of a user and the contributions that feed their balance. */
 export class PlanningSavingsGoals {
@@ -50,9 +69,23 @@ export class PlanningSavingsGoals {
     dto: CreateSavingsGoalDto,
     now: Date,
   ) {
+    const mode = dto.mode ?? 'EARMARK';
     const currency = dto.currency ?? 'DOP';
-    await this.assertGoalAccount(userId, dto.accountId, currency);
-    const created = await this.repo.createSavingsGoal(userId, {
+    const account = await this.assertGoalAccount(
+      userId,
+      dto.accountId,
+      currency,
+    );
+    this.assertDedicatedAccountType(mode, account);
+    await this.assertAccountGoalModeCompatibility({
+      userId,
+      accountId: dto.accountId,
+      mode,
+    });
+    const created = await this.createGoalWithConflictMapping({
+      userId,
+      openingAmount: mode === 'DEDICATED' ? 0 : (dto.currentAmount ?? 0),
+      now,
       data: {
         name: dto.name.trim(),
         description: dto.description,
@@ -60,11 +93,9 @@ export class PlanningSavingsGoals {
         currency,
         targetDate: dto.targetDate ? new Date(dto.targetDate) : null,
         accountId: dto.accountId,
-        mode: dto.mode ?? 'EARMARK',
+        mode,
         spendReducesProgress: dto.spendReducesProgress ?? true,
       },
-      openingAmount: dto.currentAmount ?? 0,
-      now,
     });
     return mapSavingsGoal(created);
   }
@@ -82,12 +113,36 @@ export class PlanningSavingsGoals {
     if (!existing) {
       throw new NotFoundException('Meta de ahorro no encontrada');
     }
+    if (dto.mode && dto.mode !== existing.mode) {
+      throw new ConflictException({
+        code: GOAL_MODE_NOT_CHANGEABLE,
+        message: GOAL_MODE_NOT_CHANGEABLE_MESSAGE,
+      });
+    }
     const nextCurrency = dto.currency ?? existing.currency;
     const nextAccountId = dto.accountId ?? existing.accountId;
+    let nextAccount: GoalAccount | null = null;
     if (nextAccountId) {
-      await this.assertGoalAccount(userId, nextAccountId, nextCurrency);
+      nextAccount = await this.assertGoalAccount(
+        userId,
+        nextAccountId,
+        nextCurrency,
+      );
     }
-    await this.repo.updateSavingsGoal(userId, id, {
+    if (existing.mode === 'DEDICATED' && nextAccount) {
+      this.assertDedicatedAccountType(existing.mode, nextAccount);
+    }
+    if (nextAccountId && nextAccountId !== existing.accountId) {
+      await this.assertAccountGoalModeCompatibility({
+        userId,
+        accountId: nextAccountId,
+        mode: existing.mode,
+        excludeGoalId: id,
+      });
+    }
+    await this.updateGoalWithConflictMapping({
+      userId,
+      id,
       data: savingsGoalUpdateFields(dto),
       now,
     });
@@ -125,7 +180,7 @@ export class PlanningSavingsGoals {
     return { ...page, items: page.items.map(mapSavingsGoalContribution) };
   }
 
-  /** Una asignaci\u00f3n propia, para comprobar que sigue intacta antes de deshacer. */
+  /** Una asignación propia, para comprobar que sigue intacta antes de deshacer. */
   async getSavingsGoalContribution(
     userId: string,
     goalId: string,
@@ -142,17 +197,104 @@ export class PlanningSavingsGoals {
     return mapSavingsGoalContribution(row);
   }
 
+  private async createGoalWithConflictMapping(input: {
+    userId: string;
+    data: Omit<
+      Prisma.FinSavingsGoalUncheckedCreateInput,
+      'userId' | 'currentAmount'
+    >;
+    openingAmount: number;
+    now: Date;
+  }) {
+    try {
+      return await this.repo.createSavingsGoal(input.userId, {
+        data: input.data,
+        openingAmount: input.openingAmount,
+        now: input.now,
+      });
+    } catch (error) {
+      this.rethrowDedicatedConflict(error);
+    }
+  }
+
+  private async updateGoalWithConflictMapping(input: {
+    userId: string;
+    id: string;
+    data: Prisma.FinSavingsGoalUncheckedUpdateManyInput;
+    now: Date;
+  }): Promise<void> {
+    try {
+      await this.repo.updateSavingsGoal(input.userId, input.id, {
+        data: input.data,
+        now: input.now,
+      });
+    } catch (error) {
+      this.rethrowDedicatedConflict(error);
+    }
+  }
+
+  private rethrowDedicatedConflict(error: unknown): never {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      throw new ConflictException({
+        code: ACCOUNT_HAS_DEDICATED_GOAL,
+        message: ACCOUNT_HAS_DEDICATED_GOAL_MESSAGE,
+      });
+    }
+    throw error;
+  }
+
+  private assertDedicatedAccountType(
+    mode: SavingsGoalMode,
+    account: GoalAccount,
+  ): void {
+    if (mode === 'DEDICATED' && !isDedicatedGoalAccountType(account.type)) {
+      throw new BadRequestException({
+        code: DEDICATED_ACCOUNT_TYPE_NOT_ALLOWED,
+        message: DEDICATED_ACCOUNT_TYPE_NOT_ALLOWED_MESSAGE,
+      });
+    }
+  }
+
+  private async assertAccountGoalModeCompatibility(input: {
+    userId: string;
+    accountId: string;
+    mode: SavingsGoalMode;
+    excludeGoalId?: string;
+  }): Promise<void> {
+    const goals = await this.repo.listSavingsGoalsByAccount(
+      input.userId,
+      input.accountId,
+      input.excludeGoalId,
+    );
+    if (goals.some((goal) => goal.mode === 'DEDICATED')) {
+      throw new ConflictException({
+        code: ACCOUNT_HAS_DEDICATED_GOAL,
+        message: ACCOUNT_HAS_DEDICATED_GOAL_MESSAGE,
+      });
+    }
+    if (input.mode === 'DEDICATED' && goals.length > 0) {
+      throw new ConflictException({
+        code: ACCOUNT_HAS_EARMARK_GOALS,
+        message: ACCOUNT_HAS_EARMARK_GOALS_MESSAGE,
+      });
+    }
+  }
+
   private async assertGoalAccount(
     userId: string,
     accountId: string,
     currency: string,
-  ): Promise<void> {
+  ): Promise<GoalAccount> {
     const account = await this.ownership.assertAccountOwned(userId, accountId);
     if (account.currency !== currency) {
       throw new BadRequestException(
         'La cuenta de la meta debe estar en la moneda de la meta',
       );
     }
+    return account;
   }
 
   private async assertSavingsGoalOwned(
