@@ -3,7 +3,7 @@ import type { EmailProductProposalDraft } from '@personal-os/contracts';
 import type { ProposalAccountNumberInput } from './catalog-account-numbers.service';
 import { CatalogAccountNumbersService } from './catalog-account-numbers.service';
 
-const LAST_FOUR_PATTERN = /^\d{4}$/;
+const LAST_FOUR_REGEX = /^\d{4}$/;
 
 export type ProposalProduct =
   | {
@@ -27,10 +27,14 @@ export class CatalogEmailProposal {
 
   product(draft: EmailProductProposalDraft): ProposalProduct {
     if (draft.productType === 'ACCOUNT') {
+      const accountType = this.validatedAccountType(draft.accountType);
       return {
         kind: 'ACCOUNT',
-        accountType: this.validatedAccountType(draft.accountType),
-        plaintextAccountNumber: this.validatedProposalNumber(draft),
+        accountType,
+        plaintextAccountNumber: this.validatedProposalNumber(
+          draft,
+          accountType,
+        ),
       };
     }
     return { kind: 'CARD', cardType: this.validatedCardType(draft) };
@@ -60,13 +64,31 @@ export class CatalogEmailProposal {
         'Asocia la cuenta antes de aprobar una tarjeta DEBIT',
       );
     }
+    if (!draft.lastFour) {
+      throw new BadRequestException('lastFour debe tener 4 dígitos');
+    }
     this.assertLastFour(draft.lastFour);
     return draft.cardType;
   }
 
   private validatedProposalNumber(
     draft: EmailProductProposalDraft,
+    accountType: NonNullable<EmailProductProposalDraft['accountType']>,
   ): string | null {
+    if (draft.lastFour === null) {
+      if (
+        accountType !== 'INVESTMENT' &&
+        draft.institution.type !== 'digital_wallet'
+      ) {
+        throw new BadRequestException('lastFour debe tener 4 dígitos');
+      }
+      if (draft.accountNumberCiphertext || draft.accountNumberHash) {
+        throw new BadRequestException(
+          'Una cuenta sin últimos 4 no puede tener número cifrado',
+        );
+      }
+      return null;
+    }
     this.assertLastFour(draft.lastFour);
     if (draft.accountNumberCiphertext && !draft.accountNumberHash) {
       throw new BadRequestException('El número de cuenta cifrado no es válido');
@@ -87,7 +109,7 @@ export class CatalogEmailProposal {
   }
 
   private assertLastFour(lastFour: string) {
-    if (!LAST_FOUR_PATTERN.test(lastFour)) {
+    if (!LAST_FOUR_REGEX.test(lastFour)) {
       throw new BadRequestException('lastFour debe tener 4 dígitos');
     }
   }

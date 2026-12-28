@@ -1,6 +1,9 @@
 import type { RoutedSignal } from '@personal-os/contracts';
 import type { ImportCardPaymentInput } from '../ledger/application/import-card-payment.use-case';
-import type { ImportFinancialMovementInput } from '../ledger/application/import-financial-transaction.use-case';
+import type {
+  ImportFinancialMovementInput,
+  ImportTransferInput,
+} from '../ledger/application/import-financial-transaction.use-case';
 import type { MovementClass } from '../ledger/domain/movement-class';
 import type { MerchantEnrichmentContext } from '../merchants/domain/merchant-enrichment';
 import type { SignalCandidate, SignalPayload } from './signal-import-payload';
@@ -54,6 +57,11 @@ export type ImportPlan =
     }
   | { kind: 'REVERSE'; originalId: string; metadata: Record<string, unknown> }
   | { kind: 'CARD_PAYMENT'; payment: ImportCardPaymentInput }
+  | {
+      kind: 'TRANSFER';
+      transfer: ImportTransferInput;
+      movementClass: MovementClass;
+    }
   | { kind: 'IMPORT'; draft: ImportDraft };
 
 /**

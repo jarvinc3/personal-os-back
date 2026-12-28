@@ -949,13 +949,47 @@ describe('new BHD evaluation fixtures', () => {
     ).toBeNull();
   });
 
-  it('leaves the recurring payment notices to the model', () => {
+  it('reads a successful recurring service payment and keeps provider and service', () => {
+    const parsed = parse({
+      fixture: readEvaluationFixture('pago-servicio-recurrente.json'),
+    });
+
+    expect(parsed?.transaction).toMatchObject({
+      kind: 'TRANSACTION',
+      amount: 500,
+      transactionDate: '2026-12-11T11:54:01.000Z',
+      direction: 'DEBIT',
+      movementClass: 'OTHER',
+      accountNumberLast4: '1001',
+      merchant: 'FUNDACION DE PRUEBA',
+      serviceProvider: 'FUNDACION DE PRUEBA',
+      serviceName: 'SERVICIO DE PRUEBA',
+      bankStatusNormalized: 'COMPLETED',
+    });
+    expect(parsed?.transaction?.currency).toBeUndefined();
+  });
+
+  it('turns a rejected recurring payment notice into a notice without movement', () => {
     for (const name of [
-      'pago-servicio-recurrente.json',
       'recurrencia-rechazada.json',
-      'recurrencia-procesada.json',
+      'pago-recurrente-no-aplicado',
     ]) {
-      expect(parse({ fixture: readEvaluationFixture(name) })).toBeNull();
+      const parsed =
+        name === 'pago-recurrente-no-aplicado'
+          ? parse({ fixture: readFinanceFixture(name) })
+          : parse({ fixture: readEvaluationFixture(name) });
+      expect(parsed).toMatchObject({
+        relevance: true,
+        semanticType: 'FIN_ACCOUNT_NOTICE',
+        routes: ['FINANCE'],
+      });
+      expect(parsed?.transaction).toBeUndefined();
     }
+  });
+
+  it('leaves the processed recurrence notice to the model', () => {
+    expect(
+      parse({ fixture: readEvaluationFixture('recurrencia-procesada.json') }),
+    ).toBeNull();
   });
 });

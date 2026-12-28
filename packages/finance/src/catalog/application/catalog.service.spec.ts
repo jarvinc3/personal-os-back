@@ -846,6 +846,7 @@ describe('CatalogService updateAccount number', () => {
 describe('CatalogService email product proposals', () => {
   const findInstitutionsByUser = jest.fn();
   const findEmailAccountCandidates = jest.fn();
+  const findEmailInvestmentAccountCandidates = jest.fn();
   const findEmailCardCandidates = jest.fn();
   const createInstitution = jest.fn();
   const createAccount = jest.fn();
@@ -853,6 +854,7 @@ describe('CatalogService email product proposals', () => {
   const repo = {
     findInstitutionsByUser,
     findEmailAccountCandidates,
+    findEmailInvestmentAccountCandidates,
     findEmailCardCandidates,
     createInstitution,
     createAccount,
@@ -885,6 +887,7 @@ describe('CatalogService email product proposals', () => {
       { id: 'inst-1', name: 'BHD', domain: 'bhd.com.do', type: 'bank' },
     ]);
     findEmailAccountCandidates.mockResolvedValue([]);
+    findEmailInvestmentAccountCandidates.mockResolvedValue([]);
     findEmailCardCandidates.mockResolvedValue([]);
     createAccount.mockResolvedValue({
       id: 'account-new',
@@ -918,6 +921,44 @@ describe('CatalogService email product proposals', () => {
       institutionId: 'inst-1',
       accountNumber: null,
       accountNumberLast4: '0016',
+      accountNumberHash: null,
+    });
+  });
+
+  it('creates an investment account without number from a fund proposal', async () => {
+    findInstitutionsByUser.mockResolvedValue([
+      {
+        id: 'inst-1',
+        name: 'Alcanza',
+        domain: 'alcanza.com.do',
+        type: 'broker',
+      },
+    ]);
+    const fundDraft: EmailProductProposalDraft = {
+      ...accountDraft,
+      name: 'Cuenta Alcanza',
+      lastFour: null,
+      accountType: 'INVESTMENT',
+      institution: {
+        name: 'Alcanza',
+        type: 'broker',
+        domain: 'alcanza.com.do',
+        country: 'DO',
+      },
+    };
+
+    await expect(
+      service.createEmailProductFromProposal('user-1', fundDraft),
+    ).resolves.toEqual({ productId: 'account-new', duplicate: false });
+
+    expect(findEmailInvestmentAccountCandidates).toHaveBeenCalledWith('user-1');
+    expect(createAccount).toHaveBeenCalledWith('user-1', {
+      name: 'Cuenta Alcanza',
+      type: 'INVESTMENT',
+      currency: 'DOP',
+      institutionId: 'inst-1',
+      accountNumber: null,
+      accountNumberLast4: null,
       accountNumberHash: null,
     });
   });

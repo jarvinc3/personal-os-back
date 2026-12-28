@@ -95,6 +95,10 @@ function productKindTitle(productType: 'ACCOUNT' | 'CARD'): string {
   return productType === 'ACCOUNT' ? 'Cuenta' : 'Tarjeta';
 }
 
+function productLastFour(lastFour: string | null): string {
+  return lastFour ? ` · ****${lastFour}` : '';
+}
+
 function proposalExample(view: ProposalView): {
   label: string;
   detail: string;
@@ -103,7 +107,7 @@ function proposalExample(view: ProposalView): {
   const institution = view.draft.institution.name;
   return {
     label: view.draft.name,
-    detail: `${kind} en ${institution} · ****${view.draft.lastFour}`,
+    detail: `${kind} en ${institution}${productLastFour(view.draft.lastFour)}`,
   };
 }
 
@@ -602,7 +606,7 @@ export class AiEmailAiOperations implements AiEmailAiCapabilityOperations {
       examples: [
         {
           label: name,
-          detail: `${productKindTitle(view.productType)} en ${view.draft.institution.name} · ****${lastFour}`,
+          detail: `${productKindTitle(view.productType)} en ${view.draft.institution.name}${productLastFour(lastFour)}`,
         },
       ],
       warnings: [],

@@ -161,8 +161,8 @@ export class EmailProductProposalDraftResponseDto {
   @ApiProperty()
   name!: string;
 
-  @ApiProperty({ example: '5678' })
-  lastFour!: string;
+  @ApiProperty({ example: '5678', nullable: true, type: String })
+  lastFour!: string | null;
 
   @ApiProperty()
   currency!: string;

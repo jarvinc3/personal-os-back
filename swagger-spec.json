@@ -12227,7 +12227,8 @@
           },
           "lastFour": {
             "type": "string",
-            "example": "5678"
+            "example": "5678",
+            "nullable": true
           },
           "currency": {
             "type": "string"

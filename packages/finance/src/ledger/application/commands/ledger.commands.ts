@@ -89,6 +89,7 @@ export type CreateTransferCommand = {
   announce?: boolean;
   fromImportReference?: string;
   toImportReference?: string;
+  externalReference?: string | null;
   aiMetadata?: unknown;
 };
 

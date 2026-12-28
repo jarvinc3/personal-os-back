@@ -32,6 +32,17 @@ export interface SignalImportPreview {
     externalReference: string | null;
     importReference: string;
   };
+  transfer?: {
+    sourceAccountId: string;
+    destinationAccountId: string;
+    amount: number;
+    currency: string;
+    status: string;
+    transactionDate: string;
+    description: string;
+    externalReference: string | null;
+    importReference: string;
+  };
   movement?: {
     accountId: string | null;
     cardId: string | null;

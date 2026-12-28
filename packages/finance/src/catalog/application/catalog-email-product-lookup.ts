@@ -25,9 +25,7 @@ export class CatalogEmailProductLookup {
   ): Promise<{ productId: string; ambiguous: boolean } | null> {
     const [institutions, products] = await Promise.all([
       this.institutionsRepo.findInstitutionsByUser(userId),
-      draft.productType === 'ACCOUNT'
-        ? this.accountsRepo.findEmailAccountCandidates(userId, draft.lastFour)
-        : this.cardsRepo.findEmailCardCandidates(userId, draft.lastFour),
+      this.findProductCandidates(userId, draft),
     ]);
     const institutionIds = new Set(
       institutions
@@ -43,6 +41,20 @@ export class CatalogEmailProductLookup {
       return null;
     }
     return { productId: matches[0].id, ambiguous: matches.length > 1 };
+  }
+
+  private findProductCandidates(
+    userId: string,
+    draft: EmailProductProposalDraft,
+  ) {
+    if (draft.productType === 'CARD') {
+      return draft.lastFour
+        ? this.cardsRepo.findEmailCardCandidates(userId, draft.lastFour)
+        : Promise.resolve([]);
+    }
+    return draft.lastFour
+      ? this.accountsRepo.findEmailAccountCandidates(userId, draft.lastFour)
+      : this.accountsRepo.findEmailInvestmentAccountCandidates(userId);
   }
 
   async resolveProposalInstitution(

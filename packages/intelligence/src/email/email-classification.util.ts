@@ -67,6 +67,9 @@ const transactionShape = {
   direction: z.enum(TRANSACTION_DIRECTIONS).optional(),
   merchant: z.string().trim().min(1).max(160).optional(),
   bankReference: z.string().trim().min(1).max(120).optional(),
+  serviceProvider: z.string().trim().min(1).max(160).optional(),
+  serviceName: z.string().trim().min(1).max(160).optional(),
+  serviceDescription: z.string().trim().min(1).max(240).optional(),
   last4: z
     .string()
     .regex(/^\d{4}$/)
@@ -479,7 +482,7 @@ export function isRecallAuditSample(messageId: string, rate = 100): boolean {
 export const EMAIL_CLASSIFICATION_VERSIONS = {
   pipeline: 'email-classification-v2',
   detector: 'email-relevance-detector-v1',
-  prompt: 'email-classification-prompt-v4',
-  schema: 'email-classification-schema-v3',
-  parser: 'known-template-parser-v2',
+  prompt: 'email-classification-prompt-v5',
+  schema: 'email-classification-schema-v4',
+  parser: 'known-template-parser-v3',
 } as const;

@@ -1615,3 +1615,137 @@ describe('EmailProductProposalsService discard', () => {
     );
   });
 });
+
+describe('EmailProductProposalsService fund account proposals', () => {
+  function fundSignal(id: string) {
+    return {
+      id: `signal-${id}`,
+      userId: 'user-1',
+      type: 'FINANCE.TRANSACTION_DETECTED',
+      domain: 'FINANCE',
+      sourceType: 'EMAIL_MESSAGE',
+      sourceId: id,
+      payload: {
+        transaction: {
+          movementClass: 'OTHER',
+          accountNumberLast4: '1001',
+          merchant: 'FONDO DE PENSIONES T-3',
+          serviceProvider: 'FONDO DE PENSIONES T-3',
+          serviceName: 'Aporte Alcanza',
+        },
+      },
+      occurredAt: new Date('2026-12-11T11:55:00.000Z'),
+      detectedAt: new Date('2026-12-11T11:55:00.000Z'),
+      emailMessage: {
+        id,
+        fromDomain: 'bhd.com.do',
+        subject: 'Pago de servicio recurrente satisfactorio',
+        receivedAt: new Date('2026-12-11T11:55:00.000Z'),
+        content: {
+          sanitizedBody:
+            'Producto origen: DO00BCBH000000000XXXXXXX1001 Monto: 500.00 Proveedor del servicio: FONDO DE PENSIONES T-3 Servicio: Aporte Alcanza',
+        },
+      },
+    };
+  }
+
+  it('proposes an investment account without number when Finance reports the fund account missing', async () => {
+    const { service, proposals, financeConsumer, catalog } = createService({
+      signals: [fundSignal('fund-message-1')],
+    });
+    financeConsumer.preview.mockResolvedValue({
+      outcome: 'REVIEW_REQUIRED',
+      reason: 'TRANSFER_FUND_ACCOUNT_NOT_FOUND',
+      reviewReasons: ['TRANSFER_FUND_ACCOUNT_NOT_FOUND'],
+    });
+
+    const result = await service.discoverForMessage('user-1', 'fund-message-1');
+
+    expect(result.created).toBe(1);
+    const proposal = [...proposals.values()][0];
+    expect(proposal.draft).toMatchObject({
+      productType: 'ACCOUNT',
+      name: 'Cuenta Alcanza',
+      lastFour: null,
+      accountType: 'INVESTMENT',
+      currency: 'DOP',
+      institution: {
+        name: 'Alcanza',
+        type: 'broker',
+        domain: 'alcanza.com.do',
+        country: 'DO',
+      },
+    });
+    expect(proposal.deduplicationKey).toBe(
+      'alcanza.com.do:ACCOUNT:INVESTMENT:alcanza',
+    );
+    expect(catalog.listInstitutions).toHaveBeenCalledWith('user-1');
+  });
+
+  it('approves the fund account proposal without number and reevaluates its signal', async () => {
+    const row = {
+      id: 'proposal-fund-1',
+      userId: 'user-1',
+      productType: 'ACCOUNT',
+      status: 'PENDING',
+      draft: {
+        productType: 'ACCOUNT',
+        name: 'Cuenta Alcanza',
+        lastFour: null,
+        currency: 'DOP',
+        accountType: 'INVESTMENT',
+        cardType: null,
+        network: null,
+        accountId: null,
+        institution: {
+          name: 'Alcanza',
+          type: 'broker',
+          domain: 'alcanza.com.do',
+          country: 'DO',
+        },
+        accountNumberCiphertext: null,
+        accountNumberHash: null,
+      },
+      approvedProductId: null,
+      createdAt: new Date('2026-12-11T12:00:00.000Z'),
+    };
+    const { service, prisma, catalog, financeConsumer, signals } =
+      createService({
+        proposal: row,
+        signals: [fundSignal('fund-message-2')],
+      });
+    prisma.aiEmailProductProposalEvidence.createMany({
+      data: [
+        {
+          userId: 'user-1',
+          proposalId: 'proposal-fund-1',
+          messageId: 'fund-message-2',
+          evidence: { label: 'Fondo', lastFour: null, side: 'DESTINATION' },
+        },
+      ],
+    });
+    financeConsumer.preview.mockResolvedValue({ outcome: 'APPLIED' });
+    financeConsumer.consume.mockResolvedValue({
+      outcome: 'APPLIED',
+      domainReferences: [{ type: 'FinTransaction', id: 'transfer-1' }],
+    });
+
+    const approved = await service.approve({
+      userId: 'user-1',
+      proposalId: 'proposal-fund-1',
+    });
+
+    expect(catalog.createOrReuse).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({
+        productType: 'ACCOUNT',
+        lastFour: null,
+        accountType: 'INVESTMENT',
+      }),
+    );
+    expect(approved.status).toBe('APPROVED');
+    expect(approved.approval?.reevaluatedSignals).toBe(1);
+    expect(financeConsumer.consume).toHaveBeenCalledTimes(1);
+    expect(signals.recordConsumerOutcome).toHaveBeenCalledTimes(1);
+  });
+});
