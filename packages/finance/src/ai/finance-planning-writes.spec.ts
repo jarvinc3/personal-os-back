@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { AiExecutionContext } from '@personal-os/contracts';
 import { FinanceAiCapabilities } from './finance-ai-capabilities';
 import {
@@ -6,6 +6,7 @@ import {
   ALLOCATION_ID,
   INSTALLMENT_ID,
   LOAN_ID,
+  OTHER_ACCOUNT_ID,
   RECEIVABLE_ID,
   SAVINGS_GOAL_ID,
   TRANSACTION_ID,
@@ -131,6 +132,46 @@ describe('escrituras de planificación de Finanzas para el agente', () => {
     );
   });
 
+  it('reenvía el saldo inicial al crear la meta', async () => {
+    const { provider, facade } = createProvider();
+
+    await provider.execute(CONTEXT, 'finance_savings_goal_create', {
+      name: 'Viaje a Japón',
+      targetAmount: '5000',
+      accountId: ACCOUNT_ID,
+      currentAmount: '1500.00',
+    });
+
+    expect(facade.createSavingsGoal).toHaveBeenCalledWith('user-1', {
+      name: 'Viaje a Japón',
+      targetAmount: 5000,
+      accountId: ACCOUNT_ID,
+      currency: 'DOP',
+      currentAmount: 1500,
+    });
+  });
+
+  it('propaga el rechazo del saldo libre al crear la meta', async () => {
+    const { provider, facade } = createProvider();
+    facade.createSavingsGoal.mockRejectedValueOnce(
+      new ConflictException({
+        code: 'EARMARK_EXCEEDS_BALANCE',
+        message: 'No tienes suficiente saldo libre en la cuenta.',
+      }),
+    );
+
+    await expect(
+      provider.execute(CONTEXT, 'finance_savings_goal_create', {
+        name: 'Viaje a Japón',
+        targetAmount: '5000',
+        accountId: ACCOUNT_ID,
+        currentAmount: '1500.00',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'EARMARK_EXCEEDS_BALANCE' },
+    });
+  });
+
   it('no deshace la creación si alguien apartó dinero después', async () => {
     const { provider, facade } = createProvider();
     facade.getSavingsGoal.mockResolvedValueOnce(
@@ -206,6 +247,30 @@ describe('escrituras de planificación de Finanzas para el agente', () => {
         targetAmount: 5000,
         targetDate: '2027-06-30',
       },
+    );
+  });
+
+  it('reenvía la cuenta nueva al editar la meta y propaga el saldo libre insuficiente', async () => {
+    const { provider, facade } = createProvider();
+    facade.updateSavingsGoal.mockRejectedValueOnce(
+      new ConflictException({
+        code: 'EARMARK_EXCEEDS_BALANCE',
+        message: 'No tienes suficiente saldo libre en la cuenta.',
+      }),
+    );
+
+    await expect(
+      provider.execute(CONTEXT, 'finance_savings_goal_update', {
+        savingsGoalId: SAVINGS_GOAL_ID,
+        accountId: OTHER_ACCOUNT_ID,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'EARMARK_EXCEEDS_BALANCE' },
+    });
+    expect(facade.updateSavingsGoal).toHaveBeenCalledWith(
+      'user-1',
+      SAVINGS_GOAL_ID,
+      { accountId: OTHER_ACCOUNT_ID },
     );
   });
 
