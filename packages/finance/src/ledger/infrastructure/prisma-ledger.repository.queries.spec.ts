@@ -17,7 +17,7 @@ function createRepository() {
     finReceivablePayment: { findFirst: jest.fn() },
     finSavingsGoalContribution: { findFirst: jest.fn() },
     finAccount: { findFirst: jest.fn() },
-    finSavingsGoal: { findFirst: jest.fn() },
+    finSavingsGoal: { findMany: jest.fn().mockResolvedValue([]) },
     finCard: { findFirst: jest.fn() },
     finCardBalance: { findFirst: jest.fn() },
   };
@@ -95,22 +95,29 @@ describe('PrismaLedgerRepository lookups', () => {
     });
   });
 
-  it('returns the savings goal tied to an account', async () => {
+  it('returns the incomplete savings goals tied to an account in stable order', async () => {
     const { repository, prisma } = createRepository();
-    prisma.finSavingsGoal.findFirst.mockResolvedValue({ id: 'goal-1' });
+    prisma.finSavingsGoal.findMany.mockResolvedValue([
+      { id: 'goal-older' },
+      { id: 'goal-newer' },
+    ]);
 
     await expect(
-      repository.findSavingsGoalIdByAccount('user-1', 'acc-1'),
-    ).resolves.toBe('goal-1');
+      repository.findIncompleteSavingsGoalIdsByAccount('user-1', 'acc-1'),
+    ).resolves.toEqual(['goal-older', 'goal-newer']);
+    expect(prisma.finSavingsGoal.findMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', accountId: 'acc-1', isCompleted: false },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
   });
 
-  it('returns null when the account has no savings goal', async () => {
-    const { repository, prisma } = createRepository();
-    prisma.finSavingsGoal.findFirst.mockResolvedValue(null);
+  it('returns no goals when the account has no incomplete savings goal', async () => {
+    const { repository } = createRepository();
 
     await expect(
-      repository.findSavingsGoalIdByAccount('user-1', 'acc-1'),
-    ).resolves.toBeNull();
+      repository.findIncompleteSavingsGoalIdsByAccount('user-1', 'acc-1'),
+    ).resolves.toEqual([]);
   });
 
   it('rejects a balance adjustment with no target or with both targets', async () => {

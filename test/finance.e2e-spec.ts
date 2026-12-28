@@ -712,6 +712,107 @@ describe('Finance (e2e)', () => {
       });
   });
 
+  it('POST /api/finance/transfers suggests the only incomplete goal of the destination account', async () => {
+    const fromAccountId = '11111111-1111-4111-8111-111111111111';
+    const toAccountId = '33333333-3333-4333-8333-333333333333';
+    prismaMock.finAccount.findFirst.mockImplementation(
+      (args: { where?: { id?: string } }) =>
+        Promise.resolve({
+          id: args?.where?.id ?? fromAccountId,
+          userId: 'user-123',
+          currency: 'DOP',
+        }),
+    );
+    prismaMock.finSavingsGoal.findMany.mockResolvedValue([{ id: 'goal-1' }]);
+
+    await request(app.getHttpServer())
+      .post('/api/finance/transfers')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fromAccountId,
+        toAccountId,
+        amount: 25,
+        currency: 'DOP',
+        transactionDate: '2026-08-01T12:00:00.000Z',
+      })
+      .expect(201)
+      .expect((res) => {
+        expect(res.body.data.suggestGoalId).toBe('goal-1');
+        expect(res.body.data.suggestGoalIds).toBeUndefined();
+      });
+  });
+
+  it('POST /api/finance/transfers lists several incomplete goals in stable order', async () => {
+    const fromAccountId = '11111111-1111-4111-8111-111111111111';
+    const toAccountId = '33333333-3333-4333-8333-333333333333';
+    prismaMock.finAccount.findFirst.mockImplementation(
+      (args: { where?: { id?: string } }) =>
+        Promise.resolve({
+          id: args?.where?.id ?? fromAccountId,
+          userId: 'user-123',
+          currency: 'DOP',
+        }),
+    );
+    prismaMock.finSavingsGoal.findMany.mockResolvedValue([
+      { id: 'goal-older' },
+      { id: 'goal-newer' },
+    ]);
+
+    await request(app.getHttpServer())
+      .post('/api/finance/transfers')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fromAccountId,
+        toAccountId,
+        amount: 25,
+        currency: 'DOP',
+        transactionDate: '2026-08-01T12:00:00.000Z',
+      })
+      .expect(201)
+      .expect((res) => {
+        expect(res.body.data.suggestGoalId).toBeUndefined();
+        expect(res.body.data.suggestGoalIds).toEqual([
+          'goal-older',
+          'goal-newer',
+        ]);
+      });
+    expect(prismaMock.finSavingsGoal.findMany).toHaveBeenCalledWith({
+      where: { userId: 'user-123', accountId: toAccountId, isCompleted: false },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+  });
+
+  it('POST /api/finance/transfers omits goal suggestions when no incomplete goal exists', async () => {
+    const fromAccountId = '11111111-1111-4111-8111-111111111111';
+    const toAccountId = '33333333-3333-4333-8333-333333333333';
+    prismaMock.finAccount.findFirst.mockImplementation(
+      (args: { where?: { id?: string } }) =>
+        Promise.resolve({
+          id: args?.where?.id ?? fromAccountId,
+          userId: 'user-123',
+          currency: 'DOP',
+        }),
+    );
+    prismaMock.finSavingsGoal.findMany.mockResolvedValue([]);
+
+    await request(app.getHttpServer())
+      .post('/api/finance/transfers')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fromAccountId,
+        toAccountId,
+        amount: 25,
+        currency: 'DOP',
+        transactionDate: '2026-08-01T12:00:00.000Z',
+      })
+      .expect(201)
+      .expect((res) => {
+        expect(res.body.data.suggestGoalId).toBeUndefined();
+        expect(res.body.data.suggestGoalIds).toBeUndefined();
+      });
+  });
+
   it('rejects a card destination on POST /api/finance/transfers', async () => {
     await request(app.getHttpServer())
       .post('/api/finance/transfers')

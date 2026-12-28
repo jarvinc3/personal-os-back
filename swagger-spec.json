@@ -17549,6 +17549,12 @@
           },
           "suggestGoalId": {
             "type": "string"
+          },
+          "suggestGoalIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
