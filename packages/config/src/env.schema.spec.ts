@@ -272,12 +272,10 @@ describe('envSchema PUBLIC_WEB_URL', () => {
   it('accepts a web base URL', () => {
     const parsed = parseEnv({
       ...validBaseEnv,
-      PUBLIC_WEB_URL: 'https://personal-os-web-one.vercel.app',
+      PUBLIC_WEB_URL: 'https://personalos.colladostudio.dev',
     });
 
-    expect(parsed.PUBLIC_WEB_URL).toBe(
-      'https://personal-os-web-one.vercel.app',
-    );
+    expect(parsed.PUBLIC_WEB_URL).toBe('https://personalos.colladostudio.dev');
   });
 
   it('trims the value and treats a blank string as unset', () => {
