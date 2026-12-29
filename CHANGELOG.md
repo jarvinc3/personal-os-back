@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y [SemVer](https://semver.org/lang/es/). Reglas y ejemplo en [docs/reference/changelog-guide.md](./docs/reference/changelog-guide.md).
 
+## [0.159.2] - 2026-12-29
+
+### Cambiado
+
+- La prueba `packages/config/src/env.schema.spec.ts` usa `https://personalos.colladostudio.dev` como URL web de ejemplo, en lugar del dominio antiguo de Vercel.
+
 ## [0.159.1] - 2026-12-28
 
 ### Corregido
